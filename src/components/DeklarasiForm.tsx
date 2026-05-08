@@ -2,7 +2,7 @@ import React, { useState, useCallback, useRef, useEffect } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { RefreshCw, Zap, Save, CheckCircle2, Pencil } from 'lucide-react'
+import { RefreshCw, Zap, Save, CheckCircle2, Pencil, ChevronDown } from 'lucide-react'
 import { Input } from './ui/Input'
 import { Select } from './ui/Select'
 import { Textarea } from './ui/Textarea'
@@ -58,6 +58,76 @@ interface DeklarasiFormProps {
   editingId?: number | null
   editingData?: DeklarasiFormData | null
   onEditComplete?: () => void
+}
+
+function CCDropdown({ items, value, onChange }: {
+  items: string[]
+  value: string
+  onChange: (val: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', handler)
+    return () => document.removeEventListener('mousedown', handler)
+  }, [])
+
+  const selected = new Set(value.split('\n').map(l => l.trim()).filter(Boolean))
+
+  const toggle = (item: string) => {
+    const next = new Set(selected)
+    next.has(item) ? next.delete(item) : next.add(item)
+    onChange(items.filter(i => next.has(i)).join('\n'))
+  }
+
+  const label = selected.size === 0
+    ? 'Pilih penerima CC...'
+    : selected.size === items.length
+    ? 'Semua penerima'
+    : `${selected.size} dipilih`
+
+  return (
+    <div className="space-y-1.5" ref={ref}>
+      <span className="text-sm font-medium text-gray-700">CC</span>
+      {items.length === 0 ? (
+        <p className="text-xs text-gray-400">Belum ada CC di data master</p>
+      ) : (
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setOpen(v => !v)}
+            className="w-full h-10 flex items-center justify-between px-3 rounded-lg border border-gray-300 bg-white text-sm text-left hover:border-pln-blue focus:outline-none focus:ring-2 focus:ring-pln-blue transition-colors"
+          >
+            <span className={selected.size === 0 ? 'text-gray-400' : 'text-gray-800'}>{label}</span>
+            <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+          </button>
+
+          {open && (
+            <div className="absolute z-20 mt-1 w-full bg-white border border-gray-200 rounded-xl shadow-lg overflow-hidden animate-fade-in">
+              {items.map(item => (
+                <label
+                  key={item}
+                  className="flex items-center gap-3 px-3 py-2.5 cursor-pointer hover:bg-gray-50 transition-colors"
+                >
+                  <input
+                    type="checkbox"
+                    checked={selected.has(item)}
+                    onChange={() => toggle(item)}
+                    className="h-4 w-4 rounded border-gray-300 text-pln-blue focus:ring-pln-blue"
+                  />
+                  <span className="text-sm text-gray-700">{item}</span>
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
 }
 
 const defaultValues: DeklarasiFormData = {
@@ -489,35 +559,11 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
                     />
                   )}
                 />
-                <div className="space-y-2">
-                  <span className="text-sm font-medium text-gray-700">CC</span>
-                  {(dataMaster.cc ?? []).length === 0 ? (
-                    <p className="text-xs text-gray-400">Belum ada CC di data master</p>
-                  ) : (
-                    <div className="space-y-2 mt-1">
-                      {(dataMaster.cc ?? []).map(item => {
-                        const selected = new Set(
-                          watch('cc').split('\n').map((l: string) => l.trim()).filter(Boolean)
-                        )
-                        return (
-                          <label key={item} className="flex items-center gap-2.5 cursor-pointer group">
-                            <input
-                              type="checkbox"
-                              checked={selected.has(item)}
-                              onChange={() => {
-                                const next = new Set(selected)
-                                next.has(item) ? next.delete(item) : next.add(item)
-                                setValue('cc', (dataMaster.cc ?? []).filter(i => next.has(i)).join('\n'))
-                              }}
-                              className="h-4 w-4 rounded border-gray-300 text-pln-blue focus:ring-pln-blue"
-                            />
-                            <span className="text-sm text-gray-700 group-hover:text-gray-900">{item}</span>
-                          </label>
-                        )
-                      })}
-                    </div>
-                  )}
-                </div>
+                <CCDropdown
+                  items={dataMaster.cc ?? []}
+                  value={watch('cc')}
+                  onChange={val => setValue('cc', val)}
+                />
               </section>
 
               <div className="flex gap-3">
