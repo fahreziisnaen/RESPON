@@ -45,6 +45,12 @@ const stmts = {
     'SELECT id, created_at, jenis_deklarasi, tanggal, waktu, lokasi, jenis_gangguan FROM gangguan ORDER BY id DESC'
   ),
   getGangguan:    db.prepare('SELECT * FROM gangguan WHERE id = ?'),
+  updateGangguan: db.prepare(`
+    UPDATE gangguan
+    SET jenis_deklarasi=@jenis_deklarasi, tanggal=@tanggal, waktu=@waktu,
+        lokasi=@lokasi, jenis_gangguan=@jenis_gangguan, data_json=@data_json
+    WHERE id=@id
+  `),
   deleteGangguan: db.prepare('DELETE FROM gangguan WHERE id = ?'),
 }
 
@@ -104,6 +110,32 @@ app.post('/api/gangguan', (req, res) => {
 
   const created = stmts.getGangguan.get(result.lastInsertRowid)
   res.status(201).json({ ...created, data: JSON.parse(created.data_json) })
+})
+
+app.put('/api/gangguan/:id', (req, res) => {
+  const data = req.body
+  if (!data?.jenisDeklarasi) {
+    return res.status(400).json({ error: 'data gangguan tidak valid' })
+  }
+
+  const existing = stmts.getGangguan.get(req.params.id)
+  if (!existing) return res.status(404).json({ error: 'Not found' })
+
+  const isPenghantar = TWO_ENDPOINT.includes(data.jenisDeklarasi)
+  const lokasi = isPenghantar ? `${data.dari} - ${data.ke}` : (data.lokasiGI ?? '')
+
+  stmts.updateGangguan.run({
+    jenis_deklarasi: data.jenisDeklarasi,
+    tanggal:         data.tanggal,
+    waktu:           data.waktu,
+    lokasi,
+    jenis_gangguan:  data.jenisGangguan,
+    data_json:       JSON.stringify(data),
+    id:              req.params.id,
+  })
+
+  const updated = stmts.getGangguan.get(req.params.id)
+  res.json({ ...updated, data: JSON.parse(updated.data_json) })
 })
 
 app.delete('/api/gangguan/:id', (req, res) => {

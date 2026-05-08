@@ -88,7 +88,7 @@ export interface LaporanFormData {
   keterangan: string
 }
 
-export type TabType = 'deklarasi' | 'laporan'
+export type TabType = 'deklarasi' | 'laporan' | 'riwayat'
 
 // ─── Phillip WA Gateway ───────────────────────────────────────
 

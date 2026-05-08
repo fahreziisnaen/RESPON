@@ -2,14 +2,14 @@ import React, { useState, useCallback, useRef, useEffect } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { RefreshCw, Zap, Save, CheckCircle2 } from 'lucide-react'
+import { RefreshCw, Zap, Save, CheckCircle2, Pencil } from 'lucide-react'
 import { Input } from './ui/Input'
 import { Select } from './ui/Select'
 import { Textarea } from './ui/Textarea'
 import { Button } from './ui/Button'
 import { WhatsAppPreview } from './WhatsAppPreview'
 import { generateDeklarasi, TWO_ENDPOINT_ASSETS } from '../lib/templates'
-import { saveGangguan } from '../lib/gangguan-api'
+import { saveGangguan, updateGangguan } from '../lib/gangguan-api'
 import type { DataMaster, DeklarasiFormData } from '../types'
 
 const schema = z.object({
@@ -55,6 +55,9 @@ interface DeklarasiFormProps {
   gatewayOnline: boolean | null
   gatewayConfigured: boolean
   onSendViaGateway: (message: string) => void
+  editingId?: number | null
+  editingData?: DeklarasiFormData | null
+  onEditComplete?: () => void
 }
 
 const defaultValues: DeklarasiFormData = {
@@ -87,6 +90,7 @@ const defaultValues: DeklarasiFormData = {
 
 export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
   dataMaster, gatewayOnline, gatewayConfigured, onSendViaGateway,
+  editingId, editingData, onEditComplete,
 }) => {
   const [preview, setPreview] = useState('')
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
@@ -105,6 +109,14 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
   const dari = watch('dari')
   const ke = watch('ke')
   const nomorCircuit = watch('nomorCircuit')
+
+  useEffect(() => {
+    if (editingData) {
+      reset(editingData)
+      setPreview('')
+      setSaveStatus('idle')
+    }
+  }, [editingData, reset])
 
   useEffect(() => {
     if (dataMaster.ttd?.length > 0) setValue('ttd', dataMaster.ttd[0])
@@ -127,9 +139,12 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
   const handleSave = useCallback(async () => {
     if (!lastDataRef.current) return
     setSaveStatus('saving')
-    const result = await saveGangguan(lastDataRef.current)
+    const result = editingId
+      ? await updateGangguan(editingId, lastDataRef.current)
+      : await saveGangguan(lastDataRef.current)
     setSaveStatus(result ? 'saved' : 'error')
-  }, [])
+    if (result && editingId) onEditComplete?.()
+  }, [editingId, onEditComplete])
 
   return (
     <form onSubmit={handleSubmit(onGenerate)} noValidate>
@@ -137,6 +152,24 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
 
         {/* ─── LEFT: Form ─────────────────────────────────── */}
         <div className="space-y-5">
+
+          {/* Edit mode banner */}
+          {editingId && (
+            <div className="flex items-center justify-between bg-amber-50 border border-amber-300 rounded-2xl px-4 py-3 animate-fade-in">
+              <div className="flex items-center gap-2 text-sm text-amber-800">
+                <Pencil className="h-4 w-4 flex-shrink-0" />
+                <span className="font-medium">Mode Edit</span>
+                <span className="text-amber-600">— Gangguan #{editingId}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => onEditComplete?.()}
+                className="text-xs text-amber-600 hover:text-amber-800 underline"
+              >
+                Batal
+              </button>
+            </div>
+          )}
 
           {/* Section: Jenis Deklarasi */}
           <section className="bg-white rounded-2xl border-2 border-pln-blue p-5 shadow-sm space-y-4">
@@ -308,12 +341,12 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
                       Indikasi &amp; Relay — GI {dari || 'Dari'}
                     </h3>
                     <Textarea
-                      label="Indikasi (1 baris = 1 indikasi)"
+                      label="Indikasi"
                       placeholder={'AR Operated\nAR Success'}
                       {...register('indikasiDari')}
                     />
                     <Textarea
-                      label="Relay (1 baris = 1 relay)"
+                      label="Relay"
                       placeholder={'AR Success\nLCD Fault phase R'}
                       {...register('relayDari')}
                     />
@@ -350,12 +383,12 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
                         Indikasi &amp; Relay — GI {ke || 'Ke'}
                       </h3>
                       <Textarea
-                        label="Indikasi (1 baris = 1 indikasi)"
+                        label="Indikasi"
                         placeholder={'AR Operated\nAR Success'}
                         {...register('indikasiKe')}
                       />
                       <Textarea
-                        label="Relay (1 baris = 1 relay)"
+                        label="Relay"
                         placeholder={'AR Success\nLCD Fault phase R'}
                         {...register('relayKe')}
                       />
@@ -408,13 +441,13 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
                   />
 
                   <Textarea
-                    label="Indikasi (1 baris = 1 indikasi)"
+                    label="Indikasi"
                     placeholder={'Differential Trip\nBuchholz Trip'}
                     {...register('indikasiAset')}
                   />
 
                   <Textarea
-                    label="Relay (1 baris = 1 relay)"
+                    label="Relay"
                     placeholder={'Differential Trip\nBuchholz Trip'}
                     {...register('relayAset')}
                   />
@@ -457,7 +490,7 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
                   )}
                 />
                 <Textarea
-                  label="CC (1 baris = 1 penerima)"
+                  label="CC"
                   placeholder={'SRM HarTrans UIT JBM\nMUPT MALANG'}
                   {...register('cc')}
                 />
@@ -469,7 +502,7 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
                   variant="outline"
                   size="lg"
                   icon={<RefreshCw className="h-4 w-4" />}
-                  onClick={() => { reset(defaultValues); setPreview(''); setSaveStatus('idle') }}
+                  onClick={() => { reset(editingData ?? defaultValues); setPreview(''); setSaveStatus('idle') }}
                   className="flex-1"
                 >
                   Reset
@@ -492,9 +525,11 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
                     onClick={handleSave}
                     disabled={saveStatus === 'saving' || saveStatus === 'saved'}
                   >
-                    {saveStatus === 'saving' ? 'Menyimpan...'
-                      : saveStatus === 'saved' ? 'Tersimpan'
-                      : 'Simpan Gangguan'}
+                    {saveStatus === 'saving'
+                      ? (editingId ? 'Mengupdate...' : 'Menyimpan...')
+                      : saveStatus === 'saved'
+                      ? (editingId ? 'Updated ✓' : 'Tersimpan')
+                      : (editingId ? 'Update Gangguan' : 'Simpan Gangguan')}
                   </Button>
                   {saveStatus === 'error' && (
                     <span className="text-xs text-red-500 whitespace-nowrap">Gagal menyimpan</span>

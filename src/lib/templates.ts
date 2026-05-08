@@ -69,7 +69,7 @@ Yth. ${tujuan}
 ${dispatcher}
 
 Sehubungan dengan gangguan ${jenisGangguan} ${penghantar} pada pukul ${waktu} WIB,
-GI ${dari} bay ${bayDari}:
+${dari} bay ${bayDari}:
 
 • Indikasi:
 ${blockquoteText(indikasiDari)}
@@ -79,7 +79,7 @@ ${blockquoteText(relayDari)}
 • FL
 ${blockquoteFL(flDari)}
 
-GI ${ke} bay ${bayKe}:
+${ke} bay ${bayKe}:
 
 • Indikasi:
 ${blockquoteText(effIndikasiKe)}
@@ -109,7 +109,7 @@ Yth. ${tujuan}
 ${dispatcher}
 
 Sehubungan dengan gangguan ${jenisGangguan} ${namaAset} pada pukul ${waktu} WIB,
-GI ${lokasiGI}:
+${lokasiGI}:
 
 • Indikasi:
 ${blockquoteText(indikasiAset)}
@@ -127,7 +127,7 @@ const renderIndikasiSection = (sec: IndikasiSectionData): string => {
     .map(r => `    - *${r.name}*${r.value ? ': ' + r.value : ''}`)
     .join('\n')
 
-  return `• GI ${sec.gi} bay ${sec.bay}:
+  return `• ${sec.gi} bay ${sec.bay}:
 ${indikasiLines || '  - -'}${relayLines ? '\n  - Relay:\n' + relayLines : ''}${sec.fl ? '\n  - FL: ' + sec.fl + ' km' : ''}`
 }
 

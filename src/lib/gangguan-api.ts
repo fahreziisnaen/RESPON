@@ -34,6 +34,20 @@ export async function saveGangguan(data: DeklarasiFormData): Promise<GangguanRec
   }
 }
 
+export async function updateGangguan(id: number, data: DeklarasiFormData): Promise<GangguanRecord | null> {
+  try {
+    const res = await fetch(`/api/gangguan/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    })
+    if (!res.ok) return null
+    return res.json()
+  } catch {
+    return null
+  }
+}
+
 export async function deleteGangguan(id: number): Promise<boolean> {
   try {
     const res = await fetch(`/api/gangguan/${id}`, { method: 'DELETE' })

@@ -423,7 +423,7 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
                             </div>
 
                             <Textarea
-                              label="Indikasi (1 baris = 1 indikasi)"
+                              label="Indikasi"
                               placeholder={'AR Operated\nAR Success'}
                               {...register(`sections.${secIdx}.indikasiSections.${indIdx}.indikasiList`)}
                             />

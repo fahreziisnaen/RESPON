@@ -1,7 +1,8 @@
 import { useState, useCallback } from 'react'
-import { AlertTriangle, FileText, Database, Zap, Menu, X, Settings2, LogOut } from 'lucide-react'
+import { AlertTriangle, FileText, Database, Zap, Menu, X, Settings2, LogOut, History } from 'lucide-react'
 import { DeklarasiForm } from './components/DeklarasiForm'
 import { LaporanForm } from './components/LaporanForm'
+import { RiwayatGangguan } from './components/RiwayatGangguan'
 import { DataMasterModal } from './components/DataMasterModal'
 import { GatewaySettingsModal } from './components/GatewaySettingsModal'
 import { RecipientSelector } from './components/RecipientSelector'
@@ -10,7 +11,7 @@ import { useLocalStorage } from './hooks/useLocalStorage'
 import { usePhillipGateway } from './hooks/usePhillipGateway'
 import { useAuth } from './hooks/useAuth'
 import { useSettings } from './hooks/useSettings'
-import type { TabType, GatewayRecipient, SendOutcome } from './types'
+import type { TabType, GatewayRecipient, SendOutcome, DeklarasiFormData } from './types'
 
 const TAB_CONFIG = [
   {
@@ -27,6 +28,13 @@ const TAB_CONFIG = [
     icon: FileText,
     activeColor: 'border-pln-blue text-pln-blue',
   },
+  {
+    id: 'riwayat' as TabType,
+    label: 'Riwayat Gangguan',
+    shortLabel: 'Riwayat',
+    icon: History,
+    activeColor: 'border-purple-500 text-purple-600',
+  },
 ]
 
 export default function App() {
@@ -35,6 +43,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useLocalStorage<TabType>('pln_active_tab', 'deklarasi')
   const { gatewayConfig, recipients, dataMaster, updateGatewayConfig, updateRecipients, updateDataMaster } = useSettings()
 
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [editingData, setEditingData] = useState<DeklarasiFormData | null>(null)
   const [dmOpen, setDmOpen] = useState(false)
   const [gwSettingsOpen, setGwSettingsOpen] = useState(false)
   const [recipientOpen, setRecipientOpen] = useState(false)
@@ -50,6 +60,17 @@ export default function App() {
     updateRecipients: updateGwRecipients,
     sendBulk,
   } = usePhillipGateway(gatewayConfig, recipients, updateGatewayConfig, updateRecipients)
+
+  const handleEditGangguan = useCallback((id: number, data: DeklarasiFormData) => {
+    setEditingId(id)
+    setEditingData(data)
+    setActiveTab('deklarasi')
+  }, [setActiveTab])
+
+  const handleEditComplete = useCallback(() => {
+    setEditingId(null)
+    setEditingData(null)
+  }, [])
 
   const openRecipientSelector = useCallback((message: string) => {
     setPendingMessage(message)
@@ -243,7 +264,22 @@ export default function App() {
               gatewayOnline={gatewayOnline}
               gatewayConfigured={isConfigured}
               onSendViaGateway={openRecipientSelector}
+              editingId={editingId}
+              editingData={editingData}
+              onEditComplete={handleEditComplete}
             />
+          </div>
+        )}
+
+        {activeTab === 'riwayat' && (
+          <div className="animate-fade-in">
+            <div className="mb-5">
+              <h2 className="text-lg font-semibold text-gray-900">Riwayat Gangguan</h2>
+              <p className="text-sm text-gray-500 mt-0.5">
+                Lihat, edit, atau hapus deklarasi gangguan yang tersimpan
+              </p>
+            </div>
+            <RiwayatGangguan onEdit={handleEditGangguan} />
           </div>
         )}
 
