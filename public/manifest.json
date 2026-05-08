@@ -1,7 +1,7 @@
 {
-  "name": "PLN WA Gangguan",
-  "short_name": "PLN WA",
-  "description": "Generator Pesan WhatsApp Deklarasi & Laporan Gangguan PLN Jatim",
+  "name": "Report ULTG SBS",
+  "short_name": "Report ULTG",
+  "description": "Generator Pesan WhatsApp Deklarasi & Laporan Gangguan ULTG SBS",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0066CC",

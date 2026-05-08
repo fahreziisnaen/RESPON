@@ -10,6 +10,9 @@ services:
     environment:
       - DATA_DIR=/app/data
       - PORT=3001
+    # Allows containers to reach services on the host via host.docker.internal
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://localhost:3001/api/health']
       interval: 30s

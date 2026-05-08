@@ -73,8 +73,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
             <div className="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-white/20 backdrop-blur-sm mb-4">
               <Zap className="h-8 w-8 text-white" />
             </div>
-            <h1 className="text-white text-xl font-bold leading-tight">PLN WA Gangguan</h1>
-            <p className="text-white/70 text-sm mt-1">UP2B Jawa Timur</p>
+            <h1 className="text-white text-xl font-bold leading-tight">Report ULTG SBS</h1>
+            <p className="text-white/70 text-sm mt-1">UPT Surabaya</p>
           </div>
 
           {/* Form */}

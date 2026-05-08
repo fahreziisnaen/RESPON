@@ -26,15 +26,18 @@ export interface IndikasiSectionData {
 }
 
 export interface DeklarasiFormData {
+  jenisDeklarasi: string   // from jenisAset data master
   tanggal: string
   tujuan: string
   dispatcher: string
   jenisGangguan: string
+  waktu: string
+  keterangan: string
+  // ── Penghantar / Kabel (two-endpoint) ──
   tipeJaringan: string
   dari: string
   ke: string
   nomorCircuit: string
-  waktu: string
   indikasiDari: string[]
   relayDari: string
   flDari: string
@@ -42,7 +45,12 @@ export interface DeklarasiFormData {
   indikasiKe: string[]
   relayKe: string
   flKe: string
-  keterangan: string
+  // ── Aset tunggal (Trafo, IBT, GI, Bus, dll.) ──
+  lokasiGI: string
+  namaAset: string
+  indikasiAset: string[]
+  relayAset: string
+  flAset: string
 }
 
 export interface LaporanSectionData {

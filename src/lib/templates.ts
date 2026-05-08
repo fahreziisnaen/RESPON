@@ -31,15 +31,25 @@ const blockquoteRelay = (relayText: string): string => {
 
 const blockquoteFL = (fl: string): string => fl.trim() ? `> ${fl.trim()} km` : '> -'
 
+// Aset yang pakai form dua-endpoint (GI Dari ↔ GI Ke)
+export const TWO_ENDPOINT_ASSETS = ['Gangguan Penghantar', 'Gangguan Kabel']
+
 export const generateDeklarasi = (data: DeklarasiFormData): string => {
+  return TWO_ENDPOINT_ASSETS.includes(data.jenisDeklarasi)
+    ? generateDeklarasiPenghantar(data)
+    : generateDeklarasiAset(data)
+}
+
+function generateDeklarasiPenghantar(data: DeklarasiFormData): string {
   const {
-    tanggal, tujuan, dispatcher, jenisGangguan,
+    jenisDeklarasi, tanggal, tujuan, dispatcher, jenisGangguan,
     tipeJaringan, dari, ke, nomorCircuit, waktu,
     indikasiDari, relayDari, flDari,
     sameIndikasi, indikasiKe, relayKe, flKe,
     keterangan,
   } = data
 
+  const asetType = jenisDeklarasi.replace(/^Gangguan\s+/i, '')
   const penghantar = `${tipeJaringan} ${dari}-${ke}#${nomorCircuit}`
   const bayDari = `${ke}#${nomorCircuit}`
   const bayKe = `${dari}#${nomorCircuit}`
@@ -48,7 +58,7 @@ export const generateDeklarasi = (data: DeklarasiFormData): string => {
   const effRelayKe = sameIndikasi ? relayDari : relayKe
   const effFlKe = sameIndikasi ? flDari : flKe
 
-  return `Deklarasi Gangguan penghantar
+  return `Deklarasi Gangguan ${asetType}
 ${formatIndonesianDate(tanggal)}
 
 Deklarasi gangguan
@@ -75,6 +85,34 @@ ${blockquoteLines(effIndikasiKe)}
 ${blockquoteRelay(effRelayKe)}
 • FL
 ${blockquoteFL(effFlKe)}
+
+Analisa awal: ${keterangan || 'Proses Investigasi'}`
+}
+
+function generateDeklarasiAset(data: DeklarasiFormData): string {
+  const {
+    jenisDeklarasi, tanggal, tujuan, dispatcher, jenisGangguan,
+    waktu, lokasiGI, namaAset, indikasiAset, relayAset, flAset, keterangan,
+  } = data
+
+  const asetType = jenisDeklarasi.replace(/^Gangguan\s+/i, '')
+  const flLine = flAset.trim() ? `\n• FL\n${blockquoteFL(flAset)}` : ''
+
+  return `Deklarasi Gangguan ${asetType}
+${formatIndonesianDate(tanggal)}
+
+Deklarasi gangguan
+Yth. ${tujuan}
+${dispatcher}
+
+Sehubungan dengan gangguan ${jenisGangguan} ${namaAset} pada pukul ${waktu} WIB,
+GI ${lokasiGI}:
+
+• Indikasi:
+${blockquoteLines(indikasiAset)}
+
+• Relay:
+${blockquoteRelay(relayAset)}${flLine}
 
 Analisa awal: ${keterangan || 'Proses Investigasi'}`
 }

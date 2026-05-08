@@ -127,7 +127,7 @@ export const WhatsAppPreview: React.FC<WhatsAppPreviewProps> = ({
             PLN
           </div>
           <div className="flex-1 min-w-0">
-            <div className="text-white text-sm font-semibold leading-tight">PLN Jatim</div>
+            <div className="text-white text-sm font-semibold leading-tight">ULTG SBS</div>
             <div className="text-white/70 text-xs">Dispatch Group</div>
           </div>
           {/* Gateway status dot in header */}

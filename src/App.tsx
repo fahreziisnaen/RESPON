@@ -108,8 +108,8 @@ export default function App() {
                 <Zap className="h-5 w-5 text-white" />
               </div>
               <div>
-                <h1 className="text-white font-bold text-base leading-tight">PLN WA Gangguan</h1>
-                <p className="text-white/60 text-xs hidden sm:block">UP2B Jawa Timur</p>
+                <h1 className="text-white font-bold text-base leading-tight">Report ULTG SBS</h1>
+                <p className="text-white/60 text-xs hidden sm:block">UPT Surabaya</p>
               </div>
             </div>
 
@@ -299,7 +299,7 @@ export default function App() {
       <footer className="mt-12 py-6 border-t border-gray-200 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 text-center">
           <p className="text-xs text-gray-400">
-            PLN WA Gangguan &mdash; UP2B Jawa Timur &copy; {new Date().getFullYear()}
+            Report ULTG SBS &mdash; UPT Surabaya &copy; {new Date().getFullYear()}
           </p>
         </div>
       </footer>
