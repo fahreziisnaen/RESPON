@@ -6,7 +6,7 @@ services:
       target: production
     container_name: pln-wa-gangguan
     ports:
-      - '80:80'
+      - '8081:80'
     restart: unless-stopped
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://localhost/health']
