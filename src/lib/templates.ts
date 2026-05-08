@@ -55,8 +55,7 @@ Deklarasi gangguan
 Yth. ${tujuan}
 ${dispatcher}
 
-Sehubungan dengan gangguan ${jenisGangguan}
-${penghantar} pada pukul ${waktu} WIB,
+Sehubungan dengan gangguan ${jenisGangguan} ${penghantar} pada pukul ${waktu} WIB,
 GI ${dari} bay ${bayDari}:
 
 • Indikasi:

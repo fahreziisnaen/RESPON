@@ -15,18 +15,21 @@ function MessageBody({ text }: { text: string }) {
     const line = lines[i]
 
     if (line === '') {
-      nodes.push(<div key={i} className="h-[5px]" />)
+      nodes.push(<div key={`sp-${i}`} className="h-[6px]" />)
       continue
     }
 
     if (line.startsWith('>')) {
       const content = line.replace(/^>\s?/, '')
       nodes.push(
-        <div key={i} className="flex items-stretch gap-[5px] my-[1px]">
-          <div className="w-[3px] rounded-full flex-shrink-0" style={{ background: '#8696a0' }} />
+        <div key={i} className="flex items-stretch gap-[7px] my-[1.5px]">
+          {/* WA blockquote bar — 4px, rounded ends, slightly darker than bubble */}
+          <div
+            className="flex-shrink-0 rounded-[2px]"
+            style={{ width: '4px', background: '#5a9e6b', minHeight: '1em' }}
+          />
           <span
-            className="text-[13px] leading-[1.55]"
-            style={{ color: '#111b21' }}
+            className="text-[13px] leading-[1.5] text-gray-700"
             dangerouslySetInnerHTML={{ __html: parseInlineMarkdown(content) }}
           />
         </div>,
