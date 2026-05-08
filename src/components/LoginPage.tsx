@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { Eye, EyeOff, Zap, LogIn, AlertCircle, Clock } from 'lucide-react'
+import { Eye, EyeOff, LogIn, AlertCircle, Clock } from 'lucide-react'
 import { Button } from './ui/Button'
 
 interface LoginPageProps {
@@ -70,11 +70,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
         <div className="bg-white rounded-3xl shadow-2xl overflow-hidden">
           {/* Header */}
           <div className="bg-gradient-to-r from-pln-blue to-pln-blue-dark px-8 pt-8 pb-6 text-center">
-            <div className="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-white/20 backdrop-blur-sm mb-4">
-              <Zap className="h-8 w-8 text-white" />
+            <div className="inline-flex items-center justify-center h-20 w-20 rounded-2xl bg-white/20 backdrop-blur-sm mb-4 p-2">
+              <img src="/logo-harpro.png" alt="Logo" className="h-full w-full object-contain" />
             </div>
-            <h1 className="text-white text-xl font-bold leading-tight">Report ULTG SBS</h1>
-            <p className="text-white/70 text-sm mt-1">UPT Surabaya</p>
+            <h1 className="text-white text-xl font-bold leading-tight tracking-wide uppercase">Report ULTG SBS</h1>
+            <p className="text-white/70 text-sm mt-1 uppercase tracking-wider">UPT Surabaya</p>
           </div>
 
           {/* Form */}
