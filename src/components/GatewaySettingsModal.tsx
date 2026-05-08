@@ -19,7 +19,6 @@ interface GatewaySettingsModalProps {
   checking: boolean
   onSaveConfig: (cfg: GatewayConfig) => void
   onSaveRecipients: (list: GatewayRecipient[]) => void
-  onCheckConnection: () => Promise<boolean>
 }
 
 const TYPE_META: Record<RecipientType, { label: string; icon: React.ElementType; color: string; hint: string }> = {
@@ -34,7 +33,7 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
   open, onClose,
   config, recipients,
   gatewayOnline, checking,
-  onSaveConfig, onSaveRecipients, onCheckConnection,
+  onSaveConfig, onSaveRecipients,
 }) => {
   const [tab, setTab] = useState<Tab>('connection')
   const [localCfg, setLocalCfg] = useState<GatewayConfig>(config)
@@ -61,10 +60,18 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
   const handleTest = async () => {
     setTesting(true)
     setTestResult(null)
-    // Save config first so the hook uses the latest URL
-    onSaveConfig(localCfg)
-    const ok = await onCheckConnection()
-    setTestResult(ok)
+    try {
+      const res = await fetch('/api/proxy/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: localCfg.url, apiKey: localCfg.apiKey }),
+        signal: AbortSignal.timeout(8000),
+      })
+      const data = await res.json() as { ok: boolean }
+      setTestResult(data.ok === true)
+    } catch {
+      setTestResult(false)
+    }
     setTesting(false)
   }
 
@@ -143,10 +150,10 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
 
           <Input
             label="Gateway URL"
-            placeholder="http://192.168.1.10:3000"
+            placeholder="http://192.168.18.10:3000"
             value={localCfg.url}
             onChange={e => setLocalCfg(prev => ({ ...prev, url: e.target.value }))}
-            hint="URL lengkap tanpa trailing slash"
+            hint="Base URL saja — tanpa /send-message di akhir"
           />
 
           <div>
@@ -204,13 +211,13 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
               <p className="font-semibold">Koneksi gagal. Cek:</p>
               <ul className="list-disc list-inside space-y-0.5 text-red-600">
                 <li>Gateway sedang berjalan?</li>
-                <li>URL benar (termasuk port)?</li>
-                <li>
-                  CORS diizinkan dari browser ini?
-                  <br />
-                  <span className="font-mono">CORS_ORIGIN=* di .env gateway</span>
-                </li>
+                <li>URL benar — hanya base URL, tanpa <code className="font-mono">/send-message</code></li>
+                <li>Gateway dapat diakses dari server Docker ini (bukan hanya dari PC lokal)?</li>
               </ul>
+              <p className="text-red-500 mt-1">
+                Contoh URL yang benar:{' '}
+                <code className="font-mono bg-red-100 px-1 rounded">http://192.168.18.10:3000</code>
+              </p>
             </div>
           )}
 

@@ -28,14 +28,6 @@ export function usePhillipGateway(
     return () => { cancelled = true }
   }, [config.url])
 
-  const checkConnection = useCallback(async () => {
-    setChecking(true)
-    const ok = await testGatewayConnection(config)
-    setGatewayOnline(ok)
-    setChecking(false)
-    return ok
-  }, [config])
-
   const sendBulk = useCallback(
     async (
       selectedRecipients: GatewayRecipient[],
@@ -78,7 +70,6 @@ export function usePhillipGateway(
     isConfigured,
     updateConfig: onUpdateConfig,
     updateRecipients: onUpdateRecipients,
-    checkConnection,
     sendBulk,
   }
 }

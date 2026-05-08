@@ -30,30 +30,10 @@ const TAB_CONFIG = [
 ]
 
 export default function App() {
+  // ── All hooks must be called unconditionally ──────────────────
   const { isAuthenticated, session, error: authError, loading: authLoading, login, logout, setError: setAuthError } = useAuth()
-
   const [activeTab, setActiveTab] = useLocalStorage<TabType>('pln_active_tab', 'deklarasi')
-
-  const {
-    gatewayConfig,
-    recipients,
-    dataMaster,
-    updateGatewayConfig,
-    updateRecipients,
-    updateDataMaster,
-  } = useSettings()
-
-  // Show login page if not authenticated
-  if (!isAuthenticated) {
-    return (
-      <LoginPage
-        error={authError}
-        loading={authLoading}
-        onLogin={login}
-        onClearError={() => setAuthError('')}
-      />
-    )
-  }
+  const { gatewayConfig, recipients, dataMaster, updateGatewayConfig, updateRecipients, updateDataMaster } = useSettings()
 
   const [dmOpen, setDmOpen] = useState(false)
   const [gwSettingsOpen, setGwSettingsOpen] = useState(false)
@@ -68,11 +48,9 @@ export default function App() {
     isConfigured,
     updateConfig,
     updateRecipients: updateGwRecipients,
-    checkConnection,
     sendBulk,
   } = usePhillipGateway(gatewayConfig, recipients, updateGatewayConfig, updateRecipients)
 
-  // Called by form previews when user clicks "Kirim via Gateway"
   const openRecipientSelector = useCallback((message: string) => {
     setPendingMessage(message)
     if (!isConfigured || gatewayOnline !== true) {
@@ -87,6 +65,18 @@ export default function App() {
       sendBulk(selected, message, onUpdate),
     [sendBulk],
   )
+
+  // ── Guard: show login page if not authenticated ───────────────
+  if (!isAuthenticated) {
+    return (
+      <LoginPage
+        error={authError}
+        loading={authLoading}
+        onLogin={login}
+        onClearError={() => setAuthError('')}
+      />
+    )
+  }
 
   // Gateway status badge colour
   const gwBadgeClasses = !isConfigured
@@ -125,7 +115,6 @@ export default function App() {
 
             {/* Desktop buttons */}
             <div className="hidden sm:flex items-center gap-2">
-              {/* Gateway status badge */}
               <button
                 type="button"
                 onClick={() => setGwSettingsOpen(true)}
@@ -294,7 +283,6 @@ export default function App() {
         checking={checking}
         onSaveConfig={updateConfig}
         onSaveRecipients={updateGwRecipients}
-        onCheckConnection={checkConnection}
       />
 
       <RecipientSelector
