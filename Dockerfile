@@ -21,9 +21,9 @@ COPY nginx.conf /etc/nginx/conf.d/app.conf
 # Copy built assets from builder
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-# Copy entrypoint script
+# Copy entrypoint script — strip Windows CRLF line endings if present
 COPY docker-entrypoint.sh /docker-entrypoint.sh
-RUN chmod +x /docker-entrypoint.sh
+RUN sed -i 's/\r$//' /docker-entrypoint.sh && chmod +x /docker-entrypoint.sh
 
 # Set permissions on static files
 RUN chown -R nginx:nginx /usr/share/nginx/html && \
