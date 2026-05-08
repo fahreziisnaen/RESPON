@@ -121,6 +121,13 @@ export const DEFAULT_DATA_MASTER: DataMaster = {
     'Dalam Proses',
     'Standby',
   ],
+  ttd: [
+    'MULTG Surabaya',
+  ],
+  cc: [
+    'SRM HarTrans UIT JBM',
+    'MUPT MALANG',
+  ],
 }
 
 const STORAGE_KEY = 'pln_data_master_v2'

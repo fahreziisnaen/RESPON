@@ -22,6 +22,8 @@ const FIELD_LABELS: Record<keyof DataMaster, string> = {
   uptUltg: 'UPT - ULTG',
   jenisAset: 'Jenis Aset',
   statusGangguan: 'Status Gangguan',
+  ttd: 'TTD (Penanda Tangan)',
+  cc: 'CC (Penerima Tembusan)',
 }
 
 export const DataMasterModal: React.FC<DataMasterModalProps> = ({ open, onClose, data, onSave }) => {

@@ -1,18 +1,18 @@
-import React, { useState, useCallback } from 'react'
+import React, { useState, useCallback, useEffect } from 'react'
 import { useForm, Controller, useFieldArray } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import {
-  Plus, Trash2, RefreshCw, FileText, ChevronDown, ChevronUp,
+  Plus, Trash2, RefreshCw, FileText, ChevronDown, ChevronUp, ClipboardList,
 } from 'lucide-react'
 import { Input } from './ui/Input'
 import { Select } from './ui/Select'
 import { Textarea } from './ui/Textarea'
-import { MultiSelect } from './ui/MultiSelect'
 import { Button } from './ui/Button'
 import { WhatsAppPreview } from './WhatsAppPreview'
-import { generateLaporan, toRomawi } from '../lib/templates'
-import type { DataMaster, LaporanFormData, IndikasiSectionData, RelayItem } from '../types'
+import { generateLaporan, toRomawi, TWO_ENDPOINT_ASSETS } from '../lib/templates'
+import { listGangguan, getGangguan } from '../lib/gangguan-api'
+import type { DataMaster, LaporanFormData, IndikasiSectionData, RelayItem, GangguanRecord, DeklarasiFormData } from '../types'
 
 const relaySchema = z.object({
   id: z.string(),
@@ -24,7 +24,7 @@ const indikasiSecSchema = z.object({
   id: z.string(),
   gi: z.string(),
   bay: z.string(),
-  indikasiList: z.array(z.string()),
+  indikasiList: z.string(),
   relayList: z.array(relaySchema),
   fl: z.string(),
 })
@@ -52,7 +52,7 @@ const makeIndikasiSection = (): IndikasiSectionData => ({
   id: crypto.randomUUID(),
   gi: '',
   bay: '',
-  indikasiList: [],
+  indikasiList: '',
   relayList: [{ id: crypto.randomUUID(), name: '', value: '' }],
   fl: '',
 })
@@ -86,6 +86,11 @@ interface LaporanFormProps {
 export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnline, gatewayConfigured, onSendViaGateway }) => {
   const [preview, setPreview] = useState('')
   const [collapsedSections, setCollapsedSections] = useState<Set<number>>(new Set())
+  const [gangguanList, setGangguanList] = useState<GangguanRecord[]>([])
+  const [selectedGangguanId, setSelectedGangguanId] = useState('')
+  const [isPrefilling, setIsPrefilling] = useState(false)
+
+  useEffect(() => { listGangguan().then(setGangguanList) }, [])
 
   const {
     register,
@@ -104,6 +109,65 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
     control,
     name: 'sections',
   })
+
+  const prefillFromGangguan = useCallback((d: DeklarasiFormData) => {
+    const isPenghantar = TWO_ENDPOINT_ASSETS.includes(d.jenisDeklarasi)
+
+    const toRelayList = (text: string): RelayItem[] => {
+      const lines = text.split('\n').map(l => l.trim()).filter(Boolean)
+      return lines.length
+        ? lines.map(name => ({ id: crypto.randomUUID(), name, value: '' }))
+        : [{ id: crypto.randomUUID(), name: '', value: '' }]
+    }
+
+    const indikasiSections: IndikasiSectionData[] = isPenghantar ? [
+      {
+        id: crypto.randomUUID(),
+        gi: d.dari,
+        bay: `${d.ke}#${d.nomorCircuit}`,
+        indikasiList: d.indikasiDari,
+        relayList: toRelayList(d.relayDari),
+        fl: d.flDari,
+      },
+      {
+        id: crypto.randomUUID(),
+        gi: d.ke,
+        bay: `${d.dari}#${d.nomorCircuit}`,
+        indikasiList: d.sameIndikasi ? d.indikasiDari : d.indikasiKe,
+        relayList: toRelayList(d.sameIndikasi ? d.relayDari : d.relayKe),
+        fl: d.sameIndikasi ? d.flDari : d.flKe,
+      },
+    ] : [
+      {
+        id: crypto.randomUUID(),
+        gi: d.lokasiGI,
+        bay: d.namaAset,
+        indikasiList: d.indikasiAset,
+        relayList: toRelayList(d.relayAset),
+        fl: d.flAset,
+      },
+    ]
+
+    const detailAset = isPenghantar
+      ? `${d.tipeJaringan} ${d.dari}-${d.ke}#${d.nomorCircuit}`
+      : d.namaAset
+
+    setValue('tanggal', d.tanggal)
+    if (!isPenghantar) setValue('lokasi', d.lokasiGI)
+    setValue('sections.0.jenisGangguan', d.jenisDeklarasi)
+    setValue('sections.0.detailAset', detailAset)
+    setValue('sections.0.waktu', d.waktu)
+    setValue('sections.0.indikasiSections', indikasiSections)
+  }, [setValue])
+
+  const handleGangguanChange = useCallback(async (id: string) => {
+    setSelectedGangguanId(id)
+    if (!id) return
+    setIsPrefilling(true)
+    const record = await getGangguan(Number(id))
+    setIsPrefilling(false)
+    if (record?.data) prefillFromGangguan(record.data)
+  }, [prefillFromGangguan])
 
   const toggleSection = (idx: number) => {
     setCollapsedSections(prev => {
@@ -151,6 +215,34 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* ─── LEFT: Form ─────────────────────────────────── */}
         <div className="space-y-5">
+          {/* Gangguan Picker */}
+          <section className="bg-white rounded-2xl border-2 border-pln-blue p-5 shadow-sm space-y-3">
+            <h3 className="text-sm font-semibold text-pln-blue uppercase tracking-wide flex items-center gap-2">
+              <ClipboardList className="h-4 w-4" /> Prefill dari Gangguan Tersimpan
+            </h3>
+            <select
+              className="w-full h-10 rounded-lg border border-gray-300 px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent disabled:opacity-50"
+              value={selectedGangguanId}
+              onChange={e => handleGangguanChange(e.target.value)}
+              disabled={isPrefilling}
+            >
+              <option value="">— Pilih gangguan tersimpan (opsional) —</option>
+              {gangguanList.map(g => (
+                <option key={g.id} value={String(g.id)}>
+                  {g.tanggal} {g.waktu} — {g.jenis_deklarasi} ({g.lokasi || g.jenis_gangguan})
+                </option>
+              ))}
+            </select>
+            {gangguanList.length === 0 && (
+              <p className="text-xs text-gray-400">
+                Belum ada gangguan tersimpan. Generate deklarasi lalu klik "Simpan Gangguan".
+              </p>
+            )}
+            {isPrefilling && (
+              <p className="text-xs text-pln-blue animate-pulse">Memuat data gangguan...</p>
+            )}
+          </section>
+
           {/* Header */}
           <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4">
             <h3 className="text-sm font-semibold text-pln-blue uppercase tracking-wide flex items-center gap-2">
@@ -330,17 +422,10 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
                               />
                             </div>
 
-                            <Controller
-                              name={`sections.${secIdx}.indikasiSections.${indIdx}.indikasiList`}
-                              control={control}
-                              render={({ field }) => (
-                                <MultiSelect
-                                  label="Indikasi"
-                                  options={dataMaster.indikasi}
-                                  value={field.value}
-                                  onChange={field.onChange}
-                                />
-                              )}
+                            <Textarea
+                              label="Indikasi (1 baris = 1 indikasi)"
+                              placeholder={'AR Operated\nAR Success'}
+                              {...register(`sections.${secIdx}.indikasiSections.${indIdx}.indikasiList`)}
                             />
 
                             {/* Relay Items */}

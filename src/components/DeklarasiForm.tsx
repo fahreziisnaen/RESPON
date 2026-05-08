@@ -1,15 +1,15 @@
-import React, { useState, useCallback } from 'react'
+import React, { useState, useCallback, useRef, useEffect } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { RefreshCw, Zap } from 'lucide-react'
+import { RefreshCw, Zap, Save, CheckCircle2 } from 'lucide-react'
 import { Input } from './ui/Input'
 import { Select } from './ui/Select'
 import { Textarea } from './ui/Textarea'
-import { MultiSelect } from './ui/MultiSelect'
 import { Button } from './ui/Button'
 import { WhatsAppPreview } from './WhatsAppPreview'
 import { generateDeklarasi, TWO_ENDPOINT_ASSETS } from '../lib/templates'
+import { saveGangguan } from '../lib/gangguan-api'
 import type { DataMaster, DeklarasiFormData } from '../types'
 
 const schema = z.object({
@@ -24,18 +24,20 @@ const schema = z.object({
   dari: z.string(),
   ke: z.string(),
   nomorCircuit: z.string(),
-  indikasiDari: z.array(z.string()),
+  indikasiDari: z.string(),
   relayDari: z.string(),
   flDari: z.string(),
   sameIndikasi: z.boolean(),
-  indikasiKe: z.array(z.string()),
+  indikasiKe: z.string(),
   relayKe: z.string(),
   flKe: z.string(),
   lokasiGI: z.string(),
   namaAset: z.string(),
-  indikasiAset: z.array(z.string()),
+  indikasiAset: z.string(),
   relayAset: z.string(),
   flAset: z.string(),
+  ttd: z.string(),
+  cc: z.string(),
 }).superRefine((d, ctx) => {
   if (TWO_ENDPOINT_ASSETS.includes(d.jenisDeklarasi)) {
     if (!d.tipeJaringan) ctx.addIssue({ code: 'custom', path: ['tipeJaringan'], message: 'Pilih tipe jaringan' })
@@ -67,27 +69,31 @@ const defaultValues: DeklarasiFormData = {
   dari: '',
   ke: '',
   nomorCircuit: '1',
-  indikasiDari: [],
+  indikasiDari: '',
   relayDari: '',
   flDari: '',
   sameIndikasi: true,
-  indikasiKe: [],
+  indikasiKe: '',
   relayKe: '',
   flKe: '',
   lokasiGI: '',
   namaAset: '',
-  indikasiAset: [],
+  indikasiAset: '',
   relayAset: '',
   flAset: '',
+  ttd: '',
+  cc: '',
 }
 
 export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
   dataMaster, gatewayOnline, gatewayConfigured, onSendViaGateway,
 }) => {
   const [preview, setPreview] = useState('')
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const lastDataRef = useRef<DeklarasiFormData | null>(null)
 
   const {
-    register, control, watch, handleSubmit, reset,
+    register, control, watch, handleSubmit, reset, setValue,
     formState: { errors },
   } = useForm<DeklarasiFormData>({
     resolver: zodResolver(schema),
@@ -100,6 +106,11 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
   const ke = watch('ke')
   const nomorCircuit = watch('nomorCircuit')
 
+  useEffect(() => {
+    if (dataMaster.ttd?.length > 0) setValue('ttd', dataMaster.ttd[0])
+    if (dataMaster.cc?.length > 0) setValue('cc', dataMaster.cc.join('\n'))
+  }, [dataMaster.ttd, dataMaster.cc, setValue])
+
   const isPenghantar = TWO_ENDPOINT_ASSETS.includes(jenisDeklarasi)
   const asetType = jenisDeklarasi.replace(/^Gangguan\s+/i, '')
 
@@ -109,6 +120,15 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
 
   const onGenerate = useCallback((data: DeklarasiFormData) => {
     setPreview(generateDeklarasi(data))
+    lastDataRef.current = data
+    setSaveStatus('idle')
+  }, [])
+
+  const handleSave = useCallback(async () => {
+    if (!lastDataRef.current) return
+    setSaveStatus('saving')
+    const result = await saveGangguan(lastDataRef.current)
+    setSaveStatus(result ? 'saved' : 'error')
   }, [])
 
   return (
@@ -287,17 +307,10 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
                     <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">
                       Indikasi &amp; Relay — GI {dari || 'Dari'}
                     </h3>
-                    <Controller
-                      name="indikasiDari"
-                      control={control}
-                      render={({ field }) => (
-                        <MultiSelect
-                          label="Indikasi"
-                          options={dataMaster.indikasi}
-                          value={field.value}
-                          onChange={field.onChange}
-                        />
-                      )}
+                    <Textarea
+                      label="Indikasi (1 baris = 1 indikasi)"
+                      placeholder={'AR Operated\nAR Success'}
+                      {...register('indikasiDari')}
                     />
                     <Textarea
                       label="Relay (1 baris = 1 relay)"
@@ -336,17 +349,10 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
                       <h3 className="text-sm font-semibold text-amber-700 uppercase tracking-wide">
                         Indikasi &amp; Relay — GI {ke || 'Ke'}
                       </h3>
-                      <Controller
-                        name="indikasiKe"
-                        control={control}
-                        render={({ field }) => (
-                          <MultiSelect
-                            label="Indikasi"
-                            options={dataMaster.indikasi}
-                            value={field.value}
-                            onChange={field.onChange}
-                          />
-                        )}
+                      <Textarea
+                        label="Indikasi (1 baris = 1 indikasi)"
+                        placeholder={'AR Operated\nAR Success'}
+                        {...register('indikasiKe')}
                       />
                       <Textarea
                         label="Relay (1 baris = 1 relay)"
@@ -393,25 +399,18 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
                       asetType === 'Trafo' || asetType === 'IBT'
                         ? 'Trafo 1 — 500/150kV 500 MVA'
                         : asetType === 'Bus'
-                        ? 'Bus 1 — 150kV'
-                        : `Nama ${asetType}`
+                          ? 'Bus 1 — 150kV'
+                          : `Nama ${asetType}`
                     }
                     required
                     error={errors.namaAset?.message}
                     {...register('namaAset')}
                   />
 
-                  <Controller
-                    name="indikasiAset"
-                    control={control}
-                    render={({ field }) => (
-                      <MultiSelect
-                        label="Indikasi"
-                        options={dataMaster.indikasi}
-                        value={field.value}
-                        onChange={field.onChange}
-                      />
-                    )}
+                  <Textarea
+                    label="Indikasi (1 baris = 1 indikasi)"
+                    placeholder={'Differential Trip\nBuchholz Trip'}
+                    {...register('indikasiAset')}
                   />
 
                   <Textarea
@@ -440,13 +439,37 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
                 />
               </section>
 
+              {/* Section: Penutup */}
+              <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4">
+                <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">
+                  Penutup
+                </h3>
+                <Controller
+                  name="ttd"
+                  control={control}
+                  render={({ field }) => (
+                    <Select
+                      label="TTD"
+                      placeholder="Pilih TTD..."
+                      options={dataMaster.ttd ?? []}
+                      {...field}
+                    />
+                  )}
+                />
+                <Textarea
+                  label="CC (1 baris = 1 penerima)"
+                  placeholder={'SRM HarTrans UIT JBM\nMUPT MALANG'}
+                  {...register('cc')}
+                />
+              </section>
+
               <div className="flex gap-3">
                 <Button
                   type="button"
                   variant="outline"
                   size="lg"
                   icon={<RefreshCw className="h-4 w-4" />}
-                  onClick={() => { reset(defaultValues); setPreview('') }}
+                  onClick={() => { reset(defaultValues); setPreview(''); setSaveStatus('idle') }}
                   className="flex-1"
                 >
                   Reset
@@ -455,6 +478,29 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
                   Generate Pesan
                 </Button>
               </div>
+
+              {preview && (
+                <div className="flex items-center gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    fullWidth
+                    icon={saveStatus === 'saved'
+                      ? <CheckCircle2 className="h-4 w-4 text-green-600" />
+                      : <Save className="h-4 w-4" />}
+                    onClick={handleSave}
+                    disabled={saveStatus === 'saving' || saveStatus === 'saved'}
+                  >
+                    {saveStatus === 'saving' ? 'Menyimpan...'
+                      : saveStatus === 'saved' ? 'Tersimpan'
+                      : 'Simpan Gangguan'}
+                  </Button>
+                  {saveStatus === 'error' && (
+                    <span className="text-xs text-red-500 whitespace-nowrap">Gagal menyimpan</span>
+                  )}
+                </div>
+              )}
             </>
           )}
         </div>

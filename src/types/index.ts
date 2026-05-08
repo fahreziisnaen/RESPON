@@ -8,6 +8,8 @@ export interface DataMaster {
   uptUltg: string[]
   jenisAset: string[]
   statusGangguan: string[]
+  ttd: string[]
+  cc: string[]
 }
 
 export interface RelayItem {
@@ -20,9 +22,20 @@ export interface IndikasiSectionData {
   id: string
   gi: string
   bay: string
-  indikasiList: string[]
+  indikasiList: string
   relayList: RelayItem[]
   fl: string
+}
+
+export interface GangguanRecord {
+  id: number
+  created_at: string
+  jenis_deklarasi: string
+  tanggal: string
+  waktu: string
+  lokasi: string
+  jenis_gangguan: string
+  data?: DeklarasiFormData
 }
 
 export interface DeklarasiFormData {
@@ -38,19 +51,22 @@ export interface DeklarasiFormData {
   dari: string
   ke: string
   nomorCircuit: string
-  indikasiDari: string[]
+  indikasiDari: string
   relayDari: string
   flDari: string
   sameIndikasi: boolean
-  indikasiKe: string[]
+  indikasiKe: string
   relayKe: string
   flKe: string
   // ── Aset tunggal (Trafo, IBT, GI, Bus, dll.) ──
   lokasiGI: string
   namaAset: string
-  indikasiAset: string[]
+  indikasiAset: string
   relayAset: string
   flAset: string
+  // ── Penutup ──
+  ttd: string
+  cc: string
 }
 
 export interface LaporanSectionData {
