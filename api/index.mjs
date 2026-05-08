@@ -1,5 +1,6 @@
 import express from 'express'
 import { createRequire } from 'module'
+import { createHash } from 'crypto'
 import { dirname, join } from 'path'
 import { fileURLToPath } from 'url'
 import { mkdirSync, existsSync } from 'fs'
@@ -30,13 +31,33 @@ db.exec(`
     jenis_gangguan  TEXT,
     data_json       TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS users (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    username      TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    role          TEXT NOT NULL DEFAULT 'user',
+    created_at    TEXT DEFAULT (datetime('now','localtime'))
+  );
+  CREATE TABLE IF NOT EXISTS sessions (
+    token      TEXT PRIMARY KEY,
+    user_id    INTEGER NOT NULL,
+    role       TEXT NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
 `)
 
+// ── Helpers ───────────────────────────────────────────────
+const sha256 = (text) => createHash('sha256').update(text).digest('hex')
+
+// ── Prepared statements ───────────────────────────────────
 const stmts = {
-  getSetting:     db.prepare('SELECT value FROM settings WHERE key = ?'),
-  upsertSetting:  db.prepare(
+  // Settings
+  getSetting:    db.prepare('SELECT value FROM settings WHERE key = ?'),
+  upsertSetting: db.prepare(
     'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
   ),
+
+  // Gangguan
   insertGangguan: db.prepare(`
     INSERT INTO gangguan (jenis_deklarasi, tanggal, waktu, lokasi, jenis_gangguan, data_json)
     VALUES (@jenis_deklarasi, @tanggal, @waktu, @lokasi, @jenis_gangguan, @data_json)
@@ -52,8 +73,54 @@ const stmts = {
     WHERE id=@id
   `),
   deleteGangguan: db.prepare('DELETE FROM gangguan WHERE id = ?'),
+
+  // Auth / Users
+  getUserByUsername: db.prepare('SELECT * FROM users WHERE username = ?'),
+  getUserById:       db.prepare('SELECT id, username, role, created_at FROM users WHERE id = ?'),
+  listUsers:         db.prepare('SELECT id, username, role, created_at FROM users ORDER BY id'),
+  createUser:        db.prepare('INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)'),
+  updateUser:        db.prepare('UPDATE users SET username=@username, role=@role WHERE id=@id'),
+  updateUserPw:      db.prepare('UPDATE users SET password_hash=@hash WHERE id=@id'),
+  deleteUser:        db.prepare('DELETE FROM users WHERE id = ?'),
+  countAdmins:       db.prepare("SELECT COUNT(*) as n FROM users WHERE role = 'admin'"),
+
+  // Sessions
+  createSession:      db.prepare('INSERT INTO sessions (token, user_id, role, expires_at) VALUES (?, ?, ?, ?)'),
+  getSession:         db.prepare('SELECT * FROM sessions WHERE token = ? AND expires_at > ?'),
+  deleteSession:      db.prepare('DELETE FROM sessions WHERE token = ?'),
+  deleteUserSessions: db.prepare('DELETE FROM sessions WHERE user_id = ?'),
 }
 
+// ── Seed admin if no users exist ──────────────────────────
+{
+  const { n } = db.prepare('SELECT COUNT(*) as n FROM users').get()
+  if (n === 0) {
+    const username = process.env.PLN_USERNAME ?? 'admin'
+    const hash     = process.env.PLN_PASSWORD_HASH ?? sha256('admin123')
+    stmts.createUser.run(username, hash, 'admin')
+    console.log(`[API] Seeded admin user: ${username}`)
+  }
+}
+
+// Clean expired sessions on startup
+db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(Date.now())
+
+// ── Auth middleware ───────────────────────────────────────
+function getSession(req) {
+  const token = req.headers.authorization?.replace(/^Bearer\s+/, '')
+  if (!token) return null
+  return stmts.getSession.get(token, Date.now()) ?? null
+}
+
+function requireAdmin(req, res, next) {
+  const s = getSession(req)
+  if (!s) return res.status(401).json({ error: 'Unauthorized' })
+  if (s.role !== 'admin') return res.status(403).json({ error: 'Forbidden' })
+  req.authSession = s
+  next()
+}
+
+// ── Express app ───────────────────────────────────────────
 const TWO_ENDPOINT = ['Gangguan Penghantar', 'Gangguan Kabel']
 
 function gatewayBase(url) {
@@ -65,6 +132,33 @@ app.use(express.json({ limit: '2mb' }))
 
 // ── Health ────────────────────────────────────────────────
 app.get('/api/health', (_req, res) => res.json({ ok: true }))
+
+// ── Auth ──────────────────────────────────────────────────
+app.post('/api/auth/login', (req, res) => {
+  const { username, password, remember } = req.body ?? {}
+  if (!username || !password) {
+    return res.status(400).json({ error: 'Username dan password wajib' })
+  }
+
+  const user = stmts.getUserByUsername.get(username.trim())
+  if (!user || sha256(password) !== user.password_hash) {
+    return res.status(401).json({ error: 'Username atau password salah' })
+  }
+
+  const token = crypto.randomUUID()
+  const ttl = remember ? 30 * 24 * 60 * 60 * 1000 : 8 * 60 * 60 * 1000
+  const expiresAt = Date.now() + ttl
+
+  stmts.createSession.run(token, user.id, user.role, expiresAt)
+
+  res.json({ token, userId: user.id, username: user.username, role: user.role, expiresAt })
+})
+
+app.post('/api/auth/logout', (req, res) => {
+  const token = req.headers.authorization?.replace(/^Bearer\s+/, '')
+  if (token) stmts.deleteSession.run(token)
+  res.json({ ok: true })
+})
 
 // ── Settings ──────────────────────────────────────────────
 app.get('/api/settings/:key', (req, res) => {
@@ -93,12 +187,8 @@ app.post('/api/gangguan', (req, res) => {
   if (!data?.jenisDeklarasi) {
     return res.status(400).json({ error: 'data gangguan tidak valid' })
   }
-
   const isPenghantar = TWO_ENDPOINT.includes(data.jenisDeklarasi)
-  const lokasi = isPenghantar
-    ? `${data.dari} - ${data.ke}`
-    : (data.lokasiGI ?? '')
-
+  const lokasi = isPenghantar ? `${data.dari} - ${data.ke}` : (data.lokasiGI ?? '')
   const result = stmts.insertGangguan.run({
     jenis_deklarasi: data.jenisDeklarasi,
     tanggal:         data.tanggal,
@@ -107,23 +197,16 @@ app.post('/api/gangguan', (req, res) => {
     jenis_gangguan:  data.jenisGangguan,
     data_json:       JSON.stringify(data),
   })
-
   const created = stmts.getGangguan.get(result.lastInsertRowid)
   res.status(201).json({ ...created, data: JSON.parse(created.data_json) })
 })
 
 app.put('/api/gangguan/:id', (req, res) => {
   const data = req.body
-  if (!data?.jenisDeklarasi) {
-    return res.status(400).json({ error: 'data gangguan tidak valid' })
-  }
-
-  const existing = stmts.getGangguan.get(req.params.id)
-  if (!existing) return res.status(404).json({ error: 'Not found' })
-
+  if (!data?.jenisDeklarasi) return res.status(400).json({ error: 'data gangguan tidak valid' })
+  if (!stmts.getGangguan.get(req.params.id)) return res.status(404).json({ error: 'Not found' })
   const isPenghantar = TWO_ENDPOINT.includes(data.jenisDeklarasi)
   const lokasi = isPenghantar ? `${data.dari} - ${data.ke}` : (data.lokasiGI ?? '')
-
   stmts.updateGangguan.run({
     jenis_deklarasi: data.jenisDeklarasi,
     tanggal:         data.tanggal,
@@ -133,7 +216,6 @@ app.put('/api/gangguan/:id', (req, res) => {
     data_json:       JSON.stringify(data),
     id:              req.params.id,
   })
-
   const updated = stmts.getGangguan.get(req.params.id)
   res.json({ ...updated, data: JSON.parse(updated.data_json) })
 })
@@ -143,21 +225,75 @@ app.delete('/api/gangguan/:id', (req, res) => {
   res.json({ ok: true })
 })
 
+// ── User management (admin only) ──────────────────────────
+app.get('/api/users', requireAdmin, (_req, res) => {
+  res.json(stmts.listUsers.all())
+})
+
+app.post('/api/users', requireAdmin, (req, res) => {
+  const { username, password, role } = req.body ?? {}
+  if (!username?.trim() || !password || !['admin', 'user'].includes(role)) {
+    return res.status(400).json({ error: 'username, password, dan role wajib' })
+  }
+  try {
+    const result = stmts.createUser.run(username.trim(), sha256(password), role)
+    res.status(201).json(stmts.getUserById.get(result.lastInsertRowid))
+  } catch (e) {
+    if (e.message?.includes('UNIQUE')) return res.status(409).json({ error: 'Username sudah digunakan' })
+    throw e
+  }
+})
+
+app.put('/api/users/:id', requireAdmin, (req, res) => {
+  const { username, role, password } = req.body ?? {}
+  const user = stmts.getUserById.get(req.params.id)
+  if (!user) return res.status(404).json({ error: 'User tidak ditemukan' })
+
+  if (username || role) {
+    try {
+      stmts.updateUser.run({
+        username: username?.trim() ?? user.username,
+        role:     role ?? user.role,
+        id:       req.params.id,
+      })
+    } catch (e) {
+      if (e.message?.includes('UNIQUE')) return res.status(409).json({ error: 'Username sudah digunakan' })
+      throw e
+    }
+  }
+  if (password) stmts.updateUserPw.run({ hash: sha256(password), id: req.params.id })
+
+  res.json(stmts.getUserById.get(req.params.id))
+})
+
+app.delete('/api/users/:id', requireAdmin, (req, res) => {
+  const id = Number(req.params.id)
+  if (req.authSession.user_id === id) {
+    return res.status(400).json({ error: 'Tidak dapat menghapus akun sendiri' })
+  }
+  const user = stmts.getUserById.get(id)
+  if (!user) return res.status(404).json({ error: 'User tidak ditemukan' })
+  if (user.role === 'admin') {
+    const { n } = stmts.countAdmins.get()
+    if (n <= 1) return res.status(400).json({ error: 'Tidak dapat menghapus admin terakhir' })
+  }
+  stmts.deleteUserSessions.run(id)
+  stmts.deleteUser.run(id)
+  res.json({ ok: true })
+})
+
 // ── Gateway proxy ─────────────────────────────────────────
 app.post('/api/proxy/test', async (req, res) => {
   const { url, apiKey } = req.body ?? {}
   if (!url) return res.status(400).json({ ok: false, error: 'url required' })
-
   const base = gatewayBase(url)
   const headers = apiKey ? { Authorization: `Bearer ${apiKey}` } : {}
-
   for (const path of ['/health', '/']) {
     try {
       await fetch(`${base}${path}`, { headers, signal: AbortSignal.timeout(5000) })
       return res.json({ ok: true })
     } catch { /* try next path */ }
   }
-
   res.json({ ok: false, error: 'Tidak dapat terhubung ke gateway' })
 })
 
@@ -166,11 +302,9 @@ app.post('/api/proxy/send', async (req, res) => {
   if (!url || !destination || !message) {
     return res.status(400).json({ success: false, error: 'url, destination, message wajib diisi' })
   }
-
   const base = gatewayBase(url)
   const body = { message, id: destination }
   if (from?.trim()) body.from = from.trim()
-
   try {
     const response = await fetch(`${base}/send-message`, {
       method: 'POST',

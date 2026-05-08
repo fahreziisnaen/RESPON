@@ -489,11 +489,35 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
                     />
                   )}
                 />
-                <Textarea
-                  label="CC"
-                  placeholder={'SRM HarTrans UIT JBM\nMUPT MALANG'}
-                  {...register('cc')}
-                />
+                <div className="space-y-2">
+                  <span className="text-sm font-medium text-gray-700">CC</span>
+                  {(dataMaster.cc ?? []).length === 0 ? (
+                    <p className="text-xs text-gray-400">Belum ada CC di data master</p>
+                  ) : (
+                    <div className="space-y-2 mt-1">
+                      {(dataMaster.cc ?? []).map(item => {
+                        const selected = new Set(
+                          watch('cc').split('\n').map((l: string) => l.trim()).filter(Boolean)
+                        )
+                        return (
+                          <label key={item} className="flex items-center gap-2.5 cursor-pointer group">
+                            <input
+                              type="checkbox"
+                              checked={selected.has(item)}
+                              onChange={() => {
+                                const next = new Set(selected)
+                                next.has(item) ? next.delete(item) : next.add(item)
+                                setValue('cc', (dataMaster.cc ?? []).filter(i => next.has(i)).join('\n'))
+                              }}
+                              className="h-4 w-4 rounded border-gray-300 text-pln-blue focus:ring-pln-blue"
+                            />
+                            <span className="text-sm text-gray-700 group-hover:text-gray-900">{item}</span>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
               </section>
 
               <div className="flex gap-3">

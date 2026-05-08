@@ -1,10 +1,11 @@
 import { useState, useCallback } from 'react'
-import { AlertTriangle, FileText, Database, Zap, Menu, X, Settings2, LogOut, History } from 'lucide-react'
+import { AlertTriangle, FileText, Database, Menu, X, Settings2, LogOut, History, Users } from 'lucide-react'
 import { DeklarasiForm } from './components/DeklarasiForm'
 import { LaporanForm } from './components/LaporanForm'
 import { RiwayatGangguan } from './components/RiwayatGangguan'
 import { DataMasterModal } from './components/DataMasterModal'
 import { GatewaySettingsModal } from './components/GatewaySettingsModal'
+import { UserManagementModal } from './components/UserManagementModal'
 import { RecipientSelector } from './components/RecipientSelector'
 import { LoginPage } from './components/LoginPage'
 import { useLocalStorage } from './hooks/useLocalStorage'
@@ -39,7 +40,7 @@ const TAB_CONFIG = [
 
 export default function App() {
   // ── All hooks must be called unconditionally ──────────────────
-  const { isAuthenticated, session, error: authError, loading: authLoading, login, logout, setError: setAuthError } = useAuth()
+  const { isAuthenticated, isAdmin, session, error: authError, loading: authLoading, login, logout, setError: setAuthError } = useAuth()
   const [activeTab, setActiveTab] = useLocalStorage<TabType>('pln_active_tab', 'deklarasi')
   const { gatewayConfig, recipients, dataMaster, updateGatewayConfig, updateRecipients, updateDataMaster } = useSettings()
 
@@ -47,6 +48,7 @@ export default function App() {
   const [editingData, setEditingData] = useState<DeklarasiFormData | null>(null)
   const [dmOpen, setDmOpen] = useState(false)
   const [gwSettingsOpen, setGwSettingsOpen] = useState(false)
+  const [userMgmtOpen, setUserMgmtOpen] = useState(false)
   const [recipientOpen, setRecipientOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [pendingMessage, setPendingMessage] = useState('')
@@ -125,44 +127,53 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="flex items-center justify-between h-14">
             <div className="flex items-center gap-3">
-              <div className="h-8 w-8 rounded-lg bg-white/20 flex items-center justify-center">
-                <Zap className="h-5 w-5 text-white" />
-              </div>
+              <img src="/logo-harpro.png" alt="Logo" className="h-9 w-9 object-contain" />
               <div>
-                <h1 className="text-white font-bold text-base leading-tight">Report ULTG SBS</h1>
-                <p className="text-white/60 text-xs hidden sm:block">UPT Surabaya</p>
+                <h1 className="text-white font-bold text-base leading-tight tracking-wide uppercase">Report ULTG SBS</h1>
+                <p className="text-white/60 text-xs hidden sm:block uppercase tracking-wider">UPT Surabaya</p>
               </div>
             </div>
 
             {/* Desktop buttons */}
             <div className="hidden sm:flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setGwSettingsOpen(true)}
-                className={[
-                  'flex items-center gap-1.5 h-8 px-3 rounded-lg border text-xs font-medium transition-colors',
-                  gwBadgeClasses,
-                ].join(' ')}
-              >
-                <Settings2 className="h-3.5 w-3.5" />
-                {gwBadgeLabel}
-                {isConfigured && config.from && (
-                  <span className="opacity-70">({config.from})</span>
-                )}
-              </button>
+              {isAdmin && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setGwSettingsOpen(true)}
+                    className={[
+                      'flex items-center gap-1.5 h-8 px-3 rounded-lg border text-xs font-medium transition-colors',
+                      gwBadgeClasses,
+                    ].join(' ')}
+                  >
+                    <Settings2 className="h-3.5 w-3.5" />
+                    {gwBadgeLabel}
+                    {isConfigured && config.from && (
+                      <span className="opacity-70">({config.from})</span>
+                    )}
+                  </button>
 
-              <div className="w-px h-5 bg-white/20 mx-1" />
+                  <button
+                    type="button"
+                    onClick={() => setDmOpen(true)}
+                    className="flex items-center gap-1.5 h-9 px-3 rounded-lg bg-white/10 hover:bg-white/20 text-white text-sm font-medium transition-colors"
+                  >
+                    <Database className="h-4 w-4" />
+                    Data Master
+                  </button>
 
-              <button
-                type="button"
-                onClick={() => setDmOpen(true)}
-                className="flex items-center gap-1.5 h-9 px-3 rounded-lg bg-white/10 hover:bg-white/20 text-white text-sm font-medium transition-colors"
-              >
-                <Database className="h-4 w-4" />
-                Data Master
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => setUserMgmtOpen(true)}
+                    className="flex items-center gap-1.5 h-9 px-3 rounded-lg bg-white/10 hover:bg-white/20 text-white text-sm font-medium transition-colors"
+                  >
+                    <Users className="h-4 w-4" />
+                    Users
+                  </button>
 
-              <div className="w-px h-5 bg-white/20 mx-1" />
+                  <div className="w-px h-5 bg-white/20 mx-1" />
+                </>
+              )}
 
               <button
                 type="button"
@@ -189,25 +200,37 @@ export default function App() {
         {/* Mobile dropdown */}
         {mobileMenuOpen && (
           <div className="sm:hidden bg-pln-blue-dark border-t border-white/10 px-4 py-3 space-y-2 animate-fade-in">
-            <button
-              type="button"
-              onClick={() => { setGwSettingsOpen(true); setMobileMenuOpen(false) }}
-              className="w-full flex items-center gap-2 h-10 px-3 rounded-lg bg-white/10 text-white text-sm"
-            >
-              <Settings2 className="h-4 w-4" />
-              Pengaturan WA Gateway
-              <span className={['ml-auto text-xs px-2 py-0.5 rounded-full', gwBadgeClasses].join(' ')}>
-                {gwBadgeLabel}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => { setDmOpen(true); setMobileMenuOpen(false) }}
-              className="w-full flex items-center gap-2 h-10 px-3 rounded-lg bg-white/10 text-white text-sm"
-            >
-              <Database className="h-4 w-4" />
-              Kelola Data Master
-            </button>
+            {isAdmin && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => { setGwSettingsOpen(true); setMobileMenuOpen(false) }}
+                  className="w-full flex items-center gap-2 h-10 px-3 rounded-lg bg-white/10 text-white text-sm"
+                >
+                  <Settings2 className="h-4 w-4" />
+                  Pengaturan WA Gateway
+                  <span className={['ml-auto text-xs px-2 py-0.5 rounded-full', gwBadgeClasses].join(' ')}>
+                    {gwBadgeLabel}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setDmOpen(true); setMobileMenuOpen(false) }}
+                  className="w-full flex items-center gap-2 h-10 px-3 rounded-lg bg-white/10 text-white text-sm"
+                >
+                  <Database className="h-4 w-4" />
+                  Kelola Data Master
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setUserMgmtOpen(true); setMobileMenuOpen(false) }}
+                  className="w-full flex items-center gap-2 h-10 px-3 rounded-lg bg-white/10 text-white text-sm"
+                >
+                  <Users className="h-4 w-4" />
+                  Manajemen User
+                </button>
+              </>
+            )}
             <button
               type="button"
               onClick={logout}
@@ -302,6 +325,13 @@ export default function App() {
       </main>
 
       {/* ─── Modals ───────────────────────────────────────────── */}
+
+      <UserManagementModal
+        open={userMgmtOpen}
+        onClose={() => setUserMgmtOpen(false)}
+        token={session?.token ?? ''}
+        currentUserId={session?.userId ?? 0}
+      />
 
       <DataMasterModal
         open={dmOpen}

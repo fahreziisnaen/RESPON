@@ -90,6 +90,15 @@ export interface LaporanFormData {
 
 export type TabType = 'deklarasi' | 'laporan' | 'riwayat'
 
+export type UserRole = 'admin' | 'user'
+
+export interface UserRecord {
+  id: number
+  username: string
+  role: UserRole
+  created_at: string
+}
+
 // ─── Phillip WA Gateway ───────────────────────────────────────
 
 /** Stored in localStorage — URL of the running Phillip gateway */

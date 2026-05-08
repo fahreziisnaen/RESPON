@@ -1,36 +1,18 @@
 import { useState, useCallback } from 'react'
 
-// Injected at container start by docker-entrypoint.sh via runtime-config.js
-interface PlnConfig {
+export type UserRole = 'admin' | 'user'
+
+export interface AuthSession {
+  token: string
+  userId: number
   username: string
-  passwordHash: string // SHA-256 hex
-}
-
-declare global {
-  interface Window {
-    __PLN_CONFIG__?: PlnConfig
-  }
-}
-
-const SESSION_KEY = 'pln_auth'
-const REMEMBER_KEY = 'pln_auth_remember'
-const SESSION_TTL = 8 * 60 * 60 * 1000    // 8 hours
-const REMEMBER_TTL = 30 * 24 * 60 * 60 * 1000 // 30 days
-
-interface AuthSession {
-  username: string
+  role: UserRole
   expiresAt: number
 }
 
-async function sha256hex(text: string): Promise<string> {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
-  return Array.from(new Uint8Array(buf))
-    .map(b => b.toString(16).padStart(2, '0'))
-    .join('')
-}
+const SESSION_KEY = 'pln_auth_v2'
 
 function loadSession(): AuthSession | null {
-  // Check sessionStorage first, then localStorage (remember me)
   for (const store of [sessionStorage, localStorage]) {
     try {
       const raw = store.getItem(SESSION_KEY)
@@ -49,46 +31,47 @@ export function useAuth() {
   const [loading, setLoading] = useState(false)
 
   const isAuthenticated = Boolean(session && Date.now() < session.expiresAt)
+  const isAdmin = session?.role === 'admin'
 
   const login = useCallback(async (username: string, password: string, remember: boolean) => {
     setLoading(true)
     setError('')
     try {
-      const cfg = window.__PLN_CONFIG__
-
-      // Dev mode: no config injected → allow any login
-      if (!cfg) {
-        const s: AuthSession = { username, expiresAt: Date.now() + SESSION_TTL }
-        sessionStorage.setItem(SESSION_KEY, JSON.stringify(s))
-        setSession(s)
-        return true
-      }
-
-      const hash = await sha256hex(password)
-
-      if (username.trim() !== cfg.username || hash !== cfg.passwordHash) {
-        setError('Username atau password salah')
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: username.trim(), password, remember }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setError(data.error ?? 'Login gagal')
         return false
       }
-
-      const ttl = remember ? REMEMBER_TTL : SESSION_TTL
+      const s = data as AuthSession
       const store = remember ? localStorage : sessionStorage
-      const s: AuthSession = { username, expiresAt: Date.now() + ttl }
       store.setItem(SESSION_KEY, JSON.stringify(s))
       setSession(s)
       return true
+    } catch {
+      setError('Tidak dapat terhubung ke server')
+      return false
     } finally {
       setLoading(false)
     }
   }, [])
 
   const logout = useCallback(() => {
+    if (session?.token) {
+      fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${session.token}` },
+      }).catch(() => {})
+    }
     sessionStorage.removeItem(SESSION_KEY)
     localStorage.removeItem(SESSION_KEY)
-    localStorage.removeItem(REMEMBER_KEY)
     setSession(null)
     setError('')
-  }, [])
+  }, [session?.token])
 
-  return { isAuthenticated, session, error, loading, login, logout, setError }
+  return { isAuthenticated, isAdmin, session, error, loading, login, logout, setError }
 }
