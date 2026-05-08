@@ -3,8 +3,48 @@ import {
   MessageSquare, Copy, Check, Send, ExternalLink,
   Wifi, WifiOff, AlertCircle,
 } from 'lucide-react'
-import { parseWhatsAppMarkdown, copyToClipboard, getWhatsAppUrl } from '../lib/whatsapp'
+import { parseInlineMarkdown, copyToClipboard, getWhatsAppUrl } from '../lib/whatsapp'
 import { Button } from './ui/Button'
+
+/** Renders WA message text with blockquote (>) and inline markdown support */
+function MessageBody({ text }: { text: string }) {
+  const lines = text.split('\n')
+  const nodes: React.ReactNode[] = []
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+
+    if (line === '') {
+      nodes.push(<div key={i} className="h-[5px]" />)
+      continue
+    }
+
+    if (line.startsWith('>')) {
+      const content = line.replace(/^>\s?/, '')
+      nodes.push(
+        <div key={i} className="flex items-stretch gap-[5px] my-[1px]">
+          <div className="w-[3px] rounded-full flex-shrink-0" style={{ background: '#8696a0' }} />
+          <span
+            className="text-[13px] leading-[1.55]"
+            style={{ color: '#111b21' }}
+            dangerouslySetInnerHTML={{ __html: parseInlineMarkdown(content) }}
+          />
+        </div>,
+      )
+      continue
+    }
+
+    nodes.push(
+      <div
+        key={i}
+        className="text-[13px] leading-[1.55] text-gray-800"
+        dangerouslySetInnerHTML={{ __html: parseInlineMarkdown(line) }}
+      />,
+    )
+  }
+
+  return <>{nodes}</>
+}
 
 interface WhatsAppPreviewProps {
   message: string
@@ -113,10 +153,9 @@ export const WhatsAppPreview: React.FC<WhatsAppPreviewProps> = ({
                 className="relative max-w-[92%] rounded-lg rounded-tr-sm px-3 py-2 shadow-sm"
                 style={{ background: '#DCF8C6' }}
               >
-                <div
-                  className="text-[13px] leading-[1.55] text-gray-800 break-words whitespace-pre-wrap"
-                  dangerouslySetInnerHTML={{ __html: parseWhatsAppMarkdown(message) }}
-                />
+                <div className="break-words">
+                  <MessageBody text={message} />
+                </div>
                 <div className="flex items-center justify-end gap-1 mt-1.5">
                   <span className="text-[10px] text-gray-400">{timeStr}</span>
                   {/* Double-check WA icon */}

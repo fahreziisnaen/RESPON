@@ -25,11 +25,10 @@ export const copyToClipboard = async (text: string): Promise<boolean> => {
   }
 }
 
-export const parseWhatsAppMarkdown = (text: string): string => {
-  return text
+/** Inline-only markdown: bold, italic, strikethrough, code. No newline handling. */
+export const parseInlineMarkdown = (text: string): string =>
+  text
     .replace(/\*([^*\n]+)\*/g, '<strong>$1</strong>')
     .replace(/_([^_\n]+)_/g, '<em>$1</em>')
     .replace(/~([^~\n]+)~/g, '<s>$1</s>')
-    .replace(/`([^`\n]+)`/g, '<code class="bg-black/10 px-1 rounded text-xs font-mono">$1</code>')
-    .replace(/\n/g, '<br />')
-}
+    .replace(/`([^`\n]+)`/g, '<code class="bg-black/10 px-0.5 rounded text-[11px] font-mono">$1</code>')

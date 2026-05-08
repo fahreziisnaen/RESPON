@@ -19,16 +19,17 @@ const ROMAWI: Record<number, string> = {
 
 export const toRomawi = (n: number): string => ROMAWI[n] ?? String(n)
 
-const formatRelayLines = (relayText: string): string => {
-  const lines = relayText.split('\n').map(l => l.trim()).filter(Boolean)
-  if (!lines.length) return '-'
-  return lines.map(l => `*${l}*`).join('\n')
+const blockquoteLines = (items: string[]): string => {
+  const filtered = items.filter(Boolean)
+  return filtered.length ? filtered.map(i => `> ${i}`).join('\n') : '> -'
 }
 
-const formatIndikasiBlock = (items: string[]): string => {
-  const filtered = items.filter(Boolean)
-  return filtered.length ? filtered.join('\n') : '-'
+const blockquoteRelay = (relayText: string): string => {
+  const lines = relayText.split('\n').map(l => l.trim()).filter(Boolean)
+  return lines.length ? lines.map(l => `> ${l}`).join('\n') : '> -'
 }
+
+const blockquoteFL = (fl: string): string => fl.trim() ? `> ${fl.trim()} km` : '> -'
 
 export const generateDeklarasi = (data: DeklarasiFormData): string => {
   const {
@@ -47,12 +48,7 @@ export const generateDeklarasi = (data: DeklarasiFormData): string => {
   const effRelayKe = sameIndikasi ? relayDari : relayKe
   const effFlKe = sameIndikasi ? flDari : flKe
 
-  const relayDariFmt = formatRelayLines(relayDari)
-  const relayKeFmt = formatRelayLines(effRelayKe)
-
-  return `A. Deklarasi gangguan :
-
-Deklarasi Gangguan penghantar
+  return `Deklarasi Gangguan penghantar
 ${formatIndonesianDate(tanggal)}
 
 Deklarasi gangguan
@@ -63,33 +59,24 @@ Sehubungan dengan gangguan ${jenisGangguan}
 ${penghantar} pada pukul ${waktu} WIB,
 GI ${dari} bay ${bayDari}:
 
-Indikasi:
+• Indikasi:
+${blockquoteLines(indikasiDari)}
 
-${formatIndikasiBlock(indikasiDari)}
-
-Relay:
-
-${relayDariFmt}
-
-FL
-
-${flDari ? flDari + ' km' : '-'}
+• Relay:
+${blockquoteRelay(relayDari)}
+• FL
+${blockquoteFL(flDari)}
 
 GI ${ke} bay ${bayKe}:
 
-Indikasi:
+• Indikasi:
+${blockquoteLines(effIndikasiKe)}
 
-${formatIndikasiBlock(effIndikasiKe)}
+• Relay:
+${blockquoteRelay(effRelayKe)}
+• FL
+${blockquoteFL(effFlKe)}
 
-Relay:
-
-${relayKeFmt}
-
-FL
-
-${effFlKe ? effFlKe + ' km' : '-'}
-
-Keterangan :
 Analisa awal: ${keterangan || 'Proses Investigasi'}`
 }
 
