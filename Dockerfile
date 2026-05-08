@@ -21,15 +21,15 @@ COPY nginx.conf /etc/nginx/conf.d/app.conf
 # Copy built assets from builder
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-# Copy entrypoint script — strip Windows CRLF line endings if present
-COPY docker-entrypoint.sh /docker-entrypoint.sh
-RUN sed -i 's/\r$//' /docker-entrypoint.sh && chmod +x /docker-entrypoint.sh
+# Write entrypoint directly in container — avoids Windows CRLF issues entirely
+RUN printf '#!/bin/sh\nset -e\n\nPLN_USERNAME="${PLN_USERNAME:-admin}"\n\nif [ -n "${PLN_PASSWORD_HASH}" ]; then\n  HASH="${PLN_PASSWORD_HASH}"\nelse\n  RAW="${PLN_PASSWORD:-admin123}"\n  HASH=$(printf "%%s" "${RAW}" | sha256sum | cut -d" " -f1)\nfi\n\ncat > /usr/share/nginx/html/runtime-config.js << EOF\nwindow.__PLN_CONFIG__ = {\n  username: "${PLN_USERNAME}",\n  passwordHash: "${HASH}"\n};\nEOF\n\necho "[PLN] Auth configured for user: ${PLN_USERNAME}"\nexec nginx -g "daemon off;"\n' > /docker-entrypoint.sh \
+  && chmod +x /docker-entrypoint.sh
 
 # Set permissions on static files
 RUN chown -R nginx:nginx /usr/share/nginx/html && \
     chmod -R 755 /usr/share/nginx/html
 
-# Default auth credentials (OVERRIDE in docker-compose.yml)
+# Default auth credentials (OVERRIDE via .env)
 ENV PLN_USERNAME=admin
 ENV PLN_PASSWORD=admin123
 
