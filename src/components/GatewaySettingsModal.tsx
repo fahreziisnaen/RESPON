@@ -1,0 +1,355 @@
+import React, { useState } from 'react'
+import {
+  Wifi, WifiOff, Loader2, Eye, EyeOff,
+  Plus, Trash2, Save, RotateCcw, CheckCircle2,
+  User, Users, Hash,
+} from 'lucide-react'
+import { Modal } from './ui/Modal'
+import { Button } from './ui/Button'
+import { Input } from './ui/Input'
+import type { GatewayConfig, GatewayRecipient, RecipientType } from '../types'
+import { DEFAULT_RECIPIENTS, DEFAULT_GATEWAY_CONFIG } from '../lib/phillip-gateway'
+
+interface GatewaySettingsModalProps {
+  open: boolean
+  onClose: () => void
+  config: GatewayConfig
+  recipients: GatewayRecipient[]
+  gatewayOnline: boolean | null
+  checking: boolean
+  onSaveConfig: (cfg: GatewayConfig) => void
+  onSaveRecipients: (list: GatewayRecipient[]) => void
+  onCheckConnection: () => Promise<boolean>
+}
+
+const TYPE_META: Record<RecipientType, { label: string; icon: React.ElementType; color: string; hint: string }> = {
+  alias:   { label: 'Alias',   icon: Hash,  color: 'text-purple-600 bg-purple-50 border-purple-200', hint: 'Nama alias grup (e.g. alert-it)' },
+  group:   { label: 'Grup',    icon: Users, color: 'text-pln-green bg-green-50 border-green-200',    hint: 'Group JID (e.g. 120363025...@g.us)' },
+  contact: { label: 'Kontak',  icon: User,  color: 'text-pln-blue bg-blue-50 border-blue-200',       hint: 'Nomor HP (e.g. 628123456789)' },
+}
+
+type Tab = 'connection' | 'recipients'
+
+export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
+  open, onClose,
+  config, recipients,
+  gatewayOnline, checking,
+  onSaveConfig, onSaveRecipients, onCheckConnection,
+}) => {
+  const [tab, setTab] = useState<Tab>('connection')
+  const [localCfg, setLocalCfg] = useState<GatewayConfig>(config)
+  const [localRec, setLocalRec] = useState<GatewayRecipient[]>(recipients)
+  const [showKey, setShowKey] = useState(false)
+  const [testResult, setTestResult] = useState<boolean | null>(null)
+  const [testing, setTesting] = useState(false)
+
+  // New recipient form state
+  const [newName, setNewName] = useState('')
+  const [newDest, setNewDest] = useState('')
+  const [newType, setNewType] = useState<RecipientType>('alias')
+
+  // Sync local state when modal opens
+  React.useEffect(() => {
+    if (open) {
+      setLocalCfg(config)
+      setLocalRec(recipients)
+      setTestResult(null)
+      setTab('connection')
+    }
+  }, [open, config, recipients])
+
+  const handleTest = async () => {
+    setTesting(true)
+    setTestResult(null)
+    // Save config first so the hook uses the latest URL
+    onSaveConfig(localCfg)
+    const ok = await onCheckConnection()
+    setTestResult(ok)
+    setTesting(false)
+  }
+
+  const handleSaveAll = () => {
+    onSaveConfig(localCfg)
+    onSaveRecipients(localRec)
+    onClose()
+  }
+
+  const addRecipient = () => {
+    if (!newName.trim() || !newDest.trim()) return
+    const entry: GatewayRecipient = {
+      id: crypto.randomUUID(),
+      name: newName.trim(),
+      destination: newDest.trim(),
+      type: newType,
+    }
+    setLocalRec(prev => [...prev, entry])
+    setNewName('')
+    setNewDest('')
+    setNewType('alias')
+  }
+
+  const removeRecipient = (id: string) => {
+    setLocalRec(prev => prev.filter(r => r.id !== id))
+  }
+
+  const statusIcon = () => {
+    if (checking || testing) return <Loader2 className="h-4 w-4 animate-spin text-blue-500" />
+    if (gatewayOnline === true || testResult === true) return <CheckCircle2 className="h-4 w-4 text-green-500" />
+    if (gatewayOnline === false || testResult === false) return <WifiOff className="h-4 w-4 text-red-400" />
+    return <Wifi className="h-4 w-4 text-gray-400" />
+  }
+
+  const statusText = () => {
+    if (checking || testing) return 'Mengecek...'
+    if (testResult === true || gatewayOnline === true) return 'Terhubung ✓'
+    if (testResult === false || gatewayOnline === false) return 'Tidak terhubung'
+    return localCfg.url ? 'Belum dicek' : 'URL belum diisi'
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} title="Pengaturan WA Gateway" size="lg">
+      {/* Tabs */}
+      <div className="flex border-b border-gray-200 -mx-5 px-5 mb-5">
+        {(['connection', 'recipients'] as Tab[]).map(t => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => setTab(t)}
+            className={[
+              'px-4 py-2.5 text-sm font-medium border-b-2 transition-colors min-h-[44px]',
+              tab === t
+                ? 'border-pln-blue text-pln-blue'
+                : 'border-transparent text-gray-500 hover:text-gray-700',
+            ].join(' ')}
+          >
+            {t === 'connection' ? 'Koneksi' : `Penerima (${localRec.length})`}
+          </button>
+        ))}
+      </div>
+
+      {/* ─── Tab: Connection ─────────────────────────────────── */}
+      {tab === 'connection' && (
+        <div className="space-y-4">
+          <div className="bg-blue-50 border border-blue-100 rounded-xl p-3 text-xs text-blue-700 space-y-1">
+            <p className="font-semibold">Phillip WA Gateway</p>
+            <p>Isi URL dan API Key dari dashboard gateway Anda.</p>
+            <p>
+              Format kirim:{' '}
+              <code className="bg-blue-100 px-1 rounded font-mono">
+                POST /send-message {'{'} message, id, from? {'}'}
+              </code>
+            </p>
+          </div>
+
+          <Input
+            label="Gateway URL"
+            placeholder="http://192.168.1.10:3000"
+            value={localCfg.url}
+            onChange={e => setLocalCfg(prev => ({ ...prev, url: e.target.value }))}
+            hint="URL lengkap tanpa trailing slash"
+          />
+
+          <div>
+            <label className="text-sm font-medium text-gray-700 block mb-1">
+              API Key
+            </label>
+            <div className="relative">
+              <input
+                type={showKey ? 'text' : 'password'}
+                placeholder="wag_xxxxxxxxxxxxxxxxxxxx"
+                value={localCfg.apiKey}
+                onChange={e => setLocalCfg(prev => ({ ...prev, apiKey: e.target.value }))}
+                className="w-full h-11 rounded-lg border border-gray-300 px-3 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent font-mono"
+              />
+              <button
+                type="button"
+                onClick={() => setShowKey(s => !s)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+              >
+                {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+            <p className="text-xs text-gray-500 mt-1">
+              Buat di dashboard gateway → Settings → API Keys
+            </p>
+          </div>
+
+          <Input
+            label="Instance (from) — opsional"
+            placeholder="wa1"
+            value={localCfg.from}
+            onChange={e => setLocalCfg(prev => ({ ...prev, from: e.target.value }))}
+            hint="Kosongkan untuk pakai instance pertama yang aktif"
+          />
+
+          {/* Status + Test */}
+          <div className="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-3 border border-gray-200">
+            <div className="flex items-center gap-2">
+              {statusIcon()}
+              <span className="text-sm text-gray-700 font-medium">{statusText()}</span>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              loading={testing}
+              disabled={!localCfg.url}
+              onClick={handleTest}
+            >
+              Test Koneksi
+            </Button>
+          </div>
+
+          {testResult === false && (
+            <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-xs text-red-700 space-y-1">
+              <p className="font-semibold">Koneksi gagal. Cek:</p>
+              <ul className="list-disc list-inside space-y-0.5 text-red-600">
+                <li>Gateway sedang berjalan?</li>
+                <li>URL benar (termasuk port)?</li>
+                <li>
+                  CORS diizinkan dari browser ini?
+                  <br />
+                  <span className="font-mono">CORS_ORIGIN=* di .env gateway</span>
+                </li>
+              </ul>
+            </div>
+          )}
+
+          <div className="flex gap-2 pt-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<RotateCcw className="h-3.5 w-3.5" />}
+              onClick={() => setLocalCfg(DEFAULT_GATEWAY_CONFIG)}
+              className="text-gray-400"
+            >
+              Reset
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* ─── Tab: Recipients ─────────────────────────────────── */}
+      {tab === 'recipients' && (
+        <div className="space-y-4">
+          <p className="text-xs text-gray-500">
+            Tambah daftar penerima tetap. Saat kirim pesan, pilih satu atau lebih dari daftar ini.
+          </p>
+
+          {/* Existing list */}
+          <div className="space-y-2 max-h-52 overflow-y-auto">
+            {localRec.length === 0 && (
+              <p className="text-sm text-gray-400 text-center py-6">Belum ada penerima</p>
+            )}
+            {localRec.map(r => {
+              const meta = TYPE_META[r.type]
+              const Icon = meta.icon
+              return (
+                <div
+                  key={r.id}
+                  className="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-gray-200 bg-white"
+                >
+                  <div className={['flex-shrink-0 h-7 w-7 rounded-lg border flex items-center justify-center', meta.color].join(' ')}>
+                    <Icon className="h-3.5 w-3.5" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-gray-800 truncate">{r.name}</p>
+                    <p className="text-xs text-gray-400 font-mono truncate">{r.destination}</p>
+                  </div>
+                  <span className={['text-xs px-2 py-0.5 rounded-full border font-medium flex-shrink-0', meta.color].join(' ')}>
+                    {meta.label}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => removeRecipient(r.id)}
+                    className="text-gray-300 hover:text-red-500 transition-colors flex-shrink-0"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+
+          {/* Add new recipient */}
+          <div className="border border-dashed border-gray-300 rounded-xl p-3 space-y-3 bg-gray-50/50">
+            <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Tambah Penerima</p>
+
+            {/* Type selector */}
+            <div className="flex gap-2">
+              {(Object.keys(TYPE_META) as RecipientType[]).map(t => {
+                const m = TYPE_META[t]
+                const Icon = m.icon
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setNewType(t)}
+                    className={[
+                      'flex-1 flex items-center justify-center gap-1.5 h-9 rounded-lg border text-xs font-medium transition-colors',
+                      newType === t ? m.color : 'border-gray-200 text-gray-500 hover:bg-gray-100',
+                    ].join(' ')}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    {m.label}
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                placeholder="Nama tampilan"
+                value={newName}
+                onChange={e => setNewName(e.target.value)}
+                className="h-9 rounded-lg border border-gray-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent"
+              />
+              <input
+                placeholder={TYPE_META[newType].hint}
+                value={newDest}
+                onChange={e => setNewDest(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addRecipient())}
+                className="h-9 rounded-lg border border-gray-300 px-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent"
+              />
+            </div>
+
+            <Button
+              variant="outline"
+              size="sm"
+              icon={<Plus className="h-3.5 w-3.5" />}
+              disabled={!newName.trim() || !newDest.trim()}
+              onClick={addRecipient}
+            >
+              Tambah
+            </Button>
+          </div>
+
+          <div className="flex gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<RotateCcw className="h-3.5 w-3.5" />}
+              onClick={() => setLocalRec(DEFAULT_RECIPIENTS)}
+              className="text-gray-400"
+            >
+              Reset Default
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Footer */}
+      <div className="flex gap-2 pt-4 mt-2 border-t border-gray-100">
+        <div className="flex-1" />
+        <Button variant="outline" size="sm" onClick={onClose}>Batal</Button>
+        <Button
+          variant="primary"
+          size="sm"
+          icon={<Save className="h-3.5 w-3.5" />}
+          onClick={handleSaveAll}
+        >
+          Simpan
+        </Button>
+      </div>
+    </Modal>
+  )
+}

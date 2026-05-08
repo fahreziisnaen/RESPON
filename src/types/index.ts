@@ -1,0 +1,104 @@
+export interface DataMaster {
+  jenisGangguan: string[]
+  tujuan: string[]
+  dispatcher: string[]
+  indikasi: string[]
+  lokasi: string[]
+  tipeJaringan: string[]
+  uptUltg: string[]
+  jenisAset: string[]
+  statusGangguan: string[]
+}
+
+export interface RelayItem {
+  id: string
+  name: string
+  value: string
+}
+
+export interface IndikasiSectionData {
+  id: string
+  gi: string
+  bay: string
+  indikasiList: string[]
+  relayList: RelayItem[]
+  fl: string
+}
+
+export interface DeklarasiFormData {
+  tanggal: string
+  tujuan: string
+  dispatcher: string
+  jenisGangguan: string
+  tipeJaringan: string
+  dari: string
+  ke: string
+  nomorCircuit: string
+  waktu: string
+  indikasiDari: string[]
+  relayDari: string
+  flDari: string
+  sameIndikasi: boolean
+  indikasiKe: string[]
+  relayKe: string
+  flKe: string
+  keterangan: string
+}
+
+export interface LaporanSectionData {
+  id: string
+  jenisGangguan: string
+  detailAset: string
+  uptUltg: string
+  waktu: string
+  kronologi: string
+  indikasiSections: IndikasiSectionData[]
+  tindakan: string
+  status: string
+}
+
+export interface LaporanFormData {
+  lokasi: string
+  tanggal: string
+  sections: LaporanSectionData[]
+  keterangan: string
+}
+
+export type TabType = 'deklarasi' | 'laporan'
+
+// ─── Phillip WA Gateway ───────────────────────────────────────
+
+/** Stored in localStorage — URL of the running Phillip gateway */
+export interface GatewayConfig {
+  url: string        // e.g. "http://192.168.1.10:3000"
+  apiKey: string     // Bearer token / x-api-key
+  from: string       // instance name e.g. "wa1" (optional, leave empty for default)
+}
+
+export type RecipientType = 'alias' | 'contact' | 'group'
+
+/** A saved destination entry in localStorage */
+export interface GatewayRecipient {
+  id: string            // internal uuid (UI only)
+  name: string          // display label e.g. "Dispatcher UP2B"
+  destination: string   // Phillip `id` field: alias, phone number, or group JID
+  type: RecipientType
+}
+
+/** Result from /send-message */
+export interface PhillipSendResult {
+  success: boolean
+  jobId?: string
+  message?: string
+  destination?: string
+  type?: string
+  sentFrom?: string
+  error?: string
+}
+
+/** Per-recipient send outcome (UI state) */
+export interface SendOutcome {
+  recipient: GatewayRecipient
+  result: PhillipSendResult | null
+  status: 'pending' | 'sending' | 'done' | 'error'
+}

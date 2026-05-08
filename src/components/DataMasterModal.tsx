@@ -1,0 +1,150 @@
+import React, { useState } from 'react'
+import { Plus, Trash2, RotateCcw, Save, ChevronDown, ChevronRight } from 'lucide-react'
+import { Modal } from './ui/Modal'
+import { Button } from './ui/Button'
+import type { DataMaster } from '../types'
+import { DEFAULT_DATA_MASTER, resetDataMaster } from '../lib/data-master'
+
+interface DataMasterModalProps {
+  open: boolean
+  onClose: () => void
+  data: DataMaster
+  onSave: (data: DataMaster) => void
+}
+
+const FIELD_LABELS: Record<keyof DataMaster, string> = {
+  jenisGangguan: 'Jenis Gangguan',
+  tujuan: 'Tujuan (Yth.)',
+  dispatcher: 'Dispatcher',
+  indikasi: 'Indikasi',
+  lokasi: 'Lokasi Laporan',
+  tipeJaringan: 'Tipe Jaringan',
+  uptUltg: 'UPT - ULTG',
+  jenisAset: 'Jenis Aset',
+  statusGangguan: 'Status Gangguan',
+}
+
+export const DataMasterModal: React.FC<DataMasterModalProps> = ({ open, onClose, data, onSave }) => {
+  const [local, setLocal] = useState<DataMaster>(data)
+  const [expanded, setExpanded] = useState<Set<keyof DataMaster>>(new Set(['jenisGangguan']))
+  const [newItems, setNewItems] = useState<Partial<Record<keyof DataMaster, string>>>({})
+
+  const toggleExpand = (key: keyof DataMaster) => {
+    setExpanded(prev => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
+
+  const addItem = (key: keyof DataMaster) => {
+    const val = newItems[key]?.trim()
+    if (!val) return
+    if (local[key].includes(val)) return
+    setLocal(prev => ({ ...prev, [key]: [...prev[key], val] }))
+    setNewItems(prev => ({ ...prev, [key]: '' }))
+  }
+
+  const removeItem = (key: keyof DataMaster, item: string) => {
+    setLocal(prev => ({ ...prev, [key]: prev[key].filter(i => i !== item) }))
+  }
+
+  const handleReset = () => {
+    if (window.confirm('Reset semua Data Master ke nilai default?')) {
+      resetDataMaster()
+      setLocal(DEFAULT_DATA_MASTER)
+    }
+  }
+
+  const handleSave = () => {
+    onSave(local)
+    onClose()
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} title="Kelola Data Master" size="lg">
+      <div className="space-y-2 mb-4">
+        {(Object.keys(FIELD_LABELS) as (keyof DataMaster)[]).map(key => (
+          <div key={key} className="border border-gray-200 rounded-xl overflow-hidden">
+            <button
+              type="button"
+              className="w-full flex items-center justify-between px-4 py-3 bg-gray-50 hover:bg-gray-100 transition-colors"
+              onClick={() => toggleExpand(key)}
+            >
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-medium text-gray-800">{FIELD_LABELS[key]}</span>
+                <span className="text-xs text-gray-400 bg-gray-200 px-1.5 py-0.5 rounded-full">
+                  {local[key].length}
+                </span>
+              </div>
+              {expanded.has(key) ? (
+                <ChevronDown className="h-4 w-4 text-gray-400" />
+              ) : (
+                <ChevronRight className="h-4 w-4 text-gray-400" />
+              )}
+            </button>
+
+            {expanded.has(key) && (
+              <div className="px-4 pb-3 pt-2 space-y-2">
+                <div className="flex flex-wrap gap-2">
+                  {local[key].map(item => (
+                    <span
+                      key={item}
+                      className="inline-flex items-center gap-1.5 bg-white border border-gray-200 text-sm text-gray-700 px-2.5 py-1 rounded-lg"
+                    >
+                      {item}
+                      <button
+                        type="button"
+                        onClick={() => removeItem(key, item)}
+                        className="text-gray-300 hover:text-red-500 transition-colors"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder={`Tambah ${FIELD_LABELS[key]}...`}
+                    value={newItems[key] ?? ''}
+                    onChange={e => setNewItems(prev => ({ ...prev, [key]: e.target.value }))}
+                    onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addItem(key))}
+                    className="flex-1 h-9 rounded-lg border border-gray-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => addItem(key)}
+                    className="h-9 px-3 bg-pln-blue text-white rounded-lg text-sm hover:bg-pln-blue-dark transition-colors flex items-center gap-1"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <div className="flex gap-2 pt-2 border-t border-gray-100">
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={<RotateCcw className="h-3.5 w-3.5" />}
+          onClick={handleReset}
+          className="text-red-500 hover:bg-red-50"
+        >
+          Reset Default
+        </Button>
+        <div className="flex-1" />
+        <Button variant="outline" size="sm" onClick={onClose}>
+          Batal
+        </Button>
+        <Button variant="primary" size="sm" icon={<Save className="h-3.5 w-3.5" />} onClick={handleSave}>
+          Simpan
+        </Button>
+      </div>
+    </Modal>
+  )
+}
