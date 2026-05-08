@@ -1,4 +1,22 @@
 services:
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: pln-settings-api
+    restart: unless-stopped
+    volumes:
+      - pln_data:/app/data
+    environment:
+      - DATA_DIR=/app/data
+      - PORT=3001
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:3001/api/health']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
   app:
     build:
       context: .
@@ -6,11 +24,19 @@ services:
       target: production
     container_name: pln-wa-gangguan
     ports:
-      - '8081:80'
+      - '${APP_PORT:-8081}:80'
     restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    env_file:
+      - .env
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://localhost/health']
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 10s
+
+volumes:
+  pln_data:

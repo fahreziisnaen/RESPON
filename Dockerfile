@@ -3,16 +3,10 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-# Copy package files first for layer caching
 COPY package.json package-lock.json* ./
-
-# Install dependencies
 RUN npm ci --prefer-offline
 
-# Copy source
 COPY . .
-
-# Build production bundle
 RUN npm run build
 
 # ─── Stage 2: Production (nginx) ────────────────────────────────
@@ -27,13 +21,21 @@ COPY nginx.conf /etc/nginx/conf.d/app.conf
 # Copy built assets from builder
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-# Set permissions
+# Copy entrypoint script
+COPY docker-entrypoint.sh /docker-entrypoint.sh
+RUN chmod +x /docker-entrypoint.sh
+
+# Set permissions on static files
 RUN chown -R nginx:nginx /usr/share/nginx/html && \
     chmod -R 755 /usr/share/nginx/html
 
+# Default auth credentials (OVERRIDE in docker-compose.yml)
+ENV PLN_USERNAME=admin
+ENV PLN_PASSWORD=admin123
+
 EXPOSE 80
 
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
   CMD wget -qO- http://localhost/health || exit 1
 
-CMD ["nginx", "-g", "daemon off;"]
+ENTRYPOINT ["/docker-entrypoint.sh"]

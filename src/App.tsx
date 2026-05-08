@@ -1,14 +1,16 @@
 import { useState, useCallback } from 'react'
-import { AlertTriangle, FileText, Database, Zap, Menu, X, Settings2 } from 'lucide-react'
+import { AlertTriangle, FileText, Database, Zap, Menu, X, Settings2, LogOut } from 'lucide-react'
 import { DeklarasiForm } from './components/DeklarasiForm'
 import { LaporanForm } from './components/LaporanForm'
 import { DataMasterModal } from './components/DataMasterModal'
 import { GatewaySettingsModal } from './components/GatewaySettingsModal'
 import { RecipientSelector } from './components/RecipientSelector'
-import { getDataMaster, saveDataMaster } from './lib/data-master'
+import { LoginPage } from './components/LoginPage'
 import { useLocalStorage } from './hooks/useLocalStorage'
 import { usePhillipGateway } from './hooks/usePhillipGateway'
-import type { DataMaster, TabType, GatewayRecipient, SendOutcome } from './types'
+import { useAuth } from './hooks/useAuth'
+import { useSettings } from './hooks/useSettings'
+import type { TabType, GatewayRecipient, SendOutcome } from './types'
 
 const TAB_CONFIG = [
   {
@@ -28,8 +30,31 @@ const TAB_CONFIG = [
 ]
 
 export default function App() {
+  const { isAuthenticated, session, error: authError, loading: authLoading, login, logout, setError: setAuthError } = useAuth()
+
   const [activeTab, setActiveTab] = useLocalStorage<TabType>('pln_active_tab', 'deklarasi')
-  const [dataMaster, setDataMaster] = useState<DataMaster>(getDataMaster)
+
+  const {
+    gatewayConfig,
+    recipients,
+    dataMaster,
+    updateGatewayConfig,
+    updateRecipients,
+    updateDataMaster,
+  } = useSettings()
+
+  // Show login page if not authenticated
+  if (!isAuthenticated) {
+    return (
+      <LoginPage
+        error={authError}
+        loading={authLoading}
+        onLogin={login}
+        onClearError={() => setAuthError('')}
+      />
+    )
+  }
+
   const [dmOpen, setDmOpen] = useState(false)
   const [gwSettingsOpen, setGwSettingsOpen] = useState(false)
   const [recipientOpen, setRecipientOpen] = useState(false)
@@ -38,20 +63,14 @@ export default function App() {
 
   const {
     config,
-    recipients,
     gatewayOnline,
     checking,
     isConfigured,
     updateConfig,
-    updateRecipients,
+    updateRecipients: updateGwRecipients,
     checkConnection,
     sendBulk,
-  } = usePhillipGateway()
-
-  const handleSaveDataMaster = useCallback((data: DataMaster) => {
-    saveDataMaster(data)
-    setDataMaster(data)
-  }, [])
+  } = usePhillipGateway(gatewayConfig, recipients, updateGatewayConfig, updateRecipients)
 
   // Called by form previews when user clicks "Kirim via Gateway"
   const openRecipientSelector = useCallback((message: string) => {
@@ -132,6 +151,18 @@ export default function App() {
                 <Database className="h-4 w-4" />
                 Data Master
               </button>
+
+              <div className="w-px h-5 bg-white/20 mx-1" />
+
+              <button
+                type="button"
+                onClick={logout}
+                title={`Logout (${session?.username ?? ''})`}
+                className="flex items-center gap-1.5 h-9 px-3 rounded-lg bg-white/10 hover:bg-red-500/30 text-white text-sm font-medium transition-colors"
+              >
+                <LogOut className="h-4 w-4" />
+                <span className="hidden md:inline">{session?.username}</span>
+              </button>
             </div>
 
             {/* Mobile hamburger */}
@@ -166,6 +197,14 @@ export default function App() {
             >
               <Database className="h-4 w-4" />
               Kelola Data Master
+            </button>
+            <button
+              type="button"
+              onClick={logout}
+              className="w-full flex items-center gap-2 h-10 px-3 rounded-lg bg-red-500/20 text-red-300 text-sm"
+            >
+              <LogOut className="h-4 w-4" />
+              Logout ({session?.username})
             </button>
           </div>
         )}
@@ -243,7 +282,7 @@ export default function App() {
         open={dmOpen}
         onClose={() => setDmOpen(false)}
         data={dataMaster}
-        onSave={handleSaveDataMaster}
+        onSave={updateDataMaster}
       />
 
       <GatewaySettingsModal
@@ -254,7 +293,7 @@ export default function App() {
         gatewayOnline={gatewayOnline}
         checking={checking}
         onSaveConfig={updateConfig}
-        onSaveRecipients={updateRecipients}
+        onSaveRecipients={updateGwRecipients}
         onCheckConnection={checkConnection}
       />
 
