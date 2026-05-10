@@ -71,10 +71,10 @@ export const DataMasterModal: React.FC<DataMasterModalProps> = ({ open, onClose,
     <Modal open={open} onClose={onClose} title="Kelola Data Master" size="lg">
       <div className="space-y-2 mb-4">
         {(Object.keys(FIELD_LABELS) as StringArrayKey[]).map(key => (
-          <div key={key} className="border border-gray-200 rounded-xl overflow-hidden">
+          <div key={key} className="border border-pln-border rounded-xl overflow-hidden">
             <button
               type="button"
-              className="w-full flex items-center justify-between px-4 py-3 bg-gray-50 hover:bg-gray-100 transition-colors"
+              className="w-full flex items-center justify-between px-4 py-3 bg-pln-surface hover:bg-pln-surface transition-colors"
               onClick={() => toggleExpand(key)}
             >
               <div className="flex items-center gap-2">
@@ -96,7 +96,7 @@ export const DataMasterModal: React.FC<DataMasterModalProps> = ({ open, onClose,
                   {(local[key] as string[]).map(item => (
                     <span
                       key={item}
-                      className="inline-flex items-center gap-1.5 bg-white border border-gray-200 text-sm text-gray-700 px-2.5 py-1 rounded-lg"
+                      className="inline-flex items-center gap-1.5 bg-white border border-pln-border text-sm text-gray-700 px-2.5 py-1 rounded-lg"
                     >
                       {item}
                       <button
@@ -116,7 +116,7 @@ export const DataMasterModal: React.FC<DataMasterModalProps> = ({ open, onClose,
                     value={newItems[key] ?? ''}
                     onChange={e => setNewItems(prev => ({ ...prev, [key]: e.target.value }))}
                     onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addItem(key))}
-                    className="flex-1 h-9 rounded-lg border border-gray-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent"
+                    className="flex-1 h-9 rounded-lg border border-pln-border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent"
                   />
                   <button
                     type="button"
@@ -132,7 +132,7 @@ export const DataMasterModal: React.FC<DataMasterModalProps> = ({ open, onClose,
         ))}
       </div>
 
-      <div className="flex gap-2 pt-2 border-t border-gray-100">
+      <div className="flex gap-2 pt-2 border-t border-pln-border">
         <Button
           variant="ghost"
           size="sm"

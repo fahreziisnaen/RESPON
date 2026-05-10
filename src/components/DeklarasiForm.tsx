@@ -100,22 +100,22 @@ function CCDropdown({ items, value, onChange }: {
           <button
             type="button"
             onClick={() => setOpen(v => !v)}
-            className="w-full h-11 flex items-center justify-between px-3.5 rounded-xl border border-gray-200 bg-white text-sm text-left hover:border-pln-blue focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
+            className="w-full h-11 flex items-center justify-between px-3.5 rounded-xl border border-pln-border bg-white text-sm text-left hover:border-pln-blue focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
           >
             <span className={selected.size === 0 ? 'text-gray-400' : 'text-gray-800'}>{label}</span>
             <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} />
           </button>
 
           {open && (
-            <div className="absolute z-20 mt-1.5 w-full bg-white border border-gray-200 rounded-xl shadow-card-md overflow-hidden animate-fade-in">
+            <div className="absolute z-20 mt-1.5 w-full bg-white border border-pln-border rounded-xl shadow-card-md overflow-hidden animate-fade-in">
               {items.map(item => (
                 <button
                   key={item}
                   type="button"
                   onClick={() => toggle(item)}
-                  className="w-full flex items-center gap-3 px-3.5 py-2.5 cursor-pointer hover:bg-gray-50 transition-colors text-left"
+                  className="w-full flex items-center gap-3 px-3.5 py-2.5 cursor-pointer hover:bg-pln-surface transition-colors text-left"
                 >
-                  <div className={['flex-shrink-0 h-4 w-4 rounded-md border-2 flex items-center justify-center transition-colors', selected.has(item) ? 'bg-pln-blue border-pln-blue' : 'border-gray-300'].join(' ')}>
+                  <div className={['flex-shrink-0 h-4 w-4 rounded-md border-2 flex items-center justify-center transition-colors', selected.has(item) ? 'bg-pln-blue border-pln-blue' : 'border-pln-border'].join(' ')}>
                     {selected.has(item) && <svg className="h-2.5 w-2.5 text-white" viewBox="0 0 12 10" fill="none"><path d="M1 5l3.5 4L11 1" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
                   </div>
                   <span className="text-sm text-gray-700">{item}</span>
@@ -323,11 +323,11 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
                         <Input label="GI Ke" placeholder="Banyuwangi" required error={errors.ke?.message} {...register('ke')} />
                       </div>
                       <div className="grid grid-cols-2 gap-3">
-                        <div className="bg-pln-surface rounded-xl px-3 py-2 text-xs text-gray-500 border border-gray-100">
+                        <div className="bg-pln-surface rounded-xl px-3 py-2 text-xs text-gray-500 border border-pln-border">
                           <span className="font-semibold text-gray-400 uppercase tracking-wide text-[10px]">Bay Dari</span>
                           <p className="font-mono text-pln-blue mt-0.5">{bayDari}</p>
                         </div>
-                        <div className="bg-pln-surface rounded-xl px-3 py-2 text-xs text-gray-500 border border-gray-100">
+                        <div className="bg-pln-surface rounded-xl px-3 py-2 text-xs text-gray-500 border border-pln-border">
                           <span className="font-semibold text-gray-400 uppercase tracking-wide text-[10px]">Bay Ke</span>
                           <p className="font-mono text-pln-blue mt-0.5">{bayKe}</p>
                         </div>
@@ -352,7 +352,7 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
                   <section className="card-section">
                     <div className="card-section-body">
                       <label className="flex items-center gap-3 cursor-pointer">
-                        <div className={['h-5 w-5 rounded-md border-2 flex items-center justify-center transition-colors flex-shrink-0', sameIndikasi ? 'bg-pln-blue border-pln-blue' : 'border-gray-300'].join(' ')}>
+                        <div className={['h-5 w-5 rounded-md border-2 flex items-center justify-center transition-colors flex-shrink-0', sameIndikasi ? 'bg-pln-blue border-pln-blue' : 'border-pln-border'].join(' ')}>
                           {sameIndikasi && <svg className="h-3 w-3 text-white" viewBox="0 0 12 10" fill="none"><path d="M1 5l3.5 4L11 1" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
                         </div>
                         <input type="checkbox" className="sr-only" {...register('sameIndikasi')} />
@@ -465,7 +465,7 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
         </div>
 
         {/* ─── RIGHT: Preview ──────────────────────────────── */}
-        <div className="lg:sticky lg:top-28 lg:self-start">
+        <div className="lg:sticky lg:top-20 lg:self-start">
           <div className="card-section">
             <WhatsAppPreview
               message={preview}

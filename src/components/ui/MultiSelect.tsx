@@ -44,7 +44,7 @@ export const MultiSelect: React.FC<MultiSelectProps> = ({
       <div
         className={[
           'relative min-h-11 rounded-xl border bg-white px-3 py-2 cursor-pointer transition-colors',
-          open ? 'ring-2 ring-pln-blue/30 border-pln-blue' : 'border-gray-200 hover:border-gray-300',
+          open ? 'ring-2 ring-pln-blue/30 border-pln-blue' : 'border-pln-border hover:border-pln-border',
           error ? '!border-red-400' : '',
         ].join(' ')}
         onClick={() => setOpen(o => !o)}
@@ -76,18 +76,18 @@ export const MultiSelect: React.FC<MultiSelectProps> = ({
           ].join(' ')}
         />
         {open && (
-          <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white rounded-xl border border-gray-200 shadow-card-md max-h-56 overflow-y-auto animate-fade-in">
+          <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white rounded-xl border border-pln-border shadow-card-md max-h-56 overflow-y-auto animate-fade-in">
             {options.map(opt => (
               <button
                 key={opt}
                 type="button"
                 onClick={e => { e.stopPropagation(); toggle(opt) }}
-                className="w-full flex items-center gap-3 px-3 py-2.5 text-sm text-left hover:bg-gray-50 transition-colors"
+                className="w-full flex items-center gap-3 px-3 py-2.5 text-sm text-left hover:bg-pln-surface transition-colors"
               >
                 <div
                   className={[
                     'flex-shrink-0 h-4 w-4 rounded-md border-2 flex items-center justify-center transition-colors',
-                    value.includes(opt) ? 'bg-pln-blue border-pln-blue' : 'border-gray-300',
+                    value.includes(opt) ? 'bg-pln-blue border-pln-blue' : 'border-pln-border',
                   ].join(' ')}
                 >
                   {value.includes(opt) && <Check className="h-3 w-3 text-white" strokeWidth={3} />}

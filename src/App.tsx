@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react'
 import {
-  AlertTriangle, FileText, Database, X, Settings2, LogOut,
+  AlertTriangle, FileText, Database, Settings2, LogOut,
   History, Users, Zap, ArrowLeft, ChevronRight, Menu,
 } from 'lucide-react'
 import { DeklarasiForm } from './components/DeklarasiForm'
@@ -148,254 +148,244 @@ export default function App() {
   return (
     <div className="min-h-screen bg-pln-surface font-sans">
 
-      {/* ─── Header ───────────────────────────────────────────── */}
-      {isDashboard ? (
-        /* Dashboard header — tall gradient */
-        <div className="bg-pln-gradient relative overflow-hidden">
-          {/* Decorative circles */}
-          <div className="absolute -top-10 -right-10 h-40 w-40 rounded-full bg-white/5 pointer-events-none" />
-          <div className="absolute top-16 -right-4 h-24 w-24 rounded-full bg-white/5 pointer-events-none" />
+      {/* ─── Dashboard ────────────────────────────────────────── */}
+      {isDashboard && (<>
+        {/* Top navbar */}
+        <header className="bg-pln-navy border-b border-white/10 sticky top-0 z-40">
+          <div className="max-w-5xl mx-auto px-4 lg:px-6 h-14 flex items-center gap-3">
+            {/* Logo + brand */}
+            <div className="flex items-center gap-3 flex-1 min-w-0">
+              <div className="h-8 w-8 rounded-lg bg-white/10 flex items-center justify-center flex-shrink-0">
+                <img src="/logo-harpro.png" alt="Logo" className="h-5 w-5 object-contain" />
+              </div>
+              <div className="hidden sm:block">
+                <p className="text-white text-sm font-bold leading-none">ULTG SBS</p>
+                <p className="text-white/40 text-[10px] leading-none mt-0.5 uppercase tracking-widest">Report System</p>
+              </div>
+            </div>
 
-          <div className="max-w-lg mx-auto px-5 pt-12 pb-20">
-            <div className="flex items-center justify-between mb-6">
-              {/* Left: hamburger (admin) or logo */}
-              {isAdmin ? (
-                <button
-                  type="button"
-                  onClick={() => setAdminMenuOpen(o => !o)}
-                  className="h-10 w-10 rounded-xl bg-white/15 flex items-center justify-center text-white hover:bg-white/25 transition-colors"
-                >
-                  <Menu className="h-5 w-5" />
+            {/* Right actions */}
+            <div className="flex items-center gap-2">
+              {/* Gateway pill */}
+              {isAdmin && (
+                <button type="button" onClick={() => setGwSettingsOpen(true)}
+                  className="hidden sm:flex items-center gap-1.5 h-7 px-3 rounded-full bg-white/8 border border-white/10 text-xs text-white/60 hover:bg-white/15 transition-colors">
+                  <span className={['h-1.5 w-1.5 rounded-full flex-shrink-0', gwDot].join(' ')} />
+                  {!isConfigured ? 'Gateway' : gatewayOnline === true ? 'Online' : 'Offline'}
                 </button>
-              ) : (
-                <div className="h-10 w-10 rounded-xl bg-white/15 flex items-center justify-center">
-                  <img src="/logo-harpro.png" alt="Logo" className="h-6 w-6 object-contain" />
-                </div>
               )}
-
-              {/* Right: user avatar */}
-              <button
-                type="button"
-                onClick={logout}
-                title={`Logout (${session?.username})`}
-                className="h-10 w-10 rounded-full bg-white/20 ring-2 ring-white/30 flex items-center justify-center hover:bg-white/30 transition-colors"
-              >
-                <span className="text-white font-bold text-sm uppercase">
+              {/* Admin menu */}
+              {isAdmin && (
+                <button type="button" onClick={() => setAdminMenuOpen(o => !o)}
+                  className="h-8 w-8 flex items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20 transition-colors">
+                  <Menu className="h-4 w-4" />
+                </button>
+              )}
+              {/* Avatar / logout */}
+              <button type="button" onClick={logout} title={`Logout (${session?.username})`}
+                className="h-8 w-8 rounded-full bg-pln-yellow flex items-center justify-center hover:bg-amber-400 transition-colors">
+                <span className="text-pln-navy font-bold text-xs uppercase">
                   {session?.username?.charAt(0)}
                 </span>
               </button>
             </div>
-
-            <div>
-              <p className="text-white/60 text-sm font-medium">
-                Selamat datang, <span className="text-white">{session?.username}</span>
-              </p>
-              <h1 className="text-white text-3xl font-extrabold mt-1 tracking-tight">Dashboard</h1>
-              <p className="text-white/50 text-xs mt-1.5 uppercase tracking-widest">Report ULTG SBS · UPT Surabaya</p>
-            </div>
           </div>
 
-          {/* Admin slide-down */}
+          {/* Admin dropdown */}
           {adminMenuOpen && (
-            <div className="absolute top-0 left-0 right-0 bg-pln-blue-dark border-b border-white/10 px-5 pt-4 pb-4 space-y-1 z-20 animate-slide-down">
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-white/70 text-xs font-semibold uppercase tracking-wide">Admin Settings</span>
-                <button type="button" onClick={() => setAdminMenuOpen(false)}
-                  className="h-7 w-7 rounded-lg bg-white/10 flex items-center justify-center text-white">
-                  <X className="h-4 w-4" />
-                </button>
+            <div className="border-t border-white/10 bg-pln-navy-light animate-slide-down">
+              <div className="max-w-5xl mx-auto px-4 lg:px-6 py-3 grid grid-cols-2 sm:grid-cols-4 gap-1">
+                <AdminMenuItem icon={<Settings2 className="h-4 w-4" />} label="WA Gateway" sub={gatewayOnline === true ? 'Online' : 'Offline'} dot={gwDot}
+                  onClick={() => { setGwSettingsOpen(true); setAdminMenuOpen(false) }} />
+                <AdminMenuItem icon={<Database className="h-4 w-4" />} label="Data Master"
+                  onClick={() => { setDmOpen(true); setAdminMenuOpen(false) }} />
+                <AdminMenuItem icon={<Users className="h-4 w-4" />} label="Manajemen User"
+                  onClick={() => { setUserMgmtOpen(true); setAdminMenuOpen(false) }} />
+                <AdminMenuItem icon={<Zap className="h-4 w-4" />} label="Template Manuver"
+                  onClick={() => { setManuverTemplateOpen(true); setAdminMenuOpen(false) }} />
               </div>
-              <AdminMenuItem icon={<Settings2 className="h-4 w-4" />} label="WA Gateway" sub={gatewayOnline === true ? 'Online' : 'Offline'} dot={gwDot}
-                onClick={() => { setGwSettingsOpen(true); setAdminMenuOpen(false) }} />
-              <AdminMenuItem icon={<Database className="h-4 w-4" />} label="Kelola Data Master"
-                onClick={() => { setDmOpen(true); setAdminMenuOpen(false) }} />
-              <AdminMenuItem icon={<Users className="h-4 w-4" />} label="Manajemen User"
-                onClick={() => { setUserMgmtOpen(true); setAdminMenuOpen(false) }} />
-              <AdminMenuItem icon={<Zap className="h-4 w-4" />} label="Template Manuver"
-                onClick={() => { setManuverTemplateOpen(true); setAdminMenuOpen(false) }} />
             </div>
           )}
-        </div>
-      ) : (
-        /* Sub-page header — compact */
-        <header className="sticky top-0 z-40 bg-pln-gradient shadow-header">
-          <div className="max-w-lg mx-auto px-4 py-3 flex items-center gap-3">
-            <button
-              type="button"
-              onClick={goBack}
-              className="h-9 w-9 flex items-center justify-center rounded-xl bg-white/15 text-white hover:bg-white/25 transition-colors flex-shrink-0"
-            >
-              <ArrowLeft className="h-5 w-5" />
-            </button>
-            <div className="flex items-center gap-2 flex-1 min-w-0">
-              {pageMeta && <pageMeta.icon className={['h-4 w-4 flex-shrink-0', pageMeta.color.replace('text-', 'text-white')].join(' ')} />}
-              <h1 className="text-white font-semibold text-sm truncate">{pageMeta?.title}</h1>
+        </header>
+
+        {/* Hero banner */}
+        <div className="bg-pln-gradient relative overflow-hidden">
+          <div className="absolute inset-0 opacity-10" style={{ backgroundImage: 'radial-gradient(circle at 70% 50%, #F7C600 0%, transparent 60%)' }} />
+          <div className="absolute right-0 top-0 bottom-0 w-64 opacity-5" style={{ backgroundImage: 'repeating-linear-gradient(45deg, white 0, white 1px, transparent 0, transparent 50%)', backgroundSize: '12px 12px' }} />
+          <div className="max-w-5xl mx-auto px-4 lg:px-6 py-8 relative">
+            <div className="flex items-end justify-between">
+              <div>
+                <p className="text-white/50 text-xs font-medium uppercase tracking-widest mb-1">
+                  Selamat datang, <span className="text-pln-yellow font-semibold">{session?.username}</span>
+                </p>
+                <h1 className="text-white text-2xl lg:text-3xl font-extrabold tracking-tight">
+                  Operational Dashboard
+                </h1>
+                <p className="text-white/40 text-xs mt-1.5 uppercase tracking-widest">
+                  PLN · UPT Surabaya · ULTG SBS
+                </p>
+              </div>
+              {/* Yellow accent line */}
+              <div className="hidden lg:block h-12 w-1 rounded-full bg-pln-yellow opacity-60" />
             </div>
-            {/* Right side admin actions */}
+          </div>
+        </div>
+
+        {/* Dashboard body */}
+        <div className="max-w-5xl mx-auto px-4 lg:px-6 py-6 pb-10">
+          <div className="lg:flex lg:gap-6 lg:items-start">
+
+            {/* Left: feature cards */}
+            <div className="flex-1">
+              <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-widest mb-3">Menu Operasional</p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-3">
+                {MAIN_CARDS.map(card => (
+                  <button
+                    key={card.id}
+                    type="button"
+                    onClick={() => navigate(card.id)}
+                    className="card-hover p-5 flex flex-col items-center gap-3 text-center active:scale-95 group"
+                  >
+                    <div className={[
+                      'h-14 w-14 rounded-2xl flex items-center justify-center transition-all duration-200',
+                      card.bg, 'ring-4 ring-offset-0', card.ring,
+                      'group-hover:scale-105 group-active:scale-95',
+                    ].join(' ')}>
+                      <card.icon className={['h-7 w-7', card.iconColor].join(' ')} />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-gray-800 leading-snug">{card.title}</p>
+                      <p className="text-[11px] text-gray-400 mt-0.5 leading-snug">{card.subtitle}</p>
+                    </div>
+                    {/* Blue bottom accent on hover */}
+                    <div className="w-8 h-0.5 rounded-full bg-pln-blue opacity-0 group-hover:opacity-100 transition-opacity" />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Right: admin panel */}
+            {isAdmin && (
+              <div className="lg:w-68 xl:w-72 mt-6 lg:mt-0 flex-shrink-0">
+                <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-widest mb-3">Administrasi</p>
+                <div className="card overflow-hidden">
+                  {[
+                    { icon: <Database className="h-4 w-4" />, label: 'Data Master', sub: 'Kelola referensi data', color: 'text-pln-blue', bg: 'bg-pln-blue-50', onClick: () => setDmOpen(true) },
+                    { icon: <Users className="h-4 w-4" />, label: 'Manajemen User', sub: 'Akun & role', color: 'text-purple-600', bg: 'bg-purple-50', onClick: () => setUserMgmtOpen(true) },
+                    { icon: <Zap className="h-4 w-4" />, label: 'Template Manuver', sub: 'Langkah per GI', color: 'text-amber-600', bg: 'bg-amber-50', onClick: () => setManuverTemplateOpen(true) },
+                    { icon: <Settings2 className="h-4 w-4" />, label: 'WA Gateway', sub: gatewayOnline === true ? '● Online' : '○ Offline', color: 'text-emerald-600', bg: 'bg-emerald-50', onClick: () => setGwSettingsOpen(true) },
+                  ].map((item, i) => (
+                    <button key={item.label} type="button" onClick={item.onClick}
+                      className={['w-full flex items-center gap-3 px-4 py-3 hover:bg-pln-surface transition-colors active:bg-pln-surface-2', i > 0 ? 'border-t border-pln-border' : ''].join(' ')}>
+                      <div className={['h-8 w-8 rounded-xl flex items-center justify-center flex-shrink-0', item.color, item.bg].join(' ')}>
+                        {item.icon}
+                      </div>
+                      <div className="flex-1 text-left min-w-0">
+                        <p className="text-sm font-semibold text-gray-800">{item.label}</p>
+                        <p className="text-[11px] text-gray-400">{item.sub}</p>
+                      </div>
+                      <ChevronRight className="h-4 w-4 text-gray-300 flex-shrink-0" />
+                    </button>
+                  ))}
+                </div>
+
+                {/* Gateway status card */}
+                <button type="button" onClick={() => setGwSettingsOpen(true)}
+                  className="mt-3 w-full card px-4 py-3 flex items-center gap-3 hover:shadow-card-md transition-all">
+                  <div className={['h-2.5 w-2.5 rounded-full flex-shrink-0', gwDot].join(' ')} />
+                  <span className="text-sm text-gray-600 flex-1 text-left">
+                    WA Gateway — {!isConfigured ? 'Belum dikonfigurasi' : gatewayOnline === true ? 'Terhubung' : 'Tidak terhubung'}
+                  </span>
+                  <Settings2 className="h-3.5 w-3.5 text-gray-300" />
+                </button>
+              </div>
+            )}
+          </div>
+
+          <p className="text-center text-[11px] text-gray-300 mt-10 tracking-wide">
+            PLN · UPT Surabaya · ULTG SBS &nbsp;&mdash;&nbsp; &copy; {new Date().getFullYear()}
+          </p>
+        </div>
+      </>)}
+
+      {/* ─── Sub-page ─────────────────────────────────────────── */}
+      {!isDashboard && (<>
+        {/* Enterprise sub-page header */}
+        <header className="page-header">
+          <div className="page-header-inner">
+            <button type="button" onClick={goBack}
+              className="h-8 w-8 flex items-center justify-center rounded-xl border border-pln-border bg-white hover:bg-pln-surface text-gray-500 hover:text-pln-blue transition-colors flex-shrink-0 shadow-card">
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+
+            {/* Left border accent */}
+            <div className="h-5 w-0.5 rounded-full bg-pln-blue flex-shrink-0" />
+
+            <div className="flex items-center gap-2 flex-1 min-w-0">
+              {pageMeta && (
+                <pageMeta.icon className={['h-4 w-4 flex-shrink-0', pageMeta.color].join(' ')} />
+              )}
+              <h1 className="font-bold text-gray-900 text-sm truncate">{pageMeta?.title}</h1>
+            </div>
+
             <div className="flex items-center gap-1.5">
               {isAdmin && currentPage === 'manuver' && (
                 <button type="button" onClick={() => setManuverTemplateOpen(true)}
-                  className="flex items-center gap-1 h-8 px-2.5 rounded-xl bg-white/15 text-white text-xs font-medium hover:bg-white/25 transition-colors">
+                  className="flex items-center gap-1.5 h-8 px-3 rounded-xl border border-pln-border bg-white text-xs font-semibold text-gray-600 hover:bg-pln-surface hover:border-pln-blue hover:text-pln-blue transition-colors shadow-card">
                   <Zap className="h-3.5 w-3.5" /> Template
                 </button>
               )}
               {isAdmin && (
                 <button type="button" onClick={() => setAdminMenuOpen(o => !o)}
-                  className="h-8 w-8 flex items-center justify-center rounded-xl bg-white/15 text-white hover:bg-white/25 transition-colors">
+                  className="h-8 w-8 flex items-center justify-center rounded-xl border border-pln-border bg-white text-gray-500 hover:bg-pln-surface transition-colors shadow-card">
                   <Menu className="h-4 w-4" />
                 </button>
               )}
               <button type="button" onClick={logout}
-                className="h-8 w-8 flex items-center justify-center rounded-full bg-white/15 text-white hover:bg-red-500/30 transition-colors">
+                className="h-8 w-8 flex items-center justify-center rounded-xl border border-pln-border bg-white text-gray-500 hover:bg-red-50 hover:border-red-200 hover:text-red-500 transition-colors shadow-card">
                 <LogOut className="h-4 w-4" />
               </button>
             </div>
           </div>
 
-          {/* Sub-page admin slide-down */}
+          {/* Sub-page admin dropdown */}
           {adminMenuOpen && isAdmin && (
-            <div className="bg-pln-blue-dark border-t border-white/10 px-4 py-3 space-y-1 animate-slide-down">
-              <AdminMenuItem icon={<Settings2 className="h-4 w-4" />} label="WA Gateway" sub={gatewayOnline === true ? 'Online' : 'Offline'} dot={gwDot}
-                onClick={() => { setGwSettingsOpen(true); setAdminMenuOpen(false) }} />
-              <AdminMenuItem icon={<Database className="h-4 w-4" />} label="Kelola Data Master"
-                onClick={() => { setDmOpen(true); setAdminMenuOpen(false) }} />
-              <AdminMenuItem icon={<Users className="h-4 w-4" />} label="Manajemen User"
-                onClick={() => { setUserMgmtOpen(true); setAdminMenuOpen(false) }} />
+            <div className="border-t border-pln-border bg-pln-surface animate-slide-down">
+              <div className="max-w-5xl mx-auto px-4 lg:px-6 py-2 flex gap-1 flex-wrap">
+                {[
+                  { icon: <Settings2 className="h-3.5 w-3.5" />, label: 'WA Gateway', onClick: () => { setGwSettingsOpen(true); setAdminMenuOpen(false) } },
+                  { icon: <Database className="h-3.5 w-3.5" />, label: 'Data Master', onClick: () => { setDmOpen(true); setAdminMenuOpen(false) } },
+                  { icon: <Users className="h-3.5 w-3.5" />, label: 'Manajemen User', onClick: () => { setUserMgmtOpen(true); setAdminMenuOpen(false) } },
+                ].map(item => (
+                  <button key={item.label} type="button" onClick={item.onClick}
+                    className="flex items-center gap-1.5 h-7 px-3 rounded-lg bg-white border border-pln-border text-xs font-medium text-gray-600 hover:border-pln-blue hover:text-pln-blue transition-colors shadow-card">
+                    {item.icon}{item.label}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </header>
-      )}
 
-      {/* ─── Dashboard Content ─────────────────────────────────── */}
-      {isDashboard && (
-        <div className="bg-pln-surface rounded-t-3xl -mt-8 relative z-10 min-h-screen">
-          <div className="max-w-lg mx-auto px-4 pt-6 pb-10">
-
-            {/* Gateway status chip (admin only) */}
-            {isAdmin && (
-              <div className="flex items-center justify-between mb-5">
-                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Menu Utama</p>
-                <button
-                  type="button"
-                  onClick={() => setGwSettingsOpen(true)}
-                  className="flex items-center gap-1.5 h-7 px-2.5 rounded-full border border-gray-200 bg-white text-xs text-gray-500 shadow-card"
-                >
-                  <span className={['h-1.5 w-1.5 rounded-full', gwDot].join(' ')} />
-                  {!isConfigured ? 'Gateway' : gatewayOnline === true ? 'Gateway Online' : 'Gateway Offline'}
-                </button>
-              </div>
-            )}
-
-            {!isAdmin && (
-              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-5">Menu Utama</p>
-            )}
-
-            {/* Main feature cards — 2 column grid */}
-            <div className="grid grid-cols-2 gap-4">
-              {MAIN_CARDS.map(card => (
-                <button
-                  key={card.id}
-                  type="button"
-                  onClick={() => navigate(card.id)}
-                  className="card p-5 flex flex-col items-center gap-3.5 text-center active:scale-95 hover:shadow-card-md transition-all duration-150 group"
-                >
-                  <div className={[
-                    'h-16 w-16 rounded-2xl flex items-center justify-center ring-4 ring-offset-0 transition-all duration-150',
-                    card.bg, card.ring,
-                    'group-active:scale-95',
-                  ].join(' ')}>
-                    <card.icon className={['h-8 w-8', card.iconColor].join(' ')} />
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold text-gray-800 leading-snug">{card.title}</p>
-                    <p className="text-[11px] text-gray-400 mt-0.5 leading-snug">{card.subtitle}</p>
-                  </div>
-                </button>
-              ))}
-            </div>
-
-            {/* Admin quick-access section */}
-            {isAdmin && (
-              <div className="mt-8">
-                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Pengaturan Admin</p>
-                <div className="card divide-y divide-gray-50">
-                  {[
-                    { icon: <Database className="h-4 w-4 text-pln-blue" />, label: 'Kelola Data Master', bg: 'bg-pln-blue-50', onClick: () => setDmOpen(true) },
-                    { icon: <Users className="h-4 w-4 text-purple-500" />, label: 'Manajemen User', bg: 'bg-purple-50', onClick: () => setUserMgmtOpen(true) },
-                    { icon: <Zap className="h-4 w-4 text-yellow-500" />, label: 'Template Manuver', bg: 'bg-yellow-50', onClick: () => setManuverTemplateOpen(true) },
-                    { icon: <Settings2 className="h-4 w-4 text-green-600" />, label: 'Pengaturan WA Gateway', bg: 'bg-green-50', onClick: () => setGwSettingsOpen(true) },
-                  ].map(item => (
-                    <button
-                      key={item.label}
-                      type="button"
-                      onClick={item.onClick}
-                      className="w-full flex items-center gap-3.5 px-4 py-3.5 hover:bg-gray-50 transition-colors first:rounded-t-2xl last:rounded-b-2xl active:bg-gray-100"
-                    >
-                      <div className={['h-8 w-8 rounded-xl flex items-center justify-center flex-shrink-0', item.bg].join(' ')}>
-                        {item.icon}
-                      </div>
-                      <span className="text-sm font-medium text-gray-700 flex-1 text-left">{item.label}</span>
-                      <ChevronRight className="h-4 w-4 text-gray-300 flex-shrink-0" />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Footer */}
-            <p className="text-center text-xs text-gray-300 mt-10">
-              Report ULTG SBS &mdash; UPT Surabaya &copy; {new Date().getFullYear()}
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* ─── Sub-page Content ──────────────────────────────────── */}
-      {!isDashboard && (
-        <main className="max-w-lg mx-auto px-4 py-5 sm:max-w-7xl sm:px-6">
+        <main className="max-w-5xl mx-auto px-4 lg:px-6 py-5 animate-scale-in">
           {currentPage === 'deklarasi' && (
-            <div className="animate-scale-in">
-              <DeklarasiForm
-                dataMaster={dataMaster}
-                gatewayOnline={gatewayOnline}
-                gatewayConfigured={isConfigured}
-                onSendViaGateway={openRecipientSelector}
-                editingId={editingId}
-                editingData={editingData}
-                onEditComplete={handleEditComplete}
-              />
-            </div>
+            <DeklarasiForm dataMaster={dataMaster} gatewayOnline={gatewayOnline}
+              gatewayConfigured={isConfigured} onSendViaGateway={openRecipientSelector}
+              editingId={editingId} editingData={editingData} onEditComplete={handleEditComplete} />
           )}
-
           {currentPage === 'laporan' && (
-            <div className="animate-scale-in">
-              <LaporanForm
-                dataMaster={dataMaster}
-                gatewayOnline={gatewayOnline}
-                gatewayConfigured={isConfigured}
-                onSendViaGateway={openRecipientSelector}
-              />
-            </div>
+            <LaporanForm dataMaster={dataMaster} gatewayOnline={gatewayOnline}
+              gatewayConfigured={isConfigured} onSendViaGateway={openRecipientSelector} />
           )}
-
           {currentPage === 'manuver' && (
-            <div className="animate-scale-in">
-              <ManuverForm
-                dataMaster={dataMaster}
-                gatewayOnline={gatewayOnline}
-                gatewayConfigured={isConfigured}
-                onSendViaGateway={openRecipientSelector}
-              />
-            </div>
+            <ManuverForm dataMaster={dataMaster} gatewayOnline={gatewayOnline}
+              gatewayConfigured={isConfigured} onSendViaGateway={openRecipientSelector} />
           )}
-
           {currentPage === 'riwayat' && (
-            <div className="animate-scale-in">
-              <RiwayatGangguan onEdit={handleEditGangguan} />
-            </div>
+            <RiwayatGangguan onEdit={handleEditGangguan} />
           )}
         </main>
-      )}
+      </>)}
 
       {/* ─── Modals ───────────────────────────────────────────── */}
       <UserManagementModal
@@ -451,16 +441,15 @@ function AdminMenuItem({
 }) {
   return (
     <button type="button" onClick={onClick}
-      className="w-full flex items-center gap-3 h-11 px-3 rounded-xl hover:bg-white/8 text-white text-sm transition-colors active:bg-white/15">
-      <span className="opacity-60">{icon}</span>
-      <span className="flex-1 text-left font-medium">{label}</span>
+      className="w-full flex items-center gap-2.5 h-10 px-3 rounded-xl hover:bg-white/10 text-white text-sm transition-colors active:bg-white/15">
+      <span className="text-white/50 flex-shrink-0">{icon}</span>
+      <span className="flex-1 text-left font-medium text-sm">{label}</span>
       {sub && (
-        <span className="flex items-center gap-1 text-xs text-white/50">
-          {dot && <span className={['h-1.5 w-1.5 rounded-full', dot].join(' ')} />}
+        <span className="flex items-center gap-1 text-[11px] text-white/40">
+          {dot && <span className={['h-1.5 w-1.5 rounded-full flex-shrink-0', dot].join(' ')} />}
           {sub}
         </span>
       )}
-      <ChevronRight className="h-3.5 w-3.5 opacity-30" />
     </button>
   )
 }

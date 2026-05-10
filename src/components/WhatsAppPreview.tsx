@@ -108,7 +108,7 @@ export const WhatsAppPreview: React.FC<WhatsAppPreviewProps> = ({
           <button
             type="button"
             onClick={handleCopy}
-            className="h-8 w-8 flex items-center justify-center rounded-lg hover:bg-gray-100 transition-colors text-gray-500"
+            className="h-8 w-8 flex items-center justify-center rounded-lg hover:bg-pln-surface transition-colors text-gray-500"
             title="Salin pesan"
           >
             {copied ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
@@ -118,7 +118,7 @@ export const WhatsAppPreview: React.FC<WhatsAppPreviewProps> = ({
 
       {/* Chat Bubble Area */}
       <div
-        className="flex-1 rounded-xl overflow-hidden border border-gray-200 shadow-inner"
+        className="flex-1 rounded-xl overflow-hidden border border-pln-border shadow-inner"
         style={{ background: '#ECE5DD', minHeight: '280px' }}
       >
         {/* WA Header */}
@@ -206,7 +206,7 @@ export const WhatsAppPreview: React.FC<WhatsAppPreviewProps> = ({
               ? <Send className="h-4 w-4" />
               : <WifiOff className="h-4 w-4" />}
             onClick={onSendViaGateway}
-            className={!gwReady ? 'border border-dashed border-gray-300 text-gray-400 cursor-pointer' : ''}
+            className={!gwReady ? 'border border-dashed border-pln-border text-gray-400 cursor-pointer' : ''}
           >
             {gwLabel}
           </Button>

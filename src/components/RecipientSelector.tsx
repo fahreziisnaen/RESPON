@@ -141,7 +141,7 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
                     o.status === 'done'    ? 'bg-green-50 border-green-200' :
                     o.status === 'error'   ? 'bg-red-50 border-red-200' :
                     o.status === 'sending' ? 'bg-blue-50 border-blue-200' :
-                    'bg-gray-50 border-gray-200',
+                    'bg-pln-surface border-pln-border',
                   ].join(' ')}
                 >
                   {/* Status icon */}
@@ -240,13 +240,13 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
                     'w-full flex items-center gap-3 px-3 py-3 rounded-xl text-left border transition-colors',
                     isSelected
                       ? 'bg-pln-blue/5 border-pln-blue/30'
-                      : 'bg-white border-gray-200 hover:bg-gray-50',
+                      : 'bg-white border-pln-border hover:bg-pln-surface',
                   ].join(' ')}
                 >
                   {/* Checkbox */}
                   <div className={[
                     'h-5 w-5 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors',
-                    isSelected ? 'bg-pln-blue border-pln-blue' : 'border-gray-300',
+                    isSelected ? 'bg-pln-blue border-pln-blue' : 'border-pln-border',
                   ].join(' ')}>
                     {isSelected && (
                       <svg viewBox="0 0 10 8" className="h-2.5 w-2.5">
@@ -285,7 +285,7 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
           </div>
 
           {/* Footer */}
-          <div className="flex items-center justify-between pt-3 border-t border-gray-100">
+          <div className="flex items-center justify-between pt-3 border-t border-pln-border">
             <button
               type="button"
               onClick={() => { onClose(); onOpenSettings() }}

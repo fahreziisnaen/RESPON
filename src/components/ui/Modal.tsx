@@ -50,12 +50,12 @@ export const Modal: React.FC<ModalProps> = ({ open, onClose, title, children, si
         </div>
 
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-pln-border">
           <h2 className="text-base font-semibold text-gray-900">{title}</h2>
           <button
             type="button"
             onClick={onClose}
-            className="h-8 w-8 flex items-center justify-center rounded-xl hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600"
+            className="h-8 w-8 flex items-center justify-center rounded-xl hover:bg-pln-surface transition-colors text-gray-400 hover:text-gray-600"
           >
             <X className="h-4 w-4" />
           </button>

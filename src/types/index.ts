@@ -103,6 +103,7 @@ export interface ManuverStep {
 export interface ManuverTemplate {
   id: string
   nama: string
+  gi: string
   jenis: ManuverJenis
   steps: ManuverStep[]
 }

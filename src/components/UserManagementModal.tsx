@@ -120,9 +120,9 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
 
   if (!open) return null
 
-  const inputCls = 'h-10 rounded-xl border border-gray-200 px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors w-full'
+  const inputCls = 'h-10 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors w-full'
   const btnPrimary = 'h-8 px-4 rounded-xl bg-pln-blue text-white text-xs font-semibold hover:bg-pln-blue-dark disabled:opacity-50 flex items-center gap-1.5 transition-colors'
-  const btnSecondary = 'h-8 px-3 rounded-xl border border-gray-200 text-xs text-gray-600 hover:bg-gray-50 transition-colors'
+  const btnSecondary = 'h-8 px-3 rounded-xl border border-pln-border text-xs text-gray-600 hover:bg-pln-surface transition-colors'
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 animate-fade-in">
@@ -134,7 +134,7 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
         </div>
 
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-pln-border">
           <div className="flex items-center gap-2.5">
             <div className="section-dot bg-purple-50">
               <Users className="h-3.5 w-3.5 text-purple-600" />
@@ -147,7 +147,7 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
               <Plus className="h-3.5 w-3.5" /> Tambah User
             </button>
             <button type="button" onClick={onClose}
-              className="h-8 w-8 flex items-center justify-center rounded-xl text-gray-400 hover:bg-gray-100 transition-colors">
+              className="h-8 w-8 flex items-center justify-center rounded-xl text-gray-400 hover:bg-pln-surface transition-colors">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -162,7 +162,7 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
 
         {/* Add user form */}
         {showAddForm && (
-          <div className="mx-5 mt-4 p-4 bg-pln-surface border border-gray-100 rounded-2xl space-y-3 animate-scale-in">
+          <div className="mx-5 mt-4 p-4 bg-pln-surface border border-pln-border rounded-2xl space-y-3 animate-scale-in">
             <p className="field-label">User Baru</p>
             <div className="grid grid-cols-2 gap-3">
               <input placeholder="Username" value={addUsername} onChange={e => setAddUsername(e.target.value)} className={inputCls} />
@@ -239,7 +239,7 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
                         {deleting ? '...' : 'Ya'}
                       </button>
                       <button type="button" onClick={() => setDeleteConfirmId(null)}
-                        className="h-7 px-2.5 rounded-lg border border-gray-200 text-xs text-gray-500 hover:bg-gray-50 transition-colors">
+                        className="h-7 px-2.5 rounded-lg border border-pln-border text-xs text-gray-500 hover:bg-pln-surface transition-colors">
                         Batal
                       </button>
                     </div>

@@ -52,7 +52,7 @@ function ViewModal({ record, onClose }: { record: GangguanRecord & { data: Dekla
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 animate-fade-in">
       <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-card-lg w-full sm:max-w-lg flex flex-col max-h-[90vh] sm:max-h-[85vh] animate-slide-up">
         {/* Header */}
-        <div className="flex items-start justify-between px-5 pt-5 pb-4 border-b border-gray-100">
+        <div className="flex items-start justify-between px-5 pt-5 pb-4 border-b border-pln-border">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap mb-1">
               <span className={jenisBadgeClass(record.jenis_deklarasi)}>
@@ -70,7 +70,7 @@ function ViewModal({ record, onClose }: { record: GangguanRecord & { data: Dekla
           <button
             type="button"
             onClick={onClose}
-            className="h-8 w-8 flex items-center justify-center rounded-xl text-gray-400 hover:bg-gray-100 ml-2 flex-shrink-0"
+            className="h-8 w-8 flex items-center justify-center rounded-xl text-gray-400 hover:bg-pln-surface ml-2 flex-shrink-0"
           >
             <X className="h-4 w-4" />
           </button>
@@ -78,13 +78,13 @@ function ViewModal({ record, onClose }: { record: GangguanRecord & { data: Dekla
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5">
-          <pre className="whitespace-pre-wrap font-sans text-sm text-gray-800 leading-relaxed bg-pln-surface rounded-xl p-4 border border-gray-100">
+          <pre className="whitespace-pre-wrap font-sans text-sm text-gray-800 leading-relaxed bg-pln-surface rounded-xl p-4 border border-pln-border">
             {message}
           </pre>
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-4 border-t border-gray-100">
+        <div className="px-5 py-4 border-t border-pln-border">
           <button
             type="button"
             onClick={handleCopy}
@@ -162,7 +162,7 @@ export const RiwayatGangguan: React.FC<RiwayatGangguanProps> = ({ onEdit }) => {
           <button
             type="button"
             onClick={refresh}
-            className="flex items-center gap-1.5 h-8 px-3 rounded-xl border border-gray-200 bg-white text-xs text-gray-600 hover:bg-gray-50 shadow-card transition-colors"
+            className="flex items-center gap-1.5 h-8 px-3 rounded-xl border border-pln-border bg-white text-xs text-gray-600 hover:bg-pln-surface shadow-card transition-colors"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Refresh
@@ -224,7 +224,7 @@ export const RiwayatGangguan: React.FC<RiwayatGangguanProps> = ({ onEdit }) => {
                 </div>
 
                 {/* Divider + action row */}
-                <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-gray-50">
+                <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-pln-border/40">
                   <span className="text-[10px] text-gray-300">
                     Disimpan {g.created_at}
                   </span>
@@ -270,7 +270,7 @@ export const RiwayatGangguan: React.FC<RiwayatGangguanProps> = ({ onEdit }) => {
                       <button
                         type="button"
                         onClick={() => setDeleteConfirmId(null)}
-                        className="h-7 px-2.5 rounded-lg border border-gray-200 text-xs text-gray-500 hover:bg-gray-50 transition-colors"
+                        className="h-7 px-2.5 rounded-lg border border-pln-border text-xs text-gray-500 hover:bg-pln-surface transition-colors"
                       >
                         Batal
                       </button>

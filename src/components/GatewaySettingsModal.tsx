@@ -116,7 +116,7 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
   return (
     <Modal open={open} onClose={onClose} title="Pengaturan WA Gateway" size="lg">
       {/* Tabs */}
-      <div className="flex border-b border-gray-200 -mx-5 px-5 mb-5">
+      <div className="flex border-b border-pln-border -mx-5 px-5 mb-5">
         {(['connection', 'recipients'] as Tab[]).map(t => (
           <button
             key={t}
@@ -188,7 +188,7 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
           />
 
           {/* Status + Test */}
-          <div className="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-3 border border-gray-200">
+          <div className="flex items-center justify-between bg-pln-surface rounded-xl px-4 py-3 border border-pln-border">
             <div className="flex items-center gap-2">
               {statusIcon()}
               <span className="text-sm text-gray-700 font-medium">{statusText()}</span>
@@ -251,7 +251,7 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
               return (
                 <div
                   key={r.id}
-                  className="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-gray-200 bg-white"
+                  className="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-pln-border bg-white"
                 >
                   <div className={['flex-shrink-0 h-7 w-7 rounded-lg border flex items-center justify-center', meta.color].join(' ')}>
                     <Icon className="h-3.5 w-3.5" />
@@ -276,7 +276,7 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
           </div>
 
           {/* Add new recipient */}
-          <div className="border border-dashed border-gray-300 rounded-xl p-3 space-y-3 bg-gray-50/50">
+          <div className="border border-dashed border-pln-border rounded-xl p-3 space-y-3 bg-pln-surface/50">
             <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Tambah Penerima</p>
 
             {/* Type selector */}
@@ -291,7 +291,7 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
                     onClick={() => setNewType(t)}
                     className={[
                       'flex-1 flex items-center justify-center gap-1.5 h-9 rounded-lg border text-xs font-medium transition-colors',
-                      newType === t ? m.color : 'border-gray-200 text-gray-500 hover:bg-gray-100',
+                      newType === t ? m.color : 'border-pln-border text-gray-500 hover:bg-pln-surface',
                     ].join(' ')}
                   >
                     <Icon className="h-3.5 w-3.5" />
@@ -306,14 +306,14 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
                 placeholder="Nama tampilan"
                 value={newName}
                 onChange={e => setNewName(e.target.value)}
-                className="h-10 rounded-xl border border-gray-200 px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
+                className="h-10 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
               />
               <input
                 placeholder={TYPE_META[newType].hint}
                 value={newDest}
                 onChange={e => setNewDest(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addRecipient())}
-                className="h-10 rounded-xl border border-gray-200 px-3 text-sm font-mono bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
+                className="h-10 rounded-xl border border-pln-border px-3 text-sm font-mono bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
               />
             </div>
 
@@ -343,7 +343,7 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
       )}
 
       {/* Footer */}
-      <div className="flex gap-2 pt-4 mt-2 border-t border-gray-100">
+      <div className="flex gap-2 pt-4 mt-2 border-t border-pln-border">
         <div className="flex-1" />
         <Button variant="outline" size="sm" onClick={onClose}>Batal</Button>
         <Button

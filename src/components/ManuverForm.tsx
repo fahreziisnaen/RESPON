@@ -34,8 +34,10 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
   const set = (patch: Partial<ManuverFormData>) => setForm(prev => ({ ...prev, ...patch }))
 
   const filteredTemplates = useMemo(
-    () => (dataMaster.manuverTemplates ?? []).filter(t => t.jenis === form.jenis),
-    [dataMaster.manuverTemplates, form.jenis],
+    () => (dataMaster.manuverTemplates ?? [])
+      .map(t => ({ ...t, gi: t.gi ?? '' }))
+      .filter(t => t.jenis === form.jenis && (!form.gi || t.gi === form.gi)),
+    [dataMaster.manuverTemplates, form.jenis, form.gi],
   )
 
   const selectedTemplate = useMemo(
@@ -166,7 +168,7 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
                   value={form[key] as string}
                   onChange={e => set({ [key]: e.target.value })}
                   placeholder={placeholder}
-                  className="col-span-2 h-10 rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
+                  className="col-span-2 h-10 rounded-xl border border-pln-border bg-white px-3 text-sm text-gray-900 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
                 />
               </div>
             ))}
@@ -185,8 +187,10 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
             <div>
               <label className="field-label">Template</label>
               {filteredTemplates.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50 px-4 py-3 text-xs text-gray-400 text-center">
-                  Belum ada template untuk jenis ini. Tambahkan melalui "Template Manuver".
+                <div className="rounded-xl border border-dashed border-pln-border bg-pln-surface px-4 py-3 text-xs text-gray-400 text-center">
+                  {!form.gi
+                    ? 'Pilih GI terlebih dahulu.'
+                    : `Belum ada template ${form.jenis} untuk ${form.gi}. Tambahkan melalui "Template Manuver".`}
                 </div>
               ) : (
                 <select
@@ -206,7 +210,7 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
               <div className="space-y-2.5">
                 <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Waktu per langkah</p>
                 {selectedTemplate.steps.map((step, idx) => (
-                  <div key={step.id} className="flex items-center gap-2.5 rounded-xl bg-gray-50 border border-gray-100 px-3 py-2">
+                  <div key={step.id} className="flex items-center gap-2.5 rounded-xl bg-pln-surface border border-pln-border px-3 py-2">
                     <span className="text-base flex-shrink-0">
                       {step.aksi === 'Masuk' ? '🔴' : '🟢'}
                     </span>
@@ -214,7 +218,7 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
                       type="time"
                       value={stepWaktu[idx] ?? ''}
                       onChange={e => updateStepWaktu(idx, e.target.value)}
-                      className="w-28 h-8 rounded-lg border border-gray-200 bg-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue flex-shrink-0"
+                      className="w-28 h-8 rounded-lg border border-pln-border bg-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue flex-shrink-0"
                     />
                     <span className="text-sm text-gray-700 truncate flex-1">{step.namaAlat}</span>
                     <span className={[
@@ -255,7 +259,7 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
       </div>
 
       {/* ── Right: Preview ─────────────────────────────────────── */}
-      <div className="xl:sticky xl:top-28 xl:self-start">
+      <div className="xl:sticky xl:top-20 xl:self-start">
         <div className="card-section">
           <div className="card-section-header">
             <div className="section-dot bg-yellow-50">
@@ -267,7 +271,7 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
                 type="button"
                 onClick={handleCopy}
                 disabled={!preview}
-                className="flex items-center gap-1.5 h-8 px-3 rounded-xl border border-gray-200 bg-white text-xs text-gray-600 hover:bg-gray-50 disabled:opacity-40 shadow-card transition-colors"
+                className="flex items-center gap-1.5 h-8 px-3 rounded-xl border border-pln-border bg-white text-xs text-gray-600 hover:bg-pln-surface disabled:opacity-40 shadow-card transition-colors"
               >
                 {copied ? <Check className="h-3.5 w-3.5 text-green-600" /> : <Copy className="h-3.5 w-3.5" />}
                 {copied ? 'Tersalin!' : 'Copy'}
@@ -290,7 +294,7 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
               <pre className="text-sm text-gray-800 whitespace-pre-wrap font-mono leading-relaxed">{preview}</pre>
             ) : (
               <div className="h-full min-h-56 flex flex-col items-center justify-center text-gray-300">
-                <div className="h-12 w-12 rounded-2xl bg-gray-50 flex items-center justify-center mb-3">
+                <div className="h-12 w-12 rounded-2xl bg-pln-surface flex items-center justify-center mb-3">
                   <Zap className="h-6 w-6" />
                 </div>
                 <p className="text-sm font-medium text-gray-400">Pilih template untuk preview</p>

@@ -382,7 +382,7 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
                         return (
                           <div
                             key={indSec.id}
-                            className="border border-gray-100 rounded-xl p-3 space-y-3 bg-pln-surface"
+                            className="border border-pln-border rounded-xl p-3 space-y-3 bg-pln-surface"
                           >
                             <div className="flex items-center justify-between">
                               <span className="text-xs font-semibold text-gray-500 uppercase">
@@ -436,14 +436,14 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
                                 <div key={relay.id} className="flex gap-2 items-center">
                                   <input
                                     placeholder="Nama relay"
-                                    className="flex-1 h-9 rounded-xl border border-gray-200 px-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue bg-white"
+                                    className="flex-1 h-9 rounded-xl border border-pln-border px-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue bg-white"
                                     {...register(
                                       `sections.${secIdx}.indikasiSections.${indIdx}.relayList.${relIdx}.name`,
                                     )}
                                   />
                                   <input
                                     placeholder="Nilai (opsional)"
-                                    className="w-28 h-9 rounded-xl border border-gray-200 px-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue bg-white"
+                                    className="w-28 h-9 rounded-xl border border-pln-border px-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue bg-white"
                                     {...register(
                                       `sections.${secIdx}.indikasiSections.${indIdx}.relayList.${relIdx}.value`,
                                     )}
@@ -533,7 +533,7 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
         </div>
 
         {/* ─── RIGHT: Preview ──────────────────────────────── */}
-        <div className="lg:sticky lg:top-28 lg:self-start">
+        <div className="lg:sticky lg:top-20 lg:self-start">
           <div className="card-section">
             <WhatsAppPreview
               message={preview}

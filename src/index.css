@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -26,69 +26,86 @@
     @apply text-gray-900;
   }
 
-  /* Custom scrollbar */
-  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
   ::-webkit-scrollbar-track { @apply bg-transparent; }
-  ::-webkit-scrollbar-thumb { @apply bg-gray-200 rounded-full; }
-  ::-webkit-scrollbar-thumb:hover { @apply bg-gray-300; }
+  ::-webkit-scrollbar-thumb { background: #D9E2EC; border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: #B8C9DD; }
 }
 
 @layer components {
+
   /* ── Card system ──────────────────────────────────────────── */
   .card {
-    @apply bg-white rounded-2xl shadow-card border border-gray-100;
+    @apply bg-white rounded-2xl border border-pln-border shadow-card;
+  }
+  .card-hover {
+    @apply card transition-all duration-200 hover:shadow-card-md hover:-translate-y-px;
   }
   .card-section {
-    @apply bg-white rounded-2xl shadow-card border border-gray-100 overflow-hidden;
+    @apply bg-white rounded-2xl border border-pln-border shadow-card overflow-hidden;
   }
   .card-section-header {
-    @apply flex items-center gap-2.5 px-4 py-3 bg-gray-50/60 border-b border-gray-100;
+    @apply flex items-center gap-2.5 px-4 py-3 border-b border-pln-border bg-pln-surface/60;
   }
   .card-section-body {
     @apply p-4 space-y-4;
   }
 
-  /* ── Form field ───────────────────────────────────────────── */
+  /* ── Form fields ──────────────────────────────────────────── */
   .field-input {
-    @apply w-full h-11 rounded-xl border border-gray-200 bg-white px-3.5 text-sm
-           text-gray-900 placeholder-gray-400
-           focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue
-           disabled:bg-gray-50 disabled:text-gray-400
-           transition-colors duration-150;
+    @apply w-full h-11 rounded-xl border border-pln-border bg-white px-3.5 text-sm
+           text-gray-800 placeholder-gray-400
+           focus:outline-none focus:ring-2 focus:ring-pln-blue/20 focus:border-pln-blue
+           disabled:bg-pln-surface disabled:text-gray-400 disabled:cursor-not-allowed
+           transition-all duration-150;
   }
   .field-select {
-    @apply w-full h-11 rounded-xl border border-gray-200 bg-white px-3.5 text-sm
-           text-gray-900
-           focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue
-           disabled:bg-gray-50
-           transition-colors duration-150 cursor-pointer;
+    @apply w-full h-11 rounded-xl border border-pln-border bg-white px-3.5 text-sm
+           text-gray-800
+           focus:outline-none focus:ring-2 focus:ring-pln-blue/20 focus:border-pln-blue
+           disabled:bg-pln-surface disabled:cursor-not-allowed
+           transition-all duration-150 cursor-pointer;
   }
   .field-textarea {
-    @apply w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm
-           text-gray-900 placeholder-gray-400
-           focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue
-           disabled:bg-gray-50
-           transition-colors duration-150 resize-none;
+    @apply w-full rounded-xl border border-pln-border bg-white px-3.5 py-2.5 text-sm
+           text-gray-800 placeholder-gray-400
+           focus:outline-none focus:ring-2 focus:ring-pln-blue/20 focus:border-pln-blue
+           disabled:bg-pln-surface
+           transition-all duration-150 resize-none;
   }
   .field-label {
-    @apply block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5;
+    @apply block text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-1.5;
   }
 
   /* ── Badge ────────────────────────────────────────────────── */
   .badge {
-    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border;
+    @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border;
   }
-  .badge-blue   { @apply bg-blue-50   text-blue-700   border-blue-200; }
-  .badge-orange { @apply bg-orange-50 text-orange-700 border-orange-200; }
-  .badge-red    { @apply bg-red-50    text-red-700    border-red-200; }
-  .badge-green  { @apply bg-green-50  text-green-700  border-green-200; }
-  .badge-purple { @apply bg-purple-50 text-purple-700 border-purple-200; }
-  .badge-yellow { @apply bg-yellow-50 text-yellow-700 border-yellow-200; }
-  .badge-gray   { @apply bg-gray-100  text-gray-600   border-gray-200; }
+  .badge-blue   { @apply bg-pln-blue-50   text-pln-blue    border-pln-blue-100; }
+  .badge-navy   { @apply bg-pln-navy/10   text-pln-navy    border-pln-navy/20; }
+  .badge-yellow { @apply bg-pln-yellow-50 text-amber-700   border-pln-yellow-100; }
+  .badge-orange { @apply bg-orange-50     text-orange-700  border-orange-200; }
+  .badge-red    { @apply bg-red-50        text-red-700     border-red-200; }
+  .badge-green  { @apply bg-green-50      text-green-700   border-green-200; }
+  .badge-purple { @apply bg-purple-50     text-purple-700  border-purple-200; }
+  .badge-gray   { @apply bg-gray-100      text-gray-600    border-gray-200; }
 
   /* ── Section icon dot ─────────────────────────────────────── */
   .section-dot {
-    @apply h-6 w-6 rounded-lg flex items-center justify-center flex-shrink-0;
+    @apply h-7 w-7 rounded-lg flex items-center justify-center flex-shrink-0;
+  }
+
+  /* ── Divider ──────────────────────────────────────────────── */
+  .divider {
+    @apply border-t border-pln-border;
+  }
+
+  /* ── Enterprise stat card ─────────────────────────────────── */
+  .stat-card {
+    @apply card p-4 flex items-center gap-4;
+  }
+  .stat-icon {
+    @apply h-11 w-11 rounded-xl flex items-center justify-center flex-shrink-0;
   }
 
   /* ── WA text rendering ────────────────────────────────────── */
@@ -96,9 +113,17 @@
   .wa-text em     { font-style: italic; }
   .wa-text s      { text-decoration: line-through; }
   .wa-text code   { font-family: 'Courier New', Courier, monospace; font-size: 0.85em; }
+
+  /* ── Enterprise header strip ──────────────────────────────── */
+  .page-header {
+    @apply sticky top-0 z-40 bg-white border-b border-pln-border shadow-header;
+  }
+  .page-header-inner {
+    @apply max-w-5xl mx-auto px-4 lg:px-6 h-14 flex items-center gap-3;
+  }
 }
 
-/* ── Prevent zoom on iOS input focus ──────────────────────── */
+/* ── Prevent zoom on iOS ───────────────────────────────────── */
 @media screen and (max-width: 768px) {
   input[type='text'],
   input[type='number'],
@@ -115,5 +140,4 @@
 /* ── PWA safe area ────────────────────────────────────────── */
 @supports (padding: env(safe-area-inset-bottom)) {
   .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
-  .bottom-nav { padding-bottom: max(env(safe-area-inset-bottom), 4px); }
 }
