@@ -80,6 +80,7 @@ export default function App() {
   const [manuverTemplateOpen, setManuverTemplateOpen] = useState(false)
   const [recipientOpen, setRecipientOpen] = useState(false)
   const [adminMenuOpen, setAdminMenuOpen] = useState(false)
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false)
   const [pendingMessage, setPendingMessage] = useState('')
 
   const {
@@ -90,6 +91,7 @@ export default function App() {
   const navigate = useCallback((page: PageType) => {
     setCurrentPage(page)
     setAdminMenuOpen(false)
+    setProfileMenuOpen(false)
     window.scrollTo({ top: 0 })
   }, [])
 
@@ -181,13 +183,31 @@ export default function App() {
                   <Menu className="h-4 w-4" />
                 </button>
               )}
-              {/* Avatar / logout */}
-              <button type="button" onClick={logout} title={`Logout (${session?.username})`}
-                className="h-8 w-8 rounded-full bg-pln-yellow flex items-center justify-center hover:bg-amber-400 transition-colors">
-                <span className="text-pln-navy font-bold text-xs uppercase">
-                  {session?.username?.charAt(0)}
-                </span>
-              </button>
+              {/* Avatar / profile dropdown */}
+              <div className="relative">
+                <button type="button" onClick={() => setProfileMenuOpen(o => !o)}
+                  className="h-8 w-8 rounded-full bg-pln-yellow flex items-center justify-center hover:bg-amber-400 transition-colors">
+                  <span className="text-pln-navy font-bold text-xs uppercase">
+                    {session?.username?.charAt(0)}
+                  </span>
+                </button>
+                {profileMenuOpen && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setProfileMenuOpen(false)} />
+                    <div className="absolute right-0 top-10 z-50 w-44 bg-white rounded-2xl shadow-card-lg border border-pln-border overflow-hidden animate-scale-in">
+                      <div className="px-4 py-3 border-b border-pln-border bg-pln-surface">
+                        <p className="text-xs font-bold text-gray-800 uppercase truncate">{session?.username}</p>
+                        <p className="text-[11px] text-gray-400">{isAdmin ? 'Administrator' : 'User'}</p>
+                      </div>
+                      <button type="button" onClick={() => { setProfileMenuOpen(false); logout() }}
+                        className="w-full flex items-center gap-2.5 px-4 py-3 text-sm text-red-600 hover:bg-red-50 transition-colors">
+                        <LogOut className="h-3.5 w-3.5" />
+                        Logout
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
           </div>
 

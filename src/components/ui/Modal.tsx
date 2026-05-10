@@ -10,19 +10,15 @@ interface ModalProps {
 }
 
 const sizeClasses = {
-  sm: 'max-w-sm',
-  md: 'max-w-lg',
-  lg: 'max-w-2xl',
-  xl: 'max-w-4xl',
+  sm: 'sm:max-w-sm',
+  md: 'sm:max-w-lg',
+  lg: 'sm:max-w-2xl',
+  xl: 'sm:max-w-4xl',
 }
 
 export const Modal: React.FC<ModalProps> = ({ open, onClose, title, children, size = 'md' }) => {
   useEffect(() => {
-    if (open) {
-      document.body.style.overflow = 'hidden'
-    } else {
-      document.body.style.overflow = ''
-    }
+    document.body.style.overflow = open ? 'hidden' : ''
     return () => { document.body.style.overflow = '' }
   }, [open])
 
@@ -37,21 +33,21 @@ export const Modal: React.FC<ModalProps> = ({ open, onClose, title, children, si
 
       <div
         className={[
-          'relative bg-white w-full shadow-card-lg',
+          'relative bg-white w-full shadow-card-lg flex flex-col animate-slide-up',
           'rounded-t-3xl sm:rounded-2xl',
-          'max-h-[92vh] sm:max-h-[88vh] flex flex-col animate-slide-up',
+          'h-[92vh] sm:h-auto sm:max-h-[88vh]',
           sizeClasses[size],
         ].join(' ')}
         onClick={e => e.stopPropagation()}
       >
-        {/* Mobile drag handle */}
-        <div className="sm:hidden flex justify-center pt-3 pb-1">
-          <div className="h-1 w-10 rounded-full bg-gray-200" />
+        {/* Drag handle — mobile only */}
+        <div className="sm:hidden flex justify-center pt-3 pb-1 flex-shrink-0">
+          <div className="h-1 w-10 rounded-full bg-pln-border" />
         </div>
 
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-pln-border">
-          <h2 className="text-base font-semibold text-gray-900">{title}</h2>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-pln-border flex-shrink-0">
+          <h2 className="text-base font-bold text-gray-900">{title}</h2>
           <button
             type="button"
             onClick={onClose}

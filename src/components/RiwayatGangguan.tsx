@@ -50,9 +50,13 @@ function ViewModal({ record, onClose }: { record: GangguanRecord & { data: Dekla
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 animate-fade-in">
-      <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-card-lg w-full sm:max-w-lg flex flex-col max-h-[90vh] sm:max-h-[85vh] animate-slide-up">
+      <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-card-lg w-full sm:max-w-lg flex flex-col h-[92vh] sm:h-auto sm:max-h-[85vh] animate-slide-up">
+        {/* Drag handle (mobile) */}
+        <div className="sm:hidden flex justify-center pt-3 pb-1 flex-shrink-0">
+          <div className="h-1 w-10 rounded-full bg-pln-border" />
+        </div>
         {/* Header */}
-        <div className="flex items-start justify-between px-5 pt-5 pb-4 border-b border-pln-border">
+        <div className="flex items-start justify-between px-5 pt-4 pb-4 border-b border-pln-border flex-shrink-0">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap mb-1">
               <span className={jenisBadgeClass(record.jenis_deklarasi)}>
