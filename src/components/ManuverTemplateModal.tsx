@@ -101,16 +101,16 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
   const lokasi = data.lokasi
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-start justify-center p-0 sm:p-4 sm:pt-10 bg-black/60 animate-fade-in">
-      <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-card-lg w-full sm:max-w-2xl flex flex-col max-h-[88vh] sm:max-h-[85vh]">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 animate-fade-in">
+      <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-card-lg w-full sm:max-w-2xl flex flex-col h-[92vh] sm:h-auto sm:max-h-[88vh]">
 
         {/* Drag handle (mobile) */}
-        <div className="sm:hidden flex justify-center pt-3 pb-1">
+        <div className="sm:hidden flex justify-center pt-3 pb-1 flex-shrink-0">
           <div className="h-1 w-10 rounded-full bg-gray-200" />
         </div>
 
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-pln-border">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-pln-border flex-shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="section-dot bg-yellow-50">
               <Zap className="h-3.5 w-3.5 text-yellow-500" />
@@ -316,7 +316,7 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-4 border-t border-pln-border flex justify-end gap-2">
+        <div className="px-5 py-4 border-t border-pln-border flex justify-end gap-2 flex-shrink-0">
           <button type="button" onClick={onClose}
             className="h-9 px-4 rounded-xl border border-pln-border text-sm text-gray-600 hover:bg-pln-surface transition-colors">
             Batal

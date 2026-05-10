@@ -1,8 +1,9 @@
 import { useState, useEffect, useMemo } from 'react'
 import { format } from 'date-fns'
-import { Copy, Check, Send, Zap, Users, Briefcase, FileText } from 'lucide-react'
+import { Zap, Users, Briefcase, FileText } from 'lucide-react'
 import type { DataMaster, ManuverFormData, ManuverJenis } from '../types'
 import { generateManuver } from '../lib/templates'
+import { WhatsAppPreview } from './WhatsAppPreview'
 
 interface ManuverFormProps {
   dataMaster: DataMaster
@@ -29,7 +30,6 @@ const DEFAULT_FORM: ManuverFormData = {
 export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSendViaGateway }: ManuverFormProps) {
   const [form, setForm] = useState<ManuverFormData>(DEFAULT_FORM)
   const [stepWaktu, setStepWaktu] = useState<string[]>([])
-  const [copied, setCopied] = useState(false)
 
   const set = (patch: Partial<ManuverFormData>) => setForm(prev => ({ ...prev, ...patch }))
 
@@ -64,21 +64,8 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
     return generateManuver(form, selectedTemplate, stepWaktu)
   }, [form, selectedTemplate, stepWaktu])
 
-  const handleCopy = async () => {
-    if (!preview) return
-    await navigator.clipboard.writeText(preview)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
-
-  const handleSend = () => {
-    if (preview) onSendViaGateway(preview)
-  }
-
   const updateStepWaktu = (idx: number, val: string) =>
     setStepWaktu(prev => { const n = [...prev]; n[idx] = val; return n })
-
-  const canSend = gatewayConfigured && gatewayOnline === true
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
@@ -261,47 +248,13 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
       {/* ── Right: Preview ─────────────────────────────────────── */}
       <div className="xl:sticky xl:top-20 xl:self-start">
         <div className="card-section">
-          <div className="card-section-header">
-            <div className="section-dot bg-yellow-50">
-              <Zap className="h-3.5 w-3.5 text-yellow-600" />
-            </div>
-            <span className="text-sm font-semibold text-gray-700 flex-1">Preview Jurnal</span>
-            <div className="flex gap-1.5">
-              <button
-                type="button"
-                onClick={handleCopy}
-                disabled={!preview}
-                className="flex items-center gap-1.5 h-8 px-3 rounded-xl border border-pln-border bg-white text-xs text-gray-600 hover:bg-pln-surface disabled:opacity-40 shadow-card transition-colors"
-              >
-                {copied ? <Check className="h-3.5 w-3.5 text-green-600" /> : <Copy className="h-3.5 w-3.5" />}
-                {copied ? 'Tersalin!' : 'Copy'}
-              </button>
-              <button
-                type="button"
-                onClick={handleSend}
-                disabled={!preview || !canSend}
-                title={!gatewayConfigured ? 'Gateway belum dikonfigurasi' : !canSend ? 'Gateway offline' : ''}
-                className="flex items-center gap-1.5 h-8 px-3 rounded-xl bg-green-500 text-white text-xs font-semibold hover:bg-green-600 disabled:opacity-40 transition-colors"
-              >
-                <Send className="h-3.5 w-3.5" />
-                Kirim WA
-              </button>
-            </div>
-          </div>
-
-          <div className="p-4 min-h-64">
-            {preview ? (
-              <pre className="text-sm text-gray-800 whitespace-pre-wrap font-mono leading-relaxed">{preview}</pre>
-            ) : (
-              <div className="h-full min-h-56 flex flex-col items-center justify-center text-gray-300">
-                <div className="h-12 w-12 rounded-2xl bg-pln-surface flex items-center justify-center mb-3">
-                  <Zap className="h-6 w-6" />
-                </div>
-                <p className="text-sm font-medium text-gray-400">Pilih template untuk preview</p>
-                <p className="text-xs text-gray-300 mt-1">jurnal manuver akan muncul di sini</p>
-              </div>
-            )}
-          </div>
+          <WhatsAppPreview
+            message={preview}
+            title="Preview Jurnal Manuver"
+            gatewayOnline={gatewayOnline}
+            gatewayConfigured={gatewayConfigured}
+            onSendViaGateway={() => onSendViaGateway(preview)}
+          />
         </div>
       </div>
     </div>
