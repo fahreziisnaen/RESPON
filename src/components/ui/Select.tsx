@@ -13,11 +13,11 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
   ({ label, error, hint, options, placeholder, className = '', id, ...props }, ref) => {
     const selectId = id ?? label?.toLowerCase().replace(/\s+/g, '-')
     return (
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1.5">
         {label && (
-          <label htmlFor={selectId} className="text-sm font-medium text-gray-700">
+          <label htmlFor={selectId} className="field-label">
             {label}
-            {props.required && <span className="text-red-500 ml-0.5">*</span>}
+            {props.required && <span className="text-red-400 ml-0.5">*</span>}
           </label>
         )}
         <div className="relative">
@@ -25,11 +25,8 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
             ref={ref}
             id={selectId}
             className={[
-              'w-full h-11 rounded-lg border bg-white px-3 pr-9 text-sm text-gray-900 appearance-none',
-              'transition-colors',
-              'focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent',
-              'disabled:bg-gray-50 disabled:text-gray-500 disabled:cursor-not-allowed',
-              error ? 'border-red-400 focus:ring-red-400' : 'border-gray-300',
+              'field-select appearance-none pr-9',
+              error ? '!border-red-400 focus:!ring-red-400/30 focus:!border-red-400' : '',
               className,
             ].join(' ')}
             {...props}
@@ -49,10 +46,10 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
               )
             })}
           </select>
-          <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
+          <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
         </div>
-        {error && <p className="text-xs text-red-600">{error}</p>}
-        {hint && !error && <p className="text-xs text-gray-500">{hint}</p>}
+        {error && <p className="text-xs text-red-500 font-medium">{error}</p>}
+        {hint && !error && <p className="text-xs text-gray-400">{hint}</p>}
       </div>
     )
   },

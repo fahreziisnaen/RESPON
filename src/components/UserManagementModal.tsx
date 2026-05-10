@@ -120,29 +120,34 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
 
   if (!open) return null
 
+  const inputCls = 'h-10 rounded-xl border border-gray-200 px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors w-full'
+  const btnPrimary = 'h-8 px-4 rounded-xl bg-pln-blue text-white text-xs font-semibold hover:bg-pln-blue-dark disabled:opacity-50 flex items-center gap-1.5 transition-colors'
+  const btnSecondary = 'h-8 px-3 rounded-xl border border-gray-200 text-xs text-gray-600 hover:bg-gray-50 transition-colors'
+
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-12 bg-black/50 animate-fade-in">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg flex flex-col max-h-[80vh]">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 animate-fade-in">
+      <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-card-lg w-full sm:max-w-lg flex flex-col max-h-[88vh] animate-slide-up">
+
+        {/* Drag handle (mobile) */}
+        <div className="sm:hidden flex justify-center pt-3 pb-1">
+          <div className="h-1 w-10 rounded-full bg-gray-200" />
+        </div>
 
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200">
-          <div className="flex items-center gap-2">
-            <Users className="h-5 w-5 text-pln-blue" />
+        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+          <div className="flex items-center gap-2.5">
+            <div className="section-dot bg-purple-50">
+              <Users className="h-3.5 w-3.5 text-purple-600" />
+            </div>
             <h2 className="text-base font-semibold text-gray-900">Manajemen User</h2>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => { resetAddForm(); setShowAddForm(v => !v) }}
-              className="flex items-center gap-1.5 h-8 px-3 rounded-lg bg-pln-blue text-white text-xs font-medium hover:bg-pln-blue/90 transition-colors"
-            >
+            <button type="button" onClick={() => { resetAddForm(); setShowAddForm(v => !v) }}
+              className="flex items-center gap-1.5 h-8 px-3 rounded-xl bg-pln-blue text-white text-xs font-semibold hover:bg-pln-blue-dark transition-colors">
               <Plus className="h-3.5 w-3.5" /> Tambah User
             </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="h-8 w-8 flex items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100"
-            >
+            <button type="button" onClick={onClose}
+              className="h-8 w-8 flex items-center justify-center rounded-xl text-gray-400 hover:bg-gray-100 transition-colors">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -150,51 +155,33 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
 
         {/* Global error */}
         {formError && (
-          <div className="mx-5 mt-3 px-3 py-2 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 animate-fade-in">
+          <div className="mx-5 mt-3 px-3.5 py-2.5 bg-red-50 border border-red-100 rounded-xl text-xs text-red-600 animate-scale-in">
             {formError}
           </div>
         )}
 
         {/* Add user form */}
         {showAddForm && (
-          <div className="mx-5 mt-4 p-4 bg-gray-50 border border-gray-200 rounded-2xl space-y-3 animate-fade-in">
-            <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">User Baru</p>
+          <div className="mx-5 mt-4 p-4 bg-pln-surface border border-gray-100 rounded-2xl space-y-3 animate-scale-in">
+            <p className="field-label">User Baru</p>
             <div className="grid grid-cols-2 gap-3">
-              <input
-                placeholder="Username"
-                value={addUsername}
-                onChange={e => setAddUsername(e.target.value)}
-                className="h-9 rounded-lg border border-gray-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue"
-              />
-              <select
-                value={addRole}
-                onChange={e => setAddRole(e.target.value as UserRole)}
-                className="h-9 rounded-lg border border-gray-300 px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue"
-              >
+              <input placeholder="Username" value={addUsername} onChange={e => setAddUsername(e.target.value)} className={inputCls} />
+              <select value={addRole} onChange={e => setAddRole(e.target.value as UserRole)} className={inputCls}>
                 <option value="user">User</option>
                 <option value="admin">Admin</option>
               </select>
             </div>
             <div className="relative">
-              <input
-                type={showAddPw ? 'text' : 'password'}
-                placeholder="Password"
-                value={addPassword}
-                onChange={e => setAddPassword(e.target.value)}
-                className="w-full h-9 rounded-lg border border-gray-300 px-3 pr-9 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue"
-              />
+              <input type={showAddPw ? 'text' : 'password'} placeholder="Password" value={addPassword}
+                onChange={e => setAddPassword(e.target.value)} className={inputCls + ' pr-10'} />
               <button type="button" onClick={() => setShowAddPw(v => !v)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
                 {showAddPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
             <div className="flex gap-2 justify-end">
-              <button type="button" onClick={() => { setShowAddForm(false); resetAddForm() }}
-                className="h-8 px-3 rounded-lg border border-gray-300 text-xs text-gray-600 hover:bg-gray-100">
-                Batal
-              </button>
-              <button type="button" onClick={handleAdd} disabled={submitting}
-                className="h-8 px-4 rounded-lg bg-pln-blue text-white text-xs font-medium hover:bg-pln-blue/90 disabled:opacity-50 flex items-center gap-1.5">
+              <button type="button" onClick={() => { setShowAddForm(false); resetAddForm() }} className={btnSecondary}>Batal</button>
+              <button type="button" onClick={handleAdd} disabled={submitting} className={btnPrimary}>
                 {submitting ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
                 Simpan
               </button>
@@ -214,29 +201,30 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
             const isSelf = u.id === currentUserId
 
             return (
-              <div key={u.id}
-                className="border border-gray-200 rounded-xl overflow-hidden"
-              >
+              <div key={u.id} className="card overflow-hidden">
                 {/* Row */}
                 <div className="flex items-center gap-3 px-4 py-3">
+                  <div className="h-8 w-8 rounded-xl bg-pln-surface flex items-center justify-center flex-shrink-0">
+                    <span className="text-xs font-bold text-gray-500 uppercase">{u.username.charAt(0)}</span>
+                  </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm font-medium text-gray-900">{u.username}</span>
-                      {isSelf && <span className="text-xs text-gray-400">(Anda)</span>}
+                      <span className="text-sm font-semibold text-gray-900">{u.username}</span>
+                      {isSelf && <span className="text-[10px] text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded-full">Anda</span>}
                       <RoleBadge role={u.role} />
                     </div>
-                    <p className="text-xs text-gray-400 mt-0.5">Dibuat: {u.created_at}</p>
+                    <p className="text-[11px] text-gray-400 mt-0.5">Dibuat: {u.created_at}</p>
                   </div>
 
                   {!isEditing && !isConfirmDelete && (
                     <div className="flex gap-1 flex-shrink-0">
-                      <button type="button" onClick={() => startEdit(u)}
-                        title="Edit" className="h-7 w-7 flex items-center justify-center rounded-lg text-gray-400 hover:bg-amber-50 hover:text-amber-600 transition-colors">
+                      <button type="button" onClick={() => startEdit(u)} title="Edit"
+                        className="h-7 w-7 flex items-center justify-center rounded-lg text-gray-300 hover:bg-amber-50 hover:text-amber-500 transition-colors">
                         <Pencil className="h-3.5 w-3.5" />
                       </button>
                       {!isSelf && (
-                        <button type="button" onClick={() => { setDeleteConfirmId(u.id); setFormError('') }}
-                          title="Hapus" className="h-7 w-7 flex items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600 transition-colors">
+                        <button type="button" onClick={() => { setDeleteConfirmId(u.id); setFormError('') }} title="Hapus"
+                          className="h-7 w-7 flex items-center justify-center rounded-lg text-gray-300 hover:bg-red-50 hover:text-red-500 transition-colors">
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       )}
@@ -245,13 +233,13 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
 
                   {isConfirmDelete && (
                     <div className="flex items-center gap-2 flex-shrink-0 animate-fade-in">
-                      <span className="text-xs text-red-600 font-medium">Hapus?</span>
+                      <span className="text-xs text-red-500 font-medium">Hapus?</span>
                       <button type="button" onClick={() => handleDelete(u.id)} disabled={deleting}
-                        className="h-7 px-3 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 disabled:opacity-50">
+                        className="h-7 px-2.5 rounded-lg bg-red-500 text-white text-xs font-semibold disabled:opacity-50 transition-colors">
                         {deleting ? '...' : 'Ya'}
                       </button>
                       <button type="button" onClick={() => setDeleteConfirmId(null)}
-                        className="h-7 px-3 rounded-lg border border-gray-300 text-xs text-gray-600 hover:bg-gray-50">
+                        className="h-7 px-2.5 rounded-lg border border-gray-200 text-xs text-gray-500 hover:bg-gray-50 transition-colors">
                         Batal
                       </button>
                     </div>
@@ -260,43 +248,25 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
 
                 {/* Inline edit form */}
                 {isEditing && (
-                  <div className="px-4 pb-4 pt-0 bg-amber-50 border-t border-amber-100 space-y-3 animate-fade-in">
-                    <div className="grid grid-cols-2 gap-3 mt-3">
-                      <input
-                        placeholder="Username"
-                        value={editUsername}
-                        onChange={e => setEditUsername(e.target.value)}
-                        className="h-9 rounded-lg border border-gray-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue"
-                      />
-                      <select
-                        value={editRole}
-                        onChange={e => setEditRole(e.target.value as UserRole)}
-                        className="h-9 rounded-lg border border-gray-300 px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue"
-                      >
+                  <div className="px-4 pb-4 pt-3 bg-amber-50/60 border-t border-amber-100 space-y-3 animate-scale-in">
+                    <div className="grid grid-cols-2 gap-3">
+                      <input placeholder="Username" value={editUsername} onChange={e => setEditUsername(e.target.value)} className={inputCls} />
+                      <select value={editRole} onChange={e => setEditRole(e.target.value as UserRole)} className={inputCls}>
                         <option value="user">User</option>
                         <option value="admin">Admin</option>
                       </select>
                     </div>
                     <div className="relative">
-                      <input
-                        type={showEditPw ? 'text' : 'password'}
-                        placeholder="Password baru (kosongkan jika tidak diubah)"
-                        value={editPassword}
-                        onChange={e => setEditPassword(e.target.value)}
-                        className="w-full h-9 rounded-lg border border-gray-300 px-3 pr-9 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue"
-                      />
+                      <input type={showEditPw ? 'text' : 'password'} placeholder="Password baru (kosongkan jika tidak diubah)"
+                        value={editPassword} onChange={e => setEditPassword(e.target.value)} className={inputCls + ' pr-10'} />
                       <button type="button" onClick={() => setShowEditPw(v => !v)}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
                         {showEditPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
                     </div>
                     <div className="flex gap-2 justify-end">
-                      <button type="button" onClick={() => { setEditingId(null); setFormError('') }}
-                        className="h-8 px-3 rounded-lg border border-gray-300 text-xs text-gray-600 hover:bg-gray-100">
-                        Batal
-                      </button>
-                      <button type="button" onClick={handleEdit} disabled={submitting}
-                        className="h-8 px-4 rounded-lg bg-pln-blue text-white text-xs font-medium hover:bg-pln-blue/90 disabled:opacity-50 flex items-center gap-1.5">
+                      <button type="button" onClick={() => { setEditingId(null); setFormError('') }} className={btnSecondary}>Batal</button>
+                      <button type="button" onClick={handleEdit} disabled={submitting} className={btnPrimary}>
                         {submitting ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                         Simpan
                       </button>

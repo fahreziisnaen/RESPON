@@ -33,25 +33,34 @@ export const Modal: React.FC<ModalProps> = ({ open, onClose, title, children, si
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onClose}
     >
-      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+
       <div
         className={[
-          'relative bg-white w-full rounded-t-2xl sm:rounded-2xl shadow-2xl',
-          'max-h-[90vh] flex flex-col animate-slide-up',
+          'relative bg-white w-full shadow-card-lg',
+          'rounded-t-3xl sm:rounded-2xl',
+          'max-h-[92vh] sm:max-h-[88vh] flex flex-col animate-slide-up',
           sizeClasses[size],
         ].join(' ')}
         onClick={e => e.stopPropagation()}
       >
+        {/* Mobile drag handle */}
+        <div className="sm:hidden flex justify-center pt-3 pb-1">
+          <div className="h-1 w-10 rounded-full bg-gray-200" />
+        </div>
+
+        {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <h2 className="text-base font-semibold text-gray-900">{title}</h2>
           <button
             type="button"
             onClick={onClose}
-            className="h-8 w-8 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors text-gray-500"
+            className="h-8 w-8 flex items-center justify-center rounded-xl hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
+
         <div className="overflow-y-auto flex-1 p-5">{children}</div>
       </div>
     </div>

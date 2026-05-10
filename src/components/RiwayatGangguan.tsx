@@ -1,11 +1,40 @@
 import React, { useState, useEffect, useCallback } from 'react'
-import { Eye, Pencil, Trash2, RefreshCw, X, Copy, Check, AlertTriangle } from 'lucide-react'
+import { Eye, Pencil, Trash2, RefreshCw, X, Copy, Check, AlertTriangle, Clock } from 'lucide-react'
 import { listGangguan, getGangguan, deleteGangguan } from '../lib/gangguan-api'
 import { generateDeklarasi } from '../lib/templates'
 import type { GangguanRecord, DeklarasiFormData } from '../types'
 
 interface RiwayatGangguanProps {
   onEdit: (id: number, data: DeklarasiFormData) => void
+}
+
+const JENIS_BADGE: Record<string, string> = {
+  'Gangguan Penghantar': 'badge badge-orange',
+  'Gangguan Kabel':      'badge badge-orange',
+  'Gangguan Trafo':      'badge badge-red',
+  'Gangguan IBT':        'badge badge-red',
+  'Gangguan GI':         'badge badge-blue',
+  'Gangguan Bus':        'badge badge-purple',
+  'Gangguan Reaktor':    'badge badge-yellow',
+  'Gangguan Kapasitor Bank': 'badge badge-green',
+}
+
+const JENIS_LEFT: Record<string, string> = {
+  'Gangguan Penghantar': 'bg-orange-400',
+  'Gangguan Kabel':      'bg-orange-400',
+  'Gangguan Trafo':      'bg-red-400',
+  'Gangguan IBT':        'bg-red-400',
+  'Gangguan GI':         'bg-pln-blue',
+  'Gangguan Bus':        'bg-purple-400',
+  'Gangguan Reaktor':    'bg-yellow-400',
+  'Gangguan Kapasitor Bank': 'bg-green-400',
+}
+
+function jenisLeftColor(jenis: string) {
+  return JENIS_LEFT[jenis] ?? 'bg-gray-300'
+}
+function jenisBadgeClass(jenis: string) {
+  return JENIS_BADGE[jenis] ?? 'badge badge-gray'
 }
 
 function ViewModal({ record, onClose }: { record: GangguanRecord & { data: DeklarasiFormData }; onClose: () => void }) {
@@ -20,37 +49,50 @@ function ViewModal({ record, onClose }: { record: GangguanRecord & { data: Dekla
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 animate-fade-in">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg flex flex-col max-h-[85vh]">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200">
-          <div>
-            <h3 className="text-sm font-semibold text-gray-900">{record.jenis_deklarasi}</h3>
-            <p className="text-xs text-gray-500">{record.tanggal} · {record.waktu} · {record.lokasi}</p>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 animate-fade-in">
+      <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-card-lg w-full sm:max-w-lg flex flex-col max-h-[90vh] sm:max-h-[85vh] animate-slide-up">
+        {/* Header */}
+        <div className="flex items-start justify-between px-5 pt-5 pb-4 border-b border-gray-100">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap mb-1">
+              <span className={jenisBadgeClass(record.jenis_deklarasi)}>
+                {record.jenis_deklarasi}
+              </span>
+              <span className="text-xs text-gray-400">#{record.id}</span>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-gray-500">
+              <Clock className="h-3 w-3" />
+              <span>{record.tanggal}</span>
+              {record.waktu && <span>· {record.waktu} WIB</span>}
+              {record.lokasi && <span>· {record.lokasi}</span>}
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="h-8 w-8 flex items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+            className="h-8 w-8 flex items-center justify-center rounded-xl text-gray-400 hover:bg-gray-100 ml-2 flex-shrink-0"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
+        {/* Body */}
         <div className="flex-1 overflow-y-auto p-5">
-          <pre className="whitespace-pre-wrap font-sans text-sm text-gray-800 leading-relaxed bg-gray-50 rounded-xl p-4 border border-gray-200">
+          <pre className="whitespace-pre-wrap font-sans text-sm text-gray-800 leading-relaxed bg-pln-surface rounded-xl p-4 border border-gray-100">
             {message}
           </pre>
         </div>
 
-        <div className="px-5 py-4 border-t border-gray-200">
+        {/* Footer */}
+        <div className="px-5 py-4 border-t border-gray-100">
           <button
             type="button"
             onClick={handleCopy}
             className={[
-              'w-full flex items-center justify-center gap-2 h-10 rounded-xl text-sm font-medium transition-colors',
+              'w-full flex items-center justify-center gap-2 h-11 rounded-xl text-sm font-semibold transition-all duration-200',
               copied
                 ? 'bg-green-50 text-green-700 border border-green-200'
-                : 'bg-pln-blue text-white hover:bg-pln-blue/90',
+                : 'bg-pln-blue text-white hover:bg-pln-blue-dark active:scale-[0.98]',
             ].join(' ')}
           >
             {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
@@ -101,9 +143,9 @@ export const RiwayatGangguan: React.FC<RiwayatGangguanProps> = ({ onEdit }) => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20 text-gray-400 text-sm gap-2">
+      <div className="flex items-center justify-center py-24 text-gray-400 text-sm gap-2">
         <RefreshCw className="h-4 w-4 animate-spin" />
-        Memuat data...
+        Memuat riwayat gangguan...
       </div>
     )
   }
@@ -113,121 +155,162 @@ export const RiwayatGangguan: React.FC<RiwayatGangguanProps> = ({ onEdit }) => {
       <div className="space-y-3">
         {/* Toolbar */}
         <div className="flex items-center justify-between">
-          <p className="text-sm text-gray-500">{list.length} gangguan tersimpan</p>
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-semibold text-gray-700">{list.length}</span>
+            <span className="text-sm text-gray-400">gangguan tersimpan</span>
+          </div>
           <button
             type="button"
             onClick={refresh}
-            className="flex items-center gap-1.5 h-8 px-3 rounded-lg border border-gray-300 text-xs text-gray-600 hover:bg-gray-50 transition-colors"
+            className="flex items-center gap-1.5 h-8 px-3 rounded-xl border border-gray-200 bg-white text-xs text-gray-600 hover:bg-gray-50 shadow-card transition-colors"
           >
-            <RefreshCw className="h-3.5 w-3.5" /> Refresh
+            <RefreshCw className="h-3.5 w-3.5" />
+            Refresh
           </button>
         </div>
 
         {/* Empty state */}
         {list.length === 0 && (
-          <div className="bg-white rounded-2xl border border-dashed border-gray-300 p-10 text-center">
-            <AlertTriangle className="h-8 w-8 text-gray-300 mx-auto mb-3" />
-            <p className="text-sm font-medium text-gray-500">Belum ada gangguan tersimpan</p>
+          <div className="card p-10 text-center border-dashed">
+            <div className="h-12 w-12 rounded-2xl bg-gray-100 flex items-center justify-center mx-auto mb-3">
+              <AlertTriangle className="h-6 w-6 text-gray-300" />
+            </div>
+            <p className="text-sm font-semibold text-gray-500">Belum ada gangguan tersimpan</p>
             <p className="text-xs text-gray-400 mt-1">
               Generate deklarasi lalu klik "Simpan Gangguan"
             </p>
           </div>
         )}
 
-        {/* List */}
+        {/* Cards */}
         {list.map(g => {
           const isConfirmingDelete = deleteConfirmId === g.id
+          const leftColor = jenisLeftColor(g.jenis_deklarasi)
 
           return (
             <div
               key={g.id}
-              className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden"
+              className="card overflow-hidden flex hover:shadow-card-md transition-shadow duration-200"
             >
-              <div className="flex items-center gap-4 px-5 py-4">
-                {/* Meta */}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-semibold text-gray-900 truncate">
-                      {g.jenis_deklarasi}
-                    </span>
-                    <span className="text-xs text-gray-400">#{g.id}</span>
-                  </div>
-                  <div className="flex items-center gap-3 mt-0.5 text-xs text-gray-500 flex-wrap">
-                    <span>{g.tanggal}</span>
-                    {g.waktu && <span>· {g.waktu} WIB</span>}
-                    {g.lokasi && <span>· {g.lokasi}</span>}
-                    {g.jenis_gangguan && (
-                      <span className="bg-orange-50 text-orange-600 border border-orange-200 px-1.5 py-0.5 rounded-md">
-                        {g.jenis_gangguan}
+              {/* Left accent bar */}
+              <div className={['w-1 flex-shrink-0', leftColor].join(' ')} />
+
+              <div className="flex-1 min-w-0 px-4 py-3.5">
+                {/* Top row */}
+                <div className="flex items-start gap-2 mb-1">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className={jenisBadgeClass(g.jenis_deklarasi)}>
+                        {g.jenis_deklarasi}
                       </span>
-                    )}
+                      {g.jenis_gangguan && (
+                        <span className="badge badge-gray">{g.jenis_gangguan}</span>
+                      )}
+                    </div>
                   </div>
-                  <p className="text-xs text-gray-400 mt-0.5">
-                    Disimpan: {g.created_at}
-                  </p>
+                  <span className="text-[11px] text-gray-300 flex-shrink-0 font-mono">#{g.id}</span>
                 </div>
 
-                {/* Actions */}
-                {!isConfirmingDelete ? (
-                  <div className="flex items-center gap-1 flex-shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => handleView(g.id)}
-                      disabled={loadingViewId === g.id}
-                      title="Lihat pesan"
-                      className="h-8 w-8 flex items-center justify-center rounded-lg text-gray-400 hover:bg-blue-50 hover:text-pln-blue transition-colors disabled:opacity-40"
-                    >
-                      {loadingViewId === g.id
-                        ? <RefreshCw className="h-4 w-4 animate-spin" />
-                        : <Eye className="h-4 w-4" />}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleEdit(g.id)}
-                      title="Edit"
-                      className="h-8 w-8 flex items-center justify-center rounded-lg text-gray-400 hover:bg-amber-50 hover:text-amber-600 transition-colors"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteConfirmId(g.id)}
-                      title="Hapus"
-                      className="h-8 w-8 flex items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600 transition-colors"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                {/* Meta row */}
+                <div className="flex items-center gap-2 text-xs text-gray-500 mt-1.5 flex-wrap">
+                  <div className="flex items-center gap-1">
+                    <Clock className="h-3 w-3 text-gray-300" />
+                    <span>{g.tanggal}</span>
                   </div>
-                ) : (
-                  <div className="flex items-center gap-2 flex-shrink-0 animate-fade-in">
-                    <span className="text-xs text-red-600 font-medium">Hapus?</span>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(g.id)}
-                      disabled={deleting}
-                      className="h-7 px-3 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 transition-colors disabled:opacity-50"
-                    >
-                      {deleting ? '...' : 'Ya'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteConfirmId(null)}
-                      className="h-7 px-3 rounded-lg border border-gray-300 text-xs text-gray-600 hover:bg-gray-50 transition-colors"
-                    >
-                      Batal
-                    </button>
-                  </div>
-                )}
+                  {g.waktu && <span className="text-gray-300">·</span>}
+                  {g.waktu && <span>{g.waktu} WIB</span>}
+                  {g.lokasi && <span className="text-gray-300">·</span>}
+                  {g.lokasi && <span className="font-medium text-gray-600">{g.lokasi}</span>}
+                </div>
+
+                {/* Divider + action row */}
+                <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-gray-50">
+                  <span className="text-[10px] text-gray-300">
+                    Disimpan {g.created_at}
+                  </span>
+
+                  {!isConfirmingDelete ? (
+                    <div className="flex items-center gap-1">
+                      <ActionBtn
+                        title="Lihat pesan"
+                        onClick={() => handleView(g.id)}
+                        disabled={loadingViewId === g.id}
+                        className="hover:bg-pln-blue-50 hover:text-pln-blue"
+                      >
+                        {loadingViewId === g.id
+                          ? <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                          : <Eye className="h-3.5 w-3.5" />}
+                      </ActionBtn>
+                      <ActionBtn
+                        title="Edit"
+                        onClick={() => handleEdit(g.id)}
+                        className="hover:bg-amber-50 hover:text-amber-600"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </ActionBtn>
+                      <ActionBtn
+                        title="Hapus"
+                        onClick={() => setDeleteConfirmId(g.id)}
+                        className="hover:bg-red-50 hover:text-red-500"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </ActionBtn>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 animate-fade-in">
+                      <span className="text-xs text-red-500 font-medium">Hapus data ini?</span>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(g.id)}
+                        disabled={deleting}
+                        className="h-7 px-3 rounded-lg bg-red-500 text-white text-xs font-semibold hover:bg-red-600 disabled:opacity-50 transition-colors"
+                      >
+                        {deleting ? '...' : 'Hapus'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteConfirmId(null)}
+                        className="h-7 px-2.5 rounded-lg border border-gray-200 text-xs text-gray-500 hover:bg-gray-50 transition-colors"
+                      >
+                        Batal
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           )
         })}
       </div>
 
-      {/* View Modal */}
       {viewRecord && (
         <ViewModal record={viewRecord} onClose={() => setViewRecord(null)} />
       )}
     </>
+  )
+}
+
+function ActionBtn({
+  children, title, onClick, disabled, className,
+}: {
+  children: React.ReactNode
+  title: string
+  onClick: () => void
+  disabled?: boolean
+  className?: string
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+      className={[
+        'h-7 w-7 flex items-center justify-center rounded-lg text-gray-300 transition-colors disabled:opacity-40',
+        className ?? '',
+      ].join(' ')}
+    >
+      {children}
+    </button>
   )
 }

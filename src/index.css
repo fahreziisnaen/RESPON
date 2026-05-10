@@ -17,7 +17,7 @@
   }
 
   body {
-    @apply bg-gray-50 text-gray-900 antialiased;
+    @apply bg-pln-surface text-gray-900 antialiased;
     overscroll-behavior-y: none;
   }
 
@@ -27,38 +27,78 @@
   }
 
   /* Custom scrollbar */
-  ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-  ::-webkit-scrollbar-track {
-    @apply bg-transparent;
-  }
-  ::-webkit-scrollbar-thumb {
-    @apply bg-gray-300 rounded-full;
-  }
-  ::-webkit-scrollbar-thumb:hover {
-    @apply bg-gray-400;
-  }
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { @apply bg-transparent; }
+  ::-webkit-scrollbar-thumb { @apply bg-gray-200 rounded-full; }
+  ::-webkit-scrollbar-thumb:hover { @apply bg-gray-300; }
 }
 
 @layer components {
-  .wa-text strong {
-    font-weight: 700;
+  /* ── Card system ──────────────────────────────────────────── */
+  .card {
+    @apply bg-white rounded-2xl shadow-card border border-gray-100;
   }
-  .wa-text em {
-    font-style: italic;
+  .card-section {
+    @apply bg-white rounded-2xl shadow-card border border-gray-100 overflow-hidden;
   }
-  .wa-text s {
-    text-decoration: line-through;
+  .card-section-header {
+    @apply flex items-center gap-2.5 px-4 py-3 bg-gray-50/60 border-b border-gray-100;
   }
-  .wa-text code {
-    font-family: 'Courier New', Courier, monospace;
-    font-size: 0.85em;
+  .card-section-body {
+    @apply p-4 space-y-4;
   }
+
+  /* ── Form field ───────────────────────────────────────────── */
+  .field-input {
+    @apply w-full h-11 rounded-xl border border-gray-200 bg-white px-3.5 text-sm
+           text-gray-900 placeholder-gray-400
+           focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue
+           disabled:bg-gray-50 disabled:text-gray-400
+           transition-colors duration-150;
+  }
+  .field-select {
+    @apply w-full h-11 rounded-xl border border-gray-200 bg-white px-3.5 text-sm
+           text-gray-900
+           focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue
+           disabled:bg-gray-50
+           transition-colors duration-150 cursor-pointer;
+  }
+  .field-textarea {
+    @apply w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm
+           text-gray-900 placeholder-gray-400
+           focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue
+           disabled:bg-gray-50
+           transition-colors duration-150 resize-none;
+  }
+  .field-label {
+    @apply block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5;
+  }
+
+  /* ── Badge ────────────────────────────────────────────────── */
+  .badge {
+    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border;
+  }
+  .badge-blue   { @apply bg-blue-50   text-blue-700   border-blue-200; }
+  .badge-orange { @apply bg-orange-50 text-orange-700 border-orange-200; }
+  .badge-red    { @apply bg-red-50    text-red-700    border-red-200; }
+  .badge-green  { @apply bg-green-50  text-green-700  border-green-200; }
+  .badge-purple { @apply bg-purple-50 text-purple-700 border-purple-200; }
+  .badge-yellow { @apply bg-yellow-50 text-yellow-700 border-yellow-200; }
+  .badge-gray   { @apply bg-gray-100  text-gray-600   border-gray-200; }
+
+  /* ── Section icon dot ─────────────────────────────────────── */
+  .section-dot {
+    @apply h-6 w-6 rounded-lg flex items-center justify-center flex-shrink-0;
+  }
+
+  /* ── WA text rendering ────────────────────────────────────── */
+  .wa-text strong { font-weight: 700; }
+  .wa-text em     { font-style: italic; }
+  .wa-text s      { text-decoration: line-through; }
+  .wa-text code   { font-family: 'Courier New', Courier, monospace; font-size: 0.85em; }
 }
 
-/* Prevent zoom on iOS input focus */
+/* ── Prevent zoom on iOS input focus ──────────────────────── */
 @media screen and (max-width: 768px) {
   input[type='text'],
   input[type='number'],
@@ -72,9 +112,8 @@
   }
 }
 
-/* PWA safe area */
+/* ── PWA safe area ────────────────────────────────────────── */
 @supports (padding: env(safe-area-inset-bottom)) {
-  .pb-safe {
-    padding-bottom: env(safe-area-inset-bottom);
-  }
+  .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+  .bottom-nav { padding-bottom: max(env(safe-area-inset-bottom), 4px); }
 }

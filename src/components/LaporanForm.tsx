@@ -216,60 +216,52 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
         {/* ─── LEFT: Form ─────────────────────────────────── */}
         <div className="space-y-5">
           {/* Gangguan Picker */}
-          <section className="bg-white rounded-2xl border-2 border-pln-blue p-5 shadow-sm space-y-3">
-            <h3 className="text-sm font-semibold text-pln-blue uppercase tracking-wide flex items-center gap-2">
-              <ClipboardList className="h-4 w-4" /> Prefill dari Gangguan Tersimpan
-            </h3>
-            <select
-              className="w-full h-10 rounded-lg border border-gray-300 px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent disabled:opacity-50"
-              value={selectedGangguanId}
-              onChange={e => handleGangguanChange(e.target.value)}
-              disabled={isPrefilling}
-            >
-              <option value="">— Pilih gangguan tersimpan (opsional) —</option>
-              {gangguanList.map(g => (
-                <option key={g.id} value={String(g.id)}>
-                  {g.tanggal} {g.waktu} — {g.jenis_deklarasi} ({g.lokasi || g.jenis_gangguan})
-                </option>
-              ))}
-            </select>
-            {gangguanList.length === 0 && (
-              <p className="text-xs text-gray-400">
-                Belum ada gangguan tersimpan. Generate deklarasi lalu klik "Simpan Gangguan".
-              </p>
-            )}
-            {isPrefilling && (
-              <p className="text-xs text-pln-blue animate-pulse">Memuat data gangguan...</p>
-            )}
+          <section className="card-section">
+            <div className="card-section-header">
+              <div className="section-dot bg-pln-blue-50">
+                <ClipboardList className="h-3.5 w-3.5 text-pln-blue" />
+              </div>
+              <h3 className="text-sm font-semibold text-gray-800">Prefill dari Gangguan Tersimpan</h3>
+            </div>
+            <div className="card-section-body">
+              <select
+                className="field-select disabled:opacity-50"
+                value={selectedGangguanId}
+                onChange={e => handleGangguanChange(e.target.value)}
+                disabled={isPrefilling}
+              >
+                <option value="">— Pilih gangguan tersimpan (opsional) —</option>
+                {gangguanList.map(g => (
+                  <option key={g.id} value={String(g.id)}>
+                    {g.tanggal} {g.waktu} — {g.jenis_deklarasi} ({g.lokasi || g.jenis_gangguan})
+                  </option>
+                ))}
+              </select>
+              {gangguanList.length === 0 && (
+                <p className="text-xs text-gray-400 mt-2">Belum ada gangguan tersimpan. Generate deklarasi lalu klik "Simpan Gangguan".</p>
+              )}
+              {isPrefilling && (
+                <p className="text-xs text-pln-blue animate-pulse mt-2">Memuat data gangguan...</p>
+              )}
+            </div>
           </section>
 
-          {/* Header */}
-          <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4">
-            <h3 className="text-sm font-semibold text-pln-blue uppercase tracking-wide flex items-center gap-2">
-              <FileText className="h-4 w-4" /> Informasi Laporan
-            </h3>
-
-            <div className="grid grid-cols-2 gap-3">
-              <Controller
-                name="lokasi"
-                control={control}
-                render={({ field }) => (
-                  <Select
-                    label="Lokasi"
-                    required
-                    placeholder="Pilih lokasi..."
-                    options={dataMaster.lokasi}
-                    error={(errors.lokasi as { message?: string } | undefined)?.message}
-                    {...field}
-                  />
-                )}
-              />
-              <Input
-                label="Tanggal"
-                type="date"
-                required
-                {...register('tanggal')}
-              />
+          {/* Informasi Laporan */}
+          <section className="card-section">
+            <div className="card-section-header">
+              <div className="section-dot bg-blue-50">
+                <FileText className="h-3.5 w-3.5 text-pln-blue" />
+              </div>
+              <h3 className="text-sm font-semibold text-gray-800">Informasi Laporan</h3>
+            </div>
+            <div className="card-section-body">
+              <div className="grid grid-cols-2 gap-3">
+                <Controller name="lokasi" control={control} render={({ field }) => (
+                  <Select label="Lokasi" required placeholder="Pilih lokasi..." options={dataMaster.lokasi}
+                    error={(errors.lokasi as { message?: string } | undefined)?.message} {...field} />
+                )} />
+                <Input label="Tanggal" type="date" required {...register('tanggal')} />
+              </div>
             </div>
           </section>
 
@@ -282,32 +274,30 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
             return (
               <section
                 key={sec.id}
-                className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden animate-fade-in"
+                className="card-section animate-fade-in"
               >
                 {/* Section Header */}
-                <div className="flex items-center justify-between px-5 py-3.5 bg-gradient-to-r from-pln-blue/5 to-transparent border-b border-gray-100">
+                <div className="card-section-header">
                   <button
                     type="button"
                     onClick={() => toggleSection(secIdx)}
-                    className="flex items-center gap-2 flex-1 min-w-0"
+                    className="flex items-center gap-2.5 flex-1 min-w-0"
                   >
-                    <span className="flex-shrink-0 h-6 w-6 rounded-full bg-pln-blue text-white text-xs font-bold flex items-center justify-center">
+                    <span className="flex-shrink-0 h-6 w-6 rounded-lg bg-pln-blue text-white text-xs font-bold flex items-center justify-center">
                       {toRomawi(secIdx + 1)}
                     </span>
                     <span className="text-sm font-semibold text-gray-700 truncate">
                       {watch(`sections.${secIdx}.jenisGangguan`) || `Bagian ${toRomawi(secIdx + 1)}`}
                     </span>
-                    {collapsed ? (
-                      <ChevronDown className="h-4 w-4 text-gray-400 ml-auto flex-shrink-0" />
-                    ) : (
-                      <ChevronUp className="h-4 w-4 text-gray-400 ml-auto flex-shrink-0" />
-                    )}
+                    {collapsed
+                      ? <ChevronDown className="h-4 w-4 text-gray-400 ml-auto flex-shrink-0" />
+                      : <ChevronUp className="h-4 w-4 text-gray-400 ml-auto flex-shrink-0" />}
                   </button>
                   {sectionFields.length > 1 && (
                     <button
                       type="button"
                       onClick={() => removeSection(secIdx)}
-                      className="ml-3 h-7 w-7 flex items-center justify-center rounded-lg text-red-400 hover:bg-red-50 hover:text-red-600 transition-colors flex-shrink-0"
+                      className="ml-2 h-7 w-7 flex items-center justify-center rounded-lg text-red-400 hover:bg-red-50 hover:text-red-500 transition-colors flex-shrink-0"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -315,7 +305,7 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
                 </div>
 
                 {!collapsed && (
-                  <div className="p-5 space-y-4">
+                  <div className="card-section-body space-y-4">
                     <div className="grid grid-cols-2 gap-3">
                       <Controller
                         name={`sections.${secIdx}.jenisGangguan`}
@@ -392,7 +382,7 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
                         return (
                           <div
                             key={indSec.id}
-                            className="border border-gray-200 rounded-xl p-3 space-y-3 bg-gray-50/50"
+                            className="border border-gray-100 rounded-xl p-3 space-y-3 bg-pln-surface"
                           >
                             <div className="flex items-center justify-between">
                               <span className="text-xs font-semibold text-gray-500 uppercase">
@@ -446,14 +436,14 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
                                 <div key={relay.id} className="flex gap-2 items-center">
                                   <input
                                     placeholder="Nama relay"
-                                    className="flex-1 h-9 rounded-lg border border-gray-300 px-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent"
+                                    className="flex-1 h-9 rounded-xl border border-gray-200 px-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue bg-white"
                                     {...register(
                                       `sections.${secIdx}.indikasiSections.${indIdx}.relayList.${relIdx}.name`,
                                     )}
                                   />
                                   <input
                                     placeholder="Nilai (opsional)"
-                                    className="w-28 h-9 rounded-lg border border-gray-300 px-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent"
+                                    className="w-28 h-9 rounded-xl border border-gray-200 px-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue bg-white"
                                     {...register(
                                       `sections.${secIdx}.indikasiSections.${indIdx}.relayList.${relIdx}.value`,
                                     )}
@@ -510,18 +500,20 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
           <button
             type="button"
             onClick={() => appendSection(makeSection())}
-            className="w-full h-11 rounded-2xl border-2 border-dashed border-pln-blue/40 text-pln-blue text-sm font-medium hover:border-pln-blue hover:bg-pln-blue/5 transition-all flex items-center justify-center gap-2"
+            className="w-full h-11 rounded-2xl border-2 border-dashed border-pln-blue/30 text-pln-blue text-sm font-medium hover:border-pln-blue hover:bg-pln-blue-50 transition-all flex items-center justify-center gap-2"
           >
             <Plus className="h-4 w-4" /> Tambah Bagian Gangguan
           </button>
 
           {/* Keterangan */}
-          <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
-            <Textarea
-              label="Keterangan Tambahan"
-              placeholder="Catatan tambahan (opsional)"
-              {...register('keterangan')}
-            />
+          <section className="card-section">
+            <div className="card-section-body">
+              <Textarea
+                label="Keterangan Tambahan"
+                placeholder="Catatan tambahan (opsional)"
+                {...register('keterangan')}
+              />
+            </div>
           </section>
 
           <div className="flex gap-3">
@@ -541,8 +533,8 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
         </div>
 
         {/* ─── RIGHT: Preview ──────────────────────────────── */}
-        <div className="lg:sticky lg:top-4 lg:self-start">
-          <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+        <div className="lg:sticky lg:top-28 lg:self-start">
+          <div className="card-section">
             <WhatsAppPreview
               message={preview}
               title="Preview Laporan Gangguan"

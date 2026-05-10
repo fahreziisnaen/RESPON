@@ -100,27 +100,26 @@ function CCDropdown({ items, value, onChange }: {
           <button
             type="button"
             onClick={() => setOpen(v => !v)}
-            className="w-full h-10 flex items-center justify-between px-3 rounded-lg border border-gray-300 bg-white text-sm text-left hover:border-pln-blue focus:outline-none focus:ring-2 focus:ring-pln-blue transition-colors"
+            className="w-full h-11 flex items-center justify-between px-3.5 rounded-xl border border-gray-200 bg-white text-sm text-left hover:border-pln-blue focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
           >
             <span className={selected.size === 0 ? 'text-gray-400' : 'text-gray-800'}>{label}</span>
             <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} />
           </button>
 
           {open && (
-            <div className="absolute z-20 mt-1 w-full bg-white border border-gray-200 rounded-xl shadow-lg overflow-hidden animate-fade-in">
+            <div className="absolute z-20 mt-1.5 w-full bg-white border border-gray-200 rounded-xl shadow-card-md overflow-hidden animate-fade-in">
               {items.map(item => (
-                <label
+                <button
                   key={item}
-                  className="flex items-center gap-3 px-3 py-2.5 cursor-pointer hover:bg-gray-50 transition-colors"
+                  type="button"
+                  onClick={() => toggle(item)}
+                  className="w-full flex items-center gap-3 px-3.5 py-2.5 cursor-pointer hover:bg-gray-50 transition-colors text-left"
                 >
-                  <input
-                    type="checkbox"
-                    checked={selected.has(item)}
-                    onChange={() => toggle(item)}
-                    className="h-4 w-4 rounded border-gray-300 text-pln-blue focus:ring-pln-blue"
-                  />
+                  <div className={['flex-shrink-0 h-4 w-4 rounded-md border-2 flex items-center justify-center transition-colors', selected.has(item) ? 'bg-pln-blue border-pln-blue' : 'border-gray-300'].join(' ')}>
+                    {selected.has(item) && <svg className="h-2.5 w-2.5 text-white" viewBox="0 0 12 10" fill="none"><path d="M1 5l3.5 4L11 1" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+                  </div>
                   <span className="text-sm text-gray-700">{item}</span>
-                </label>
+                </button>
               ))}
             </div>
           )}
@@ -242,339 +241,201 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
           )}
 
           {/* Section: Jenis Deklarasi */}
-          <section className="bg-white rounded-2xl border-2 border-pln-blue p-5 shadow-sm space-y-4">
-            <h3 className="text-sm font-semibold text-pln-blue uppercase tracking-wide flex items-center gap-2">
-              <Zap className="h-4 w-4" /> Jenis Deklarasi
-            </h3>
-            <Controller
-              name="jenisDeklarasi"
-              control={control}
-              render={({ field }) => (
-                <Select
-                  label="Aset yang Mengalami Gangguan"
-                  required
-                  placeholder="Pilih jenis aset..."
-                  options={dataMaster.jenisAset}
-                  error={errors.jenisDeklarasi?.message}
-                  {...field}
-                />
-              )}
-            />
-            {jenisDeklarasi && (
-              <div className="bg-pln-blue/5 border border-pln-blue/20 rounded-xl px-4 py-2.5 text-sm text-pln-blue font-medium">
-                Deklarasi Gangguan {asetType}
+          <section className="card-section">
+            <div className="card-section-header">
+              <div className="section-dot bg-pln-blue-50">
+                <Zap className="h-3.5 w-3.5 text-pln-blue" />
               </div>
-            )}
+              <h3 className="text-sm font-semibold text-gray-800">Jenis Deklarasi</h3>
+            </div>
+            <div className="card-section-body">
+              <Controller
+                name="jenisDeklarasi"
+                control={control}
+                render={({ field }) => (
+                  <Select
+                    label="Aset yang Mengalami Gangguan"
+                    required
+                    placeholder="Pilih jenis aset..."
+                    options={dataMaster.jenisAset}
+                    error={errors.jenisDeklarasi?.message}
+                    {...field}
+                  />
+                )}
+              />
+              {jenisDeklarasi && (
+                <div className="mt-3 bg-pln-blue-50 border border-pln-blue-100 rounded-xl px-4 py-2.5 text-sm text-pln-blue font-medium">
+                  Deklarasi Gangguan {asetType}
+                </div>
+              )}
+            </div>
           </section>
 
-          {/* Section: Informasi Dasar — hanya tampil setelah jenis dipilih */}
+          {/* Section: Informasi Dasar */}
           {jenisDeklarasi && (
             <>
-              <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4">
-                <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">
-                  Informasi Dasar
-                </h3>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <Input
-                    label="Tanggal"
-                    type="date"
-                    required
-                    error={errors.tanggal?.message}
-                    {...register('tanggal')}
-                  />
-                  <Input
-                    label="Waktu (WIB)"
-                    type="time"
-                    required
-                    error={errors.waktu?.message}
-                    {...register('waktu')}
-                  />
+              <section className="card-section">
+                <div className="card-section-header">
+                  <div className="section-dot bg-orange-50">
+                    <svg className="h-3.5 w-3.5 text-orange-500" viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="7" opacity=".2"/><circle cx="8" cy="8" r="3"/></svg>
+                  </div>
+                  <h3 className="text-sm font-semibold text-gray-800">Informasi Dasar</h3>
                 </div>
-
-                <Controller
-                  name="tujuan"
-                  control={control}
-                  render={({ field }) => (
-                    <Select
-                      label="Tujuan (Yth.)"
-                      required
-                      placeholder="Pilih tujuan..."
-                      options={dataMaster.tujuan}
-                      error={errors.tujuan?.message}
-                      {...field}
-                    />
-                  )}
-                />
-
-                <Controller
-                  name="dispatcher"
-                  control={control}
-                  render={({ field }) => (
-                    <Select
-                      label="Dispatcher"
-                      required
-                      placeholder="Pilih dispatcher..."
-                      options={dataMaster.dispatcher}
-                      error={errors.dispatcher?.message}
-                      {...field}
-                    />
-                  )}
-                />
-
-                <Controller
-                  name="jenisGangguan"
-                  control={control}
-                  render={({ field }) => (
-                    <Select
-                      label="Jenis Gangguan"
-                      required
-                      placeholder="Pilih jenis gangguan..."
-                      options={dataMaster.jenisGangguan}
-                      error={errors.jenisGangguan?.message}
-                      {...field}
-                    />
-                  )}
-                />
+                <div className="card-section-body space-y-4">
+                  <div className="grid grid-cols-2 gap-3">
+                    <Input label="Tanggal" type="date" required error={errors.tanggal?.message} {...register('tanggal')} />
+                    <Input label="Waktu (WIB)" type="time" required error={errors.waktu?.message} {...register('waktu')} />
+                  </div>
+                  <Controller name="tujuan" control={control} render={({ field }) => (
+                    <Select label="Tujuan (Yth.)" required placeholder="Pilih tujuan..." options={dataMaster.tujuan} error={errors.tujuan?.message} {...field} />
+                  )} />
+                  <Controller name="dispatcher" control={control} render={({ field }) => (
+                    <Select label="Dispatcher" required placeholder="Pilih dispatcher..." options={dataMaster.dispatcher} error={errors.dispatcher?.message} {...field} />
+                  )} />
+                  <Controller name="jenisGangguan" control={control} render={({ field }) => (
+                    <Select label="Jenis Gangguan" required placeholder="Pilih jenis gangguan..." options={dataMaster.jenisGangguan} error={errors.jenisGangguan?.message} {...field} />
+                  )} />
+                </div>
               </section>
 
-              {/* ── PENGHANTAR / KABEL: dua endpoint ─────────────── */}
+              {/* ── PENGHANTAR / KABEL ── */}
               {isPenghantar && (
                 <>
-                  <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">
-                        {asetType} / GI
-                      </h3>
-                      <span className="text-xs text-gray-400 font-mono bg-gray-100 px-2 py-0.5 rounded">
-                        {penghantar}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-3">
-                      <Controller
-                        name="tipeJaringan"
-                        control={control}
-                        render={({ field }) => (
-                          <Select
-                            label="Tipe"
-                            required
-                            options={dataMaster.tipeJaringan}
-                            error={errors.tipeJaringan?.message}
-                            {...field}
-                          />
-                        )}
-                      />
-                      <div className="col-span-2">
-                        <Input
-                          label="Nomor Sirkuit"
-                          placeholder="1"
-                          required
-                          hint="#1, #2, dst"
-                          error={errors.nomorCircuit?.message}
-                          {...register('nomorCircuit')}
-                        />
+                  <section className="card-section">
+                    <div className="card-section-header">
+                      <div className="section-dot bg-blue-50">
+                        <svg className="h-3.5 w-3.5 text-pln-blue" fill="none" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.5"><path d="M2 8h12M8 2v12" strokeLinecap="round"/></svg>
                       </div>
+                      <h3 className="text-sm font-semibold text-gray-800">{asetType} / GI</h3>
+                      <span className="ml-auto text-xs text-gray-400 font-mono bg-gray-100 px-2 py-0.5 rounded-lg">{penghantar}</span>
                     </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <Input
-                        label="GI Dari"
-                        placeholder="Situbondo"
-                        required
-                        error={errors.dari?.message}
-                        {...register('dari')}
-                      />
-                      <Input
-                        label="GI Ke"
-                        placeholder="Banyuwangi"
-                        required
-                        error={errors.ke?.message}
-                        {...register('ke')}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3 text-xs text-gray-500">
-                      <div className="bg-gray-50 rounded-lg px-3 py-2">
-                        <span className="font-medium">Bay Dari:</span>{' '}
-                        <span className="font-mono text-pln-blue">{bayDari}</span>
+                    <div className="card-section-body space-y-4">
+                      <div className="grid grid-cols-3 gap-3">
+                        <Controller name="tipeJaringan" control={control} render={({ field }) => (
+                          <Select label="Tipe" required options={dataMaster.tipeJaringan} error={errors.tipeJaringan?.message} {...field} />
+                        )} />
+                        <div className="col-span-2">
+                          <Input label="Nomor Sirkuit" placeholder="1" required hint="#1, #2, dst" error={errors.nomorCircuit?.message} {...register('nomorCircuit')} />
+                        </div>
                       </div>
-                      <div className="bg-gray-50 rounded-lg px-3 py-2">
-                        <span className="font-medium">Bay Ke:</span>{' '}
-                        <span className="font-mono text-pln-blue">{bayKe}</span>
+                      <div className="grid grid-cols-2 gap-3">
+                        <Input label="GI Dari" placeholder="Situbondo" required error={errors.dari?.message} {...register('dari')} />
+                        <Input label="GI Ke" placeholder="Banyuwangi" required error={errors.ke?.message} {...register('ke')} />
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="bg-pln-surface rounded-xl px-3 py-2 text-xs text-gray-500 border border-gray-100">
+                          <span className="font-semibold text-gray-400 uppercase tracking-wide text-[10px]">Bay Dari</span>
+                          <p className="font-mono text-pln-blue mt-0.5">{bayDari}</p>
+                        </div>
+                        <div className="bg-pln-surface rounded-xl px-3 py-2 text-xs text-gray-500 border border-gray-100">
+                          <span className="font-semibold text-gray-400 uppercase tracking-wide text-[10px]">Bay Ke</span>
+                          <p className="font-mono text-pln-blue mt-0.5">{bayKe}</p>
+                        </div>
                       </div>
                     </div>
                   </section>
 
-                  <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4">
-                    <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">
-                      Indikasi &amp; Relay — GI {dari || 'Dari'}
-                    </h3>
-                    <Textarea
-                      label="Indikasi"
-                      placeholder={'AR Operated\nAR Success'}
-                      {...register('indikasiDari')}
-                    />
-                    <Textarea
-                      label="Relay"
-                      placeholder={'AR Success\nLCD Fault phase R'}
-                      {...register('relayDari')}
-                    />
-                    <Input
-                      label="Fault Location (km)"
-                      placeholder="68.41"
-                      type="number"
-                      step="0.01"
-                      {...register('flDari')}
-                    />
+                  <section className="card-section">
+                    <div className="card-section-header">
+                      <div className="section-dot bg-orange-50">
+                        <svg className="h-3.5 w-3.5 text-orange-500" fill="none" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.5"><path d="M8 2L2 8l6 6 6-6-6-6z" strokeLinejoin="round"/></svg>
+                      </div>
+                      <h3 className="text-sm font-semibold text-gray-800">Indikasi &amp; Relay — {dari || 'GI Dari'}</h3>
+                    </div>
+                    <div className="card-section-body space-y-4">
+                      <Textarea label="Indikasi" placeholder={'AR Operated\nAR Success'} {...register('indikasiDari')} />
+                      <Textarea label="Relay" placeholder={'AR Success\nLCD Fault phase R'} {...register('relayDari')} />
+                      <Input label="Fault Location (km)" placeholder="68.41" type="number" step="0.01" {...register('flDari')} />
+                    </div>
                   </section>
 
-                  <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
-                    <label className="flex items-center gap-3 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        className="h-5 w-5 rounded border-gray-300 text-pln-blue focus:ring-pln-blue"
-                        {...register('sameIndikasi')}
-                      />
-                      <div>
-                        <div className="text-sm font-medium text-gray-800">
-                          Indikasi GI {ke || 'Ke'} sama dengan GI {dari || 'Dari'}
+                  <section className="card-section">
+                    <div className="card-section-body">
+                      <label className="flex items-center gap-3 cursor-pointer">
+                        <div className={['h-5 w-5 rounded-md border-2 flex items-center justify-center transition-colors flex-shrink-0', sameIndikasi ? 'bg-pln-blue border-pln-blue' : 'border-gray-300'].join(' ')}>
+                          {sameIndikasi && <svg className="h-3 w-3 text-white" viewBox="0 0 12 10" fill="none"><path d="M1 5l3.5 4L11 1" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
                         </div>
-                        <div className="text-xs text-gray-500">
-                          Auto-duplikasi indikasi &amp; relay untuk sisi berlawanan
+                        <input type="checkbox" className="sr-only" {...register('sameIndikasi')} />
+                        <div>
+                          <p className="text-sm font-medium text-gray-800">Indikasi GI {ke || 'Ke'} sama dengan GI {dari || 'Dari'}</p>
+                          <p className="text-xs text-gray-400 mt-0.5">Auto-duplikasi indikasi &amp; relay untuk sisi berlawanan</p>
                         </div>
-                      </div>
-                    </label>
+                      </label>
+                    </div>
                   </section>
 
                   {!sameIndikasi && (
-                    <section className="bg-white rounded-2xl border border-amber-200 p-5 shadow-sm space-y-4 animate-fade-in">
-                      <h3 className="text-sm font-semibold text-amber-700 uppercase tracking-wide">
-                        Indikasi &amp; Relay — GI {ke || 'Ke'}
-                      </h3>
-                      <Textarea
-                        label="Indikasi"
-                        placeholder={'AR Operated\nAR Success'}
-                        {...register('indikasiKe')}
-                      />
-                      <Textarea
-                        label="Relay"
-                        placeholder={'AR Success\nLCD Fault phase R'}
-                        {...register('relayKe')}
-                      />
-                      <Input
-                        label="Fault Location (km)"
-                        placeholder="18.75"
-                        type="number"
-                        step="0.01"
-                        {...register('flKe')}
-                      />
+                    <section className="card-section border-amber-200 animate-fade-in">
+                      <div className="card-section-header bg-amber-50/60">
+                        <div className="section-dot bg-amber-100">
+                          <svg className="h-3.5 w-3.5 text-amber-600" fill="none" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.5"><path d="M8 2L2 8l6 6 6-6-6-6z" strokeLinejoin="round"/></svg>
+                        </div>
+                        <h3 className="text-sm font-semibold text-amber-700">Indikasi &amp; Relay — {ke || 'GI Ke'}</h3>
+                      </div>
+                      <div className="card-section-body space-y-4">
+                        <Textarea label="Indikasi" placeholder={'AR Operated\nAR Success'} {...register('indikasiKe')} />
+                        <Textarea label="Relay" placeholder={'AR Success\nLCD Fault phase R'} {...register('relayKe')} />
+                        <Input label="Fault Location (km)" placeholder="18.75" type="number" step="0.01" {...register('flKe')} />
+                      </div>
                     </section>
                   )}
                 </>
               )}
 
-              {/* ── ASET TUNGGAL: Trafo, IBT, GI, Bus, Reaktor, dll. ─ */}
+              {/* ── ASET TUNGGAL ── */}
               {!isPenghantar && (
-                <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4">
-                  <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">
-                    Lokasi &amp; Aset
-                  </h3>
-
-                  <Controller
-                    name="lokasiGI"
-                    control={control}
-                    render={({ field }) => (
-                      <Select
-                        label="Lokasi GI"
-                        required
-                        placeholder="Pilih GI..."
-                        options={dataMaster.lokasi}
-                        error={errors.lokasiGI?.message}
-                        {...field}
-                      />
-                    )}
-                  />
-
-                  <Input
-                    label={`Nama ${asetType}`}
-                    placeholder={
-                      asetType === 'Trafo' || asetType === 'IBT'
-                        ? 'Trafo 1 — 500/150kV 500 MVA'
-                        : asetType === 'Bus'
-                          ? 'Bus 1 — 150kV'
-                          : `Nama ${asetType}`
-                    }
-                    required
-                    error={errors.namaAset?.message}
-                    {...register('namaAset')}
-                  />
-
-                  <Textarea
-                    label="Indikasi"
-                    placeholder={'Differential Trip\nBuchholz Trip'}
-                    {...register('indikasiAset')}
-                  />
-
-                  <Textarea
-                    label="Relay"
-                    placeholder={'Differential Trip\nBuchholz Trip'}
-                    {...register('relayAset')}
-                  />
-
-                  <Input
-                    label="Fault Location (km) — opsional"
-                    placeholder="Kosongkan jika tidak ada"
-                    type="number"
-                    step="0.01"
-                    {...register('flAset')}
-                  />
+                <section className="card-section">
+                  <div className="card-section-header">
+                    <div className="section-dot bg-purple-50">
+                      <svg className="h-3.5 w-3.5 text-purple-500" fill="none" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.5"><rect x="2" y="2" width="12" height="12" rx="2"/></svg>
+                    </div>
+                    <h3 className="text-sm font-semibold text-gray-800">Lokasi &amp; Aset</h3>
+                  </div>
+                  <div className="card-section-body space-y-4">
+                    <Controller name="lokasiGI" control={control} render={({ field }) => (
+                      <Select label="Lokasi GI" required placeholder="Pilih GI..." options={dataMaster.lokasi} error={errors.lokasiGI?.message} {...field} />
+                    )} />
+                    <Input
+                      label={`Nama ${asetType}`}
+                      placeholder={asetType === 'Trafo' || asetType === 'IBT' ? 'Trafo 1 — 500/150kV 500 MVA' : asetType === 'Bus' ? 'Bus 1 — 150kV' : `Nama ${asetType}`}
+                      required
+                      error={errors.namaAset?.message}
+                      {...register('namaAset')}
+                    />
+                    <Textarea label="Indikasi" placeholder={'Differential Trip\nBuchholz Trip'} {...register('indikasiAset')} />
+                    <Textarea label="Relay" placeholder={'Differential Trip\nBuchholz Trip'} {...register('relayAset')} />
+                    <Input label="Fault Location (km) — opsional" placeholder="Kosongkan jika tidak ada" type="number" step="0.01" {...register('flAset')} />
+                  </div>
                 </section>
               )}
 
-              {/* Section: Keterangan */}
-              <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
-                <Textarea
-                  label="Keterangan / Analisa Awal"
-                  placeholder="Proses Investigasi"
-                  hint="Isi pada bagian 'Analisa awal:'"
-                  {...register('keterangan')}
-                />
+              {/* Keterangan */}
+              <section className="card-section">
+                <div className="card-section-body">
+                  <Textarea label="Keterangan / Analisa Awal" placeholder="Proses Investigasi" hint="Isi pada bagian 'Analisa awal:'" {...register('keterangan')} />
+                </div>
               </section>
 
-              {/* Section: Penutup */}
-              <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4">
-                <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">
-                  Penutup
-                </h3>
-                <Controller
-                  name="ttd"
-                  control={control}
-                  render={({ field }) => (
-                    <Select
-                      label="TTD"
-                      placeholder="Pilih TTD..."
-                      options={dataMaster.ttd ?? []}
-                      {...field}
-                    />
-                  )}
-                />
-                <CCDropdown
-                  items={dataMaster.cc ?? []}
-                  value={watch('cc')}
-                  onChange={val => setValue('cc', val)}
-                />
+              {/* Penutup */}
+              <section className="card-section">
+                <div className="card-section-header">
+                  <div className="section-dot bg-green-50">
+                    <svg className="h-3.5 w-3.5 text-green-600" fill="none" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.5"><path d="M2 10l4 4L14 3" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                  </div>
+                  <h3 className="text-sm font-semibold text-gray-800">Penutup</h3>
+                </div>
+                <div className="card-section-body space-y-4">
+                  <Controller name="ttd" control={control} render={({ field }) => (
+                    <Select label="TTD" placeholder="Pilih TTD..." options={dataMaster.ttd ?? []} {...field} />
+                  )} />
+                  <CCDropdown items={dataMaster.cc ?? []} value={watch('cc')} onChange={val => setValue('cc', val)} />
+                </div>
               </section>
 
               <div className="flex gap-3">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="lg"
-                  icon={<RefreshCw className="h-4 w-4" />}
+                <Button type="button" variant="outline" size="lg" icon={<RefreshCw className="h-4 w-4" />}
                   onClick={() => { reset(editingData ?? defaultValues); setPreview(''); setSaveStatus('idle') }}
-                  className="flex-1"
-                >
+                  className="flex-1">
                   Reset
                 </Button>
                 <Button type="submit" variant="primary" size="lg" fullWidth className="flex-[2]">
@@ -585,20 +446,13 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
               {preview && (
                 <div className="flex items-center gap-3">
                   <Button
-                    type="button"
-                    variant="outline"
-                    size="lg"
-                    fullWidth
-                    icon={saveStatus === 'saved'
-                      ? <CheckCircle2 className="h-4 w-4 text-green-600" />
-                      : <Save className="h-4 w-4" />}
+                    type="button" variant="outline" size="lg" fullWidth
+                    icon={saveStatus === 'saved' ? <CheckCircle2 className="h-4 w-4 text-green-600" /> : <Save className="h-4 w-4" />}
                     onClick={handleSave}
                     disabled={saveStatus === 'saving' || saveStatus === 'saved'}
                   >
-                    {saveStatus === 'saving'
-                      ? (editingId ? 'Mengupdate...' : 'Menyimpan...')
-                      : saveStatus === 'saved'
-                      ? (editingId ? 'Updated ✓' : 'Tersimpan')
+                    {saveStatus === 'saving' ? (editingId ? 'Mengupdate...' : 'Menyimpan...')
+                      : saveStatus === 'saved' ? (editingId ? 'Updated ✓' : 'Tersimpan')
                       : (editingId ? 'Update Gangguan' : 'Simpan Gangguan')}
                   </Button>
                   {saveStatus === 'error' && (
@@ -611,8 +465,8 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
         </div>
 
         {/* ─── RIGHT: Preview ──────────────────────────────── */}
-        <div className="lg:sticky lg:top-4 lg:self-start">
-          <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+        <div className="lg:sticky lg:top-28 lg:self-start">
+          <div className="card-section">
             <WhatsAppPreview
               message={preview}
               title={jenisDeklarasi ? `Preview Deklarasi Gangguan ${asetType}` : 'Preview Deklarasi Gangguan'}

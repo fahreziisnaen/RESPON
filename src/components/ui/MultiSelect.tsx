@@ -12,13 +12,9 @@ interface MultiSelectProps {
 }
 
 export const MultiSelect: React.FC<MultiSelectProps> = ({
-  label,
-  options,
-  value,
-  onChange,
+  label, options, value, onChange,
   placeholder = 'Pilih indikasi...',
-  error,
-  hint,
+  error, hint,
 }) => {
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -34,11 +30,7 @@ export const MultiSelect: React.FC<MultiSelectProps> = ({
   }, [])
 
   const toggle = (opt: string) => {
-    if (value.includes(opt)) {
-      onChange(value.filter(v => v !== opt))
-    } else {
-      onChange([...value, opt])
-    }
+    onChange(value.includes(opt) ? value.filter(v => v !== opt) : [...value, opt])
   }
 
   const remove = (opt: string, e: React.MouseEvent) => {
@@ -47,27 +39,24 @@ export const MultiSelect: React.FC<MultiSelectProps> = ({
   }
 
   return (
-    <div className="flex flex-col gap-1" ref={containerRef}>
-      {label && (
-        <label className="text-sm font-medium text-gray-700">{label}</label>
-      )}
+    <div className="flex flex-col gap-1.5" ref={containerRef}>
+      {label && <label className="field-label">{label}</label>}
       <div
         className={[
-          'relative min-h-11 rounded-lg border bg-white px-3 py-2 cursor-pointer',
-          'transition-colors',
-          open ? 'ring-2 ring-pln-blue border-transparent' : '',
-          error ? 'border-red-400' : 'border-gray-300',
+          'relative min-h-11 rounded-xl border bg-white px-3 py-2 cursor-pointer transition-colors',
+          open ? 'ring-2 ring-pln-blue/30 border-pln-blue' : 'border-gray-200 hover:border-gray-300',
+          error ? '!border-red-400' : '',
         ].join(' ')}
         onClick={() => setOpen(o => !o)}
       >
-        <div className="flex flex-wrap gap-1.5 pr-6">
+        <div className="flex flex-wrap gap-1.5 pr-7">
           {value.length === 0 && (
             <span className="text-sm text-gray-400 leading-6">{placeholder}</span>
           )}
           {value.map(v => (
             <span
               key={v}
-              className="inline-flex items-center gap-1 bg-pln-blue/10 text-pln-blue text-xs font-medium px-2 py-1 rounded-md"
+              className="inline-flex items-center gap-1 bg-pln-blue-50 text-pln-blue text-xs font-medium px-2 py-1 rounded-lg border border-pln-blue-100"
             >
               {v}
               <button
@@ -87,7 +76,7 @@ export const MultiSelect: React.FC<MultiSelectProps> = ({
           ].join(' ')}
         />
         {open && (
-          <div className="absolute left-0 right-0 top-full mt-1 z-50 bg-white rounded-lg border border-gray-200 shadow-lg max-h-56 overflow-y-auto animate-fade-in">
+          <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white rounded-xl border border-gray-200 shadow-card-md max-h-56 overflow-y-auto animate-fade-in">
             {options.map(opt => (
               <button
                 key={opt}
@@ -97,20 +86,20 @@ export const MultiSelect: React.FC<MultiSelectProps> = ({
               >
                 <div
                   className={[
-                    'flex-shrink-0 h-4 w-4 rounded border-2 flex items-center justify-center transition-colors',
+                    'flex-shrink-0 h-4 w-4 rounded-md border-2 flex items-center justify-center transition-colors',
                     value.includes(opt) ? 'bg-pln-blue border-pln-blue' : 'border-gray-300',
                   ].join(' ')}
                 >
                   {value.includes(opt) && <Check className="h-3 w-3 text-white" strokeWidth={3} />}
                 </div>
-                {opt}
+                <span className="text-gray-700">{opt}</span>
               </button>
             ))}
           </div>
         )}
       </div>
-      {error && <p className="text-xs text-red-600">{error}</p>}
-      {hint && !error && <p className="text-xs text-gray-500">{hint}</p>}
+      {error && <p className="text-xs text-red-500 font-medium">{error}</p>}
+      {hint && !error && <p className="text-xs text-gray-400">{hint}</p>}
     </div>
   )
 }

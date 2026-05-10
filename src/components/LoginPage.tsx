@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { Eye, EyeOff, LogIn, AlertCircle, Clock } from 'lucide-react'
+import { Eye, EyeOff, LogIn, AlertCircle, Clock, ShieldAlert } from 'lucide-react'
 import { Button } from './ui/Button'
 
 interface LoginPageProps {
@@ -18,7 +18,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
   const [lockUntil, setLockUntil] = useState(0)
   const [remaining, setRemaining] = useState(0)
 
-  // Countdown timer for lockout
   useEffect(() => {
     if (lockUntil <= Date.now()) return
     const interval = setInterval(() => {
@@ -39,15 +38,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (isLocked || loading) return
-    if (!username.trim() || !password) {
-      return
-    }
+    if (!username.trim() || !password) return
 
     const ok = await onLogin(username.trim(), password, remember)
     if (!ok) {
       const next = attempts + 1
       setAttempts(next)
-      // Lock for 30s after 5 consecutive failures
       if (next >= 5) {
         setLockUntil(Date.now() + 30_000)
         setAttempts(0)
@@ -58,38 +54,43 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-pln-blue via-pln-blue-dark to-[#002D6E] flex items-center justify-center px-4">
-      {/* Background pattern */}
-      <div className="absolute inset-0 opacity-5 pointer-events-none select-none overflow-hidden">
-        <div className="absolute top-10 left-10 text-white text-[200px] font-bold leading-none">⚡</div>
-        <div className="absolute bottom-10 right-10 text-white text-[150px] font-bold leading-none opacity-50">⚡</div>
-      </div>
+    <div className="min-h-screen bg-pln-gradient flex flex-col items-center justify-center px-5 relative overflow-hidden">
+
+      {/* Decorative circles */}
+      <div className="absolute -top-24 -right-24 h-64 w-64 rounded-full bg-white/5 pointer-events-none" />
+      <div className="absolute -bottom-16 -left-16 h-48 w-48 rounded-full bg-white/5 pointer-events-none" />
+      <div className="absolute top-1/3 right-8 h-20 w-20 rounded-full bg-white/4 pointer-events-none" />
 
       <div className="relative w-full max-w-sm animate-slide-up">
-        {/* Card */}
-        <div className="bg-white rounded-3xl shadow-2xl overflow-hidden">
-          {/* Header */}
-          <div className="bg-gradient-to-r from-pln-blue to-pln-blue-dark px-8 pt-8 pb-6 text-center">
-            <div className="inline-flex items-center justify-center h-20 w-20 rounded-2xl bg-white/20 backdrop-blur-sm mb-4 p-2">
-              <img src="/logo-harpro.png" alt="Logo" className="h-full w-full object-contain" />
-            </div>
-            <h1 className="text-white text-xl font-bold leading-tight tracking-wide uppercase">Report ULTG SBS</h1>
-            <p className="text-white/70 text-sm mt-1 uppercase tracking-wider">UPT Surabaya</p>
+
+        {/* Logo + branding (above card) */}
+        <div className="text-center mb-8">
+          <div className="inline-flex items-center justify-center h-20 w-20 rounded-3xl bg-white/15 backdrop-blur-sm mb-5 p-3 ring-1 ring-white/20">
+            <img src="/logo-harpro.png" alt="Logo" className="h-full w-full object-contain" />
           </div>
+          <h1 className="text-white text-2xl font-extrabold tracking-tight uppercase leading-tight">
+            Report ULTG SBS
+          </h1>
+          <p className="text-white/55 text-xs mt-1.5 uppercase tracking-widest font-medium">
+            UPT Surabaya
+          </p>
+        </div>
 
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="px-8 py-6 space-y-4">
-            <div>
-              <p className="text-sm font-semibold text-gray-800 mb-4">Masuk ke Sistem</p>
-            </div>
+        {/* Card */}
+        <div className="bg-white rounded-3xl shadow-card-lg overflow-hidden">
+          {/* Card top accent */}
+          <div className="h-1 bg-gradient-to-r from-pln-blue-light via-white/40 to-pln-blue" />
 
-            {/* Error */}
+          <form onSubmit={handleSubmit} className="px-6 py-6 space-y-4">
+            <p className="text-sm font-semibold text-gray-700">Masuk ke Sistem</p>
+
+            {/* Error / Locked */}
             {(error || isLocked) && (
-              <div className="flex items-start gap-2.5 bg-red-50 border border-red-200 rounded-xl px-3 py-2.5 animate-fade-in">
+              <div className="flex items-start gap-2.5 bg-red-50 border border-red-100 rounded-2xl px-3.5 py-3 animate-scale-in">
                 {isLocked
-                  ? <Clock className="h-4 w-4 text-red-500 flex-shrink-0 mt-0.5" />
+                  ? <ShieldAlert className="h-4 w-4 text-red-500 flex-shrink-0 mt-0.5" />
                   : <AlertCircle className="h-4 w-4 text-red-500 flex-shrink-0 mt-0.5" />}
-                <p className="text-sm text-red-700">
+                <p className="text-sm text-red-700 leading-snug">
                   {isLocked
                     ? `Terlalu banyak percobaan. Coba lagi dalam ${remaining} detik.`
                     : error}
@@ -99,9 +100,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
 
             {/* Username */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                Username
-              </label>
+              <label className="field-label">Username</label>
               <input
                 type="text"
                 autoComplete="username"
@@ -109,15 +108,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
                 value={username}
                 onChange={e => { setUsername(e.target.value); onClearError() }}
                 disabled={isLocked || loading}
-                className="w-full h-11 rounded-xl border border-gray-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent disabled:bg-gray-50 disabled:text-gray-400 transition-colors"
+                className="field-input"
               />
             </div>
 
             {/* Password */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                Password
-              </label>
+              <label className="field-label">Password</label>
               <div className="relative">
                 <input
                   type={showPass ? 'text' : 'password'}
@@ -126,30 +123,38 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
                   value={password}
                   onChange={e => { setPassword(e.target.value); onClearError() }}
                   disabled={isLocked || loading}
-                  className="w-full h-11 rounded-xl border border-gray-300 px-3 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent disabled:bg-gray-50 disabled:text-gray-400 transition-colors"
+                  className="field-input pr-11"
                 />
                 <button
                   type="button"
                   tabIndex={-1}
                   onClick={() => setShowPass(s => !s)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-300 hover:text-gray-500 transition-colors"
                 >
                   {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
             </div>
 
-            {/* Remember me */}
-            <label className="flex items-center gap-2.5 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={remember}
-                onChange={e => setRemember(e.target.checked)}
-                className="h-4 w-4 rounded border-gray-300 text-pln-blue focus:ring-pln-blue"
-              />
+            {/* Remember */}
+            <label className="flex items-center gap-2.5 cursor-pointer select-none py-0.5">
+              <div className="relative">
+                <input
+                  type="checkbox"
+                  checked={remember}
+                  onChange={e => setRemember(e.target.checked)}
+                  className="sr-only peer"
+                />
+                <div className="h-4 w-4 rounded border-2 border-gray-200 peer-checked:bg-pln-blue peer-checked:border-pln-blue transition-colors flex items-center justify-center">
+                  {remember && (
+                    <svg className="h-2.5 w-2.5 text-white" viewBox="0 0 12 10" fill="none">
+                      <path d="M1 5l3.5 4L11 1" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  )}
+                </div>
+              </div>
               <span className="text-sm text-gray-600">
-                Ingat saya{' '}
-                <span className="text-gray-400">(30 hari)</span>
+                Ingat saya <span className="text-gray-400 font-normal">(30 hari)</span>
               </span>
             </label>
 
@@ -168,15 +173,16 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
 
             {/* Attempt warning */}
             {attempts > 0 && attempts < 5 && !isLocked && (
-              <p className="text-xs text-center text-amber-600">
+              <div className="flex items-center justify-center gap-1.5 text-xs text-amber-600 animate-fade-in">
+                <Clock className="h-3 w-3" />
                 {5 - attempts} percobaan tersisa sebelum kunci sementara
-              </p>
+              </div>
             )}
           </form>
         </div>
 
         {/* Footer */}
-        <p className="text-center text-white/40 text-xs mt-6">
+        <p className="text-center text-white/35 text-xs mt-6 tracking-wide">
           Sistem Internal PLN &mdash; Akses Terbatas
         </p>
       </div>
