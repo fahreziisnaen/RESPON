@@ -1,8 +1,10 @@
 import { useState, useCallback } from 'react'
-import { AlertTriangle, FileText, Database, Menu, X, Settings2, LogOut, History, Users } from 'lucide-react'
+import { AlertTriangle, FileText, Database, Menu, X, Settings2, LogOut, History, Users, Zap } from 'lucide-react'
 import { DeklarasiForm } from './components/DeklarasiForm'
 import { LaporanForm } from './components/LaporanForm'
 import { RiwayatGangguan } from './components/RiwayatGangguan'
+import { ManuverForm } from './components/ManuverForm'
+import { ManuverTemplateModal } from './components/ManuverTemplateModal'
 import { DataMasterModal } from './components/DataMasterModal'
 import { GatewaySettingsModal } from './components/GatewaySettingsModal'
 import { UserManagementModal } from './components/UserManagementModal'
@@ -36,6 +38,13 @@ const TAB_CONFIG = [
     icon: History,
     activeColor: 'border-purple-500 text-purple-600',
   },
+  {
+    id: 'manuver' as TabType,
+    label: 'Jurnal Manuver',
+    shortLabel: 'Manuver',
+    icon: Zap,
+    activeColor: 'border-yellow-500 text-yellow-600',
+  },
 ]
 
 export default function App() {
@@ -49,6 +58,7 @@ export default function App() {
   const [dmOpen, setDmOpen] = useState(false)
   const [gwSettingsOpen, setGwSettingsOpen] = useState(false)
   const [userMgmtOpen, setUserMgmtOpen] = useState(false)
+  const [manuverTemplateOpen, setManuverTemplateOpen] = useState(false)
   const [recipientOpen, setRecipientOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [pendingMessage, setPendingMessage] = useState('')
@@ -322,6 +332,35 @@ export default function App() {
             />
           </div>
         )}
+
+        {activeTab === 'manuver' && (
+          <div className="animate-fade-in">
+            <div className="mb-5 flex items-start justify-between">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">Jurnal Manuver</h2>
+                <p className="text-sm text-gray-500 mt-0.5">
+                  Generate jurnal manuver pembebasan/penormalan tegangan
+                </p>
+              </div>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setManuverTemplateOpen(true)}
+                  className="flex items-center gap-1.5 h-9 px-3 rounded-xl border border-gray-300 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex-shrink-0"
+                >
+                  <Zap className="h-4 w-4 text-yellow-500" />
+                  Template Manuver
+                </button>
+              )}
+            </div>
+            <ManuverForm
+              dataMaster={dataMaster}
+              gatewayOnline={gatewayOnline}
+              gatewayConfigured={isConfigured}
+              onSendViaGateway={openRecipientSelector}
+            />
+          </div>
+        )}
       </main>
 
       {/* ─── Modals ───────────────────────────────────────────── */}
@@ -331,6 +370,13 @@ export default function App() {
         onClose={() => setUserMgmtOpen(false)}
         token={session?.token ?? ''}
         currentUserId={session?.userId ?? 0}
+      />
+
+      <ManuverTemplateModal
+        open={manuverTemplateOpen}
+        onClose={() => setManuverTemplateOpen(false)}
+        data={dataMaster}
+        onSave={updateDataMaster}
       />
 
       <DataMasterModal

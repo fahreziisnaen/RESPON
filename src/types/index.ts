@@ -10,6 +10,7 @@ export interface DataMaster {
   statusGangguan: string[]
   ttd: string[]
   cc: string[]
+  manuverTemplates: ManuverTemplate[]
 }
 
 export interface RelayItem {
@@ -88,7 +89,36 @@ export interface LaporanFormData {
   keterangan: string
 }
 
-export type TabType = 'deklarasi' | 'laporan' | 'riwayat'
+export type TabType = 'deklarasi' | 'laporan' | 'riwayat' | 'manuver'
+
+export type ManuverAksi = 'Masuk' | 'Lepas'
+export type ManuverJenis = 'pembebasan' | 'penormalan'
+
+export interface ManuverStep {
+  id: string
+  namaAlat: string
+  aksi: ManuverAksi
+}
+
+export interface ManuverTemplate {
+  id: string
+  nama: string
+  jenis: ManuverJenis
+  steps: ManuverStep[]
+}
+
+export interface ManuverFormData {
+  jenis: ManuverJenis
+  gi: string
+  tanggal: string
+  pekerjaan: string
+  pManuver: string
+  pPekerjaan: string
+  pK3: string
+  dispatcher: string
+  templateId: string
+  penutup: string
+}
 
 export type UserRole = 'admin' | 'user'
 

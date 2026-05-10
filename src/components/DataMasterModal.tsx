@@ -12,7 +12,9 @@ interface DataMasterModalProps {
   onSave: (data: DataMaster) => void
 }
 
-const FIELD_LABELS: Record<keyof DataMaster, string> = {
+type StringArrayKey = Exclude<keyof DataMaster, 'manuverTemplates'>
+
+const FIELD_LABELS: Record<StringArrayKey, string> = {
   jenisGangguan: 'Jenis Gangguan',
   tujuan: 'Tujuan (Yth.)',
   dispatcher: 'Dispatcher',
@@ -28,10 +30,10 @@ const FIELD_LABELS: Record<keyof DataMaster, string> = {
 
 export const DataMasterModal: React.FC<DataMasterModalProps> = ({ open, onClose, data, onSave }) => {
   const [local, setLocal] = useState<DataMaster>(data)
-  const [expanded, setExpanded] = useState<Set<keyof DataMaster>>(new Set(['jenisGangguan']))
-  const [newItems, setNewItems] = useState<Partial<Record<keyof DataMaster, string>>>({})
+  const [expanded, setExpanded] = useState<Set<StringArrayKey>>(new Set(['jenisGangguan']))
+  const [newItems, setNewItems] = useState<Partial<Record<StringArrayKey, string>>>({})
 
-  const toggleExpand = (key: keyof DataMaster) => {
+  const toggleExpand = (key: StringArrayKey) => {
     setExpanded(prev => {
       const next = new Set(prev)
       if (next.has(key)) next.delete(key)
@@ -40,16 +42,17 @@ export const DataMasterModal: React.FC<DataMasterModalProps> = ({ open, onClose,
     })
   }
 
-  const addItem = (key: keyof DataMaster) => {
+  const addItem = (key: StringArrayKey) => {
     const val = newItems[key]?.trim()
     if (!val) return
-    if (local[key].includes(val)) return
-    setLocal(prev => ({ ...prev, [key]: [...prev[key], val] }))
+    const arr = local[key] as string[]
+    if (arr.includes(val)) return
+    setLocal(prev => ({ ...prev, [key]: [...(prev[key] as string[]), val] }))
     setNewItems(prev => ({ ...prev, [key]: '' }))
   }
 
-  const removeItem = (key: keyof DataMaster, item: string) => {
-    setLocal(prev => ({ ...prev, [key]: prev[key].filter(i => i !== item) }))
+  const removeItem = (key: StringArrayKey, item: string) => {
+    setLocal(prev => ({ ...prev, [key]: (prev[key] as string[]).filter(i => i !== item) }))
   }
 
   const handleReset = () => {
@@ -67,7 +70,7 @@ export const DataMasterModal: React.FC<DataMasterModalProps> = ({ open, onClose,
   return (
     <Modal open={open} onClose={onClose} title="Kelola Data Master" size="lg">
       <div className="space-y-2 mb-4">
-        {(Object.keys(FIELD_LABELS) as (keyof DataMaster)[]).map(key => (
+        {(Object.keys(FIELD_LABELS) as StringArrayKey[]).map(key => (
           <div key={key} className="border border-gray-200 rounded-xl overflow-hidden">
             <button
               type="button"
@@ -77,7 +80,7 @@ export const DataMasterModal: React.FC<DataMasterModalProps> = ({ open, onClose,
               <div className="flex items-center gap-2">
                 <span className="text-sm font-medium text-gray-800">{FIELD_LABELS[key]}</span>
                 <span className="text-xs text-gray-400 bg-gray-200 px-1.5 py-0.5 rounded-full">
-                  {local[key].length}
+                  {(local[key] as string[]).length}
                 </span>
               </div>
               {expanded.has(key) ? (
@@ -90,7 +93,7 @@ export const DataMasterModal: React.FC<DataMasterModalProps> = ({ open, onClose,
             {expanded.has(key) && (
               <div className="px-4 pb-3 pt-2 space-y-2">
                 <div className="flex flex-wrap gap-2">
-                  {local[key].map(item => (
+                  {(local[key] as string[]).map(item => (
                     <span
                       key={item}
                       className="inline-flex items-center gap-1.5 bg-white border border-gray-200 text-sm text-gray-700 px-2.5 py-1 rounded-lg"

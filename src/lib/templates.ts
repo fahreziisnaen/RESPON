@@ -1,6 +1,6 @@
 import { format, parseISO } from 'date-fns'
 import { id as idLocale } from 'date-fns/locale'
-import type { DeklarasiFormData, LaporanFormData, IndikasiSectionData } from '../types'
+import type { DeklarasiFormData, LaporanFormData, IndikasiSectionData, ManuverFormData, ManuverTemplate } from '../types'
 
 export const formatIndonesianDate = (dateStr: string): string => {
   if (!dateStr) return '—'
@@ -164,4 +164,39 @@ ${sectionsText}${keterangan ? '\n\nKeterangan:\n' + keterangan : ''}
 Demikian Kami Laporkan.
 Semoga instalasi dan sistem senantiasa aman dan danal.
 Aamin 🤲`
+}
+
+export const generateManuver = (
+  data: ManuverFormData,
+  template: ManuverTemplate,
+  stepWaktu: string[],
+): string => {
+  const jenisLabel = data.jenis === 'pembebasan' ? 'Pembebasan Tegangan' : 'Penormalan Tegangan'
+  const dateStr = data.tanggal
+    ? format(parseISO(data.tanggal), 'd MMMM yyyy')
+    : '—'
+
+  const stepsText = template.steps.map((step, i) => {
+    const emoji = step.aksi === 'Masuk' ? '🔴' : '🟢'
+    const waktu = stepWaktu[i]?.trim() || '--:--'
+    return `${emoji} ${waktu}  ${step.namaAlat} ${step.aksi}`
+  }).join('\n')
+
+  return `⚡ Jurnal Manuver ${jenisLabel} ${data.gi}
+📅 ${dateStr}
+${'─'.repeat(30)}
+
+📋 Pekerjaan:
+${data.pekerjaan || '—'}
+
+👥 Personil:
+   🔧 P. Manuver: ${data.pManuver || '—'}
+   📌 P. Pekerjaan: ${data.pPekerjaan || '—'}
+   🦺 P. K3: ${data.pK3 || '—'}
+   📡 Dispatcher: ${data.dispatcher || '—'}
+
+🔄 ${template.nama}:
+${stepsText}
+
+${data.penutup || '—'}`
 }

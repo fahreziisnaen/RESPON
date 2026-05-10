@@ -128,6 +128,7 @@ export const DEFAULT_DATA_MASTER: DataMaster = {
     'SRM HarTrans UIT JBM',
     'MUPT MALANG',
   ],
+  manuverTemplates: [],
 }
 
 const STORAGE_KEY = 'pln_data_master_v2'
