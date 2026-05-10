@@ -157,16 +157,14 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
           />
 
           <div>
-            <label className="text-sm font-medium text-gray-700 block mb-1">
-              API Key
-            </label>
+            <label className="field-label">API Key</label>
             <div className="relative">
               <input
                 type={showKey ? 'text' : 'password'}
                 placeholder="wag_xxxxxxxxxxxxxxxxxxxx"
                 value={localCfg.apiKey}
                 onChange={e => setLocalCfg(prev => ({ ...prev, apiKey: e.target.value }))}
-                className="w-full h-11 rounded-lg border border-gray-300 px-3 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent font-mono"
+                className="field-input pr-10 font-mono"
               />
               <button
                 type="button"
@@ -176,7 +174,7 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
                 {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="text-xs text-gray-400 mt-1.5">
               Buat di dashboard gateway → Settings → API Keys
             </p>
           </div>
@@ -308,14 +306,14 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
                 placeholder="Nama tampilan"
                 value={newName}
                 onChange={e => setNewName(e.target.value)}
-                className="h-9 rounded-lg border border-gray-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent"
+                className="h-10 rounded-xl border border-gray-200 px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
               />
               <input
                 placeholder={TYPE_META[newType].hint}
                 value={newDest}
                 onChange={e => setNewDest(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addRecipient())}
-                className="h-9 rounded-lg border border-gray-300 px-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent"
+                className="h-10 rounded-xl border border-gray-200 px-3 text-sm font-mono bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
               />
             </div>
 

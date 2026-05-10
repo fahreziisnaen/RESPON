@@ -89,28 +89,35 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-10 bg-black/50 animate-fade-in">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl flex flex-col max-h-[85vh]">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-start justify-center p-0 sm:p-4 sm:pt-10 bg-black/60 animate-fade-in">
+      <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-card-lg w-full sm:max-w-2xl flex flex-col max-h-[88vh] sm:max-h-[85vh]">
+
+        {/* Drag handle (mobile) */}
+        <div className="sm:hidden flex justify-center pt-3 pb-1">
+          <div className="h-1 w-10 rounded-full bg-gray-200" />
+        </div>
 
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200">
-          <div className="flex items-center gap-2">
-            <Zap className="h-5 w-5 text-pln-blue" />
+        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+          <div className="flex items-center gap-2.5">
+            <div className="section-dot bg-yellow-50">
+              <Zap className="h-3.5 w-3.5 text-yellow-500" />
+            </div>
             <h2 className="text-base font-semibold text-gray-900">Template Manuver</h2>
             <span className="text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">
-              {templates.length} template
+              {templates.length}
             </span>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setShowAddForm(v => !v)}
-              className="flex items-center gap-1.5 h-8 px-3 rounded-lg bg-pln-blue text-white text-xs font-medium hover:bg-pln-blue/90 transition-colors"
+              className="flex items-center gap-1.5 h-8 px-3 rounded-xl bg-pln-blue text-white text-xs font-semibold hover:bg-pln-blue-dark transition-colors"
             >
               <Plus className="h-3.5 w-3.5" /> Tambah Template
             </button>
             <button type="button" onClick={onClose}
-              className="h-8 w-8 flex items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100">
+              className="h-8 w-8 flex items-center justify-center rounded-xl text-gray-400 hover:bg-gray-100 transition-colors">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -118,29 +125,29 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
 
         {/* Add template form */}
         {showAddForm && (
-          <div className="mx-5 mt-4 p-4 bg-gray-50 border border-gray-200 rounded-2xl space-y-3 animate-fade-in">
-            <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Template Baru</p>
+          <div className="mx-5 mt-4 p-4 bg-pln-surface border border-gray-100 rounded-2xl space-y-3 animate-scale-in">
+            <p className="field-label">Template Baru</p>
             <input
               placeholder="Nama template, e.g. Pembebasan Tegangan BUSBAR B 150KV"
               value={newNama}
               onChange={e => setNewNama(e.target.value)}
-              className="w-full h-9 rounded-lg border border-gray-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue"
+              className="h-10 w-full rounded-xl border border-gray-200 px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
             />
             <select
               value={newJenis}
               onChange={e => setNewJenis(e.target.value as ManuverJenis)}
-              className="w-full h-9 rounded-lg border border-gray-300 px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue"
+              className="h-10 w-full rounded-xl border border-gray-200 px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
             >
               <option value="pembebasan">Pembebasan Tegangan</option>
               <option value="penormalan">Penormalan Tegangan</option>
             </select>
             <div className="flex gap-2 justify-end">
               <button type="button" onClick={() => setShowAddForm(false)}
-                className="h-8 px-3 rounded-lg border border-gray-300 text-xs text-gray-600 hover:bg-gray-100">
+                className="h-8 px-3 rounded-xl border border-gray-200 text-xs text-gray-600 hover:bg-gray-50 transition-colors">
                 Batal
               </button>
               <button type="button" onClick={addTemplate} disabled={!newNama.trim()}
-                className="h-8 px-4 rounded-lg bg-pln-blue text-white text-xs font-medium hover:bg-pln-blue/90 disabled:opacity-40">
+                className="h-8 px-4 rounded-xl bg-pln-blue text-white text-xs font-semibold hover:bg-pln-blue-dark disabled:opacity-40 transition-colors">
                 Buat Template
               </button>
             </div>
@@ -160,9 +167,9 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
             const isConfirmDelete = deleteConfirmId === t.id
 
             return (
-              <div key={t.id} className="border border-gray-200 rounded-2xl overflow-hidden">
+              <div key={t.id} className="card overflow-hidden">
                 {/* Template header */}
-                <div className="flex items-center gap-3 px-4 py-3 bg-gray-50/80">
+                <div className="flex items-center gap-3 px-4 py-3 bg-gray-50/60">
                   <button type="button" onClick={() => toggleExpand(t.id)}
                     className="flex-1 flex items-center gap-2.5 min-w-0 text-left">
                     {isOpen
@@ -173,7 +180,7 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
                       onChange={e => updateTemplate(t.id, { nama: e.target.value })}
                       onClick={e => e.stopPropagation()}
                       placeholder="Nama template..."
-                      className="flex-1 bg-transparent text-sm font-medium text-gray-800 focus:outline-none focus:bg-white focus:border focus:border-pln-blue focus:rounded px-1 min-w-0"
+                      className="flex-1 bg-transparent text-sm font-medium text-gray-800 focus:outline-none focus:bg-white focus:border focus:border-pln-blue focus:rounded-lg px-1 min-w-0"
                     />
                   </button>
                   <select
@@ -232,7 +239,7 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
                         <select
                           value={step.aksi}
                           onChange={e => updateStep(t.id, step.id, { aksi: e.target.value as ManuverAksi })}
-                          className="h-8 w-28 rounded-lg border border-gray-300 px-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue flex-shrink-0"
+                          className="h-8 w-28 rounded-xl border border-gray-200 px-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 flex-shrink-0"
                         >
                           <option value="Masuk">🔴 Masuk</option>
                           <option value="Lepas">🟢 Lepas</option>
@@ -243,7 +250,7 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
                           value={step.namaAlat}
                           onChange={e => updateStep(t.id, step.id, { namaAlat: e.target.value })}
                           placeholder="Nama alat, e.g. PMS Bus A PHT 150KV JEMBER#1"
-                          className="flex-1 h-8 rounded-lg border border-gray-300 px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-pln-blue"
+                          className="flex-1 h-8 rounded-xl border border-gray-200 px-2.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
                         />
 
                         {/* Delete step */}
@@ -255,7 +262,7 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
                     ))}
 
                     <button type="button" onClick={() => addStep(t.id)}
-                      className="w-full h-8 rounded-lg border border-dashed border-gray-300 text-xs text-gray-500 hover:border-pln-blue hover:text-pln-blue transition-colors flex items-center justify-center gap-1.5 mt-1">
+                      className="w-full h-8 rounded-xl border border-dashed border-gray-200 text-xs text-gray-400 hover:border-pln-blue hover:text-pln-blue transition-colors flex items-center justify-center gap-1.5 mt-1">
                       <Plus className="h-3.5 w-3.5" /> Tambah Step
                     </button>
                   </div>
@@ -266,13 +273,13 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-4 border-t border-gray-200 flex justify-end gap-2">
+        <div className="px-5 py-4 border-t border-gray-100 flex justify-end gap-2">
           <button type="button" onClick={onClose}
-            className="h-9 px-4 rounded-xl border border-gray-300 text-sm text-gray-600 hover:bg-gray-50">
+            className="h-9 px-4 rounded-xl border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 transition-colors">
             Batal
           </button>
           <button type="button" onClick={handleSave}
-            className="h-9 px-5 rounded-xl bg-pln-blue text-white text-sm font-medium hover:bg-pln-blue/90 flex items-center gap-2">
+            className="h-9 px-5 rounded-xl bg-pln-blue text-white text-sm font-semibold hover:bg-pln-blue-dark flex items-center gap-2 transition-colors">
             <Save className="h-4 w-4" /> Simpan Template
           </button>
         </div>
