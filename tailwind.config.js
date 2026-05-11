@@ -57,8 +57,8 @@ export default {
         'card-highlight':  'linear-gradient(180deg, rgba(0,91,172,0.04) 0%, transparent 100%)',
       },
       fontFamily: {
-        sans:    ['Inter', 'system-ui', 'sans-serif'],
-        display: ['Inter', 'system-ui', 'sans-serif'],
+        sans:    ['Poppins', 'Inter', 'system-ui', 'sans-serif'],
+        display: ['Poppins', 'Inter', 'system-ui', 'sans-serif'],
         mono:    ['JetBrains Mono', 'Consolas', 'monospace'],
       },
       fontSize: {

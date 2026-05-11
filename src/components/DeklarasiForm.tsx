@@ -217,7 +217,7 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
 
   return (
     <form onSubmit={handleSubmit(onGenerate)} noValidate>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
         {/* ─── LEFT: Form ─────────────────────────────────── */}
         <div className="space-y-5">
@@ -465,7 +465,7 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
         </div>
 
         {/* ─── RIGHT: Preview ──────────────────────────────── */}
-        <div className="lg:sticky lg:top-20 lg:self-start">
+        <div className="md:sticky md:top-6 md:self-start">
           <div className="card-section">
             <WhatsAppPreview
               message={preview}

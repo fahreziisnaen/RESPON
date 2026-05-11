@@ -68,7 +68,7 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
     setStepWaktu(prev => { const n = [...prev]; n[idx] = val; return n })
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
 
       {/* ── Left: Form ─────────────────────────────────────────── */}
       <div className="space-y-3">
@@ -147,15 +147,13 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
               { key: 'pK3',        label: 'P. K3',        placeholder: 'Nama petugas K3' },
               { key: 'dispatcher', label: 'Dispatcher',   placeholder: 'Nama dispatcher' },
             ] as const).map(({ key, label, placeholder }) => (
-              <div key={key} className="grid grid-cols-3 gap-3 items-center">
-                <label className="text-xs font-semibold text-gray-400 uppercase tracking-wide col-span-1">
-                  {label}
-                </label>
+              <div key={key}>
+                <label className="field-label">{label}</label>
                 <input
                   value={form[key] as string}
                   onChange={e => set({ [key]: e.target.value })}
                   placeholder={placeholder}
-                  className="col-span-2 h-10 rounded-xl border border-pln-border bg-white px-3 text-sm text-gray-900 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
+                  className="field-input"
                 />
               </div>
             ))}
@@ -246,7 +244,7 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
       </div>
 
       {/* ── Right: Preview ─────────────────────────────────────── */}
-      <div className="xl:sticky xl:top-20 xl:self-start">
+      <div className="xl:sticky xl:top-6 xl:self-start">
         <div className="card-section">
           <WhatsAppPreview
             message={preview}
