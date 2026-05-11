@@ -1,20 +1,24 @@
-# PLN WA Gangguan — UP2B Jawa Timur
+# PLN Report System — ULTG Surabaya Selatan
 
-Aplikasi web PWA untuk generate dan mengirim pesan WhatsApp laporan gangguan transmisi PLN UP2B Jawa Timur. Mendukung dua jenis laporan: **Deklarasi Gangguan** dan **Laporan Gangguan**, dengan integrasi langsung ke [Phillip WA Gateway](https://github.com/fahreziisnaen/Phillip-WA-Gateway) untuk pengiriman bulk ke grup/kontak.
+Aplikasi web PWA untuk operasional pelaporan gangguan dan manuver ULTG SBS. Mendukung generate pesan WhatsApp, laporan terstruktur, jurnal manuver, dan pengiriman bulk via [Phillip WA Gateway](https://github.com/fahreziisnaen/Phillip-WA-Gateway).
 
 ---
 
 ## Fitur
 
-- **Deklarasi Gangguan** — Generate pesan deklarasi dengan format baku: penghantar, indikasi, relay, fault locator, per GI
-- **Laporan Gangguan** — Generate laporan lengkap multi-seksi dengan kronologi, indikasi, tindakan, dan status
-- **Preview WhatsApp** — Render pesan dengan formatting WA (`*bold*`, `_italic_`) sebelum dikirim
-- **Kirim via Gateway** — Pilih penerima (alias/grup/kontak) dan kirim bulk dengan progress real-time per penerima
-- **Data Master** — Kelola daftar dropdown (jenis gangguan, lokasi, dispatcher, dll.) tersimpan di server
-- **Konfigurasi Gateway** — Simpan URL, API key, dan instance WA; tersimpan di server, sync ke semua browser
-- **Autentikasi** — Login dengan username/password; session 8 jam (sessionStorage) atau 30 hari (remember me)
-- **PWA** — Dapat di-install sebagai app di HP/desktop, bekerja offline untuk generate pesan
-- **Responsif** — Mobile-first, dioptimalkan untuk penggunaan di lapangan
+| Modul | Keterangan |
+|---|---|
+| **Deklarasi Gangguan** | Generate pesan WA deklarasi dengan format baku: penghantar, indikasi, relay, fault locator, per GI |
+| **Laporan Gangguan** | Generate laporan lengkap multi-seksi: kronologi, indikasi, tindakan, status |
+| **Jurnal Manuver** | Generate jurnal pembebasan / penormalan berdasarkan template langkah-langkah |
+| **Riwayat Gangguan** | Lihat, edit, hapus, dan ekspor riwayat semua deklarasi gangguan |
+| **Kirim via Gateway** | Pilih penerima (alias / grup / kontak) dan kirim bulk dengan progress real-time |
+| **Manajemen User** | Admin dapat tambah / edit / hapus user, lengkap dengan foto profil |
+| **Data Master** | Kelola daftar dropdown: jenis gangguan, lokasi, dispatcher, relay, TTD, CC, dll. |
+| **Template Manuver** | Buat dan kelola template langkah manuver per GI |
+| **Konfigurasi Gateway** | Simpan URL, API key, dan instance WA; tersimpan di server |
+| **PWA** | Dapat di-install sebagai aplikasi di HP / desktop |
+| **Responsif** | Sidebar layout desktop, mobile-first dashboard dengan profil card |
 
 ---
 
@@ -23,13 +27,13 @@ Aplikasi web PWA untuk generate dan mengirim pesan WhatsApp laporan gangguan tra
 | Layer | Teknologi |
 |---|---|
 | Frontend | React 18 + TypeScript 5 + Vite 5 |
-| Styling | TailwindCSS 3 |
+| Styling | TailwindCSS 3 + Poppins font |
 | Form | react-hook-form + zod |
-| Tanggal | date-fns (locale Indonesia) |
+| Icons | lucide-react |
 | PWA | vite-plugin-pwa + Workbox |
 | Backend API | Express.js (Node 20) |
-| Penyimpanan | JSON file di Docker volume |
-| Web server | nginx 1.25 Alpine |
+| Database | SQLite via better-sqlite3 |
+| Web server | nginx Alpine |
 | Container | Docker + Docker Compose |
 
 ---
@@ -44,12 +48,12 @@ Browser
   └─ GET /health    → nginx → 200 OK
 
 Docker Compose
-  ├─ app  (nginx:1.25-alpine, port 8081)
+  ├─ app  (nginx Alpine, port 8081)
   └─ api  (node:20-alpine, internal port 3001)
-       └─ volume: pln_data:/app/data/settings.json
+       └─ volume: pln_data:/app/data/app.db
 ```
 
-Konfigurasi gateway, daftar penerima, dan data master disimpan di `settings.json` dalam Docker volume — persisten lintas browser dan device.
+Semua data (settings, gangguan, users, sessions) disimpan dalam satu file SQLite `app.db` di Docker volume — persisten lintas browser dan device.
 
 ---
 
@@ -58,25 +62,38 @@ Konfigurasi gateway, daftar penerima, dan data master disimpan di `settings.json
 ```
 .
 ├── src/
-│   ├── components/        # UI komponen (form, modal, preview)
+│   ├── components/
+│   │   ├── DeklarasiForm.tsx      # Form + preview deklarasi gangguan
+│   │   ├── LaporanForm.tsx        # Form + preview laporan gangguan
+│   │   ├── ManuverForm.tsx        # Form + preview jurnal manuver
+│   │   ├── RiwayatGangguan.tsx    # Tabel riwayat + view/edit modal
+│   │   ├── UserManagementModal.tsx # CRUD user + upload foto profil
+│   │   ├── DataMasterModal.tsx    # Edit data master
+│   │   ├── ManuverTemplateModal.tsx # Kelola template manuver
+│   │   ├── GatewaySettingsModal.tsx # Konfigurasi WA gateway
+│   │   ├── RecipientSelector.tsx  # Pilih penerima + kirim bulk
+│   │   └── LoginPage.tsx          # Halaman login
 │   ├── hooks/
-│   │   ├── useAuth.ts     # Login, session, brute-force protection
-│   │   ├── useSettings.ts # Sinkronisasi settings ke API + localStorage
-│   │   └── usePhillipGateway.ts  # Koneksi & send bulk WA
+│   │   ├── useAuth.ts             # Login, session, brute-force protection
+│   │   ├── useSettings.ts         # Sinkronisasi settings ke API
+│   │   └── usePhillipGateway.ts   # Koneksi & kirim bulk WA
 │   ├── lib/
-│   │   ├── templates.ts   # Generator teks pesan WA
-│   │   ├── settings-api.ts # HTTP client ke /api/settings
-│   │   └── phillip-gateway.ts   # Phillip WA Gateway API client
-│   └── types/index.ts     # TypeScript interfaces
+│   │   ├── templates.ts           # Generator teks pesan WA
+│   │   ├── settings-api.ts        # HTTP client ke /api/settings
+│   │   ├── users-api.ts           # HTTP client ke /api/users
+│   │   └── phillip-gateway.ts     # Phillip WA Gateway client
+│   ├── types/index.ts             # TypeScript interfaces
+│   └── App.tsx                    # Root: layout sidebar + routing
 ├── api/
-│   ├── index.mjs          # Express server (GET/PUT /api/settings/:key)
+│   ├── index.mjs                  # Express server + SQLite (semua endpoint)
 │   ├── package.json
 │   └── Dockerfile
-├── nginx.conf             # SPA + reverse proxy ke api:3001
-├── Dockerfile             # Multi-stage: Node builder → nginx
+├── public/
+│   └── logo-harpro.png
+├── nginx.conf                     # SPA + reverse proxy ke api:3001
+├── Dockerfile                     # Multi-stage: Node builder → nginx
 ├── docker-compose.yml
-├── .env.example           # Template konfigurasi
-└── docker-entrypoint.sh   # Inject runtime auth config ke bundle
+└── .env.example
 ```
 
 ---
@@ -101,23 +118,21 @@ cp .env.example .env
 
 **2. Edit `.env`**
 
-```bash
-nano .env
-```
-
 ```env
+# Akun admin awal (hanya dipakai saat database kosong / pertama kali deploy)
 PLN_USERNAME=admin
-PLN_PASSWORD=password-anda-yang-kuat
+PLN_PASSWORD_HASH=   # sha256 dari password (lihat di bawah)
 
-# Opsional: ganti port host (default 8081)
+# Port host (default 8081)
 APP_PORT=8081
 ```
 
-> Gunakan `PLN_PASSWORD_HASH` jika tidak ingin password plaintext di file:
-> ```bash
-> echo -n "password-anda" | sha256sum
-> # Salin output (tanpa trailing space dan '-'), taruh di PLN_PASSWORD_HASH=
-> ```
+Generate hash password:
+
+```bash
+echo -n "password-anda" | sha256sum
+# Salin output (tanpa spasi dan '-') ke PLN_PASSWORD_HASH
+```
 
 **3. Build dan jalankan**
 
@@ -127,7 +142,9 @@ docker compose up -d --build
 
 **4. Akses aplikasi**
 
-Buka `http://<ip-server>:8081`
+Buka `http://<ip-server>:8081`, login dengan akun admin awal.
+
+Setelah login, tambah user lain via menu **Manajemen User** (Admin only).
 
 ### Update
 
@@ -136,20 +153,20 @@ git pull origin main
 docker compose up -d --build
 ```
 
-Data konfigurasi tidak hilang karena tersimpan di Docker volume `pln_data`.
+Data tidak hilang karena tersimpan di Docker volume `pln_data`.
 
 ---
 
-## Konfigurasi Awal (setelah login)
+## Konfigurasi Awal (setelah login pertama)
 
-### 1. Gateway WA
+### 1. WA Gateway
 
-Klik tombol **Gateway** di header → tab **Koneksi**:
+Klik ikon **WA Gateway** di sidebar → tab **Koneksi**:
 
 | Field | Keterangan |
 |---|---|
 | URL | URL Phillip WA Gateway, contoh: `http://192.168.1.10:3000` |
-| API Key | Bearer token dari Phillip gateway |
+| API Key | Bearer token dari Phillip gateway (kosongkan jika tidak pakai) |
 | Instance | Nama instance WA, contoh: `wa1` (kosongkan untuk default) |
 
 Klik **Test Koneksi** untuk verifikasi, lalu **Simpan**.
@@ -166,14 +183,22 @@ Tab **Penerima** di modal Gateway → tambah penerima:
 
 ### 3. Data Master
 
-Klik **Data Master** di header → edit daftar dropdown sesuai kebutuhan operasional.
+Klik **Data Master** di sidebar → edit daftar dropdown sesuai kondisi operasional (jenis gangguan, lokasi GI, dispatcher, TTD, CC, dll.).
+
+### 4. Template Manuver
+
+Di halaman **Jurnal Manuver** → tombol **Template** → buat template langkah manuver per GI.
+
+### 5. Manajemen User
+
+Klik **Manajemen User** di sidebar (Admin only) → tambah user dengan username, password, role, dan informasi profil (nama, jabatan, NIP, no. HP, foto).
 
 ---
 
 ## Development Lokal
 
 ```bash
-# Install dependencies
+# Install dependencies frontend
 npm install
 
 # Jalankan API backend (terminal 1)
@@ -183,7 +208,7 @@ cd api && npm install && node index.mjs
 npm run dev
 ```
 
-Vite sudah dikonfigurasi proxy `/api` → `localhost:3001`, sehingga frontend dan backend berjalan terpisah tapi terintegrasi.
+Vite proxy sudah dikonfigurasi: `/api` → `localhost:3001`.
 
 ```bash
 # Build production
@@ -192,67 +217,82 @@ npm run build
 
 ---
 
-## Ganti Password
+## Sistem Autentikasi
 
-Edit `.env`, ubah `PLN_PASSWORD`, lalu restart container (tidak perlu rebuild):
-
-```bash
-nano .env
-docker compose restart app
-```
+- **Multi-user** dengan dua role: `admin` dan `user`
+- **Admin** dapat akses semua fitur termasuk Data Master, Manajemen User, Template Manuver, WA Gateway
+- **User** hanya dapat akses fitur generate pesan dan riwayat
+- **Session**: 8 jam (sessionStorage) atau 30 hari (remember me, localStorage)
+- **Brute-force protection**: 5 percobaan gagal → lock 30 detik
+- Password disimpan sebagai SHA-256 hash
 
 ---
 
-## Backup Data
+## Backup Database
 
-Data tersimpan di Docker volume `pln_data`. Untuk backup:
+Data tersimpan di Docker volume `pln_data` dalam file `app.db`.
+
+**Backup:**
 
 ```bash
-docker run --rm -v pln_data:/data -v $(pwd):/backup alpine \
-  tar czf /backup/pln_data_backup.tar.gz -C /data .
+docker run --rm \
+  -v pln_data:/data \
+  -v $(pwd):/backup \
+  alpine tar czf /backup/pln_backup_$(date +%Y%m%d).tar.gz -C /data .
 ```
 
-Untuk restore:
+**Restore:**
 
 ```bash
-docker run --rm -v pln_data:/data -v $(pwd):/backup alpine \
-  tar xzf /backup/pln_data_backup.tar.gz -C /data
+docker compose down
+docker run --rm \
+  -v pln_data:/data \
+  -v $(pwd):/backup \
+  alpine tar xzf /backup/pln_backup_YYYYMMDD.tar.gz -C /data
+docker compose up -d
 ```
 
 ---
 
 ## Troubleshooting
 
-**Container `app` gagal start dengan `service_healthy` error**
+**Container `app` gagal start**
 
-API belum ready. Cek log:
+API belum healthy. Cek log:
 ```bash
 docker compose logs api
 ```
 
 **Gateway tidak bisa konek**
 
-- Pastikan URL gateway dapat diakses dari dalam container Docker (bukan `localhost` — gunakan IP server)
-- Cek API key sudah benar
-- Klik **Test Koneksi** untuk detail error
+- Jangan gunakan `localhost` sebagai URL gateway — gunakan IP server atau hostname
+- Dari dalam container, host machine dapat diakses via `host.docker.internal`
+- Klik **Test Koneksi** untuk melihat detail error
 
-**Konfigurasi hilang setelah update**
+**Konfigurasi hilang setelah `docker compose down`**
 
-Pastikan volume `pln_data` tidak ikut dihapus:
+Pastikan tidak menggunakan flag `--volumes`:
 ```bash
-# JANGAN gunakan --volumes saat down
-docker compose down   # aman
-docker compose down -v  # HAPUS data — jangan dipakai kecuali reset total
+docker compose down      # aman, data tetap ada
+docker compose down -v   # HAPUS semua data — hanya untuk reset total
 ```
 
-**Reset password darurat**
+**Reset password admin darurat**
 
 ```bash
-docker compose exec app sh -c "echo 'window.__PLN_CONFIG__ = {username:\"admin\",passwordHash:\"$(echo -n 'admin123' | sha256sum | cut -d' ' -f1)\"}' > /usr/share/nginx/html/runtime-config.js"
+# Ganti password admin menjadi 'admin123'
+docker compose exec api node -e "
+  const Database = require('better-sqlite3');
+  const { createHash } = require('crypto');
+  const db = new Database('/app/data/app.db');
+  const hash = createHash('sha256').update('admin123').digest('hex');
+  db.prepare(\"UPDATE users SET password_hash=? WHERE username='admin'\").run(hash);
+  console.log('Password reset OK');
+"
 ```
 
 ---
 
 ## Lisensi
 
-Internal use — PLN UP2B Jawa Timur.
+Internal use — PLN UPT Surabaya · ULTG Surabaya Selatan.

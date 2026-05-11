@@ -199,8 +199,8 @@ export default function App() {
         {/* Logo */}
         <div className="flex items-center justify-between px-5 h-16 border-b border-white/20 flex-shrink-0">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-white/20 flex items-center justify-center flex-shrink-0">
-              <img src="/logo-harpro.png" alt="PLN" className="h-6 w-6 object-contain" />
+            <div className="h-9 w-9 rounded-xl bg-white flex items-center justify-center flex-shrink-0 p-1 shadow-sm">
+              <img src="/logo-harpro.png" alt="PLN" className="h-full w-full object-contain" />
             </div>
             <div>
               <p className="text-white font-bold text-sm leading-none">ULTG SBS</p>
@@ -279,8 +279,8 @@ export default function App() {
               <Menu className="h-4 w-4" />
             </button>
             <div className="flex items-center gap-2.5 flex-1 min-w-0">
-              <div className="h-7 w-7 rounded-lg bg-pln-yellow flex items-center justify-center flex-shrink-0">
-                <img src="/logo-harpro.png" alt="PLN" className="h-4.5 w-4.5 object-contain" />
+              <div className="h-7 w-7 rounded-lg bg-white flex items-center justify-center flex-shrink-0 p-0.5">
+                <img src="/logo-harpro.png" alt="PLN" className="h-full w-full object-contain" />
               </div>
               <div className="min-w-0">
                 <p className="text-white font-bold text-sm leading-none truncate">ULTG SBS</p>
@@ -357,7 +357,7 @@ export default function App() {
             </div>
 
             {/* Menu Utama */}
-            <div className="px-4 pb-8">
+            <div className="px-4 pb-4">
               {/* Section header */}
               <div className="flex items-center gap-2.5 mb-4">
                 <LayoutGrid className="h-4 w-4 text-pln-yellow flex-shrink-0" />
@@ -383,14 +383,6 @@ export default function App() {
               </div>
             </div>
 
-            {/* Mobile footer */}
-            <div className="bg-pln-navy px-4 py-4 flex items-center gap-3">
-              <div className="flex items-center gap-2 flex-shrink-0">
-                <Zap className="h-4 w-4 text-pln-yellow" />
-                <span className="text-white font-bold text-xs uppercase leading-none">ULTG SBS</span>
-              </div>
-              <p className="text-white/40 text-[10px] flex-1 text-center leading-snug">PLN · UPT Surabaya &copy; {now.getFullYear()}</p>
-            </div>
           </div>
 
           {/* ── Desktop dashboard ─────────────────────────────── */}
@@ -424,9 +416,6 @@ export default function App() {
               ))}
             </div>
 
-            <p className="text-center text-[11px] text-gray-300 mt-6 tracking-wide">
-              PLN · UPT Surabaya · ULTG SBS &nbsp;&mdash;&nbsp; &copy; {now.getFullYear()}
-            </p>
           </div>
         </>)}
 
@@ -470,6 +459,22 @@ export default function App() {
             )}
           </div>
         )}
+
+        {/* ─── Footer ──────────────────────────────────────────── */}
+        <footer className="mt-auto flex-shrink-0 bg-pln-navy lg:bg-white lg:border-t lg:border-pln-border">
+          <div className="lg:hidden px-4 py-3.5 flex items-center gap-3">
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <Zap className="h-4 w-4 text-pln-yellow" />
+              <span className="text-white font-bold text-xs uppercase leading-none">ULTG SBS</span>
+            </div>
+            <p className="text-white/40 text-[10px] flex-1 text-center">PLN · UPT Surabaya &copy; {now.getFullYear()}</p>
+          </div>
+          <div className="hidden lg:flex items-center justify-center px-8 py-3">
+            <p className="text-[11px] text-gray-300 tracking-wide">
+              PLN &middot; UPT Surabaya &middot; ULTG SBS &nbsp;&mdash;&nbsp; &copy; {now.getFullYear()}
+            </p>
+          </div>
+        </footer>
       </div>
 
       {/* ─── Modals ───────────────────────────────────────────── */}

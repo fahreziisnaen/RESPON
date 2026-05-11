@@ -59,8 +59,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
         {/* Brand */}
         <div className="relative">
           <div className="flex items-center gap-3 mb-10">
-            <div className="h-10 w-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center">
-              <img src="/logo-harpro.png" alt="Logo" className="h-6 w-6 object-contain" />
+            <div className="h-10 w-10 rounded-xl bg-white flex items-center justify-center p-1.5 shadow-sm">
+              <img src="/logo-harpro.png" alt="Logo" className="h-full w-full object-contain" />
             </div>
             <div>
               <p className="text-white font-bold text-sm leading-none">PLN · UPT Surabaya</p>
@@ -95,8 +95,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
 
           {/* Mobile brand */}
           <div className="lg:hidden text-center mb-8">
-            <div className="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-pln-blue mb-4">
-              <img src="/logo-harpro.png" alt="Logo" className="h-9 w-9 object-contain" />
+            <div className="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-white shadow-card-md mb-4 p-2.5">
+              <img src="/logo-harpro.png" alt="Logo" className="h-full w-full object-contain" />
             </div>
             <h1 className="text-pln-blue text-xl font-extrabold tracking-tight">Report ULTG SBS</h1>
             <p className="text-gray-400 text-xs mt-1 uppercase tracking-widest">UPT Surabaya · PLN</p>
