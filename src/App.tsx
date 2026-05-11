@@ -14,6 +14,7 @@ import { GatewaySettingsModal } from './components/GatewaySettingsModal'
 import { UserManagementModal } from './components/UserManagementModal'
 import { RecipientSelector } from './components/RecipientSelector'
 import { LoginPage } from './components/LoginPage'
+import { AkunPage } from './components/AkunPage'
 import { usePhillipGateway } from './hooks/usePhillipGateway'
 import { useAuth } from './hooks/useAuth'
 import { useSettings } from './hooks/useSettings'
@@ -41,7 +42,7 @@ const NAV_ITEMS: { id: PageType; label: string; icon: React.ElementType }[] = [
 type RecentItem = { id: number; jenis_deklarasi: string; tanggal: string; waktu: string; lokasi: string; jenis_gangguan: string }
 
 export default function App() {
-  const { isAuthenticated, isAdmin, session, error: authError, loading: authLoading, login, logout, setError: setAuthError } = useAuth()
+  const { isAuthenticated, isAdmin, session, error: authError, loading: authLoading, login, logout, setError: setAuthError, patchSession } = useAuth()
   const { gatewayConfig, recipients, dataMaster, updateGatewayConfig, updateRecipients, updateDataMaster } = useSettings()
 
   const [currentPage, setCurrentPage]     = useState<PageType>('dashboard')
@@ -339,10 +340,10 @@ export default function App() {
         {isDashboard && (<>
 
           {/* Mobile dashboard */}
-          <div className="lg:hidden pb-24 bg-pln-blue">
+          <div className="lg:hidden">
 
-            {/* Hero — inherits bg-pln-blue from parent, seamless with sticky top bar */}
-            <div className="px-4 pt-4 pb-12">
+            {/* Hero — explicit bg-pln-blue, seamless with sticky top bar */}
+            <div className="bg-pln-blue px-4 pt-4 pb-12">
               <div className="flex items-start justify-between">
                 <div>
                   <p className="text-white/70 text-sm">Selamat datang,</p>
@@ -363,13 +364,12 @@ export default function App() {
               </div>
             </div>
 
-            {/* White card panel — rounded top, slides up over hero */}
-            <div className="bg-pln-surface -mt-6 rounded-t-3xl px-4 pt-5 pb-2 min-h-0">
+            {/* Card panel — fills rest of screen, pb-24 clears tab bar */}
+            <div className="bg-pln-surface -mt-6 rounded-t-3xl px-4 pt-5 pb-24">
               <div className="grid grid-cols-2 gap-3">
-                {[...mainCards, ...adminCards].map((card, i) => (
+                {mainCards.map((card, i) => (
                   <button key={i} type="button" onClick={card.onClick}
                     className="bg-white rounded-2xl border border-pln-border shadow-card p-4 flex items-center gap-3 text-left active:scale-[0.97] transition-all duration-150">
-                    {/* Square rounded icon */}
                     <div className={['h-12 w-12 rounded-2xl flex items-center justify-center flex-shrink-0', card.iBg].join(' ')}>
                       <card.icon className={['h-6 w-6', card.iColor].join(' ')} />
                     </div>
@@ -486,68 +486,18 @@ export default function App() {
               <RiwayatGangguan onEdit={handleEditGangguan} />
             )}
 
-            {currentPage === 'akun' && (
-              <div className="max-w-lg mx-auto space-y-4">
-
-                {/* Profile card */}
-                <div className="bg-white rounded-2xl border border-pln-border shadow-card overflow-hidden">
-                  <div className="bg-pln-blue px-4 py-8 flex flex-col items-center">
-                    <div className="h-20 w-20 rounded-2xl bg-white flex items-center justify-center overflow-hidden shadow-card-md mb-3">
-                      {session?.avatar
-                        ? <img src={session.avatar} alt="" className="h-full w-full object-cover" />
-                        : <span className="text-pln-navy font-extrabold text-2xl uppercase">{initials}</span>}
-                    </div>
-                    <p className="text-white font-extrabold text-lg text-center">{session?.full_name || session?.username}</p>
-                    {session?.jabatan && <p className="text-white/60 text-sm mt-0.5">{session.jabatan}</p>}
-                    <span className={[
-                      'mt-2 px-3 py-1 rounded-full text-xs font-bold',
-                      isAdmin ? 'bg-pln-yellow text-pln-navy' : 'bg-white/20 text-white',
-                    ].join(' ')}>
-                      {isAdmin ? 'Administrator' : 'Operator'}
-                    </span>
-                  </div>
-                  <div className="divide-y divide-pln-border">
-                    {[
-                      { label: 'Username',       value: session?.username },
-                      { label: 'NIP / No. Induk', value: session?.no_induk || '—' },
-                      { label: 'No. HP',          value: session?.no_hp || '—' },
-                    ].map(row => (
-                      <div key={row.label} className="flex items-center justify-between px-4 py-3.5">
-                        <p className="text-xs text-gray-400">{row.label}</p>
-                        <p className="text-sm font-medium text-gray-800">{row.value}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Admin shortcuts */}
-                {isAdmin && (
-                  <div className="bg-white rounded-2xl border border-pln-border shadow-card overflow-hidden">
-                    <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-4 py-3 border-b border-pln-border">Administrasi</p>
-                    {[
-                      { label: 'Data Master',      icon: Database,  onClick: () => setDmOpen(true) },
-                      { label: 'Manajemen User',   icon: Users,     onClick: () => setUserMgmtOpen(true) },
-                      { label: 'Template Manuver', icon: Zap,       onClick: () => setManuverTemplateOpen(true) },
-                      { label: 'WA Gateway',       icon: Settings2, onClick: () => setGwSettingsOpen(true), dot: gwDot },
-                    ].map(item => (
-                      <button key={item.label} type="button" onClick={item.onClick}
-                        className="w-full flex items-center gap-3 px-4 py-3.5 border-b border-pln-border last:border-0 hover:bg-pln-surface transition-colors">
-                        <item.icon className="h-4 w-4 text-pln-blue flex-shrink-0" />
-                        <span className="flex-1 text-sm text-gray-700 text-left">{item.label}</span>
-                        {item.dot && <span className={['h-2 w-2 rounded-full flex-shrink-0 mr-1', item.dot].join(' ')} />}
-                        <ChevronRight className="h-4 w-4 text-gray-300 flex-shrink-0" />
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {/* Logout */}
-                <button type="button" onClick={logout}
-                  className="w-full h-12 bg-white rounded-2xl border border-red-200 text-red-600 font-semibold text-sm flex items-center justify-center gap-2 hover:bg-red-50 active:bg-red-50 transition-colors shadow-card">
-                  <LogOut className="h-4 w-4" />
-                  Keluar dari Sistem
-                </button>
-              </div>
+            {currentPage === 'akun' && session && (
+              <AkunPage
+                session={session}
+                isAdmin={isAdmin}
+                gwDot={gwDot}
+                onLogout={logout}
+                onPatchSession={patchSession}
+                onOpenDm={() => setDmOpen(true)}
+                onOpenUserMgmt={() => setUserMgmtOpen(true)}
+                onOpenManuverTemplate={() => setManuverTemplateOpen(true)}
+                onOpenGwSettings={() => setGwSettingsOpen(true)}
+              />
             )}
           </div>
         )}
@@ -591,7 +541,7 @@ export default function App() {
         </div>
       )}
 
-      {/* ── Mobile bottom tab bar (3 items) ─────────────────────── */}
+      {/* ── Mobile bottom tab bar ────────────────────────────────── */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-pln-border shadow-nav pb-safe">
         <div className="flex items-center h-16">
 
@@ -605,8 +555,20 @@ export default function App() {
             </span>
           </button>
 
+          {/* Admin only: Manajemen User */}
+          {isAdmin && (
+            <button type="button" onClick={() => setUserMgmtOpen(true)}
+              className="flex-1 flex flex-col items-center justify-center h-full gap-0.5 relative">
+              {userMgmtOpen && <span className="absolute top-0 inset-x-0 h-0.5 bg-pln-blue rounded-b-full" />}
+              <Users className={['h-5 w-5 transition-colors', userMgmtOpen ? 'text-pln-blue' : 'text-gray-400'].join(' ')} />
+              <span className={['text-[10px] font-semibold transition-colors', userMgmtOpen ? 'text-pln-blue' : 'text-gray-400'].join(' ')}>
+                Pengguna
+              </span>
+            </button>
+          )}
+
           {/* FAB */}
-          <div className="flex-none flex items-center justify-center px-6 -mt-5">
+          <div className={['flex-none flex items-center justify-center -mt-5', isAdmin ? 'px-3' : 'px-6'].join(' ')}>
             <button type="button" onClick={() => setFabOpen(v => !v)}
               className={[
                 'h-14 w-14 rounded-full flex items-center justify-center shadow-yellow transition-all duration-200 active:scale-95',

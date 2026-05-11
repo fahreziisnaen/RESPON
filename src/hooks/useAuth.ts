@@ -78,5 +78,16 @@ export function useAuth() {
     setError('')
   }, [session?.token])
 
-  return { isAuthenticated, isAdmin, session, error, loading, login, logout, setError }
+  const patchSession = useCallback((fields: Partial<Pick<AuthSession, 'full_name' | 'jabatan' | 'no_induk' | 'no_hp' | 'avatar'>>) => {
+    setSession(prev => {
+      if (!prev) return prev
+      const updated = { ...prev, ...fields }
+      for (const store of [sessionStorage, localStorage]) {
+        if (store.getItem(SESSION_KEY)) store.setItem(SESSION_KEY, JSON.stringify(updated))
+      }
+      return updated
+    })
+  }, [])
+
+  return { isAuthenticated, isAdmin, session, error, loading, login, logout, setError, patchSession }
 }
