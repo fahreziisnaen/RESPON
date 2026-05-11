@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect } from 'react'
 import {
   AlertTriangle, FileText, Database, Settings2, LogOut,
   History, Users, Zap, ChevronRight, ChevronLeft, Menu, X,
-  LayoutGrid, Bell, ChevronDown, Plus, Clock,
+  LayoutGrid, Bell, ChevronDown, Plus, Clock, CheckCircle2, WifiOff,
 } from 'lucide-react'
 import { DeklarasiForm } from './components/DeklarasiForm'
 import { LaporanForm } from './components/LaporanForm'
@@ -239,7 +239,7 @@ export default function App() {
       <div className="lg:ml-64 flex flex-col min-h-screen">
 
         {/* Mobile top bar */}
-        <header className="lg:hidden sticky top-0 z-30 bg-pln-navy h-14 flex-shrink-0 flex items-center px-4 gap-3">
+        <header className="lg:hidden sticky top-0 z-30 bg-pln-blue h-14 flex-shrink-0 flex items-center px-4 gap-3">
           {isDashboard ? (
             <>
               <button type="button" onClick={() => setSidebarOpen(true)}
@@ -341,86 +341,69 @@ export default function App() {
           {/* Mobile dashboard */}
           <div className="lg:hidden pb-24">
 
-            {/* Hero greeting — navy bg extends from top nav */}
-            <div className="bg-pln-navy px-4 pt-5 pb-10 relative overflow-hidden">
-              {/* Subtle dot grid */}
-              <div className="absolute inset-0 opacity-[0.04]"
-                style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '24px 24px' }} />
-              {/* Glow orb */}
-              <div className="absolute -bottom-10 -right-10 h-40 w-40 rounded-full pointer-events-none opacity-30"
-                style={{ background: 'radial-gradient(circle, rgba(0,91,172,0.6) 0%, transparent 65%)' }} />
-
-              <div className="relative flex items-start justify-between">
+            {/* Hero — PLN blue, seamless with top bar */}
+            <div className="bg-pln-blue px-4 pt-4 pb-12">
+              <div className="flex items-start justify-between">
                 <div>
-                  <p className="text-white/50 text-xs">Selamat datang,</p>
-                  <p className="text-white font-extrabold text-lg leading-tight mt-0.5">
-                    {session?.full_name?.split(' ')[0] || session?.username}
+                  <p className="text-white/70 text-sm">Selamat datang,</p>
+                  <p className="text-white font-extrabold text-xl leading-tight mt-0.5">
+                    {session?.full_name || session?.username}
                   </p>
-                  <p className="text-white/40 text-xs mt-0.5">{session?.jabatan || (isAdmin ? 'Administrator' : 'Operator')}</p>
-                  <div className={[
-                    'inline-flex items-center gap-1.5 mt-3 px-3 py-1.5 rounded-full text-xs font-semibold',
-                    gatewayOnline === true ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-white/50',
-                  ].join(' ')}>
-                    <span className={['h-1.5 w-1.5 rounded-full', gatewayOnline === true ? 'bg-emerald-400' : 'bg-gray-400'].join(' ')} />
-                    {gatewayOnline === true ? 'Sistem Normal' : 'Gateway Offline'}
-                  </div>
                 </div>
-                <div className="h-12 w-12 rounded-xl bg-pln-yellow flex items-center justify-center flex-shrink-0 overflow-hidden shadow-yellow">
-                  {session?.avatar
-                    ? <img src={session.avatar} alt="" className="h-full w-full object-cover" />
-                    : <span className="text-pln-navy font-extrabold text-sm uppercase">{initials}</span>}
+                {/* Status badge */}
+                <div className={[
+                  'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold flex-shrink-0 mt-1',
+                  gatewayOnline === true ? 'bg-emerald-500 text-white' : 'bg-white/20 text-white/80',
+                ].join(' ')}>
+                  {gatewayOnline === true
+                    ? <CheckCircle2 className="h-3.5 w-3.5" />
+                    : <WifiOff className="h-3 w-3" />}
+                  {gatewayOnline === true ? 'Sistem Normal' : 'Offline'}
                 </div>
               </div>
             </div>
 
-            {/* Cards — float up over hero */}
-            <div className="px-4 -mt-6">
+            {/* White card panel — rounded top, slides up over hero */}
+            <div className="bg-pln-surface -mt-6 rounded-t-3xl px-4 pt-5 pb-2 min-h-0">
               <div className="grid grid-cols-2 gap-3">
                 {[...mainCards, ...adminCards].map((card, i) => (
                   <button key={i} type="button" onClick={card.onClick}
-                    className="bg-white rounded-2xl border border-pln-border shadow-card-md p-4 flex flex-col items-center text-center active:scale-[0.97] transition-all duration-150 group">
-                    {/* Concentric circle icon */}
-                    <div className="relative flex items-center justify-center h-14 w-14 mb-3 flex-shrink-0">
-                      <div className={['absolute inset-0 rounded-full opacity-25', card.iBg].join(' ')} />
-                      <div className={['h-10 w-10 rounded-full flex items-center justify-center', card.iBg].join(' ')}>
-                        <card.icon className={['h-5 w-5', card.iColor].join(' ')} />
-                      </div>
+                    className="bg-white rounded-2xl border border-pln-border shadow-card p-4 flex items-center gap-3 text-left active:scale-[0.97] transition-all duration-150">
+                    {/* Square rounded icon */}
+                    <div className={['h-12 w-12 rounded-2xl flex items-center justify-center flex-shrink-0', card.iBg].join(' ')}>
+                      <card.icon className={['h-6 w-6', card.iColor].join(' ')} />
                     </div>
-                    <p className="text-xs font-bold text-gray-800 leading-snug mb-1">{card.title}</p>
-                    <p className="text-[10px] text-gray-400 leading-relaxed mb-3 line-clamp-2">{card.desc}</p>
-                    <div className={['w-full h-8 rounded-xl text-[11px] font-semibold flex items-center justify-center gap-1 transition-all', card.bCls].join(' ')}>
-                      {card.btn} <ChevronRight className="h-3 w-3" />
-                    </div>
+                    <p className="text-xs font-bold text-gray-800 leading-snug">{card.title}</p>
                   </button>
                 ))}
               </div>
-            </div>
 
-            {/* Recent gangguan */}
-            {recentList.length > 0 && (
-              <div className="px-4 mt-5">
-                <div className="flex items-center justify-between mb-3">
-                  <p className="text-sm font-bold text-gray-800">Gangguan Terakhir</p>
-                  <button type="button" onClick={() => navigate('riwayat')} className="text-xs text-pln-blue font-semibold">Lihat Semua</button>
-                </div>
-                <div className="space-y-2">
-                  {recentList.map(g => (
-                    <div key={g.id} className="bg-white rounded-xl border border-pln-border shadow-card flex overflow-hidden">
-                      <div className="w-1 bg-red-500 flex-shrink-0" />
-                      <div className="flex-1 px-3 py-2.5 flex items-center justify-between gap-2 min-w-0">
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold text-gray-900 truncate">{g.lokasi || g.jenis_deklarasi}</p>
-                          <p className="text-[11px] text-gray-400 truncate">{g.jenis_deklarasi} · {g.tanggal} {g.waktu}</p>
+              {/* Recent gangguan */}
+              {recentList.length > 0 && (
+                <div className="mt-5">
+                  <div className="flex items-center justify-between mb-3">
+                    <p className="text-sm font-bold text-gray-800">Gangguan Terakhir</p>
+                    <button type="button" onClick={() => navigate('riwayat')} className="text-xs text-pln-blue font-semibold">Lihat Semua</button>
+                  </div>
+                  <div className="space-y-2">
+                    {recentList.map(g => (
+                      <div key={g.id} className="bg-white rounded-xl border border-pln-border shadow-card flex overflow-hidden">
+                        <div className="w-1 bg-red-500 flex-shrink-0" />
+                        <div className="flex-1 px-3 py-2.5 flex items-center justify-between gap-2 min-w-0">
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-gray-900 truncate">{g.lokasi || g.jenis_deklarasi}</p>
+                            <p className="text-[11px] text-gray-400 truncate">{g.jenis_deklarasi} · {g.tanggal} {g.waktu}</p>
+                          </div>
+                          <span className="flex-shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-50 text-red-600 border border-red-200 whitespace-nowrap">
+                            {g.jenis_gangguan?.slice(0, 10) || 'Gangguan'}
+                          </span>
                         </div>
-                        <span className="flex-shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-50 text-red-600 border border-red-200 whitespace-nowrap">
-                          {g.jenis_gangguan?.slice(0, 10) || 'Gangguan'}
-                        </span>
                       </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
           {/* Desktop dashboard */}
