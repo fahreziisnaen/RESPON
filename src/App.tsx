@@ -29,18 +29,19 @@ const PAGE_META: Record<PageType, { title: string; subtitle: string; icon: React
   deklarasi:       { title: 'Deklarasi Gangguan', subtitle: 'Buat laporan deklarasi gangguan baru',    icon: AlertTriangle, color: 'text-red-500'    },
   laporan:         { title: 'Laporan Gangguan',   subtitle: 'Generate laporan gangguan lengkap',       icon: FileText,      color: 'text-pln-blue'   },
   manuver:         { title: 'Jurnal Manuver',     subtitle: 'Catat jurnal pembebasan / penormalan',    icon: Zap,           color: 'text-amber-500'  },
-  riwayat:         { title: 'Riwayat Gangguan',   subtitle: 'Kelola riwayat semua deklarasi gangguan', icon: History,       color: 'text-purple-600' },
+  riwayat:         { title: 'Riwayat Gangguan',   subtitle: 'Kelola riwayat semua deklarasi gangguan', icon: Database,      color: 'text-purple-600' },
   akun:            { title: 'Akun Saya',          subtitle: 'Profil dan pengaturan akun',              icon: User,          color: 'text-pln-blue'   },
-  jurnal_gangguan: { title: 'Jurnal Gangguan',    subtitle: 'Catatan jurnal gangguan GI',              icon: FileText,      color: 'text-pln-blue'   },
+  jurnal_gangguan: { title: 'Jurnal Gangguan',    subtitle: 'Catatan jurnal kejadian gangguan GI',     icon: History,       color: 'text-red-600'    },
   laporan_beban:   { title: 'Laporan Beban',      subtitle: 'Laporan beban gardu induk',               icon: Database,      color: 'text-emerald-600'},
 }
 
 const NAV_ITEMS: { id: PageType; label: string; icon: React.ElementType }[] = [
-  { id: 'dashboard', label: 'Dashboard',          icon: LayoutGrid   },
-  { id: 'deklarasi', label: 'Deklarasi Gangguan', icon: AlertTriangle },
-  { id: 'laporan',   label: 'Laporan Gangguan',   icon: FileText     },
-  { id: 'manuver',   label: 'Jurnal Manuver',     icon: Zap          },
-  { id: 'riwayat',   label: 'Riwayat Gangguan',   icon: History      },
+  { id: 'dashboard',       label: 'Dashboard',          icon: LayoutGrid   },
+  { id: 'deklarasi',       label: 'Deklarasi Gangguan', icon: AlertTriangle },
+  { id: 'laporan',         label: 'Laporan Gangguan',   icon: FileText     },
+  { id: 'manuver',         label: 'Jurnal Manuver',     icon: Zap          },
+  { id: 'jurnal_gangguan', label: 'Jurnal Gangguan',    icon: History      },
+  { id: 'riwayat',         label: 'Riwayat Gangguan',   icon: Database     },
 ]
 
 type RecentItem = { id: number; jenis_deklarasi: string; tanggal: string; waktu: string; lokasi: string; jenis_gangguan: string }
@@ -141,16 +142,17 @@ export default function App() {
 
   // Dashboard card data
   const mainCards = [
-    { id: 'deklarasi' as PageType, title: 'Deklarasi Gangguan', desc: 'Buat deklarasi gangguan baru dan kirim notifikasi via WhatsApp.', btn: 'Buat Deklarasi', sub: 'Form deklarasi cepat', icon: AlertTriangle, iBg: 'bg-pln-blue-100', iColor: 'text-pln-blue',    bCls: 'bg-pln-blue hover:bg-pln-blue-dark text-white',        onClick: () => navigate('deklarasi') },
-    { id: 'laporan'   as PageType, title: 'Laporan Gangguan',   desc: 'Generate laporan gangguan lengkap multi-seksi dengan kronologi.',  btn: 'Buat Laporan',  sub: 'Laporan multi-seksi',  icon: FileText,      iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white',        onClick: () => navigate('laporan')   },
-    { id: 'manuver'   as PageType, title: 'Jurnal Manuver',     desc: 'Catat jurnal pembebasan dan penormalan tegangan peralatan.',       btn: 'Buat Jurnal',   sub: 'Pembebasan / penormalan', icon: Zap,          iBg: 'bg-amber-100',  iColor: 'text-amber-600',   bCls: 'bg-amber-500 hover:bg-amber-600 text-white',            onClick: () => navigate('manuver')   },
-    { id: 'riwayat'   as PageType, title: 'Riwayat Gangguan',   desc: 'Lihat dan kelola riwayat semua deklarasi gangguan yang tersimpan.', btn: 'Lihat Riwayat', sub: 'Arsip deklarasi',     icon: History,      iBg: 'bg-purple-100', iColor: 'text-purple-600',  bCls: 'bg-purple-600 hover:bg-purple-700 text-white',          onClick: () => navigate('riwayat')   },
+    { id: 'deklarasi'       as PageType, title: 'Deklarasi Gangguan', desc: 'Buat deklarasi gangguan baru dan kirim notifikasi via WhatsApp.',  btn: 'Buat Deklarasi', sub: 'Form deklarasi cepat',      icon: AlertTriangle, iBg: 'bg-pln-blue-100', iColor: 'text-pln-blue',    bCls: 'bg-pln-blue hover:bg-pln-blue-dark text-white',        onClick: () => navigate('deklarasi')       },
+    { id: 'laporan'         as PageType, title: 'Laporan Gangguan',   desc: 'Generate laporan gangguan lengkap multi-seksi dengan kronologi.',   btn: 'Buat Laporan',   sub: 'Laporan multi-seksi',       icon: FileText,      iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white',        onClick: () => navigate('laporan')         },
+    { id: 'manuver'         as PageType, title: 'Jurnal Manuver',     desc: 'Catat jurnal pembebasan dan penormalan tegangan peralatan.',        btn: 'Buat Jurnal',    sub: 'Pembebasan / penormalan',   icon: Zap,           iBg: 'bg-amber-100',  iColor: 'text-amber-600',   bCls: 'bg-amber-500 hover:bg-amber-600 text-white',            onClick: () => navigate('manuver')         },
+    { id: 'jurnal_gangguan' as PageType, title: 'Jurnal Gangguan',    desc: 'Catat jurnal kejadian gangguan di gardu induk lengkap dengan data relay.', btn: 'Buat Jurnal', sub: 'Counter PMT & relay', icon: History,       iBg: 'bg-red-100',    iColor: 'text-red-600',     bCls: 'bg-red-600 hover:bg-red-700 text-white',                onClick: () => navigate('jurnal_gangguan') },
+    { id: 'riwayat'         as PageType, title: 'Riwayat Gangguan',   desc: 'Lihat dan kelola riwayat semua deklarasi gangguan yang tersimpan.',  btn: 'Lihat Riwayat',  sub: 'Arsip deklarasi',           icon: Database,      iBg: 'bg-purple-100', iColor: 'text-purple-600',  bCls: 'bg-purple-600 hover:bg-purple-700 text-white',          onClick: () => navigate('riwayat')         },
   ]
 
   const giCards = isAdminGi ? [
-    { id: 'manuver'         as PageType, title: 'Jurnal Manuver',    desc: 'Catat jurnal pembebasan dan penormalan tegangan.',       btn: 'Buat Jurnal',   sub: 'Pembebasan / penormalan', icon: Zap,      iBg: 'bg-amber-100',   iColor: 'text-amber-600',  bCls: 'bg-amber-500 hover:bg-amber-600 text-white',   onClick: () => navigate('manuver')         },
-    { id: 'jurnal_gangguan' as PageType, title: 'Jurnal Gangguan',   desc: 'Catatan kejadian gangguan di gardu induk.',              btn: 'Lihat Jurnal',  sub: 'Segera hadir',            icon: FileText, iBg: 'bg-pln-blue-100', iColor: 'text-pln-blue',   bCls: 'bg-pln-blue hover:bg-pln-blue-dark text-white', onClick: () => navigate('jurnal_gangguan') },
-    { id: 'laporan_beban'   as PageType, title: 'Laporan Beban',     desc: 'Data laporan beban peralatan gardu induk.',              btn: 'Lihat Laporan', sub: 'Segera hadir',            icon: Database, iBg: 'bg-emerald-100',  iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('laporan_beban')   },
+    { id: 'manuver'         as PageType, title: 'Jurnal Manuver',  desc: 'Catat jurnal pembebasan dan penormalan tegangan.',        btn: 'Buat Jurnal',    sub: 'Pembebasan / penormalan', icon: Zap,      iBg: 'bg-amber-100',   iColor: 'text-amber-600',   bCls: 'bg-amber-500 hover:bg-amber-600 text-white',            onClick: () => navigate('manuver')         },
+    { id: 'jurnal_gangguan' as PageType, title: 'Jurnal Gangguan', desc: 'Catat jurnal kejadian gangguan di gardu induk.',          btn: 'Buat Jurnal',    sub: 'Counter PMT & relay',     icon: History,  iBg: 'bg-red-100',     iColor: 'text-red-600',     bCls: 'bg-red-600 hover:bg-red-700 text-white',                onClick: () => navigate('jurnal_gangguan') },
+    { id: 'laporan_beban'   as PageType, title: 'Laporan Beban',   desc: 'Data laporan beban peralatan gardu induk.',               btn: 'Lihat Laporan',  sub: 'Segera hadir',            icon: Database, iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white',        onClick: () => navigate('laporan_beban')   },
   ] : []
 
   const adminCards = isAdmin ? [
@@ -568,11 +570,13 @@ export default function App() {
               Buat Baru
             </p>
             {(isAdminGi ? [
-              { label: 'Jurnal Manuver',     desc: 'Catat pembebasan / penormalan',        icon: Zap,           bg: 'bg-amber-100',    color: 'text-amber-600',   page: 'manuver'   as PageType },
+              { label: 'Jurnal Manuver',  desc: 'Catat pembebasan / penormalan',     icon: Zap,     bg: 'bg-amber-100', color: 'text-amber-600', page: 'manuver'         as PageType },
+              { label: 'Jurnal Gangguan', desc: 'Catat kejadian gangguan di GI',      icon: History, bg: 'bg-red-100',   color: 'text-red-600',   page: 'jurnal_gangguan' as PageType },
             ] : [
-              { label: 'Deklarasi Gangguan', desc: 'Laporkan gangguan baru via WhatsApp', icon: AlertTriangle, bg: 'bg-pln-blue-100',  color: 'text-pln-blue',    page: 'deklarasi' as PageType },
-              { label: 'Laporan Gangguan',   desc: 'Generate laporan multi-seksi lengkap', icon: FileText,      bg: 'bg-emerald-100',  color: 'text-emerald-600', page: 'laporan'   as PageType },
-              { label: 'Jurnal Manuver',     desc: 'Catat pembebasan / penormalan',        icon: Zap,           bg: 'bg-amber-100',    color: 'text-amber-600',   page: 'manuver'   as PageType },
+              { label: 'Deklarasi Gangguan', desc: 'Laporkan gangguan baru via WhatsApp',    icon: AlertTriangle, bg: 'bg-pln-blue-100', color: 'text-pln-blue',    page: 'deklarasi'       as PageType },
+              { label: 'Laporan Gangguan',   desc: 'Generate laporan multi-seksi lengkap',   icon: FileText,      bg: 'bg-emerald-100',  color: 'text-emerald-600', page: 'laporan'         as PageType },
+              { label: 'Jurnal Manuver',     desc: 'Catat pembebasan / penormalan',          icon: Zap,           bg: 'bg-amber-100',    color: 'text-amber-600',   page: 'manuver'         as PageType },
+              { label: 'Jurnal Gangguan',    desc: 'Catat kejadian gangguan di gardu induk', icon: History,       bg: 'bg-red-100',      color: 'text-red-600',     page: 'jurnal_gangguan' as PageType },
             ]).map(item => (
               <button key={item.label} type="button" onClick={() => navigate(item.page)}
                 className="w-full flex items-center gap-4 px-4 py-3.5 border-b border-pln-border last:border-0 hover:bg-pln-surface active:bg-pln-surface transition-colors">
