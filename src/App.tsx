@@ -168,26 +168,26 @@ export default function App() {
 
       {/* ─── Sidebar ─────────────────────────────────────────── */}
       <aside className={[
-        'fixed inset-y-0 left-0 z-50 w-64 bg-pln-navy flex flex-col',
+        'fixed inset-y-0 left-0 z-50 w-64 bg-pln-blue flex flex-col',
         'transition-transform duration-300 ease-in-out',
         sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
       ].join(' ')}>
 
         {/* Logo */}
-        <div className="flex items-center justify-between px-5 h-16 border-b border-white/10 flex-shrink-0">
+        <div className="flex items-center justify-between px-5 h-16 border-b border-white/20 flex-shrink-0">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-white/10 flex items-center justify-center flex-shrink-0">
+            <div className="h-9 w-9 rounded-xl bg-white/20 flex items-center justify-center flex-shrink-0">
               <img src="/logo-harpro.png" alt="PLN" className="h-6 w-6 object-contain" />
             </div>
             <div>
               <p className="text-white font-bold text-sm leading-none">ULTG SBS</p>
-              <p className="text-white/40 text-[10px] mt-0.5 uppercase tracking-widest">Report System</p>
+              <p className="text-white/70 text-[10px] mt-0.5 uppercase tracking-widest">Report System</p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className="lg:hidden h-7 w-7 flex items-center justify-center rounded-lg text-white/40 hover:text-white hover:bg-white/10 transition-colors"
+            className="lg:hidden h-7 w-7 flex items-center justify-center rounded-lg text-white/70 hover:text-white hover:bg-white/20 transition-colors"
           >
             <X className="h-4 w-4" />
           </button>
@@ -195,7 +195,7 @@ export default function App() {
 
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-0.5">
-          <p className="text-white/30 text-[10px] font-semibold uppercase tracking-widest px-3 pb-2">Menu Utama</p>
+          <p className="text-white/60 text-[10px] font-semibold uppercase tracking-widest px-3 pb-2">Menu Utama</p>
           {NAV_ITEMS.map(item => {
             const active = currentPage === item.id
             return (
@@ -206,13 +206,13 @@ export default function App() {
                 className={[
                   'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150',
                   active
-                    ? 'bg-pln-blue text-white shadow-blue'
-                    : 'text-white/60 hover:bg-white/10 hover:text-white',
+                    ? 'bg-white text-pln-blue shadow-sm'
+                    : 'text-white/85 hover:bg-white/20 hover:text-white',
                 ].join(' ')}
               >
                 <item.icon className="h-4 w-4 flex-shrink-0" />
                 <span className="flex-1 text-left">{item.label}</span>
-                {active && <ChevronRight className="h-3.5 w-3.5 opacity-50 flex-shrink-0" />}
+                {active && <ChevronRight className="h-3.5 w-3.5 opacity-40 flex-shrink-0" />}
               </button>
             )
           })}
@@ -220,14 +220,14 @@ export default function App() {
           {isAdmin && (
             <>
               <div className="pt-4 pb-2">
-                <p className="text-white/30 text-[10px] font-semibold uppercase tracking-widest px-3">Administrasi</p>
+                <p className="text-white/60 text-[10px] font-semibold uppercase tracking-widest px-3">Administrasi</p>
               </div>
               {adminItems.map(item => (
                 <button
                   key={item.label}
                   type="button"
                   onClick={item.onClick}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-white/60 hover:bg-white/10 hover:text-white transition-all duration-150"
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-white/85 hover:bg-white/20 hover:text-white transition-all duration-150"
                 >
                   <item.icon className="h-4 w-4 flex-shrink-0" />
                   <span className="flex-1 text-left">{item.label}</span>
@@ -239,20 +239,20 @@ export default function App() {
         </nav>
 
         {/* User profile */}
-        <div className="border-t border-white/10 p-3 flex-shrink-0">
+        <div className="border-t border-white/20 p-3 flex-shrink-0">
           <div className="flex items-center gap-3 px-2 py-2 rounded-xl">
             <div className="h-8 w-8 rounded-full bg-pln-yellow flex items-center justify-center flex-shrink-0">
-              <span className="text-pln-navy font-bold text-xs uppercase">{session?.username?.charAt(0)}</span>
+              <span className="text-pln-blue font-bold text-xs uppercase">{session?.username?.charAt(0)}</span>
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-white text-xs font-semibold truncate">{session?.username}</p>
-              <p className="text-white/40 text-[10px]">{isAdmin ? 'Administrator' : 'User'}</p>
+              <p className="text-white/70 text-[10px]">{isAdmin ? 'Administrator' : 'User'}</p>
             </div>
             <button
               type="button"
               onClick={logout}
               title="Logout"
-              className="h-7 w-7 flex items-center justify-center rounded-lg text-white/40 hover:bg-red-500/20 hover:text-red-400 transition-colors flex-shrink-0"
+              className="h-7 w-7 flex items-center justify-center rounded-lg text-white/70 hover:bg-red-500/30 hover:text-red-200 transition-colors flex-shrink-0"
             >
               <LogOut className="h-3.5 w-3.5" />
             </button>
@@ -264,7 +264,7 @@ export default function App() {
       <div className="flex-1 lg:ml-64 min-w-0 flex flex-col min-h-screen">
 
         {/* Mobile top bar */}
-        <header className="lg:hidden sticky top-0 z-30 bg-pln-navy h-14 px-4 flex items-center gap-3 flex-shrink-0">
+        <header className="lg:hidden sticky top-0 z-30 bg-pln-blue h-14 px-4 flex items-center gap-3 flex-shrink-0">
           <button
             type="button"
             onClick={() => setSidebarOpen(true)}

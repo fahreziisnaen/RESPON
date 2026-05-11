@@ -95,10 +95,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
 
           {/* Mobile brand */}
           <div className="lg:hidden text-center mb-8">
-            <div className="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-pln-navy mb-4">
+            <div className="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-pln-blue mb-4">
               <img src="/logo-harpro.png" alt="Logo" className="h-9 w-9 object-contain" />
             </div>
-            <h1 className="text-pln-navy text-xl font-extrabold tracking-tight">Report ULTG SBS</h1>
+            <h1 className="text-pln-blue text-xl font-extrabold tracking-tight">Report ULTG SBS</h1>
             <p className="text-gray-400 text-xs mt-1 uppercase tracking-widest">UPT Surabaya · PLN</p>
           </div>
 
