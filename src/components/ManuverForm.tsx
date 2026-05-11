@@ -10,6 +10,7 @@ interface ManuverFormProps {
   gatewayOnline: boolean | null
   gatewayConfigured: boolean
   onSendViaGateway: (message: string) => void
+  lockedGi?: string
 }
 
 const DEFAULT_PENUTUP = 'Bismillah semoga pekerjaan berjalan lancar, personil serta peralatan aman.'
@@ -27,8 +28,11 @@ const DEFAULT_FORM: ManuverFormData = {
   penutup: DEFAULT_PENUTUP,
 }
 
-export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSendViaGateway }: ManuverFormProps) {
-  const [form, setForm] = useState<ManuverFormData>(DEFAULT_FORM)
+export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSendViaGateway, lockedGi }: ManuverFormProps) {
+  const [form, setForm] = useState<ManuverFormData>(() => ({
+    ...DEFAULT_FORM,
+    gi: lockedGi ?? DEFAULT_FORM.gi,
+  }))
   const [stepWaktu, setStepWaktu] = useState<string[]>([])
 
   const set = (patch: Partial<ManuverFormData>) => setForm(prev => ({ ...prev, ...patch }))
@@ -100,7 +104,8 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
                 <select
                   value={form.gi}
                   onChange={e => set({ gi: e.target.value })}
-                  className="field-select"
+                  disabled={!!lockedGi}
+                  className="field-select disabled:opacity-70 disabled:cursor-not-allowed"
                 >
                   <option value="">Pilih GI...</option>
                   {dataMaster.lokasi.map(l => (
@@ -195,17 +200,17 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
               <div className="space-y-2.5">
                 <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Waktu per langkah</p>
                 {selectedTemplate.steps.map((step, idx) => (
-                  <div key={step.id} className="flex items-center gap-2.5 rounded-xl bg-pln-surface border border-pln-border px-3 py-2">
-                    <span className="text-base flex-shrink-0">
+                  <div key={step.id} className="flex items-center gap-2 rounded-xl bg-pln-surface border border-pln-border px-3 py-2">
+                    <span className="text-sm flex-shrink-0">
                       {step.aksi === 'Masuk' ? '🔴' : '🟢'}
                     </span>
                     <input
                       type="time"
                       value={stepWaktu[idx] ?? ''}
                       onChange={e => updateStepWaktu(idx, e.target.value)}
-                      className="w-28 h-8 rounded-lg border border-pln-border bg-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue flex-shrink-0"
+                      className="w-24 h-8 rounded-lg border border-pln-border bg-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue flex-shrink-0"
                     />
-                    <span className="text-sm text-gray-700 truncate flex-1">{step.namaAlat}</span>
+                    <span className="text-xs text-gray-700 truncate flex-1 min-w-0">{step.namaAlat}</span>
                     <span className={[
                       'badge flex-shrink-0',
                       step.aksi === 'Masuk' ? 'badge-red' : 'badge-green',

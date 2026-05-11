@@ -1,6 +1,6 @@
 import { format, parseISO } from 'date-fns'
 import { id as idLocale } from 'date-fns/locale'
-import type { DeklarasiFormData, LaporanFormData, IndikasiSectionData, ManuverFormData, ManuverTemplate } from '../types'
+import type { DeklarasiFormData, LaporanFormData, IndikasiSectionData, ManuverFormData, ManuverTemplate, JurnalGangguanFormData, CounterFasa } from '../types'
 
 export const formatIndonesianDate = (dateStr: string): string => {
   if (!dateStr) return '—'
@@ -199,4 +199,94 @@ ${data.pekerjaan || '—'}
 ${stepsText}
 
 ${data.penutup || '—'}`
+}
+
+// ─── Jurnal Gangguan ─────────────────────────────────────────
+
+function formatTanggalJurnal(dateStr: string): string {
+  if (!dateStr) return '—'
+  try {
+    const [y, m, d] = dateStr.split('-')
+    return `${d}/${m}/${y}`
+  } catch { return dateStr }
+}
+
+function counterLine(label: string, f: CounterFasa): string {
+  const a = parseInt(f.sebelum || '0', 10)
+  const b = parseInt(f.sesudah || '0', 10)
+  const diff = b - a
+  const indicator = diff > 0
+    ? `🔺 +${diff}`
+    : diff < 0
+    ? `🔽 ${diff}`
+    : '➖ tetap'
+  const before = f.sebelum || '—'
+  const after  = f.sesudah || '—'
+  return `   ${label} : ${before} → ${after}  ${indicator}`
+}
+
+export function generateJurnalGangguan(d: JurnalGangguanFormData): string {
+  const divider = '────────────────────────────────'
+
+  // Annunciator — number each non-empty line
+  const annLines = d.annunciator.split('\n').map(l => l.trim()).filter(Boolean)
+  const annBlock = annLines.length
+    ? annLines.map((l, i) => `   ${i + 1}. ${l}`).join('\n')
+    : '   —'
+
+  // Relay proteksi — preserve raw text, just indent lines that don't start with a number or dash
+  const relayRaw = d.relayProteksi.trim()
+  const relayBlock = relayRaw
+    ? relayRaw.split('\n').map(l => {
+        const t = l.trim()
+        if (!t) return ''
+        // lines starting with a digit = numbered relay, lines with '-' = sub-item
+        return /^\d/.test(t) ? `   ${t}` : t
+      }).join('\n')
+    : '   —'
+
+  const faultBlock = d.faultLocatorKm.trim()
+    ? `📡 FAULT LOCATOR\n   📍 ${d.faultLocatorKm} km dari GI ${d.faultLocatorGi || d.gi}`
+    : ''
+
+  const lines = [
+    `⚡ JURNAL GANGGUAN ${d.jenis.toUpperCase()} ⚡`,
+    divider,
+    `🏭 ${d.gi || '—'}`,
+    divider,
+    '',
+    `📅 Tanggal  : ${formatTanggalJurnal(d.tanggal)}`,
+    `🕐 Waktu    : ${d.waktu || '—'}`,
+    `📌 Bay      : ${d.bay || '—'}`,
+    '',
+    `🔌 STATUS PERALATAN`,
+    `   • PMT 150 kV : ${d.statusPmt || '—'}`,
+    '',
+    `🔔 INDIKASI ANNUNCIATOR`,
+    annBlock,
+    '',
+    `🛡️ INDIKASI RELAY PROTEKSI`,
+    relayBlock,
+  ]
+
+  if (faultBlock) {
+    lines.push('', faultBlock)
+  }
+
+  lines.push(
+    '',
+    `🔢 COUNTER PMT`,
+    counterLine('Fasa R', d.pmtR),
+    counterLine('Fasa S', d.pmtS),
+    counterLine('Fasa T', d.pmtT),
+    '',
+    `⚡ COUNTER LA`,
+    counterLine('Fasa R', d.laR),
+    counterLine('Fasa S', d.laS),
+    counterLine('Fasa T', d.laT),
+    '',
+    `🌤️ Kondisi Cuaca : ${d.cuaca || '—'}`,
+  )
+
+  return lines.join('\n')
 }

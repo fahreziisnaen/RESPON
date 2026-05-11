@@ -255,7 +255,7 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
               <h3 className="text-sm font-semibold text-gray-800">Informasi Laporan</h3>
             </div>
             <div className="card-section-body">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Controller name="lokasi" control={control} render={({ field }) => (
                   <Select label="Lokasi" required placeholder="Pilih lokasi..." options={dataMaster.lokasi}
                     error={(errors.lokasi as { message?: string } | undefined)?.message} {...field} />
@@ -306,7 +306,7 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
 
                 {!collapsed && (
                   <div className="card-section-body space-y-4">
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <Controller
                         name={`sections.${secIdx}.jenisGangguan`}
                         control={control}
@@ -399,7 +399,7 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
                               )}
                             </div>
 
-                            <div className="grid grid-cols-2 gap-2">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                               <Input
                                 label="Nama GI"
                                 placeholder="Lawang"
@@ -442,8 +442,8 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
                                     )}
                                   />
                                   <input
-                                    placeholder="Nilai (opsional)"
-                                    className="w-28 h-9 rounded-xl border border-pln-border px-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue bg-white"
+                                    placeholder="Nilai"
+                                    className="w-20 sm:w-28 h-9 rounded-xl border border-pln-border px-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue bg-white"
                                     {...register(
                                       `sections.${secIdx}.indikasiSections.${indIdx}.relayList.${relIdx}.value`,
                                     )}

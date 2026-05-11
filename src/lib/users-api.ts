@@ -1,6 +1,6 @@
 import type { UserRecord } from '../types'
 
-type ProfileFields = { full_name?: string; jabatan?: string; no_induk?: string; no_hp?: string; avatar?: string }
+type ProfileFields = { full_name?: string; jabatan?: string; no_induk?: string; no_hp?: string; avatar?: string; gi?: string }
 
 function headers(token: string) {
   return { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }

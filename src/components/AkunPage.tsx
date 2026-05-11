@@ -9,6 +9,7 @@ import { updateUser } from '../lib/users-api'
 interface AkunPageProps {
   session: AuthSession
   isAdmin: boolean
+  isAdminGi?: boolean
   gwDot: string
   onLogout: () => void
   onPatchSession: (fields: Partial<Pick<AuthSession, 'full_name' | 'jabatan' | 'no_induk' | 'no_hp' | 'avatar'>>) => void
@@ -35,7 +36,7 @@ function resizeImage(file: File, maxSize = 200): Promise<string> {
 }
 
 export const AkunPage: React.FC<AkunPageProps> = ({
-  session, isAdmin, gwDot,
+  session, isAdmin, isAdminGi = false, gwDot,
   onLogout, onPatchSession,
   onOpenDm, onOpenUserMgmt, onOpenManuverTemplate, onOpenGwSettings,
 }) => {
@@ -138,9 +139,9 @@ export const AkunPage: React.FC<AkunPageProps> = ({
           {session.jabatan && <p className="text-white/60 text-sm mt-0.5">{session.jabatan}</p>}
           <span className={[
             'mt-2 px-3 py-1 rounded-full text-xs font-bold',
-            isAdmin ? 'bg-pln-yellow text-pln-navy' : 'bg-white/20 text-white',
+            isAdmin ? 'bg-pln-yellow text-pln-navy' : isAdminGi ? 'bg-amber-400 text-white' : 'bg-white/20 text-white',
           ].join(' ')}>
-            {isAdmin ? 'Administrator' : 'Operator'}
+            {isAdmin ? 'Administrator' : isAdminGi ? `Admin GI · ${session.gi || '—'}` : 'Operator'}
           </span>
         </div>
 
@@ -208,6 +209,7 @@ export const AkunPage: React.FC<AkunPageProps> = ({
                 { label: 'Nama Lengkap',    value: session.full_name || '—' },
                 { label: 'NIP / No. Induk', value: session.no_induk  || '—' },
                 { label: 'No. HP',          value: session.no_hp     || '—' },
+                ...(isAdminGi ? [{ label: 'GI Assigned', value: session.gi || '—' }] : []),
               ].map(row => (
                 <div key={row.label} className="flex items-center justify-between px-4 py-3.5">
                   <p className="text-xs text-gray-400">{row.label}</p>

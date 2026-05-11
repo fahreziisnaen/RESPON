@@ -15,20 +15,24 @@ import { UserManagementModal } from './components/UserManagementModal'
 import { RecipientSelector } from './components/RecipientSelector'
 import { LoginPage } from './components/LoginPage'
 import { AkunPage } from './components/AkunPage'
+import { JurnalGangguanPage } from './components/JurnalGangguanPage'
+import { LaporanBebanPage } from './components/LaporanBebanPage'
 import { usePhillipGateway } from './hooks/usePhillipGateway'
 import { useAuth } from './hooks/useAuth'
 import { useSettings } from './hooks/useSettings'
 import type { GatewayRecipient, SendOutcome, DeklarasiFormData } from './types'
 
-type PageType = 'dashboard' | 'deklarasi' | 'laporan' | 'manuver' | 'riwayat' | 'akun'
+type PageType = 'dashboard' | 'deklarasi' | 'laporan' | 'manuver' | 'riwayat' | 'akun' | 'jurnal_gangguan' | 'laporan_beban'
 
 const PAGE_META: Record<PageType, { title: string; subtitle: string; icon: React.ElementType; color: string }> = {
-  dashboard: { title: 'Dashboard',          subtitle: 'Selamat datang di ULTG Report System',   icon: LayoutGrid,    color: 'text-pln-blue'   },
-  deklarasi: { title: 'Deklarasi Gangguan', subtitle: 'Buat laporan deklarasi gangguan baru',    icon: AlertTriangle, color: 'text-red-500'    },
-  laporan:   { title: 'Laporan Gangguan',   subtitle: 'Generate laporan gangguan lengkap',       icon: FileText,      color: 'text-pln-blue'   },
-  manuver:   { title: 'Jurnal Manuver',     subtitle: 'Catat jurnal pembebasan / penormalan',    icon: Zap,           color: 'text-amber-500'  },
-  riwayat:   { title: 'Riwayat Gangguan',   subtitle: 'Kelola riwayat semua deklarasi gangguan', icon: History,       color: 'text-purple-600' },
-  akun:      { title: 'Akun Saya',          subtitle: 'Profil dan pengaturan akun',              icon: User,          color: 'text-pln-blue'   },
+  dashboard:       { title: 'Dashboard',          subtitle: 'Selamat datang di ULTG Report System',   icon: LayoutGrid,    color: 'text-pln-blue'   },
+  deklarasi:       { title: 'Deklarasi Gangguan', subtitle: 'Buat laporan deklarasi gangguan baru',    icon: AlertTriangle, color: 'text-red-500'    },
+  laporan:         { title: 'Laporan Gangguan',   subtitle: 'Generate laporan gangguan lengkap',       icon: FileText,      color: 'text-pln-blue'   },
+  manuver:         { title: 'Jurnal Manuver',     subtitle: 'Catat jurnal pembebasan / penormalan',    icon: Zap,           color: 'text-amber-500'  },
+  riwayat:         { title: 'Riwayat Gangguan',   subtitle: 'Kelola riwayat semua deklarasi gangguan', icon: History,       color: 'text-purple-600' },
+  akun:            { title: 'Akun Saya',          subtitle: 'Profil dan pengaturan akun',              icon: User,          color: 'text-pln-blue'   },
+  jurnal_gangguan: { title: 'Jurnal Gangguan',    subtitle: 'Catatan jurnal gangguan GI',              icon: FileText,      color: 'text-pln-blue'   },
+  laporan_beban:   { title: 'Laporan Beban',      subtitle: 'Laporan beban gardu induk',               icon: Database,      color: 'text-emerald-600'},
 }
 
 const NAV_ITEMS: { id: PageType; label: string; icon: React.ElementType }[] = [
@@ -42,7 +46,7 @@ const NAV_ITEMS: { id: PageType; label: string; icon: React.ElementType }[] = [
 type RecentItem = { id: number; jenis_deklarasi: string; tanggal: string; waktu: string; lokasi: string; jenis_gangguan: string }
 
 export default function App() {
-  const { isAuthenticated, isAdmin, session, error: authError, loading: authLoading, login, logout, setError: setAuthError, patchSession } = useAuth()
+  const { isAuthenticated, isAdmin, isAdminGi, session, error: authError, loading: authLoading, login, logout, setError: setAuthError, patchSession } = useAuth()
   const { gatewayConfig, recipients, dataMaster, updateGatewayConfig, updateRecipients, updateDataMaster } = useSettings()
 
   const [currentPage, setCurrentPage]     = useState<PageType>('dashboard')
@@ -143,6 +147,12 @@ export default function App() {
     { id: 'riwayat'   as PageType, title: 'Riwayat Gangguan',   desc: 'Lihat dan kelola riwayat semua deklarasi gangguan yang tersimpan.', btn: 'Lihat Riwayat', sub: 'Arsip deklarasi',     icon: History,      iBg: 'bg-purple-100', iColor: 'text-purple-600',  bCls: 'bg-purple-600 hover:bg-purple-700 text-white',          onClick: () => navigate('riwayat')   },
   ]
 
+  const giCards = isAdminGi ? [
+    { id: 'manuver'         as PageType, title: 'Jurnal Manuver',    desc: 'Catat jurnal pembebasan dan penormalan tegangan.',       btn: 'Buat Jurnal',   sub: 'Pembebasan / penormalan', icon: Zap,      iBg: 'bg-amber-100',   iColor: 'text-amber-600',  bCls: 'bg-amber-500 hover:bg-amber-600 text-white',   onClick: () => navigate('manuver')         },
+    { id: 'jurnal_gangguan' as PageType, title: 'Jurnal Gangguan',   desc: 'Catatan kejadian gangguan di gardu induk.',              btn: 'Lihat Jurnal',  sub: 'Segera hadir',            icon: FileText, iBg: 'bg-pln-blue-100', iColor: 'text-pln-blue',   bCls: 'bg-pln-blue hover:bg-pln-blue-dark text-white', onClick: () => navigate('jurnal_gangguan') },
+    { id: 'laporan_beban'   as PageType, title: 'Laporan Beban',     desc: 'Data laporan beban peralatan gardu induk.',              btn: 'Lihat Laporan', sub: 'Segera hadir',            icon: Database, iBg: 'bg-emerald-100',  iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('laporan_beban')   },
+  ] : []
+
   const adminCards = isAdmin ? [
     { title: 'Data Master',      desc: 'Kelola data master: jenis gangguan, lokasi, dispatcher, dan lainnya.', btn: 'Kelola Data',     sub: 'Konfigurasi formulir',  icon: Database,  iBg: 'bg-indigo-100', iColor: 'text-indigo-600', bCls: 'bg-indigo-600 hover:bg-indigo-700 text-white', onClick: () => setDmOpen(true)             },
     { title: 'Manajemen User',   desc: 'Tambah, edit, dan kelola akun pengguna beserta foto profil.',          btn: 'Kelola User',     sub: 'Admin only',            icon: Users,     iBg: 'bg-teal-100',   iColor: 'text-teal-600',   bCls: 'bg-teal-600 hover:bg-teal-700 text-white',     onClick: () => setUserMgmtOpen(true)       },
@@ -183,7 +193,11 @@ export default function App() {
         {/* Nav */}
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-0.5">
           <p className="text-white/40 text-[10px] font-semibold uppercase tracking-widest px-3 pb-2">Menu Utama</p>
-          {NAV_ITEMS.map(item => {
+          {(isAdminGi ? [
+            { id: 'manuver'         as PageType, label: 'Jurnal Manuver',  icon: Zap      },
+            { id: 'jurnal_gangguan' as PageType, label: 'Jurnal Gangguan', icon: FileText },
+            { id: 'laporan_beban'   as PageType, label: 'Laporan Beban',   icon: Database },
+          ] : NAV_ITEMS).map(item => {
             const active = currentPage === item.id
             return (
               <button key={item.id} type="button" onClick={() => navigate(item.id)}
@@ -197,6 +211,14 @@ export default function App() {
               </button>
             )
           })}
+
+          {isAdminGi && (
+            <div className="pt-3 px-3 pb-1">
+              <p className="text-white/40 text-[10px] font-semibold uppercase tracking-widest">
+                GI: {session?.gi || '—'}
+              </p>
+            </div>
+          )}
 
           {isAdmin && (<>
             <div className="pt-4 pb-2">
@@ -228,7 +250,7 @@ export default function App() {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-white text-xs font-semibold truncate">{session?.full_name || session?.username}</p>
-              <p className="text-white/50 text-[10px] truncate">{session?.jabatan || (isAdmin ? 'Administrator' : 'Operator')}</p>
+              <p className="text-white/50 text-[10px] truncate">{session?.jabatan || (isAdmin ? 'Administrator' : isAdminGi ? `Admin GI · ${session?.gi || '—'}` : 'Operator')}</p>
             </div>
             <button type="button" onClick={logout} title="Logout"
               className="h-7 w-7 flex items-center justify-center rounded-lg text-white/50 hover:bg-red-500/20 hover:text-red-300 transition-colors">
@@ -312,7 +334,7 @@ export default function App() {
               </div>
               <div className="text-left">
                 <p className="text-xs font-semibold text-gray-800 leading-none">{session?.full_name || session?.username}</p>
-                <p className="text-[10px] text-gray-400 leading-none mt-0.5">{session?.jabatan || (isAdmin ? 'Administrator' : 'Operator')}</p>
+                <p className="text-[10px] text-gray-400 leading-none mt-0.5">{session?.jabatan || (isAdmin ? 'Administrator' : isAdminGi ? `Admin GI · ${session?.gi || '—'}` : 'Operator')}</p>
               </div>
               <ChevronDown className={['h-3.5 w-3.5 text-gray-400 transition-transform duration-200', userMenuOpen ? 'rotate-180' : ''].join(' ')} />
             </button>
@@ -323,7 +345,7 @@ export default function App() {
                 <div className="absolute top-full right-0 mt-1.5 w-52 bg-white rounded-xl border border-pln-border shadow-card-md overflow-hidden animate-scale-in z-50">
                   <div className="px-4 py-3 border-b border-pln-border">
                     <p className="text-sm font-semibold text-gray-900">{session?.full_name || session?.username}</p>
-                    <p className="text-xs text-gray-400 mt-0.5">{session?.jabatan || (isAdmin ? 'Administrator' : 'Operator')}</p>
+                    <p className="text-xs text-gray-400 mt-0.5">{session?.jabatan || (isAdmin ? 'Administrator' : isAdminGi ? `Admin GI · ${session?.gi || '—'}` : 'Operator')}</p>
                   </div>
                   <button type="button" onClick={() => { logout(); setUserMenuOpen(false) }}
                     className="w-full flex items-center gap-2.5 px-4 py-3 text-sm text-red-600 hover:bg-red-50 transition-colors">
@@ -367,7 +389,7 @@ export default function App() {
             {/* Card panel — fills rest of screen, pb-24 clears tab bar */}
             <div className="bg-pln-surface -mt-6 rounded-t-3xl px-4 pt-5 pb-24">
               <div className="grid grid-cols-2 gap-3">
-                {mainCards.map((card, i) => (
+                {(isAdminGi ? giCards : mainCards).map((card, i) => (
                   <button key={i} type="button" onClick={card.onClick}
                     className="bg-white rounded-2xl border border-pln-border shadow-card p-4 flex items-center gap-3 text-left active:scale-[0.97] transition-all duration-150">
                     <div className={['h-12 w-12 rounded-2xl flex items-center justify-center flex-shrink-0', card.iBg].join(' ')}>
@@ -429,7 +451,7 @@ export default function App() {
 
             <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-4">Menu Operasional</p>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
-              {[...mainCards, ...adminCards].map((card, i) => (
+              {(isAdminGi ? giCards : [...mainCards, ...adminCards]).map((card, i) => (
                 <div key={i} className="card-hover p-6 flex flex-col items-center text-center group">
                   {/* Concentric circle: outer halo + inner solid */}
                   <div className="relative flex items-center justify-center h-20 w-20 mb-5 flex-shrink-0">
@@ -492,16 +514,29 @@ export default function App() {
             )}
             {currentPage === 'manuver' && (
               <ManuverForm dataMaster={dataMaster} gatewayOnline={gatewayOnline}
-                gatewayConfigured={isConfigured} onSendViaGateway={openRecipientSelector} />
+                gatewayConfigured={isConfigured} onSendViaGateway={openRecipientSelector}
+                lockedGi={isAdminGi ? (session?.gi || undefined) : undefined} />
             )}
             {currentPage === 'riwayat' && (
               <RiwayatGangguan onEdit={handleEditGangguan} />
             )}
 
+            {currentPage === 'jurnal_gangguan' && (
+              <JurnalGangguanPage
+                dataMaster={dataMaster}
+                gatewayOnline={gatewayOnline}
+                gatewayConfigured={isConfigured}
+                onSendViaGateway={openRecipientSelector}
+                lockedGi={isAdminGi ? (session?.gi || undefined) : undefined}
+              />
+            )}
+            {currentPage === 'laporan_beban' && <LaporanBebanPage />}
+
             {currentPage === 'akun' && session && (
               <AkunPage
                 session={session}
                 isAdmin={isAdmin}
+                isAdminGi={isAdminGi}
                 gwDot={gwDot}
                 onLogout={logout}
                 onPatchSession={patchSession}
@@ -532,11 +567,13 @@ export default function App() {
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-4 py-3 border-b border-pln-border">
               Buat Baru
             </p>
-            {[
+            {(isAdminGi ? [
+              { label: 'Jurnal Manuver',     desc: 'Catat pembebasan / penormalan',        icon: Zap,           bg: 'bg-amber-100',    color: 'text-amber-600',   page: 'manuver'   as PageType },
+            ] : [
               { label: 'Deklarasi Gangguan', desc: 'Laporkan gangguan baru via WhatsApp', icon: AlertTriangle, bg: 'bg-pln-blue-100',  color: 'text-pln-blue',    page: 'deklarasi' as PageType },
               { label: 'Laporan Gangguan',   desc: 'Generate laporan multi-seksi lengkap', icon: FileText,      bg: 'bg-emerald-100',  color: 'text-emerald-600', page: 'laporan'   as PageType },
               { label: 'Jurnal Manuver',     desc: 'Catat pembebasan / penormalan',        icon: Zap,           bg: 'bg-amber-100',    color: 'text-amber-600',   page: 'manuver'   as PageType },
-            ].map(item => (
+            ]).map(item => (
               <button key={item.label} type="button" onClick={() => navigate(item.page)}
                 className="w-full flex items-center gap-4 px-4 py-3.5 border-b border-pln-border last:border-0 hover:bg-pln-surface active:bg-pln-surface transition-colors">
                 <div className={['h-11 w-11 rounded-2xl flex items-center justify-center flex-shrink-0', item.bg].join(' ')}>

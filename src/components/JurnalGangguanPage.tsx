@@ -1,0 +1,371 @@
+import { useState, useMemo } from 'react'
+import { format } from 'date-fns'
+import { Zap, MapPin, Radio, Shield, Gauge, CloudRain, Activity } from 'lucide-react'
+import type { DataMaster, JurnalGangguanFormData, JenisPeralatanJurnal } from '../types'
+import { JENIS_PERALATAN_JURNAL } from '../types'
+import { generateJurnalGangguan } from '../lib/templates'
+import { WhatsAppPreview } from './WhatsAppPreview'
+
+interface JurnalGangguanPageProps {
+  dataMaster: DataMaster
+  gatewayOnline: boolean | null
+  gatewayConfigured: boolean
+  onSendViaGateway: (message: string) => void
+  lockedGi?: string
+}
+
+const DEFAULT_FORM: JurnalGangguanFormData = {
+  jenis:          'Penghantar',
+  gi:             '',
+  tanggal:        format(new Date(), 'yyyy-MM-dd'),
+  waktu:          format(new Date(), 'HH:mm:ss'),
+  bay:            '',
+  statusPmt:      '',
+  annunciator:    '',
+  relayProteksi:  '',
+  faultLocatorKm: '',
+  faultLocatorGi: '',
+  pmtR: { sebelum: '', sesudah: '' },
+  pmtS: { sebelum: '', sesudah: '' },
+  pmtT: { sebelum: '', sesudah: '' },
+  laR:  { sebelum: '', sesudah: '' },
+  laS:  { sebelum: '', sesudah: '' },
+  laT:  { sebelum: '', sesudah: '' },
+  cuaca:          '',
+}
+
+const CUACA_OPTIONS = [
+  'Cerah', 'Berawan', 'Hujan Ringan', 'Hujan Sedang', 'Hujan Lebat',
+  'Petir', 'Berkabut', 'Berangin',
+]
+
+function CounterRow({
+  label,
+  value,
+  onChange,
+}: {
+  label: string
+  value: { sebelum: string; sesudah: string }
+  onChange: (v: { sebelum: string; sesudah: string }) => void
+}) {
+  const before = parseInt(value.sebelum || '0', 10)
+  const after  = parseInt(value.sesudah || '0', 10)
+  const diff = after - before
+  const diffStr = isNaN(diff) ? '' : diff > 0 ? `+${diff}` : diff < 0 ? `${diff}` : '±0'
+  const diffColor = diff > 0 ? 'text-red-500' : diff < 0 ? 'text-blue-500' : 'text-gray-400'
+
+  return (
+    <div className="flex items-center gap-2">
+      <span className="text-xs font-semibold text-gray-500 w-14 flex-shrink-0">{label}</span>
+      <input
+        type="number"
+        min="0"
+        value={value.sebelum}
+        onChange={e => onChange({ ...value, sebelum: e.target.value })}
+        placeholder="Sebelum"
+        className="w-0 flex-1 h-8 rounded-lg border border-pln-border px-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue"
+      />
+      <span className="text-gray-300 text-sm flex-shrink-0">→</span>
+      <input
+        type="number"
+        min="0"
+        value={value.sesudah}
+        onChange={e => onChange({ ...value, sesudah: e.target.value })}
+        placeholder="Sesudah"
+        className="w-0 flex-1 h-8 rounded-lg border border-pln-border px-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue"
+      />
+      {(value.sebelum || value.sesudah) && (
+        <span className={`text-xs font-bold flex-shrink-0 w-8 text-right tabular-nums ${diffColor}`}>
+          {diffStr}
+        </span>
+      )}
+    </div>
+  )
+}
+
+export function JurnalGangguanPage({
+  dataMaster,
+  gatewayOnline,
+  gatewayConfigured,
+  onSendViaGateway,
+  lockedGi,
+}: JurnalGangguanPageProps) {
+  const [form, setForm] = useState<JurnalGangguanFormData>(() => ({
+    ...DEFAULT_FORM,
+    gi: lockedGi ?? '',
+    faultLocatorGi: lockedGi ?? '',
+  }))
+
+  const set = (patch: Partial<JurnalGangguanFormData>) =>
+    setForm(prev => ({ ...prev, ...patch }))
+
+  const preview = useMemo(() => generateJurnalGangguan(form), [form])
+
+  const inputCls   = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors'
+  const selectCls  = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors appearance-none'
+  const textareaCls = 'rounded-xl border border-pln-border px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors resize-none'
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+      {/* ── Left: Form ──────────────────────────────────────── */}
+      <div className="space-y-3">
+
+        {/* Informasi Gangguan */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-red-50">
+              <Zap className="h-3.5 w-3.5 text-red-500" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Informasi Gangguan</span>
+          </div>
+          <div className="card-section-body">
+
+            {/* Jenis */}
+            <div>
+              <label className="field-label">Jenis Peralatan</label>
+              <select
+                value={form.jenis}
+                onChange={e => set({ jenis: e.target.value as JenisPeralatanJurnal })}
+                className={selectCls}
+              >
+                {JENIS_PERALATAN_JURNAL.map(j => (
+                  <option key={j} value={j}>{j}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* GI */}
+            <div>
+              <label className="field-label">GI</label>
+              <select
+                value={form.gi}
+                onChange={e => set({ gi: e.target.value, faultLocatorGi: e.target.value })}
+                disabled={!!lockedGi}
+                className={selectCls + (lockedGi ? ' opacity-70 cursor-not-allowed' : '')}
+              >
+                <option value="">Pilih GI...</option>
+                {dataMaster.lokasi.map(l => (
+                  <option key={l} value={l}>{l}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Tanggal + Waktu */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="field-label">Tanggal</label>
+                <input
+                  type="date"
+                  value={form.tanggal}
+                  onChange={e => set({ tanggal: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className="field-label">Waktu</label>
+                <input
+                  type="time"
+                  step="1"
+                  value={form.waktu}
+                  onChange={e => set({ waktu: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+
+            {/* Bay */}
+            <div>
+              <label className="field-label">Bay / Peralatan</label>
+              <input
+                value={form.bay}
+                onChange={e => set({ bay: e.target.value })}
+                placeholder="Contoh: PHT 150KV BANYUWANGI#2"
+                className={inputCls}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Status Peralatan */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-orange-50">
+              <Activity className="h-3.5 w-3.5 text-orange-500" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Status Peralatan</span>
+          </div>
+          <div className="card-section-body">
+            <div>
+              <label className="field-label">Status PMT 150 kV</label>
+              <input
+                value={form.statusPmt}
+                onChange={e => set({ statusPmt: e.target.value })}
+                placeholder="Contoh: Auto Reclose Success / Trip 3 Fasa"
+                className={inputCls}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Indikasi */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-yellow-50">
+              <Radio className="h-3.5 w-3.5 text-yellow-600" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Indikasi</span>
+          </div>
+          <div className="card-section-body">
+
+            {/* Annunciator */}
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="field-label mb-0">Indikasi Annunciator</label>
+                <span className="text-[10px] text-gray-400">1 item per baris</span>
+              </div>
+              <textarea
+                rows={3}
+                value={form.annunciator}
+                onChange={e => set({ annunciator: e.target.value })}
+                placeholder={'Measuring Protection VT MCB Failur\nProtection Disturbed'}
+                className={textareaCls}
+              />
+            </div>
+
+            {/* Relay Proteksi */}
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="field-label mb-0">Indikasi Relay Proteksi</label>
+                <span className="text-[10px] text-gray-400">nomor = relay, - = sub-item</span>
+              </div>
+              <textarea
+                rows={4}
+                value={form.relayProteksi}
+                onChange={e => set({ relayProteksi: e.target.value })}
+                placeholder={'1. Relay LCD\n- Fault R\n- LCD OPR\n- AR SUCC'}
+                className={textareaCls + ' font-mono text-xs'}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Fault Locator */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-blue-50">
+              <MapPin className="h-3.5 w-3.5 text-pln-blue" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Fault Locator</span>
+            <span className="ml-auto text-[10px] text-gray-400">opsional</span>
+          </div>
+          <div className="card-section-body">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="field-label">Jarak (km)</label>
+                <input
+                  value={form.faultLocatorKm}
+                  onChange={e => set({ faultLocatorKm: e.target.value })}
+                  placeholder="Contoh: 68.41"
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className="field-label">Referensi GI</label>
+                <input
+                  value={form.faultLocatorGi}
+                  onChange={e => set({ faultLocatorGi: e.target.value })}
+                  placeholder="Nama GI referensi"
+                  className={inputCls}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Counter PMT */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-purple-50">
+              <Gauge className="h-3.5 w-3.5 text-purple-600" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Counter PMT</span>
+          </div>
+          <div className="card-section-body">
+            <div className="space-y-2">
+              <CounterRow label="Fasa R" value={form.pmtR} onChange={v => set({ pmtR: v })} />
+              <CounterRow label="Fasa S" value={form.pmtS} onChange={v => set({ pmtS: v })} />
+              <CounterRow label="Fasa T" value={form.pmtT} onChange={v => set({ pmtT: v })} />
+            </div>
+          </div>
+        </div>
+
+        {/* Counter LA */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-amber-50">
+              <Shield className="h-3.5 w-3.5 text-amber-600" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Counter LA (Lightning Arrester)</span>
+          </div>
+          <div className="card-section-body">
+            <div className="space-y-2">
+              <CounterRow label="Fasa R" value={form.laR} onChange={v => set({ laR: v })} />
+              <CounterRow label="Fasa S" value={form.laS} onChange={v => set({ laS: v })} />
+              <CounterRow label="Fasa T" value={form.laT} onChange={v => set({ laT: v })} />
+            </div>
+          </div>
+        </div>
+
+        {/* Kondisi Cuaca */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-sky-50">
+              <CloudRain className="h-3.5 w-3.5 text-sky-500" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Kondisi Cuaca</span>
+          </div>
+          <div className="card-section-body">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {CUACA_OPTIONS.map(c => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => set({ cuaca: form.cuaca === c ? '' : c })}
+                  className={[
+                    'h-9 rounded-xl border text-xs font-semibold transition-all duration-150',
+                    form.cuaca === c
+                      ? 'bg-pln-blue border-pln-blue text-white shadow-sm'
+                      : 'bg-white border-pln-border text-gray-600 hover:border-pln-blue hover:text-pln-blue',
+                  ].join(' ')}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+            <input
+              value={form.cuaca}
+              onChange={e => set({ cuaca: e.target.value })}
+              placeholder="Atau ketik kondisi cuaca..."
+              className={inputCls + ' mt-2'}
+            />
+          </div>
+        </div>
+
+      </div>
+
+      {/* ── Right: Preview ──────────────────────────────────── */}
+      <div className="xl:sticky xl:top-6 xl:self-start">
+        <div className="card-section">
+          <WhatsAppPreview
+            message={preview}
+            title="Preview Jurnal Gangguan"
+            gatewayOnline={gatewayOnline}
+            gatewayConfigured={gatewayConfigured}
+            onSendViaGateway={() => onSendViaGateway(preview)}
+          />
+        </div>
+      </div>
+    </div>
+  )
+}

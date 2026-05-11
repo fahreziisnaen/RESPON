@@ -121,7 +121,40 @@ export interface ManuverFormData {
   penutup: string
 }
 
-export type UserRole = 'admin' | 'user'
+// ─── Jurnal Gangguan ─────────────────────────────────────────
+
+export const JENIS_PERALATAN_JURNAL = [
+  'Penghantar', 'Kabel', 'Trafo', 'IBT', 'GI', 'Bus', 'Reaktor', 'Kapasitor Bank',
+] as const
+
+export type JenisPeralatanJurnal = typeof JENIS_PERALATAN_JURNAL[number]
+
+export interface CounterFasa {
+  sebelum: string
+  sesudah: string
+}
+
+export interface JurnalGangguanFormData {
+  jenis:           JenisPeralatanJurnal
+  gi:              string
+  tanggal:         string
+  waktu:           string
+  bay:             string
+  statusPmt:       string
+  annunciator:     string   // one item per line
+  relayProteksi:   string   // free-form, preserved as-is per numbered relay
+  faultLocatorKm:  string
+  faultLocatorGi:  string
+  pmtR:            CounterFasa
+  pmtS:            CounterFasa
+  pmtT:            CounterFasa
+  laR:             CounterFasa
+  laS:             CounterFasa
+  laT:             CounterFasa
+  cuaca:           string
+}
+
+export type UserRole = 'admin' | 'user' | 'admin_gi'
 
 export interface UserRecord {
   id: number
@@ -132,6 +165,7 @@ export interface UserRecord {
   no_induk:  string
   no_hp:     string
   avatar:    string
+  gi:        string
   created_at: string
 }
 

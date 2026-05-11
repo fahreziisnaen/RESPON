@@ -81,8 +81,8 @@ function ViewModal({ record, onClose }: { record: GangguanRecord & { data: Dekla
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-5">
-          <pre className="whitespace-pre-wrap font-sans text-sm text-gray-800 leading-relaxed bg-pln-surface rounded-xl p-4 border border-pln-border">
+        <div className="flex-1 overflow-y-auto p-4">
+          <pre className="whitespace-pre-wrap font-sans text-xs sm:text-sm text-gray-800 leading-relaxed bg-pln-surface rounded-xl p-3 sm:p-4 border border-pln-border break-words">
             {message}
           </pre>
         </div>

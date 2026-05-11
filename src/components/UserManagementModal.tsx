@@ -18,6 +18,7 @@ function resizeImage(file: File, maxSize = 200): Promise<string> {
 }
 import { listUsers, createUser, updateUser, deleteUser } from '../lib/users-api'
 import type { UserRecord, UserRole } from '../types'
+import { useSettings } from '../hooks/useSettings'
 
 interface UserManagementModalProps {
   open: boolean
@@ -27,20 +28,28 @@ interface UserManagementModalProps {
 }
 
 const ROLE_BADGE: Record<UserRole, string> = {
-  admin: 'bg-purple-100 text-purple-700 border-purple-200',
-  user:  'bg-pln-blue-50 text-pln-blue border-pln-blue-100',
+  admin:    'bg-purple-100 text-purple-700 border-purple-200',
+  user:     'bg-pln-blue-50 text-pln-blue border-pln-blue-100',
+  admin_gi: 'bg-amber-100 text-amber-700 border-amber-200',
 }
 
 const ROLE_ICON: Record<UserRole, React.ReactNode> = {
-  admin: <ShieldCheck className="h-3 w-3" />,
-  user:  <User className="h-3 w-3" />,
+  admin:    <ShieldCheck className="h-3 w-3" />,
+  user:     <User className="h-3 w-3" />,
+  admin_gi: <Briefcase className="h-3 w-3" />,
+}
+
+const ROLE_LABEL: Record<UserRole, string> = {
+  admin:    'Admin',
+  user:     'User',
+  admin_gi: 'Admin GI',
 }
 
 function RoleBadge({ role }: { role: UserRole }) {
   return (
     <span className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full border ${ROLE_BADGE[role]}`}>
       {ROLE_ICON[role]}
-      {role === 'admin' ? 'Admin' : 'User'}
+      {ROLE_LABEL[role]}
     </span>
   )
 }
@@ -48,6 +57,9 @@ function RoleBadge({ role }: { role: UserRole }) {
 export const UserManagementModal: React.FC<UserManagementModalProps> = ({
   open, onClose, token, currentUserId,
 }) => {
+  const { dataMaster } = useSettings()
+  const lokasiList = dataMaster.lokasi ?? []
+
   const [users, setUsers]             = useState<UserRecord[]>([])
   const [loading, setLoading]         = useState(true)
   const [showAddForm, setShowAddForm] = useState(false)
@@ -61,6 +73,7 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
   const [addUsername, setAddUsername] = useState('')
   const [addPassword, setAddPassword] = useState('')
   const [addRole, setAddRole]         = useState<UserRole>('user')
+  const [addGi, setAddGi]             = useState('')
   const [addFullName, setAddFullName] = useState('')
   const [addJabatan, setAddJabatan]   = useState('')
   const [addNoInduk, setAddNoInduk]   = useState('')
@@ -71,6 +84,7 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
   // Edit form
   const [editUsername, setEditUsername] = useState('')
   const [editRole, setEditRole]         = useState<UserRole>('user')
+  const [editGi, setEditGi]             = useState('')
   const [editPassword, setEditPassword] = useState('')
   const [editFullName, setEditFullName] = useState('')
   const [editJabatan, setEditJabatan]   = useState('')
@@ -91,7 +105,7 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
   }, [open, refresh])
 
   const resetAddForm = () => {
-    setAddUsername(''); setAddPassword(''); setAddRole('user')
+    setAddUsername(''); setAddPassword(''); setAddRole('user'); setAddGi('')
     setAddFullName(''); setAddJabatan(''); setAddNoInduk(''); setAddNoHp(''); setAddAvatar('')
     setShowAddPw(false); setFormError('')
   }
@@ -101,11 +115,16 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
       setFormError('Username dan password wajib diisi')
       return
     }
+    if (addRole === 'admin_gi' && !addGi) {
+      setFormError('Pilih GI untuk role Admin GI')
+      return
+    }
     setSubmitting(true); setFormError('')
     const result = await createUser(token, {
       username: addUsername.trim(), password: addPassword, role: addRole,
       full_name: addFullName.trim(), jabatan: addJabatan.trim(),
       no_induk: addNoInduk.trim(), no_hp: addNoHp.trim(), avatar: addAvatar,
+      gi: addRole === 'admin_gi' ? addGi : '',
     })
     setSubmitting(false)
     if ('error' in result) { setFormError(result.error); return }
@@ -116,6 +135,7 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
     setEditingId(u.id)
     setEditUsername(u.username)
     setEditRole(u.role)
+    setEditGi(u.gi ?? '')
     setEditPassword('')
     setEditFullName(u.full_name ?? '')
     setEditJabatan(u.jabatan ?? '')
@@ -127,11 +147,13 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
 
   const handleEdit = async () => {
     if (!editUsername.trim()) { setFormError('Username wajib diisi'); return }
+    if (editRole === 'admin_gi' && !editGi) { setFormError('Pilih GI untuk role Admin GI'); return }
     setSubmitting(true); setFormError('')
     const payload: Parameters<typeof updateUser>[2] = {
       username: editUsername.trim(), role: editRole,
       full_name: editFullName.trim(), jabatan: editJabatan.trim(),
       no_induk: editNoInduk.trim(), no_hp: editNoHp.trim(), avatar: editAvatar,
+      gi: editRole === 'admin_gi' ? editGi : '',
     }
     if (editPassword) payload.password = editPassword
     const result = await updateUser(token, editingId!, payload)
@@ -213,10 +235,17 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
               </label>
               <div className="flex-1 space-y-3">
                 <input placeholder="Username *" value={addUsername} onChange={e => setAddUsername(e.target.value)} className={inputCls} />
-                <select value={addRole} onChange={e => setAddRole(e.target.value as UserRole)} className={inputCls}>
+                <select value={addRole} onChange={e => { setAddRole(e.target.value as UserRole); setAddGi('') }} className={inputCls}>
                   <option value="user">User</option>
                   <option value="admin">Admin</option>
+                  <option value="admin_gi">Admin GI</option>
                 </select>
+                {addRole === 'admin_gi' && (
+                  <select value={addGi} onChange={e => setAddGi(e.target.value)} className={inputCls}>
+                    <option value="">Pilih GI... *</option>
+                    {lokasiList.map(l => <option key={l} value={l}>{l}</option>)}
+                  </select>
+                )}
               </div>
             </div>
             <div className="relative">
@@ -299,7 +328,12 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
                           <Hash className="h-3 w-3" />{u.no_induk}
                         </span>
                       )}
-                      {!u.jabatan && !u.no_hp && !u.no_induk && (
+                      {u.role === 'admin_gi' && u.gi && (
+                        <span className="flex items-center gap-1 text-[11px] text-amber-600 font-medium">
+                          <Briefcase className="h-3 w-3" />{u.gi}
+                        </span>
+                      )}
+                      {!u.jabatan && !u.no_hp && !u.no_induk && !u.gi && (
                         <p className="text-[11px] text-gray-400">Dibuat: {u.created_at}</p>
                       )}
                     </div>
@@ -356,10 +390,17 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
                       </label>
                       <div className="flex-1 space-y-3">
                         <input placeholder="Username" value={editUsername} onChange={e => setEditUsername(e.target.value)} className={inputCls} />
-                        <select value={editRole} onChange={e => setEditRole(e.target.value as UserRole)} className={inputCls}>
+                        <select value={editRole} onChange={e => { setEditRole(e.target.value as UserRole); setEditGi('') }} className={inputCls}>
                           <option value="user">User</option>
                           <option value="admin">Admin</option>
+                          <option value="admin_gi">Admin GI</option>
                         </select>
+                        {editRole === 'admin_gi' && (
+                          <select value={editGi} onChange={e => setEditGi(e.target.value)} className={inputCls}>
+                            <option value="">Pilih GI... *</option>
+                            {lokasiList.map(l => <option key={l} value={l}>{l}</option>)}
+                          </select>
+                        )}
                       </div>
                     </div>
                     <div className="relative">

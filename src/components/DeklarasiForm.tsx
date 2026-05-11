@@ -310,11 +310,11 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
                       <span className="ml-auto text-xs text-gray-400 font-mono bg-gray-100 px-2 py-0.5 rounded-lg">{penghantar}</span>
                     </div>
                     <div className="card-section-body space-y-4">
-                      <div className="grid grid-cols-3 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <Controller name="tipeJaringan" control={control} render={({ field }) => (
                           <Select label="Tipe" required options={dataMaster.tipeJaringan} error={errors.tipeJaringan?.message} {...field} />
                         )} />
-                        <div className="col-span-2">
+                        <div className="sm:col-span-2">
                           <Input label="Nomor Sirkuit" placeholder="1" required hint="#1, #2, dst" error={errors.nomorCircuit?.message} {...register('nomorCircuit')} />
                         </div>
                       </div>
