@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect } from 'react'
 import {
   AlertTriangle, FileText, Database, Settings2, LogOut,
   History, Users, Zap, ChevronRight, ChevronLeft, Menu, X,
-  LayoutGrid, Bell, ChevronDown, Plus, Clock, CheckCircle2, WifiOff,
+  LayoutGrid, Bell, ChevronDown, Plus, Clock, CheckCircle2, WifiOff, User,
 } from 'lucide-react'
 import { DeklarasiForm } from './components/DeklarasiForm'
 import { LaporanForm } from './components/LaporanForm'
@@ -19,7 +19,7 @@ import { useAuth } from './hooks/useAuth'
 import { useSettings } from './hooks/useSettings'
 import type { GatewayRecipient, SendOutcome, DeklarasiFormData } from './types'
 
-type PageType = 'dashboard' | 'deklarasi' | 'laporan' | 'manuver' | 'riwayat'
+type PageType = 'dashboard' | 'deklarasi' | 'laporan' | 'manuver' | 'riwayat' | 'akun'
 
 const PAGE_META: Record<PageType, { title: string; subtitle: string; icon: React.ElementType; color: string }> = {
   dashboard: { title: 'Dashboard',          subtitle: 'Selamat datang di ULTG Report System',   icon: LayoutGrid,    color: 'text-pln-blue'   },
@@ -27,6 +27,7 @@ const PAGE_META: Record<PageType, { title: string; subtitle: string; icon: React
   laporan:   { title: 'Laporan Gangguan',   subtitle: 'Generate laporan gangguan lengkap',       icon: FileText,      color: 'text-pln-blue'   },
   manuver:   { title: 'Jurnal Manuver',     subtitle: 'Catat jurnal pembebasan / penormalan',    icon: Zap,           color: 'text-amber-500'  },
   riwayat:   { title: 'Riwayat Gangguan',   subtitle: 'Kelola riwayat semua deklarasi gangguan', icon: History,       color: 'text-purple-600' },
+  akun:      { title: 'Akun Saya',          subtitle: 'Profil dan pengaturan akun',              icon: User,          color: 'text-pln-blue'   },
 }
 
 const NAV_ITEMS: { id: PageType; label: string; icon: React.ElementType }[] = [
@@ -48,6 +49,7 @@ export default function App() {
   const [editingData, setEditingData]     = useState<DeklarasiFormData | null>(null)
   const [sidebarOpen, setSidebarOpen]     = useState(false)
   const [userMenuOpen, setUserMenuOpen]   = useState(false)
+  const [fabOpen, setFabOpen]             = useState(false)
   const [clockStr, setClockStr]           = useState('')
   const [recentList, setRecentList]       = useState<RecentItem[]>([])
   const [pendingMessage, setPendingMessage] = useState('')
@@ -88,6 +90,7 @@ export default function App() {
     setCurrentPage(page)
     setSidebarOpen(false)
     setUserMenuOpen(false)
+    setFabOpen(false)
     window.scrollTo({ top: 0 })
   }, [])
 
@@ -162,13 +165,12 @@ export default function App() {
         {/* Logo */}
         <div className="flex items-center justify-between px-5 h-20 border-b border-white/10 flex-shrink-0">
           <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-xl bg-pln-yellow flex items-center justify-center flex-shrink-0 shadow-yellow">
-              <Zap className="h-6 w-6 text-pln-navy" />
+            <div className="h-11 w-11 rounded-xl bg-white flex items-center justify-center flex-shrink-0 shadow-card p-1">
+              <img src="/logo-harpro.png" className="h-full w-full object-contain" alt="logo" />
             </div>
             <div>
-              <p className="text-white font-extrabold text-sm leading-none tracking-wide">ULTG</p>
-              <p className="text-pln-yellow font-bold text-[10px] leading-none mt-0.5 tracking-widest">ALERTING SYSTEM</p>
-              <p className="text-white/40 text-[9px] leading-none mt-0.5 uppercase tracking-widest">PLN UID JAWA TIMUR</p>
+              <p className="text-white font-extrabold text-sm leading-none tracking-wide">Report ULTG SBS</p>
+              <p className="text-pln-yellow font-bold text-[10px] leading-none mt-0.5 tracking-widest">UPT SURABAYA</p>
             </div>
           </div>
           <button type="button" onClick={() => setSidebarOpen(false)}
@@ -247,14 +249,12 @@ export default function App() {
                 <Menu className="h-4 w-4" />
               </button>
               <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                <div className="h-8 w-8 rounded-lg bg-pln-yellow flex items-center justify-center flex-shrink-0">
-                  <Zap className="h-4 w-4 text-pln-navy" />
+                <div className="h-8 w-8 rounded-lg bg-white flex items-center justify-center flex-shrink-0 p-0.5">
+                  <img src="/logo-harpro.png" className="h-full w-full object-contain" alt="logo" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-white font-extrabold text-sm leading-none">
-                    ULTG <span className="text-pln-yellow">ALERTING SYSTEM</span>
-                  </p>
-                  <p className="text-white/40 text-[9px] uppercase tracking-widest mt-0.5">PLN UID JAWA TIMUR</p>
+                  <p className="text-white font-extrabold text-sm leading-none">Report ULTG SBS</p>
+                  <p className="text-pln-yellow text-[9px] uppercase tracking-widest mt-0.5">UPT Surabaya</p>
                 </div>
               </div>
             </>
@@ -339,10 +339,10 @@ export default function App() {
         {isDashboard && (<>
 
           {/* Mobile dashboard */}
-          <div className="lg:hidden pb-24">
+          <div className="lg:hidden pb-24 bg-pln-blue">
 
-            {/* Hero — PLN blue, seamless with top bar */}
-            <div className="bg-pln-blue px-4 pt-4 pb-12">
+            {/* Hero — inherits bg-pln-blue from parent, seamless with sticky top bar */}
+            <div className="px-4 pt-4 pb-12">
               <div className="flex items-start justify-between">
                 <div>
                   <p className="text-white/70 text-sm">Selamat datang,</p>
@@ -485,6 +485,70 @@ export default function App() {
             {currentPage === 'riwayat' && (
               <RiwayatGangguan onEdit={handleEditGangguan} />
             )}
+
+            {currentPage === 'akun' && (
+              <div className="max-w-lg mx-auto space-y-4">
+
+                {/* Profile card */}
+                <div className="bg-white rounded-2xl border border-pln-border shadow-card overflow-hidden">
+                  <div className="bg-pln-blue px-4 py-8 flex flex-col items-center">
+                    <div className="h-20 w-20 rounded-2xl bg-white flex items-center justify-center overflow-hidden shadow-card-md mb-3">
+                      {session?.avatar
+                        ? <img src={session.avatar} alt="" className="h-full w-full object-cover" />
+                        : <span className="text-pln-navy font-extrabold text-2xl uppercase">{initials}</span>}
+                    </div>
+                    <p className="text-white font-extrabold text-lg text-center">{session?.full_name || session?.username}</p>
+                    {session?.jabatan && <p className="text-white/60 text-sm mt-0.5">{session.jabatan}</p>}
+                    <span className={[
+                      'mt-2 px-3 py-1 rounded-full text-xs font-bold',
+                      isAdmin ? 'bg-pln-yellow text-pln-navy' : 'bg-white/20 text-white',
+                    ].join(' ')}>
+                      {isAdmin ? 'Administrator' : 'Operator'}
+                    </span>
+                  </div>
+                  <div className="divide-y divide-pln-border">
+                    {[
+                      { label: 'Username',       value: session?.username },
+                      { label: 'NIP / No. Induk', value: session?.no_induk || '—' },
+                      { label: 'No. HP',          value: session?.no_hp || '—' },
+                    ].map(row => (
+                      <div key={row.label} className="flex items-center justify-between px-4 py-3.5">
+                        <p className="text-xs text-gray-400">{row.label}</p>
+                        <p className="text-sm font-medium text-gray-800">{row.value}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Admin shortcuts */}
+                {isAdmin && (
+                  <div className="bg-white rounded-2xl border border-pln-border shadow-card overflow-hidden">
+                    <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-4 py-3 border-b border-pln-border">Administrasi</p>
+                    {[
+                      { label: 'Data Master',      icon: Database,  onClick: () => setDmOpen(true) },
+                      { label: 'Manajemen User',   icon: Users,     onClick: () => setUserMgmtOpen(true) },
+                      { label: 'Template Manuver', icon: Zap,       onClick: () => setManuverTemplateOpen(true) },
+                      { label: 'WA Gateway',       icon: Settings2, onClick: () => setGwSettingsOpen(true), dot: gwDot },
+                    ].map(item => (
+                      <button key={item.label} type="button" onClick={item.onClick}
+                        className="w-full flex items-center gap-3 px-4 py-3.5 border-b border-pln-border last:border-0 hover:bg-pln-surface transition-colors">
+                        <item.icon className="h-4 w-4 text-pln-blue flex-shrink-0" />
+                        <span className="flex-1 text-sm text-gray-700 text-left">{item.label}</span>
+                        {item.dot && <span className={['h-2 w-2 rounded-full flex-shrink-0 mr-1', item.dot].join(' ')} />}
+                        <ChevronRight className="h-4 w-4 text-gray-300 flex-shrink-0" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Logout */}
+                <button type="button" onClick={logout}
+                  className="w-full h-12 bg-white rounded-2xl border border-red-200 text-red-600 font-semibold text-sm flex items-center justify-center gap-2 hover:bg-red-50 active:bg-red-50 transition-colors shadow-card">
+                  <LogOut className="h-4 w-4" />
+                  Keluar dari Sistem
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -496,58 +560,73 @@ export default function App() {
         </footer>
       </div>
 
-      {/* ── Mobile bottom tab bar ────────────────────────────────── */}
+      {/* ── FAB backdrop + popup ─────────────────────────────────── */}
+      {fabOpen && (
+        <div className="lg:hidden fixed inset-0 z-40 bg-black/50" onClick={() => setFabOpen(false)} />
+      )}
+      {fabOpen && (
+        <div className="lg:hidden fixed bottom-20 inset-x-0 z-50 px-4 animate-slide-up">
+          <div className="bg-white rounded-2xl border border-pln-border shadow-card-lg overflow-hidden">
+            <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-4 py-3 border-b border-pln-border">
+              Buat Baru
+            </p>
+            {[
+              { label: 'Deklarasi Gangguan', desc: 'Laporkan gangguan baru via WhatsApp', icon: AlertTriangle, bg: 'bg-pln-blue-100',  color: 'text-pln-blue',    page: 'deklarasi' as PageType },
+              { label: 'Laporan Gangguan',   desc: 'Generate laporan multi-seksi lengkap', icon: FileText,      bg: 'bg-emerald-100',  color: 'text-emerald-600', page: 'laporan'   as PageType },
+              { label: 'Jurnal Manuver',     desc: 'Catat pembebasan / penormalan',        icon: Zap,           bg: 'bg-amber-100',    color: 'text-amber-600',   page: 'manuver'   as PageType },
+            ].map(item => (
+              <button key={item.label} type="button" onClick={() => navigate(item.page)}
+                className="w-full flex items-center gap-4 px-4 py-3.5 border-b border-pln-border last:border-0 hover:bg-pln-surface active:bg-pln-surface transition-colors">
+                <div className={['h-11 w-11 rounded-2xl flex items-center justify-center flex-shrink-0', item.bg].join(' ')}>
+                  <item.icon className={['h-5 w-5', item.color].join(' ')} />
+                </div>
+                <div className="flex-1 text-left min-w-0">
+                  <p className="text-sm font-bold text-gray-800">{item.label}</p>
+                  <p className="text-xs text-gray-400 mt-0.5">{item.desc}</p>
+                </div>
+                <ChevronRight className="h-4 w-4 text-gray-300 flex-shrink-0" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ── Mobile bottom tab bar (3 items) ─────────────────────── */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-pln-border shadow-nav pb-safe">
         <div className="flex items-center h-16">
 
           {/* Beranda */}
-          {[
-            { id: 'dashboard' as PageType, label: 'Beranda',   icon: LayoutGrid   },
-            { id: 'deklarasi' as PageType, label: 'Deklarasi', icon: AlertTriangle },
-          ].map(tab => {
-            const active = currentPage === tab.id
-            return (
-              <button key={tab.id} type="button" onClick={() => navigate(tab.id)}
-                className="flex-1 flex flex-col items-center justify-center h-full gap-0.5 relative">
-                {active && <span className="absolute top-0 inset-x-0 h-0.5 bg-pln-blue rounded-b-full" />}
-                <tab.icon className={['h-5 w-5 transition-colors', active ? 'text-pln-blue' : 'text-gray-400'].join(' ')} />
-                <span className={['text-[10px] font-semibold transition-colors', active ? 'text-pln-blue' : 'text-gray-400'].join(' ')}>
-                  {tab.label}
-                </span>
-              </button>
-            )
-          })}
+          <button type="button" onClick={() => navigate('dashboard')}
+            className="flex-1 flex flex-col items-center justify-center h-full gap-0.5 relative">
+            {currentPage === 'dashboard' && <span className="absolute top-0 inset-x-0 h-0.5 bg-pln-blue rounded-b-full" />}
+            <LayoutGrid className={['h-5 w-5 transition-colors', currentPage === 'dashboard' ? 'text-pln-blue' : 'text-gray-400'].join(' ')} />
+            <span className={['text-[10px] font-semibold transition-colors', currentPage === 'dashboard' ? 'text-pln-blue' : 'text-gray-400'].join(' ')}>
+              Beranda
+            </span>
+          </button>
 
           {/* FAB */}
-          <div className="flex-none flex items-center justify-center px-2 -mt-5">
-            <button type="button" onClick={() => navigate('deklarasi')}
-              className="h-12 w-12 rounded-full bg-pln-yellow shadow-yellow flex items-center justify-center active:scale-95 transition-transform">
-              <Plus className="h-6 w-6 text-pln-navy" />
+          <div className="flex-none flex items-center justify-center px-6 -mt-5">
+            <button type="button" onClick={() => setFabOpen(v => !v)}
+              className={[
+                'h-14 w-14 rounded-full flex items-center justify-center shadow-yellow transition-all duration-200 active:scale-95',
+                fabOpen ? 'bg-gray-800' : 'bg-pln-yellow',
+              ].join(' ')}>
+              <Plus className={[
+                'h-7 w-7 transition-all duration-200',
+                fabOpen ? 'text-white rotate-45' : 'text-pln-navy rotate-0',
+              ].join(' ')} />
             </button>
           </div>
 
-          {/* Riwayat */}
-          {[
-            { id: 'riwayat' as PageType, label: 'Riwayat', icon: History },
-          ].map(tab => {
-            const active = currentPage === tab.id
-            return (
-              <button key={tab.id} type="button" onClick={() => navigate(tab.id)}
-                className="flex-1 flex flex-col items-center justify-center h-full gap-0.5 relative">
-                {active && <span className="absolute top-0 inset-x-0 h-0.5 bg-pln-blue rounded-b-full" />}
-                <tab.icon className={['h-5 w-5 transition-colors', active ? 'text-pln-blue' : 'text-gray-400'].join(' ')} />
-                <span className={['text-[10px] font-semibold transition-colors', active ? 'text-pln-blue' : 'text-gray-400'].join(' ')}>
-                  {tab.label}
-                </span>
-              </button>
-            )
-          })}
-
-          {/* Menu (opens sidebar) */}
-          <button type="button" onClick={() => setSidebarOpen(true)}
-            className="flex-1 flex flex-col items-center justify-center h-full gap-0.5">
-            <Menu className="h-5 w-5 text-gray-400" />
-            <span className="text-[10px] font-semibold text-gray-400">Menu</span>
+          {/* Akun */}
+          <button type="button" onClick={() => navigate('akun')}
+            className="flex-1 flex flex-col items-center justify-center h-full gap-0.5 relative">
+            {currentPage === 'akun' && <span className="absolute top-0 inset-x-0 h-0.5 bg-pln-blue rounded-b-full" />}
+            <User className={['h-5 w-5 transition-colors', currentPage === 'akun' ? 'text-pln-blue' : 'text-gray-400'].join(' ')} />
+            <span className={['text-[10px] font-semibold transition-colors', currentPage === 'akun' ? 'text-pln-blue' : 'text-gray-400'].join(' ')}>
+              Akun
+            </span>
           </button>
         </div>
       </nav>

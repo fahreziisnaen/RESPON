@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { Eye, EyeOff, LogIn, AlertCircle, Clock, ShieldAlert, Zap } from 'lucide-react'
+import { Eye, EyeOff, LogIn, AlertCircle, Clock, ShieldAlert } from 'lucide-react'
 import { Button } from './ui/Button'
 
 interface LoginPageProps {
@@ -63,13 +63,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
         <div className="relative">
           {/* Logo mark */}
           <div className="flex items-center gap-3 mb-12">
-            <div className="h-12 w-12 rounded-xl bg-pln-yellow flex items-center justify-center flex-shrink-0 shadow-yellow">
-              <Zap className="h-7 w-7 text-pln-navy" />
+            <div className="h-12 w-12 rounded-xl bg-white flex items-center justify-center flex-shrink-0 shadow-card p-1">
+              <img src="/logo-harpro.png" className="h-full w-full object-contain" alt="logo" />
             </div>
             <div>
-              <p className="text-white font-extrabold text-base leading-none tracking-wide">ULTG</p>
-              <p className="text-pln-yellow font-bold text-xs leading-none mt-0.5 tracking-widest">ALERTING SYSTEM</p>
-              <p className="text-white/35 text-[10px] leading-none mt-0.5 uppercase tracking-widest">PLN UID JAWA TIMUR</p>
+              <p className="text-white font-extrabold text-base leading-none tracking-wide">Report ULTG SBS</p>
+              <p className="text-pln-yellow font-bold text-xs leading-none mt-0.5 tracking-widest">UPT SURABAYA</p>
             </div>
           </div>
 
@@ -108,12 +107,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
 
           {/* Mobile brand */}
           <div className="lg:hidden text-center mb-8">
-            <div className="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-pln-navy mb-4 shadow-card-md">
-              <Zap className="h-8 w-8 text-pln-yellow" />
+            <div className="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-white mb-4 shadow-card-md p-2 border border-pln-border">
+              <img src="/logo-harpro.png" className="h-full w-full object-contain" alt="logo" />
             </div>
-            <p className="text-pln-navy font-extrabold text-xl leading-none tracking-wide">ULTG</p>
-            <p className="text-pln-blue font-bold text-sm leading-none mt-0.5 tracking-widest uppercase">Alerting System</p>
-            <p className="text-gray-400 text-[11px] mt-1 uppercase tracking-widest">PLN UID Jawa Timur</p>
+            <p className="text-pln-navy font-extrabold text-xl leading-none tracking-wide">Report ULTG SBS</p>
+            <p className="text-pln-blue font-bold text-sm leading-none mt-0.5 tracking-widest uppercase">UPT Surabaya</p>
           </div>
 
           {/* Form card */}
