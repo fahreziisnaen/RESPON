@@ -46,6 +46,17 @@ db.exec(`
   );
 `)
 
+// Migrate: add profile columns if not yet present
+for (const col of [
+  "ALTER TABLE users ADD COLUMN full_name TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE users ADD COLUMN jabatan   TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE users ADD COLUMN no_induk  TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE users ADD COLUMN no_hp     TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE users ADD COLUMN avatar    TEXT NOT NULL DEFAULT ''",
+]) {
+  try { db.exec(col) } catch { /* column already exists */ }
+}
+
 // ── Helpers ───────────────────────────────────────────────
 const sha256 = (text) => createHash('sha256').update(text).digest('hex')
 
@@ -76,10 +87,10 @@ const stmts = {
 
   // Auth / Users
   getUserByUsername: db.prepare('SELECT * FROM users WHERE username = ?'),
-  getUserById:       db.prepare('SELECT id, username, role, created_at FROM users WHERE id = ?'),
-  listUsers:         db.prepare('SELECT id, username, role, created_at FROM users ORDER BY id'),
-  createUser:        db.prepare('INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)'),
-  updateUser:        db.prepare('UPDATE users SET username=@username, role=@role WHERE id=@id'),
+  getUserById:       db.prepare('SELECT id, username, role, full_name, jabatan, no_induk, no_hp, avatar, created_at FROM users WHERE id = ?'),
+  listUsers:         db.prepare('SELECT id, username, role, full_name, jabatan, no_induk, no_hp, avatar, created_at FROM users ORDER BY id'),
+  createUser:        db.prepare("INSERT INTO users (username, password_hash, role, full_name, jabatan, no_induk, no_hp, avatar) VALUES (@username, @password_hash, @role, @full_name, @jabatan, @no_induk, @no_hp, @avatar)"),
+  updateUser:        db.prepare('UPDATE users SET username=@username, role=@role, full_name=@full_name, jabatan=@jabatan, no_induk=@no_induk, no_hp=@no_hp, avatar=@avatar WHERE id=@id'),
   updateUserPw:      db.prepare('UPDATE users SET password_hash=@hash WHERE id=@id'),
   deleteUser:        db.prepare('DELETE FROM users WHERE id = ?'),
   countAdmins:       db.prepare("SELECT COUNT(*) as n FROM users WHERE role = 'admin'"),
@@ -97,7 +108,7 @@ const stmts = {
   if (n === 0) {
     const username = process.env.PLN_USERNAME ?? 'admin'
     const hash     = process.env.PLN_PASSWORD_HASH ?? sha256('admin123')
-    stmts.createUser.run(username, hash, 'admin')
+    stmts.createUser.run({ username, password_hash: hash, role: 'admin', full_name: '', jabatan: '', no_induk: '', no_hp: '', avatar: '' })
     console.log(`[API] Seeded admin user: ${username}`)
   }
 }
@@ -151,7 +162,12 @@ app.post('/api/auth/login', (req, res) => {
 
   stmts.createSession.run(token, user.id, user.role, expiresAt)
 
-  res.json({ token, userId: user.id, username: user.username, role: user.role, expiresAt })
+  res.json({
+    token, userId: user.id, username: user.username, role: user.role, expiresAt,
+    full_name: user.full_name ?? '', jabatan: user.jabatan ?? '',
+    no_induk: user.no_induk ?? '', no_hp: user.no_hp ?? '',
+    avatar: user.avatar ?? '',
+  })
 })
 
 app.post('/api/auth/logout', (req, res) => {
@@ -231,12 +247,15 @@ app.get('/api/users', requireAdmin, (_req, res) => {
 })
 
 app.post('/api/users', requireAdmin, (req, res) => {
-  const { username, password, role } = req.body ?? {}
+  const { username, password, role, full_name = '', jabatan = '', no_induk = '', no_hp = '', avatar = '' } = req.body ?? {}
   if (!username?.trim() || !password || !['admin', 'user'].includes(role)) {
     return res.status(400).json({ error: 'username, password, dan role wajib' })
   }
   try {
-    const result = stmts.createUser.run(username.trim(), sha256(password), role)
+    const result = stmts.createUser.run({
+      username: username.trim(), password_hash: sha256(password), role,
+      full_name, jabatan, no_induk, no_hp, avatar,
+    })
     res.status(201).json(stmts.getUserById.get(result.lastInsertRowid))
   } catch (e) {
     if (e.message?.includes('UNIQUE')) return res.status(409).json({ error: 'Username sudah digunakan' })
@@ -245,21 +264,24 @@ app.post('/api/users', requireAdmin, (req, res) => {
 })
 
 app.put('/api/users/:id', requireAdmin, (req, res) => {
-  const { username, role, password } = req.body ?? {}
+  const { username, role, password, full_name, jabatan, no_induk, no_hp, avatar } = req.body ?? {}
   const user = stmts.getUserById.get(req.params.id)
   if (!user) return res.status(404).json({ error: 'User tidak ditemukan' })
 
-  if (username || role) {
-    try {
-      stmts.updateUser.run({
-        username: username?.trim() ?? user.username,
-        role:     role ?? user.role,
-        id:       req.params.id,
-      })
-    } catch (e) {
-      if (e.message?.includes('UNIQUE')) return res.status(409).json({ error: 'Username sudah digunakan' })
-      throw e
-    }
+  try {
+    stmts.updateUser.run({
+      username:  username?.trim()  ?? user.username,
+      role:      role              ?? user.role,
+      full_name: full_name         ?? user.full_name,
+      jabatan:   jabatan           ?? user.jabatan,
+      no_induk:  no_induk          ?? user.no_induk,
+      no_hp:     no_hp             ?? user.no_hp,
+      avatar:    avatar            ?? user.avatar,
+      id:        req.params.id,
+    })
+  } catch (e) {
+    if (e.message?.includes('UNIQUE')) return res.status(409).json({ error: 'Username sudah digunakan' })
+    throw e
   }
   if (password) stmts.updateUserPw.run({ hash: sha256(password), id: req.params.id })
 

@@ -8,6 +8,11 @@ export interface AuthSession {
   username: string
   role: UserRole
   expiresAt: number
+  full_name: string
+  jabatan:   string
+  no_induk:  string
+  no_hp:     string
+  avatar:    string
 }
 
 const SESSION_KEY = 'pln_auth_v2'

@@ -127,6 +127,11 @@ export interface UserRecord {
   id: number
   username: string
   role: UserRole
+  full_name: string
+  jabatan:   string
+  no_induk:  string
+  no_hp:     string
+  avatar:    string
   created_at: string
 }
 

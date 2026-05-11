@@ -1,5 +1,7 @@
 import type { UserRecord } from '../types'
 
+type ProfileFields = { full_name?: string; jabatan?: string; no_induk?: string; no_hp?: string; avatar?: string }
+
 function headers(token: string) {
   return { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }
 }
@@ -14,7 +16,7 @@ export async function listUsers(token: string): Promise<UserRecord[]> {
 
 export async function createUser(
   token: string,
-  data: { username: string; password: string; role: string },
+  data: { username: string; password: string; role: string } & ProfileFields,
 ): Promise<UserRecord | { error: string }> {
   const res = await fetch('/api/users', {
     method: 'POST',
@@ -27,7 +29,7 @@ export async function createUser(
 export async function updateUser(
   token: string,
   id: number,
-  data: { username?: string; role?: string; password?: string },
+  data: { username?: string; role?: string; password?: string } & ProfileFields,
 ): Promise<UserRecord | { error: string }> {
   const res = await fetch(`/api/users/${id}`, {
     method: 'PUT',

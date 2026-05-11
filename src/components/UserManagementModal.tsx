@@ -1,5 +1,21 @@
 import React, { useState, useEffect, useCallback } from 'react'
-import { X, Plus, Pencil, Trash2, Check, Eye, EyeOff, Users, RefreshCw, ShieldCheck, User } from 'lucide-react'
+import { X, Plus, Pencil, Trash2, Check, Eye, EyeOff, Users, RefreshCw, ShieldCheck, User, Phone, Hash, Briefcase, Camera } from 'lucide-react'
+
+function resizeImage(file: File, maxSize = 200): Promise<string> {
+  return new Promise(resolve => {
+    const img = new Image()
+    img.onload = () => {
+      const canvas = document.createElement('canvas')
+      const ratio = Math.min(maxSize / img.width, maxSize / img.height)
+      canvas.width = Math.round(img.width * ratio)
+      canvas.height = Math.round(img.height * ratio)
+      canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height)
+      resolve(canvas.toDataURL('image/jpeg', 0.8))
+      URL.revokeObjectURL(img.src)
+    }
+    img.src = URL.createObjectURL(file)
+  })
+}
 import { listUsers, createUser, updateUser, deleteUser } from '../lib/users-api'
 import type { UserRecord, UserRole } from '../types'
 
@@ -41,16 +57,26 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
   const [submitting, setSubmitting]   = useState(false)
   const [formError, setFormError]     = useState('')
 
-  // Add form state
+  // Add form
   const [addUsername, setAddUsername] = useState('')
   const [addPassword, setAddPassword] = useState('')
   const [addRole, setAddRole]         = useState<UserRole>('user')
+  const [addFullName, setAddFullName] = useState('')
+  const [addJabatan, setAddJabatan]   = useState('')
+  const [addNoInduk, setAddNoInduk]   = useState('')
+  const [addNoHp, setAddNoHp]         = useState('')
+  const [addAvatar, setAddAvatar]     = useState('')
   const [showAddPw, setShowAddPw]     = useState(false)
 
-  // Edit form state
+  // Edit form
   const [editUsername, setEditUsername] = useState('')
   const [editRole, setEditRole]         = useState<UserRole>('user')
   const [editPassword, setEditPassword] = useState('')
+  const [editFullName, setEditFullName] = useState('')
+  const [editJabatan, setEditJabatan]   = useState('')
+  const [editNoInduk, setEditNoInduk]   = useState('')
+  const [editNoHp, setEditNoHp]         = useState('')
+  const [editAvatar, setEditAvatar]     = useState('')
   const [showEditPw, setShowEditPw]     = useState(false)
 
   const refresh = useCallback(async () => {
@@ -66,6 +92,7 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
 
   const resetAddForm = () => {
     setAddUsername(''); setAddPassword(''); setAddRole('user')
+    setAddFullName(''); setAddJabatan(''); setAddNoInduk(''); setAddNoHp(''); setAddAvatar('')
     setShowAddPw(false); setFormError('')
   }
 
@@ -74,14 +101,15 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
       setFormError('Username dan password wajib diisi')
       return
     }
-    setSubmitting(true)
-    setFormError('')
-    const result = await createUser(token, { username: addUsername.trim(), password: addPassword, role: addRole })
+    setSubmitting(true); setFormError('')
+    const result = await createUser(token, {
+      username: addUsername.trim(), password: addPassword, role: addRole,
+      full_name: addFullName.trim(), jabatan: addJabatan.trim(),
+      no_induk: addNoInduk.trim(), no_hp: addNoHp.trim(), avatar: addAvatar,
+    })
     setSubmitting(false)
     if ('error' in result) { setFormError(result.error); return }
-    resetAddForm()
-    setShowAddForm(false)
-    refresh()
+    resetAddForm(); setShowAddForm(false); refresh()
   }
 
   const startEdit = (u: UserRecord) => {
@@ -89,24 +117,27 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
     setEditUsername(u.username)
     setEditRole(u.role)
     setEditPassword('')
-    setShowEditPw(false)
-    setFormError('')
+    setEditFullName(u.full_name ?? '')
+    setEditJabatan(u.jabatan ?? '')
+    setEditNoInduk(u.no_induk ?? '')
+    setEditNoHp(u.no_hp ?? '')
+    setEditAvatar(u.avatar ?? '')
+    setShowEditPw(false); setFormError('')
   }
 
   const handleEdit = async () => {
     if (!editUsername.trim()) { setFormError('Username wajib diisi'); return }
-    setSubmitting(true)
-    setFormError('')
-    const payload: { username: string; role: UserRole; password?: string } = {
-      username: editUsername.trim(),
-      role: editRole,
+    setSubmitting(true); setFormError('')
+    const payload: Parameters<typeof updateUser>[2] = {
+      username: editUsername.trim(), role: editRole,
+      full_name: editFullName.trim(), jabatan: editJabatan.trim(),
+      no_induk: editNoInduk.trim(), no_hp: editNoHp.trim(), avatar: editAvatar,
     }
     if (editPassword) payload.password = editPassword
     const result = await updateUser(token, editingId!, payload)
     setSubmitting(false)
     if ('error' in result) { setFormError(result.error); return }
-    setEditingId(null)
-    refresh()
+    setEditingId(null); refresh()
   }
 
   const handleDelete = async (id: number) => {
@@ -114,27 +145,26 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
     const result = await deleteUser(token, id)
     setDeleting(false)
     if (result.error) { setFormError(result.error); return }
-    setDeleteConfirmId(null)
-    refresh()
+    setDeleteConfirmId(null); refresh()
   }
 
   if (!open) return null
 
-  const inputCls = 'h-10 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors w-full'
-  const btnPrimary = 'h-8 px-4 rounded-xl bg-pln-blue text-white text-xs font-semibold hover:bg-pln-blue-dark disabled:opacity-50 flex items-center gap-1.5 transition-colors'
+  const inputCls     = 'h-10 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors w-full'
+  const btnPrimary   = 'h-8 px-4 rounded-xl bg-pln-blue text-white text-xs font-semibold hover:bg-pln-blue-dark disabled:opacity-50 flex items-center gap-1.5 transition-colors'
   const btnSecondary = 'h-8 px-3 rounded-xl border border-pln-border text-xs text-gray-600 hover:bg-pln-surface transition-colors'
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 animate-fade-in">
       <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-card-lg w-full sm:max-w-lg flex flex-col h-[92vh] sm:h-auto sm:max-h-[88vh] animate-slide-up">
 
-        {/* Drag handle (mobile) */}
+        {/* Drag handle */}
         <div className="sm:hidden flex justify-center pt-3 pb-1 flex-shrink-0">
           <div className="h-1 w-10 rounded-full bg-pln-border" />
         </div>
 
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-pln-border">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-pln-border flex-shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="section-dot bg-purple-50">
               <Users className="h-3.5 w-3.5 text-purple-600" />
@@ -155,30 +185,59 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
 
         {/* Global error */}
         {formError && (
-          <div className="mx-5 mt-3 px-3.5 py-2.5 bg-red-50 border border-red-100 rounded-xl text-xs text-red-600 animate-scale-in">
+          <div className="mx-5 mt-3 px-3.5 py-2.5 bg-red-50 border border-red-100 rounded-xl text-xs text-red-600 animate-scale-in flex-shrink-0">
             {formError}
           </div>
         )}
 
-        {/* Add user form */}
+        {/* Add form */}
         {showAddForm && (
-          <div className="mx-5 mt-4 p-4 bg-pln-surface border border-pln-border rounded-2xl space-y-3 animate-scale-in">
+          <div className="mx-5 mt-4 p-4 bg-pln-surface border border-pln-border rounded-2xl space-y-3 animate-scale-in flex-shrink-0 overflow-y-auto max-h-[50vh]">
             <p className="field-label">User Baru</p>
-            <div className="grid grid-cols-2 gap-3">
-              <input placeholder="Username" value={addUsername} onChange={e => setAddUsername(e.target.value)} className={inputCls} />
-              <select value={addRole} onChange={e => setAddRole(e.target.value as UserRole)} className={inputCls}>
-                <option value="user">User</option>
-                <option value="admin">Admin</option>
-              </select>
+
+            <div className="flex items-start gap-3">
+              {/* Avatar picker */}
+              <label className="relative cursor-pointer group flex-shrink-0">
+                <div className="h-14 w-14 rounded-2xl overflow-hidden bg-pln-blue flex items-center justify-center">
+                  {addAvatar ? (
+                    <img src={addAvatar} alt="preview" className="h-full w-full object-cover" />
+                  ) : (
+                    <span className="text-white font-bold text-base">{addUsername ? addUsername.slice(0, 2).toUpperCase() : '?'}</span>
+                  )}
+                </div>
+                <div className="absolute inset-0 rounded-2xl bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                  <Camera className="h-4 w-4 text-white" />
+                </div>
+                <input type="file" accept="image/*" className="sr-only"
+                  onChange={async e => { const f = e.target.files?.[0]; if (f) setAddAvatar(await resizeImage(f)) }} />
+              </label>
+              <div className="flex-1 space-y-3">
+                <input placeholder="Username *" value={addUsername} onChange={e => setAddUsername(e.target.value)} className={inputCls} />
+                <select value={addRole} onChange={e => setAddRole(e.target.value as UserRole)} className={inputCls}>
+                  <option value="user">User</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </div>
             </div>
             <div className="relative">
-              <input type={showAddPw ? 'text' : 'password'} placeholder="Password" value={addPassword}
+              <input type={showAddPw ? 'text' : 'password'} placeholder="Password *" value={addPassword}
                 onChange={e => setAddPassword(e.target.value)} className={inputCls + ' pr-10'} />
               <button type="button" onClick={() => setShowAddPw(v => !v)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
                 {showAddPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
+
+            <div className="border-t border-pln-border/60 pt-3 space-y-3">
+              <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Informasi Profil (opsional)</p>
+              <input placeholder="Nama Lengkap" value={addFullName} onChange={e => setAddFullName(e.target.value)} className={inputCls} />
+              <div className="grid grid-cols-2 gap-3">
+                <input placeholder="Jabatan" value={addJabatan} onChange={e => setAddJabatan(e.target.value)} className={inputCls} />
+                <input placeholder="No. Induk / NIP" value={addNoInduk} onChange={e => setAddNoInduk(e.target.value)} className={inputCls} />
+              </div>
+              <input placeholder="No. HP" value={addNoHp} onChange={e => setAddNoHp(e.target.value)} className={inputCls} />
+            </div>
+
             <div className="flex gap-2 justify-end">
               <button type="button" onClick={() => { setShowAddForm(false); resetAddForm() }} className={btnSecondary}>Batal</button>
               <button type="button" onClick={handleAdd} disabled={submitting} className={btnPrimary}>
@@ -196,24 +255,54 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
               <RefreshCw className="h-4 w-4 animate-spin" /> Memuat...
             </div>
           ) : users.map(u => {
-            const isEditing = editingId === u.id
+            const isEditing       = editingId === u.id
             const isConfirmDelete = deleteConfirmId === u.id
-            const isSelf = u.id === currentUserId
+            const isSelf          = u.id === currentUserId
 
             return (
               <div key={u.id} className="card overflow-hidden">
                 {/* Row */}
                 <div className="flex items-center gap-3 px-4 py-3">
-                  <div className="h-8 w-8 rounded-xl bg-pln-surface flex items-center justify-center flex-shrink-0">
-                    <span className="text-xs font-bold text-gray-500 uppercase">{u.username.charAt(0)}</span>
+                  <div className="h-10 w-10 rounded-xl bg-pln-blue flex items-center justify-center flex-shrink-0 overflow-hidden">
+                    {u.avatar ? (
+                      <img src={u.avatar} alt={u.username} className="h-full w-full object-cover" />
+                    ) : (
+                      <span className="text-xs font-bold text-white uppercase">
+                        {(u.full_name || u.username).slice(0, 2)}
+                      </span>
+                    )}
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm font-semibold text-gray-900">{u.username}</span>
+                      <span className="text-sm font-semibold text-gray-900">
+                        {u.full_name || u.username}
+                      </span>
+                      {u.full_name && (
+                        <span className="text-[11px] text-gray-400">@{u.username}</span>
+                      )}
                       {isSelf && <span className="text-[10px] text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded-full">Anda</span>}
                       <RoleBadge role={u.role} />
                     </div>
-                    <p className="text-[11px] text-gray-400 mt-0.5">Dibuat: {u.created_at}</p>
+                    <div className="flex items-center gap-3 mt-0.5 flex-wrap">
+                      {u.jabatan && (
+                        <span className="flex items-center gap-1 text-[11px] text-gray-400">
+                          <Briefcase className="h-3 w-3" />{u.jabatan}
+                        </span>
+                      )}
+                      {u.no_hp && (
+                        <span className="flex items-center gap-1 text-[11px] text-gray-400">
+                          <Phone className="h-3 w-3" />{u.no_hp}
+                        </span>
+                      )}
+                      {u.no_induk && (
+                        <span className="flex items-center gap-1 text-[11px] text-gray-400">
+                          <Hash className="h-3 w-3" />{u.no_induk}
+                        </span>
+                      )}
+                      {!u.jabatan && !u.no_hp && !u.no_induk && (
+                        <p className="text-[11px] text-gray-400">Dibuat: {u.created_at}</p>
+                      )}
+                    </div>
                   </div>
 
                   {!isEditing && !isConfirmDelete && (
@@ -249,12 +338,29 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
                 {/* Inline edit form */}
                 {isEditing && (
                   <div className="px-4 pb-4 pt-3 bg-amber-50/60 border-t border-amber-100 space-y-3 animate-scale-in">
-                    <div className="grid grid-cols-2 gap-3">
-                      <input placeholder="Username" value={editUsername} onChange={e => setEditUsername(e.target.value)} className={inputCls} />
-                      <select value={editRole} onChange={e => setEditRole(e.target.value as UserRole)} className={inputCls}>
-                        <option value="user">User</option>
-                        <option value="admin">Admin</option>
-                      </select>
+                    <div className="flex items-start gap-3">
+                      {/* Avatar picker */}
+                      <label className="relative cursor-pointer group flex-shrink-0">
+                        <div className="h-14 w-14 rounded-2xl overflow-hidden bg-pln-blue flex items-center justify-center">
+                          {editAvatar ? (
+                            <img src={editAvatar} alt="preview" className="h-full w-full object-cover" />
+                          ) : (
+                            <span className="text-white font-bold text-base">{editUsername ? editUsername.slice(0, 2).toUpperCase() : '?'}</span>
+                          )}
+                        </div>
+                        <div className="absolute inset-0 rounded-2xl bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                          <Camera className="h-4 w-4 text-white" />
+                        </div>
+                        <input type="file" accept="image/*" className="sr-only"
+                          onChange={async e => { const f = e.target.files?.[0]; if (f) setEditAvatar(await resizeImage(f)) }} />
+                      </label>
+                      <div className="flex-1 space-y-3">
+                        <input placeholder="Username" value={editUsername} onChange={e => setEditUsername(e.target.value)} className={inputCls} />
+                        <select value={editRole} onChange={e => setEditRole(e.target.value as UserRole)} className={inputCls}>
+                          <option value="user">User</option>
+                          <option value="admin">Admin</option>
+                        </select>
+                      </div>
                     </div>
                     <div className="relative">
                       <input type={showEditPw ? 'text' : 'password'} placeholder="Password baru (kosongkan jika tidak diubah)"
@@ -264,6 +370,17 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
                         {showEditPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
                     </div>
+
+                    <div className="border-t border-amber-100 pt-3 space-y-3">
+                      <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Informasi Profil</p>
+                      <input placeholder="Nama Lengkap" value={editFullName} onChange={e => setEditFullName(e.target.value)} className={inputCls} />
+                      <div className="grid grid-cols-2 gap-3">
+                        <input placeholder="Jabatan" value={editJabatan} onChange={e => setEditJabatan(e.target.value)} className={inputCls} />
+                        <input placeholder="No. Induk / NIP" value={editNoInduk} onChange={e => setEditNoInduk(e.target.value)} className={inputCls} />
+                      </div>
+                      <input placeholder="No. HP" value={editNoHp} onChange={e => setEditNoHp(e.target.value)} className={inputCls} />
+                    </div>
+
                     <div className="flex gap-2 justify-end">
                       <button type="button" onClick={() => { setEditingId(null); setFormError('') }} className={btnSecondary}>Batal</button>
                       <button type="button" onClick={handleEdit} disabled={submitting} className={btnPrimary}>
