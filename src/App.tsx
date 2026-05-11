@@ -364,8 +364,11 @@ export default function App() {
                 {[...mainCards, ...adminCards].map((card, i) => (
                   <button key={i} type="button" onClick={card.onClick}
                     className="bg-white rounded-2xl border border-pln-border shadow-card p-3.5 flex items-center gap-3 text-left active:scale-[0.97] transition-all duration-150">
-                    <div className={['h-10 w-10 rounded-xl flex items-center justify-center flex-shrink-0', card.iBg].join(' ')}>
-                      <card.icon className={['h-5 w-5', card.iColor].join(' ')} />
+                    <div className="relative flex items-center justify-center h-11 w-11 flex-shrink-0">
+                      <div className={['absolute inset-0 rounded-full opacity-25', card.iBg].join(' ')} />
+                      <div className={['h-9 w-9 rounded-full flex items-center justify-center', card.iBg].join(' ')}>
+                        <card.icon className={['h-4 w-4', card.iColor].join(' ')} />
+                      </div>
                     </div>
                     <p className="text-xs font-semibold text-gray-800 leading-snug flex-1 min-w-0">{card.title}</p>
                   </button>
@@ -412,17 +415,21 @@ export default function App() {
             <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-4">Menu Operasional</p>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
               {[...mainCards, ...adminCards].map((card, i) => (
-                <div key={i} className="card-hover p-5 flex flex-col">
-                  <div className={['h-14 w-14 rounded-2xl flex items-center justify-center mb-4', card.iBg].join(' ')}>
-                    <card.icon className={['h-7 w-7', card.iColor].join(' ')} />
+                <div key={i} className="card-hover p-6 flex flex-col items-center text-center group">
+                  {/* Concentric circle: outer halo + inner solid */}
+                  <div className="relative flex items-center justify-center h-20 w-20 mb-5 flex-shrink-0">
+                    <div className={['absolute inset-0 rounded-full opacity-25', card.iBg].join(' ')} />
+                    <div className={['h-14 w-14 rounded-full flex items-center justify-center', card.iBg].join(' ')}>
+                      <card.icon className={['h-7 w-7', card.iColor].join(' ')} />
+                    </div>
                   </div>
-                  <h3 className="text-sm font-bold text-gray-900 mb-1">{card.title}</h3>
+                  <h3 className="text-sm font-bold text-gray-900 mb-2">{card.title}</h3>
                   <p className="text-xs text-gray-400 leading-relaxed flex-1 mb-4">{card.desc}</p>
                   <button type="button" onClick={card.onClick}
-                    className={['w-full h-9 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors', card.bCls].join(' ')}>
+                    className={['w-full h-10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all duration-150 group-hover:shadow-md', card.bCls].join(' ')}>
                     {card.btn} <ChevronRight className="h-3.5 w-3.5" />
                   </button>
-                  <p className="text-[10px] text-gray-400 text-center mt-2">{card.sub}</p>
+                  <p className="text-[10px] text-gray-400 mt-2">{card.sub}</p>
                 </div>
               ))}
             </div>
