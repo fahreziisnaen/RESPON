@@ -235,10 +235,10 @@ export const AkunPage: React.FC<AkunPageProps> = ({
             Administrasi
           </p>
           {[
-            { label: 'Data Master',      icon: Database,  onClick: onOpenDm,              dot: undefined },
-            { label: 'Manajemen User',   icon: Users,     onClick: onOpenUserMgmt,         dot: undefined },
-            { label: 'Template Manuver', icon: Zap,       onClick: onOpenManuverTemplate,  dot: undefined },
-            { label: 'WA Gateway',       icon: Settings2, onClick: onOpenGwSettings,       dot: gwDot     },
+            { label: 'Data Master',      icon: Database,  onClick: onOpenDm,             dot: undefined },
+            { label: 'Template Manuver', icon: Zap,       onClick: onOpenManuverTemplate, dot: undefined },
+            { label: 'WA Gateway',       icon: Settings2, onClick: onOpenGwSettings,      dot: gwDot     },
+            { label: 'Manajemen User',   icon: Users,     onClick: onOpenUserMgmt,        dot: undefined },
           ].map(item => (
             <button key={item.label} type="button" onClick={item.onClick}
               className="w-full flex items-center gap-3 px-4 py-3.5 border-b border-pln-border last:border-0 hover:bg-pln-surface transition-colors">

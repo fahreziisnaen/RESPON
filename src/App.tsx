@@ -204,9 +204,9 @@ export default function App() {
             </div>
             {[
               { label: 'Data Master',      icon: Database,  onClick: () => { setDmOpen(true);             setSidebarOpen(false) } },
-              { label: 'Manajemen User',   icon: Users,     onClick: () => { setUserMgmtOpen(true);        setSidebarOpen(false) } },
               { label: 'Template Manuver', icon: Zap,       onClick: () => { setManuverTemplateOpen(true); setSidebarOpen(false) } },
               { label: 'WA Gateway',       icon: Settings2, onClick: () => { setGwSettingsOpen(true);      setSidebarOpen(false) }, dot: gwDot },
+              { label: 'Manajemen User',   icon: Users,     onClick: () => { setUserMgmtOpen(true);        setSidebarOpen(false) } },
             ].map(item => (
               <button key={item.label} type="button" onClick={item.onClick}
                 className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-white/70 hover:bg-white/10 hover:text-white transition-all duration-150">
@@ -383,22 +383,34 @@ export default function App() {
                 <div className="mt-5">
                   <div className="flex items-center justify-between mb-3">
                     <p className="text-sm font-bold text-gray-800">Gangguan Terakhir</p>
-                    <button type="button" onClick={() => navigate('riwayat')} className="text-xs text-pln-blue font-semibold">Lihat Semua</button>
+                    <button type="button" onClick={() => navigate('riwayat')}
+                      className="text-xs text-pln-blue font-semibold">Lihat Semua</button>
                   </div>
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     {recentList.map(g => (
-                      <div key={g.id} className="bg-white rounded-xl border border-pln-border shadow-card flex overflow-hidden">
-                        <div className="w-1 bg-red-500 flex-shrink-0" />
-                        <div className="flex-1 px-3 py-2.5 flex items-center justify-between gap-2 min-w-0">
-                          <div className="min-w-0">
-                            <p className="text-xs font-semibold text-gray-900 truncate">{g.lokasi || g.jenis_deklarasi}</p>
-                            <p className="text-[11px] text-gray-400 truncate">{g.jenis_deklarasi} · {g.tanggal} {g.waktu}</p>
-                          </div>
-                          <span className="flex-shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-50 text-red-600 border border-red-200 whitespace-nowrap">
-                            {g.jenis_gangguan?.slice(0, 10) || 'Gangguan'}
-                          </span>
+                      <button key={g.id} type="button" onClick={() => navigate('riwayat')}
+                        className="w-full bg-white rounded-2xl border border-pln-border shadow-card p-3.5 flex items-center gap-3 text-left active:scale-[0.98] transition-all duration-150">
+                        {/* Icon */}
+                        <div className="h-11 w-11 rounded-xl bg-amber-50 flex items-center justify-center flex-shrink-0">
+                          <AlertTriangle className="h-5 w-5 text-amber-500" />
                         </div>
-                      </div>
+                        {/* Info */}
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-bold text-gray-900 truncate">
+                            {g.lokasi || g.jenis_deklarasi || '—'}
+                          </p>
+                          <p className="text-xs text-gray-500 truncate mt-0.5">
+                            {g.jenis_gangguan || g.jenis_deklarasi || '—'}
+                          </p>
+                          <p className="text-[11px] text-gray-400 mt-0.5">
+                            {g.waktu ? `${g.waktu} WIB` : ''}{g.waktu && g.tanggal ? ' · ' : ''}{g.tanggal || ''}
+                          </p>
+                        </div>
+                        {/* Badge */}
+                        <span className="flex-shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full bg-red-50 text-red-500 border border-red-100 whitespace-nowrap">
+                          {g.jenis_deklarasi || 'Gangguan'}
+                        </span>
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -555,20 +567,8 @@ export default function App() {
             </span>
           </button>
 
-          {/* Admin only: Manajemen User */}
-          {isAdmin && (
-            <button type="button" onClick={() => setUserMgmtOpen(true)}
-              className="flex-1 flex flex-col items-center justify-center h-full gap-0.5 relative">
-              {userMgmtOpen && <span className="absolute top-0 inset-x-0 h-0.5 bg-pln-blue rounded-b-full" />}
-              <Users className={['h-5 w-5 transition-colors', userMgmtOpen ? 'text-pln-blue' : 'text-gray-400'].join(' ')} />
-              <span className={['text-[10px] font-semibold transition-colors', userMgmtOpen ? 'text-pln-blue' : 'text-gray-400'].join(' ')}>
-                Pengguna
-              </span>
-            </button>
-          )}
-
           {/* FAB */}
-          <div className={['flex-none flex items-center justify-center -mt-5', isAdmin ? 'px-3' : 'px-6'].join(' ')}>
+          <div className="flex-none flex items-center justify-center px-6 -mt-5">
             <button type="button" onClick={() => setFabOpen(v => !v)}
               className={[
                 'h-14 w-14 rounded-full flex items-center justify-center shadow-yellow transition-all duration-200 active:scale-95',
