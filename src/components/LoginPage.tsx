@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { Eye, EyeOff, LogIn, AlertCircle, Clock, ShieldAlert } from 'lucide-react'
+import { Eye, EyeOff, LogIn, AlertCircle, Clock, ShieldAlert, Zap } from 'lucide-react'
 import { Button } from './ui/Button'
 
 interface LoginPageProps {
@@ -46,46 +46,59 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
   return (
     <div className="min-h-screen flex">
 
-      {/* ── Left panel: navy brand ─────────────────────────────── */}
+      {/* ── Left panel ───────────────────────────────────────────── */}
       <div className="hidden lg:flex lg:w-2/5 xl:w-1/2 bg-navy-gradient flex-col justify-between p-10 relative overflow-hidden">
-        {/* Dot grid */}
-        <div className="absolute inset-0 opacity-5"
-          style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '24px 24px' }} />
-        {/* Yellow accent */}
+        {/* Subtle dot grid */}
+        <div className="absolute inset-0 opacity-[0.04]"
+          style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '28px 28px' }} />
+        {/* Yellow left accent bar */}
         <div className="absolute top-0 left-0 w-1 h-full bg-pln-yellow" />
-        <div className="absolute -bottom-24 -right-24 h-64 w-64 rounded-full"
-          style={{ background: 'radial-gradient(circle, rgba(0,91,172,0.4) 0%, transparent 70%)' }} />
+        {/* Glow orb */}
+        <div className="absolute -bottom-32 -right-32 h-80 w-80 rounded-full pointer-events-none"
+          style={{ background: 'radial-gradient(circle, rgba(0,91,172,0.35) 0%, transparent 65%)' }} />
+        <div className="absolute top-24 -right-16 h-48 w-48 rounded-full pointer-events-none opacity-30"
+          style={{ background: 'radial-gradient(circle, rgba(247,198,0,0.2) 0%, transparent 70%)' }} />
 
         {/* Brand */}
         <div className="relative">
-          <div className="flex items-center gap-3 mb-10">
-            <div className="h-10 w-10 rounded-xl bg-white flex items-center justify-center p-1.5 shadow-sm">
-              <img src="/logo-harpro.png" alt="Logo" className="h-full w-full object-contain" />
+          {/* Logo mark */}
+          <div className="flex items-center gap-3 mb-12">
+            <div className="h-12 w-12 rounded-xl bg-pln-yellow flex items-center justify-center flex-shrink-0 shadow-yellow">
+              <Zap className="h-7 w-7 text-pln-navy" />
             </div>
             <div>
-              <p className="text-white font-bold text-sm leading-none">PLN · UPT Surabaya</p>
-              <p className="text-white/40 text-[10px] uppercase tracking-widest mt-0.5">Internal System</p>
+              <p className="text-white font-extrabold text-base leading-none tracking-wide">ULTG</p>
+              <p className="text-pln-yellow font-bold text-xs leading-none mt-0.5 tracking-widest">ALERTING SYSTEM</p>
+              <p className="text-white/35 text-[10px] leading-none mt-0.5 uppercase tracking-widest">PLN UID JAWA TIMUR</p>
             </div>
           </div>
 
           <h1 className="text-white text-4xl font-extrabold leading-tight tracking-tight">
-            Report<br />
-            <span className="text-pln-yellow">ULTG SBS</span>
+            Sistem<br />
+            <span className="text-pln-yellow">Operasional</span><br />
+            <span className="text-white/80 text-3xl">ULTG SBS</span>
           </h1>
-          <p className="text-white/40 text-sm mt-4 leading-relaxed max-w-xs">
-            Sistem pelaporan gangguan dan manuver operasional ULTG Surabaya Selatan.
+          <p className="text-white/40 text-sm mt-5 leading-relaxed max-w-xs">
+            Platform pelaporan gangguan dan manuver operasional ULTG Surabaya Selatan.
           </p>
         </div>
 
         {/* Feature list */}
         <div className="relative space-y-3">
-          {['Deklarasi Gangguan WA', 'Laporan Gangguan Terstruktur', 'Jurnal Manuver Tegangan', 'Riwayat & Rekap Gangguan'].map(f => (
-            <div key={f} className="flex items-center gap-2.5 text-white/60 text-sm">
+          {[
+            'Deklarasi Gangguan via WhatsApp',
+            'Laporan Gangguan Terstruktur',
+            'Jurnal Manuver Pembebasan / Penormalan',
+            'Riwayat & Arsip Deklarasi',
+          ].map(f => (
+            <div key={f} className="flex items-center gap-3 text-white/60 text-sm">
               <div className="h-1.5 w-1.5 rounded-full bg-pln-yellow flex-shrink-0" />
               {f}
             </div>
           ))}
-          <p className="text-white/20 text-xs pt-4">Akses terbatas — Personil PLN ULTG SBS</p>
+          <p className="text-white/20 text-[11px] pt-4 uppercase tracking-widest">
+            Akses Terbatas — Personil PLN ULTG SBS
+          </p>
         </div>
       </div>
 
@@ -95,17 +108,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
 
           {/* Mobile brand */}
           <div className="lg:hidden text-center mb-8">
-            <div className="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-white shadow-card-md mb-4 p-2.5">
-              <img src="/logo-harpro.png" alt="Logo" className="h-full w-full object-contain" />
+            <div className="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-pln-navy mb-4 shadow-card-md">
+              <Zap className="h-8 w-8 text-pln-yellow" />
             </div>
-            <h1 className="text-pln-blue text-xl font-extrabold tracking-tight">Report ULTG SBS</h1>
-            <p className="text-gray-400 text-xs mt-1 uppercase tracking-widest">UPT Surabaya · PLN</p>
+            <p className="text-pln-navy font-extrabold text-xl leading-none tracking-wide">ULTG</p>
+            <p className="text-pln-blue font-bold text-sm leading-none mt-0.5 tracking-widest uppercase">Alerting System</p>
+            <p className="text-gray-400 text-[11px] mt-1 uppercase tracking-widest">PLN UID Jawa Timur</p>
           </div>
 
           {/* Form card */}
           <div className="bg-white rounded-2xl border border-pln-border shadow-card-md overflow-hidden">
-            {/* Top accent */}
-            <div className="h-1 bg-gradient-to-r from-pln-navy via-pln-blue to-pln-blue-light" />
+            {/* Top accent — yellow then blue, matching brand */}
+            <div className="h-1 bg-gradient-to-r from-pln-yellow via-pln-blue to-pln-blue-light" />
 
             <div className="px-6 py-7 space-y-5">
               <div>
@@ -188,7 +202,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
             </div>
           </div>
 
-          <p className="text-center text-gray-400 text-xs mt-6">
+          <p className="text-center text-gray-400 text-xs mt-6 uppercase tracking-widest">
             Sistem Internal PLN &mdash; Akses Terbatas
           </p>
         </div>
