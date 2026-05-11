@@ -100,7 +100,7 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
   }
 
   const statusIcon = () => {
-    if (checking || testing) return <Loader2 className="h-4 w-4 animate-spin text-blue-500" />
+    if (checking || testing) return <Loader2 className="h-4 w-4 animate-spin text-pln-blue" />
     if (gatewayOnline === true || testResult === true) return <CheckCircle2 className="h-4 w-4 text-green-500" />
     if (gatewayOnline === false || testResult === false) return <WifiOff className="h-4 w-4 text-red-400" />
     return <Wifi className="h-4 w-4 text-gray-400" />
@@ -137,7 +137,7 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
       {/* ─── Tab: Connection ─────────────────────────────────── */}
       {tab === 'connection' && (
         <div className="space-y-4">
-          <div className="bg-blue-50 border border-blue-100 rounded-xl p-3 text-xs text-blue-700 space-y-1">
+          <div className="bg-pln-blue-50 border border-pln-blue-100 rounded-xl p-3 text-xs text-pln-navy space-y-1">
             <p className="font-semibold">Phillip WA Gateway</p>
             <p>Isi URL dan API Key dari dashboard gateway Anda.</p>
             <p>

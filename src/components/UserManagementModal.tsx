@@ -28,7 +28,7 @@ interface UserManagementModalProps {
 
 const ROLE_BADGE: Record<UserRole, string> = {
   admin: 'bg-purple-100 text-purple-700 border-purple-200',
-  user:  'bg-blue-50 text-blue-600 border-blue-200',
+  user:  'bg-pln-blue-50 text-pln-blue border-pln-blue-100',
 }
 
 const ROLE_ICON: Record<UserRole, React.ReactNode> = {
