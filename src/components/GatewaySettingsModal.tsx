@@ -8,7 +8,7 @@ import { Modal } from './ui/Modal'
 import { Button } from './ui/Button'
 import { Input } from './ui/Input'
 import type { GatewayConfig, GatewayRecipient, RecipientType } from '../types'
-import { DEFAULT_RECIPIENTS, DEFAULT_GATEWAY_CONFIG } from '../lib/phillip-gateway'
+import { DEFAULT_RECIPIENTS, DEFAULT_GATEWAY_CONFIG } from '../lib/wa-gateway'
 
 interface GatewaySettingsModalProps {
   open: boolean
@@ -143,7 +143,7 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
       {tab === 'connection' && (
         <div className="space-y-4">
           <div className="bg-pln-blue-50 border border-pln-blue-100 rounded-xl p-3 text-xs text-pln-navy space-y-1">
-            <p className="font-semibold">Phillip WA Gateway</p>
+            <p className="font-semibold">WA Gateway</p>
             <p>Isi URL dan API Key dari dashboard gateway Anda.</p>
             <p>
               Format kirim:{' '}

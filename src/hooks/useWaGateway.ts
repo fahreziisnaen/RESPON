@@ -1,8 +1,8 @@
 import { useState, useCallback, useEffect } from 'react'
 import type { GatewayConfig, GatewayRecipient, SendOutcome } from '../types'
-import { testGatewayConnection, sendMessage } from '../lib/phillip-gateway'
+import { testGatewayConnection, sendMessage } from '../lib/wa-gateway'
 
-export function usePhillipGateway(
+export function useWaGateway(
   config: GatewayConfig,
   recipients: GatewayRecipient[],
   onUpdateConfig: (cfg: GatewayConfig) => void | Promise<void>,

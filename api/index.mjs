@@ -188,8 +188,8 @@ app.post('/api/auth/logout', (req, res) => {
   res.json({ ok: true })
 })
 
-// ── Settings ──────────────────────────────────────────────
-app.get('/api/settings/:key', requireAnyAuth, (req, res) => {
+// ── Settings (application-level config, not user-specific) ────
+app.get('/api/settings/:key', (req, res) => {
   const row = stmts.getSetting.get(req.params.key)
   res.json({ value: row ? JSON.parse(row.value) : null })
 })

@@ -17,7 +17,7 @@ import { LoginPage } from './components/LoginPage'
 import { AkunPage } from './components/AkunPage'
 import { JurnalGangguanPage } from './components/JurnalGangguanPage'
 import { LaporanBebanPage } from './components/LaporanBebanPage'
-import { usePhillipGateway } from './hooks/usePhillipGateway'
+import { useWaGateway } from './hooks/useWaGateway'
 import { useAuth } from './hooks/useAuth'
 import { useSettings } from './hooks/useSettings'
 import type { GatewayRecipient, SendOutcome, DeklarasiFormData } from './types'
@@ -69,7 +69,7 @@ export default function App() {
   const {
     config, gatewayOnline, checking, isConfigured,
     updateConfig, updateRecipients: updateGwRecipients, sendBulk,
-  } = usePhillipGateway(gatewayConfig, recipients, updateGatewayConfig, updateRecipients)
+  } = useWaGateway(gatewayConfig, recipients, updateGatewayConfig, updateRecipients)
 
   // Real-time clock
   useEffect(() => {

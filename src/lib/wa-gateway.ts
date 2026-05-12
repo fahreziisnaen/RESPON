@@ -1,4 +1,4 @@
-import type { GatewayConfig, GatewayRecipient, PhillipSendResult } from '../types'
+import type { GatewayConfig, GatewayRecipient, WaSendResult } from '../types'
 
 // ─── Defaults ─────────────────────────────────────────────────
 
@@ -14,34 +14,6 @@ export const DEFAULT_RECIPIENTS: GatewayRecipient[] = [
   { id: '3', name: 'Grup Gangguan PLN',      destination: 'gangguan-pln',    type: 'alias' },
 ]
 
-// ─── Legacy localStorage helpers (used as cache by useSettings) ──
-
-const LS_GW = 'pln_gateway_config'
-const LS_REC = 'pln_gateway_recipients'
-
-export const loadGatewayConfig = (): GatewayConfig => {
-  try {
-    const raw = localStorage.getItem(LS_GW)
-    if (raw) return { ...DEFAULT_GATEWAY_CONFIG, ...(JSON.parse(raw) as Partial<GatewayConfig>) }
-  } catch { /* ignore */ }
-  return DEFAULT_GATEWAY_CONFIG
-}
-
-export const saveGatewayConfig = (cfg: GatewayConfig): void => {
-  localStorage.setItem(LS_GW, JSON.stringify(cfg))
-}
-
-export const loadRecipients = (): GatewayRecipient[] => {
-  try {
-    const raw = localStorage.getItem(LS_REC)
-    if (raw) return JSON.parse(raw) as GatewayRecipient[]
-  } catch { /* ignore */ }
-  return DEFAULT_RECIPIENTS
-}
-
-export const saveRecipients = (list: GatewayRecipient[]): void => {
-  localStorage.setItem(LS_REC, JSON.stringify(list))
-}
 
 // ─── API calls (proxied via backend to avoid CORS) ────────────
 
@@ -67,7 +39,7 @@ export async function sendMessage(
   cfg: GatewayConfig,
   destination: string,
   message: string,
-): Promise<PhillipSendResult> {
+): Promise<WaSendResult> {
   try {
     const res = await fetch('/api/proxy/send', {
       method: 'POST',
@@ -82,7 +54,7 @@ export async function sendMessage(
       signal: AbortSignal.timeout(20000),
     })
 
-    const json = await res.json() as PhillipSendResult
+    const json = await res.json() as WaSendResult
     if (!res.ok) {
       return { success: false, error: (json as { error?: string }).error ?? `HTTP ${res.status}` }
     }

@@ -1,79 +1,72 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { GatewayConfig, GatewayRecipient, DataMaster } from '../types'
-import { DEFAULT_GATEWAY_CONFIG, DEFAULT_RECIPIENTS } from '../lib/phillip-gateway'
-import { DEFAULT_DATA_MASTER, getDataMaster, saveDataMaster } from '../lib/data-master'
+import { DEFAULT_GATEWAY_CONFIG, DEFAULT_RECIPIENTS } from '../lib/wa-gateway'
+import { DEFAULT_DATA_MASTER, saveDataMaster } from '../lib/data-master'
 import { fetchSetting, putSetting } from '../lib/settings-api'
 
 const GW_CONFIG_KEY  = 'gateway_config'
 const RECIPIENTS_KEY = 'recipients'
 const DATA_MASTER_KEY = 'data_master'
 
-const LS_GW  = 'pln_gateway_config'
-const LS_REC = 'pln_gateway_recipients'
-
-function lsRead<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key)
-    if (raw) return JSON.parse(raw) as T
-  } catch { /* ignore */ }
-  return fallback
-}
-
-function lsWrite(key: string, value: unknown) {
-  try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* ignore */ }
-}
-
+/**
+ * Application-level settings hook.
+ *
+ * Gateway config, recipients, and data master are APPLICATION config —
+ * they live in the database and are shared across all users/devices.
+ *
+ * - GET: no auth needed (public endpoint)
+ * - PUT: requires admin token
+ */
 export function useSettings(token?: string) {
-  const [gatewayConfig, setGatewayConfig] = useState<GatewayConfig>(
-    () => lsRead(LS_GW, DEFAULT_GATEWAY_CONFIG),
-  )
-  const [recipients, setRecipients] = useState<GatewayRecipient[]>(
-    () => lsRead(LS_REC, DEFAULT_RECIPIENTS),
-  )
-  const [dataMaster, setDataMaster] = useState<DataMaster>(getDataMaster)
-  const [syncing, setSyncing]       = useState(false)
-  const [synced, setSynced]         = useState(false)
-  const [syncError, setSyncError]   = useState<string | null>(null)
+  const [gatewayConfig, setGatewayConfig] = useState<GatewayConfig>(DEFAULT_GATEWAY_CONFIG)
+  const [recipients, setRecipients]       = useState<GatewayRecipient[]>(DEFAULT_RECIPIENTS)
+  const [dataMaster, setDataMaster]       = useState<DataMaster>(DEFAULT_DATA_MASTER)
+  const [syncing, setSyncing]             = useState(true)   // starts true — loading from DB
+  const [synced, setSynced]               = useState(false)
+  const [syncError, setSyncError]         = useState<string | null>(null)
 
-  // On mount: pull authoritative values from server, overwrite local cache
+  // Load app config from DB on mount — no auth needed
   useEffect(() => {
+    let cancelled = false
     setSyncing(true)
+
     Promise.all([
-      fetchSetting<GatewayConfig>(GW_CONFIG_KEY, token),
-      fetchSetting<GatewayRecipient[]>(RECIPIENTS_KEY, token),
-      fetchSetting<DataMaster>(DATA_MASTER_KEY, token),
+      fetchSetting<GatewayConfig>(GW_CONFIG_KEY),
+      fetchSetting<GatewayRecipient[]>(RECIPIENTS_KEY),
+      fetchSetting<DataMaster>(DATA_MASTER_KEY),
     ]).then(([gwCfg, recs, dm]) => {
+      if (cancelled) return
       if (gwCfg) {
-        const merged = { ...DEFAULT_GATEWAY_CONFIG, ...gwCfg }
-        setGatewayConfig(merged)
-        lsWrite(LS_GW, merged)
+        setGatewayConfig({ ...DEFAULT_GATEWAY_CONFIG, ...gwCfg })
       }
       if (recs && Array.isArray(recs) && recs.length > 0) {
         setRecipients(recs)
-        lsWrite(LS_REC, recs)
       }
       if (dm) {
         const merged = { ...DEFAULT_DATA_MASTER, ...dm }
         setDataMaster(merged)
-        saveDataMaster(merged)
+        saveDataMaster(merged)  // keep data-master localStorage for offline form usage
       }
+    }).catch(() => {
+      if (!cancelled) setSyncError('Gagal memuat konfigurasi dari server.')
     }).finally(() => {
-      setSyncing(false)
-      setSynced(true)
+      if (!cancelled) {
+        setSyncing(false)
+        setSynced(true)
+      }
     })
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []) // token stabil saat mount — cukup sekali
+
+    return () => { cancelled = true }
+  }, [])  // app config — load once on mount, no token needed
 
   const updateGatewayConfig = useCallback(async (cfg: GatewayConfig) => {
     setGatewayConfig(cfg)
-    lsWrite(LS_GW, cfg)
     const ok = await putSetting(GW_CONFIG_KEY, cfg, token)
     if (!ok) setSyncError('Gagal menyimpan konfigurasi gateway ke server. Cek koneksi API.')
   }, [token])
 
   const updateRecipients = useCallback(async (recs: GatewayRecipient[]) => {
     setRecipients(recs)
-    lsWrite(LS_REC, recs)
     const ok = await putSetting(RECIPIENTS_KEY, recs, token)
     if (!ok) setSyncError('Gagal menyimpan daftar kontak ke server. Cek koneksi API.')
   }, [token])

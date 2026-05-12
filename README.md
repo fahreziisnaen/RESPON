@@ -1,6 +1,6 @@
 # PLN Report System — ULTG Surabaya Selatan
 
-Aplikasi web PWA untuk operasional pelaporan gangguan dan manuver ULTG SBS. Mendukung generate pesan WhatsApp, laporan terstruktur, jurnal manuver, dan pengiriman bulk via [Phillip WA Gateway](https://github.com/fahreziisnaen/Phillip-WA-Gateway).
+Aplikasi web PWA untuk operasional pelaporan gangguan dan manuver ULTG SBS. Mendukung generate pesan WhatsApp, laporan terstruktur, jurnal manuver, dan pengiriman bulk via [WA Gateway](https://github.com/fahreziisnaen/ULTG-SBS-WA).
 
 ---
 
@@ -76,12 +76,12 @@ Semua data (settings, gangguan, users, sessions) disimpan dalam satu file SQLite
 │   ├── hooks/
 │   │   ├── useAuth.ts             # Login, session, brute-force protection
 │   │   ├── useSettings.ts         # Sinkronisasi settings ke API
-│   │   └── usePhillipGateway.ts   # Koneksi & kirim bulk WA
+│   │   └── useWaGateway.ts        # Koneksi & kirim bulk WA
 │   ├── lib/
 │   │   ├── templates.ts           # Generator teks pesan WA
 │   │   ├── settings-api.ts        # HTTP client ke /api/settings
 │   │   ├── users-api.ts           # HTTP client ke /api/users
-│   │   └── phillip-gateway.ts     # Phillip WA Gateway client
+│   │   └── wa-gateway.ts          # WA Gateway client
 │   ├── types/index.ts             # TypeScript interfaces
 │   └── App.tsx                    # Root: layout sidebar + routing
 ├── api/
@@ -104,7 +104,7 @@ Semua data (settings, gangguan, users, sessions) disimpan dalam satu file SQLite
 
 - Docker Engine ≥ 24
 - Docker Compose v2
-- Phillip WA Gateway sudah berjalan dan dapat diakses dari server ini
+- WA Gateway sudah berjalan dan dapat diakses dari server ini
 
 ### Langkah
 
@@ -165,8 +165,8 @@ Klik ikon **WA Gateway** di sidebar → tab **Koneksi**:
 
 | Field | Keterangan |
 |---|---|
-| URL | URL Phillip WA Gateway, contoh: `http://192.168.1.10:3000` |
-| API Key | Bearer token dari Phillip gateway (kosongkan jika tidak pakai) |
+| URL | URL WA Gateway, contoh: `http://192.168.1.10:3000` |
+| API Key | Bearer token dari WA Gateway (kosongkan jika tidak pakai) |
 | Instance | Nama instance WA, contoh: `wa1` (kosongkan untuk default) |
 
 Klik **Test Koneksi** untuk verifikasi, lalu **Simpan**.

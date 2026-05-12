@@ -173,9 +173,9 @@ export interface UserRecord {
   created_at: string
 }
 
-// ─── Phillip WA Gateway ───────────────────────────────────────
+// ─── WA Gateway ──────────────────────────────────────────────
 
-/** Stored in localStorage — URL of the running Phillip gateway */
+/** URL of the running WA gateway instance */
 export interface GatewayConfig {
   url: string        // e.g. "http://192.168.1.10:3000"
   apiKey: string     // Bearer token / x-api-key
@@ -188,12 +188,12 @@ export type RecipientType = 'alias' | 'contact' | 'group'
 export interface GatewayRecipient {
   id: string            // internal uuid (UI only)
   name: string          // display label e.g. "Dispatcher UP2B"
-  destination: string   // Phillip `id` field: alias, phone number, or group JID
+  destination: string   // WA Gateway `id` field: alias, phone number, or group JID
   type: RecipientType
 }
 
 /** Result from /send-message */
-export interface PhillipSendResult {
+export interface WaSendResult {
   success: boolean
   jobId?: string
   message?: string
@@ -206,6 +206,6 @@ export interface PhillipSendResult {
 /** Per-recipient send outcome (UI state) */
 export interface SendOutcome {
   recipient: GatewayRecipient
-  result: PhillipSendResult | null
+  result: WaSendResult | null
   status: 'pending' | 'sending' | 'done' | 'error'
 }
