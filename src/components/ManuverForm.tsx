@@ -14,7 +14,8 @@ interface ManuverFormProps {
   lockedGi?: string
 }
 
-const DEFAULT_PENUTUP = 'Bismillah semoga pekerjaan berjalan lancar, personil serta peralatan aman.'
+const PENUTUP_PEMBEBASAN = 'Bismillah semoga pekerjaan berjalan lancar, personil serta peralatan aman.'
+const PENUTUP_PENORMALAN = 'Alhamdulillah pekerjaan dapat berjalan lancar, personil serta peralatan aman.'
 
 const DEFAULT_FORM: ManuverFormData = {
   jenis: 'pembebasan',
@@ -27,7 +28,7 @@ const DEFAULT_FORM: ManuverFormData = {
   dispatcher: '',
   templateId: '',
   nomorUrut: '',
-  penutup: DEFAULT_PENUTUP,
+  penutup: PENUTUP_PEMBEBASAN,
 }
 
 export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSendViaGateway, lockedGi }: ManuverFormProps) {
@@ -39,6 +40,14 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
   const [stepWaktu, setStepWaktu] = useState<string[]>([])
 
   const set = (patch: Partial<ManuverFormData>) => setForm(prev => ({ ...prev, ...patch }))
+
+  // Auto-fill penutup when jenis changes
+  useEffect(() => {
+    setForm(prev => ({
+      ...prev,
+      penutup: prev.jenis === 'penormalan' ? PENUTUP_PENORMALAN : PENUTUP_PEMBEBASAN,
+    }))
+  }, [form.jenis])
 
   const filteredTemplates = useMemo(
     () => (dataMaster.manuverTemplates ?? [])
