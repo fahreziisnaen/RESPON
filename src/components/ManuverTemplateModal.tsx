@@ -32,8 +32,6 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
   const [newGi, setNewGi] = useState('')
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null)
 
-  if (!open) return null
-
   const lokasi = data.lokasi
 
   // GIs that actually have templates
@@ -41,6 +39,8 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
     () => [...new Set(templates.map(t => t.gi).filter(Boolean))].sort(),
     [templates],
   )
+
+  if (!open) return null
 
   const visibleTemplates = filterGi
     ? templates.filter(t => t.gi === filterGi)

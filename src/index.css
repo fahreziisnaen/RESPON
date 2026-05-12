@@ -42,10 +42,10 @@
     @apply card transition-all duration-200 hover:shadow-card-md hover:-translate-y-px;
   }
   .card-section {
-    @apply bg-white rounded-2xl border border-pln-border shadow-card overflow-hidden;
+    @apply bg-white rounded-2xl border border-pln-border shadow-card;
   }
   .card-section-header {
-    @apply flex items-center gap-2.5 px-4 py-3 border-b border-pln-border bg-pln-surface/60;
+    @apply flex items-center gap-2.5 px-4 py-3 border-b border-pln-border bg-pln-surface/60 first:rounded-t-2xl;
   }
   .card-section-body {
     @apply p-4 space-y-4;
