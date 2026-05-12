@@ -17,8 +17,8 @@ interface GatewaySettingsModalProps {
   recipients: GatewayRecipient[]
   gatewayOnline: boolean | null
   checking: boolean
-  onSaveConfig: (cfg: GatewayConfig) => void
-  onSaveRecipients: (list: GatewayRecipient[]) => void
+  onSaveConfig: (cfg: GatewayConfig) => void | Promise<void>
+  onSaveRecipients: (list: GatewayRecipient[]) => void | Promise<void>
 }
 
 const TYPE_META: Record<RecipientType, { label: string; icon: React.ElementType; color: string; hint: string }> = {
@@ -41,6 +41,7 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
   const [showKey, setShowKey] = useState(false)
   const [testResult, setTestResult] = useState<boolean | null>(null)
   const [testing, setTesting] = useState(false)
+  const [saving, setSaving] = useState(false)
 
   // New recipient form state
   const [newName, setNewName] = useState('')
@@ -75,9 +76,13 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
     setTesting(false)
   }
 
-  const handleSaveAll = () => {
-    onSaveConfig(localCfg)
-    onSaveRecipients(localRec)
+  const handleSaveAll = async () => {
+    setSaving(true)
+    await Promise.all([
+      onSaveConfig(localCfg),
+      onSaveRecipients(localRec),
+    ])
+    setSaving(false)
     onClose()
   }
 
@@ -345,14 +350,15 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
       {/* Footer */}
       <div className="flex gap-2 pt-4 mt-2 border-t border-pln-border">
         <div className="flex-1" />
-        <Button variant="outline" size="sm" onClick={onClose}>Batal</Button>
+        <Button variant="outline" size="sm" onClick={onClose} disabled={saving}>Batal</Button>
         <Button
           variant="primary"
           size="sm"
-          icon={<Save className="h-3.5 w-3.5" />}
+          icon={saving ? <RotateCcw className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
           onClick={handleSaveAll}
+          disabled={saving}
         >
-          Simpan
+          {saving ? 'Menyimpan...' : 'Simpan'}
         </Button>
       </div>
     </Modal>

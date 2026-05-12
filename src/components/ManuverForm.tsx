@@ -1,8 +1,9 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import { format } from 'date-fns'
-import { Zap, Users, Briefcase, FileText } from 'lucide-react'
+import { Zap, Users, Briefcase, FileText, Save, CheckCircle2 } from 'lucide-react'
 import type { DataMaster, ManuverFormData, ManuverJenis } from '../types'
 import { generateManuver } from '../lib/templates'
+import { saveRecord } from '../lib/gangguan-api'
 import { WhatsAppPreview } from './WhatsAppPreview'
 
 interface ManuverFormProps {
@@ -25,10 +26,12 @@ const DEFAULT_FORM: ManuverFormData = {
   pK3: '',
   dispatcher: '',
   templateId: '',
+  nomorUrut: '',
   penutup: DEFAULT_PENUTUP,
 }
 
 export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSendViaGateway, lockedGi }: ManuverFormProps) {
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [form, setForm] = useState<ManuverFormData>(() => ({
     ...DEFAULT_FORM,
     gi: lockedGi ?? DEFAULT_FORM.gi,
@@ -40,8 +43,8 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
   const filteredTemplates = useMemo(
     () => (dataMaster.manuverTemplates ?? [])
       .map(t => ({ ...t, gi: t.gi ?? '' }))
-      .filter(t => t.jenis === form.jenis && (!form.gi || t.gi === form.gi)),
-    [dataMaster.manuverTemplates, form.jenis, form.gi],
+      .filter(t => !form.gi || t.gi === form.gi),
+    [dataMaster.manuverTemplates, form.gi],
   )
 
   const selectedTemplate = useMemo(
@@ -49,19 +52,14 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
     [filteredTemplates, form.templateId],
   )
 
-  useEffect(() => {
-    if (selectedTemplate && selectedTemplate.jenis !== form.jenis) {
-      set({ templateId: '' })
-    }
-  }, [form.jenis, selectedTemplate])
-
+  // Reset step waktu when template changes or jenis changes (step count may differ for penormalan)
   useEffect(() => {
     if (selectedTemplate) {
       setStepWaktu(selectedTemplate.steps.map(() => ''))
     } else {
       setStepWaktu([])
     }
-  }, [form.templateId, selectedTemplate?.steps.length])
+  }, [form.templateId, form.jenis, selectedTemplate?.steps.length])
 
   const preview = useMemo(() => {
     if (!selectedTemplate) return ''
@@ -70,6 +68,23 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
 
   const updateStepWaktu = (idx: number, val: string) =>
     setStepWaktu(prev => { const n = [...prev]; n[idx] = val; return n })
+
+  const handleSave = useCallback(async () => {
+    if (!selectedTemplate || !preview) return
+    setSaveStatus('saving')
+    const result = await saveRecord({
+      type: 'manuver',
+      data: { ...form, _message: preview },
+      meta: {
+        label: 'Jurnal Manuver',
+        tanggal: form.tanggal,
+        waktu: '',
+        lokasi: form.gi,
+        summary: form.jenis === 'penormalan' ? 'Penormalan' : 'Pembebasan',
+      },
+    })
+    setSaveStatus(result ? 'saved' : 'error')
+  }, [selectedTemplate, preview, form])
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -103,7 +118,7 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
                 <label className="field-label">GI</label>
                 <select
                   value={form.gi}
-                  onChange={e => set({ gi: e.target.value })}
+                  onChange={e => set({ gi: e.target.value, templateId: '', nomorUrut: '' })}
                   disabled={!!lockedGi}
                   className="field-select disabled:opacity-70 disabled:cursor-not-allowed"
                 >
@@ -180,7 +195,7 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
                 <div className="rounded-xl border border-dashed border-pln-border bg-pln-surface px-4 py-3 text-xs text-gray-400 text-center">
                   {!form.gi
                     ? 'Pilih GI terlebih dahulu.'
-                    : `Belum ada template ${form.jenis} untuk ${form.gi}. Tambahkan melalui "Template Manuver".`}
+                    : `Belum ada template untuk ${form.gi}. Tambahkan melalui "Template Manuver".`}
                 </div>
               ) : (
                 <select
@@ -196,31 +211,53 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
               )}
             </div>
 
-            {selectedTemplate && selectedTemplate.steps.length > 0 && (
-              <div className="space-y-2.5">
-                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Waktu per langkah</p>
-                {selectedTemplate.steps.map((step, idx) => (
-                  <div key={step.id} className="flex items-center gap-2 rounded-xl bg-pln-surface border border-pln-border px-3 py-2">
-                    <span className="text-sm flex-shrink-0">
-                      {step.aksi === 'Masuk' ? '🔴' : '🟢'}
-                    </span>
-                    <input
-                      type="time"
-                      value={stepWaktu[idx] ?? ''}
-                      onChange={e => updateStepWaktu(idx, e.target.value)}
-                      className="w-24 h-8 rounded-lg border border-pln-border bg-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue flex-shrink-0"
-                    />
-                    <span className="text-xs text-gray-700 truncate flex-1 min-w-0">{step.namaAlat}</span>
-                    <span className={[
-                      'badge flex-shrink-0',
-                      step.aksi === 'Masuk' ? 'badge-red' : 'badge-green',
-                    ].join(' ')}>
-                      {step.aksi}
-                    </span>
-                  </div>
-                ))}
+            {selectedTemplate && (
+              <div>
+                <label className="field-label">Nomor</label>
+                <select
+                  value={form.nomorUrut}
+                  onChange={e => set({ nomorUrut: e.target.value })}
+                  className="field-select"
+                >
+                  <option value="">Tanpa nomor</option>
+                  {Array.from({ length: 10 }, (_, i) => i + 1).map(n => (
+                    <option key={n} value={String(n)}>{n}</option>
+                  ))}
+                </select>
               </div>
             )}
+
+            {selectedTemplate && selectedTemplate.steps.length > 0 && (() => {
+              const isPenormalan = form.jenis === 'penormalan'
+              const displaySteps = isPenormalan
+                ? [...selectedTemplate.steps].reverse()
+                : selectedTemplate.steps
+              const aksiLabel = isPenormalan ? 'Masuk' : 'Lepas'
+              const emoji = isPenormalan ? '🔴' : '🟢'
+              return (
+                <div className="space-y-2.5">
+                  <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Waktu per langkah</p>
+                  {displaySteps.map((step, idx) => (
+                    <div key={step.id} className="flex items-center gap-2 rounded-xl bg-pln-surface border border-pln-border px-3 py-2">
+                      <span className="text-sm flex-shrink-0">{emoji}</span>
+                      <input
+                        type="time"
+                        value={stepWaktu[idx] ?? ''}
+                        onChange={e => updateStepWaktu(idx, e.target.value)}
+                        className="w-24 h-8 rounded-lg border border-pln-border bg-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue flex-shrink-0"
+                      />
+                      <span className="text-xs text-gray-700 truncate flex-1 min-w-0">{step.namaAlat}</span>
+                      <span className={[
+                        'badge flex-shrink-0',
+                        isPenormalan ? 'badge-red' : 'badge-green',
+                      ].join(' ')}>
+                        {aksiLabel}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )
+            })()}
 
             {selectedTemplate && selectedTemplate.steps.length === 0 && (
               <p className="text-xs text-gray-400 italic text-center py-2">Template ini belum memiliki langkah.</p>
@@ -245,6 +282,28 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
               className="field-textarea"
             />
           </div>
+        </div>
+
+        {/* Save button */}
+        <div className="flex flex-col gap-1.5">
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={!preview || saveStatus === 'saving'}
+            className={[
+              'w-full h-11 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-40',
+              saveStatus === 'saved'
+                ? 'bg-green-50 text-green-700 border border-green-200'
+                : 'bg-pln-blue text-white hover:bg-pln-blue-dark',
+            ].join(' ')}
+          >
+            {saveStatus === 'saved'
+              ? <><CheckCircle2 className="h-4 w-4" /> Tersimpan ✓</>
+              : <><Save className="h-4 w-4" /> Simpan ke Riwayat</>}
+          </button>
+          {saveStatus === 'error' && (
+            <p className="text-xs text-red-500 text-center">Gagal menyimpan. Coba lagi.</p>
+          )}
         </div>
       </div>
 

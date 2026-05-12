@@ -171,16 +171,25 @@ export const generateManuver = (
   template: ManuverTemplate,
   stepWaktu: string[],
 ): string => {
-  const jenisLabel = data.jenis === 'pembebasan' ? 'Pembebasan Tegangan' : 'Penormalan Tegangan'
+  const isPenormalan = data.jenis === 'penormalan'
+  const jenisLabel = isPenormalan ? 'Penormalan Tegangan' : 'Pembebasan Tegangan'
   const dateStr = data.tanggal
     ? format(parseISO(data.tanggal), 'd MMMM yyyy')
     : '—'
 
-  const stepsText = template.steps.map((step, i) => {
-    const emoji = step.aksi === 'Masuk' ? '🔴' : '🟢'
+  // Pembebasan = as-is (Lepas); Penormalan = reversed + Masuk
+  const effectiveSteps = isPenormalan
+    ? [...template.steps].reverse()
+    : template.steps
+  const aksi = isPenormalan ? 'Masuk' : 'Lepas'
+
+  const stepsText = effectiveSteps.map((step, i) => {
+    const emoji = isPenormalan ? '🔴' : '🟢'
     const waktu = stepWaktu[i]?.trim() || '--:--'
-    return `${emoji} ${waktu}  ${step.namaAlat} ${step.aksi}`
+    return `${emoji} ${waktu}  ${step.namaAlat} ${aksi}`
   }).join('\n')
+
+  const namaTemplate = [template.nama, data.nomorUrut].filter(Boolean).join(' ')
 
   return `⚡ Jurnal Manuver ${jenisLabel} ${data.gi}
 📅 ${dateStr}
@@ -195,7 +204,7 @@ ${data.pekerjaan || '—'}
    🦺 P. K3: ${data.pK3 || '—'}
    📡 Dispatcher: ${data.dispatcher || '—'}
 
-🔄 ${template.nama}:
+🔄 ${namaTemplate}:
 ${stepsText}
 
 ${data.penutup || '—'}`

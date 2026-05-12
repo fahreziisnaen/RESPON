@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react'
+import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -161,9 +161,7 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
   dataMaster, gatewayOnline, gatewayConfigured, onSendViaGateway,
   editingId, editingData, onEditComplete,
 }) => {
-  const [preview, setPreview] = useState('')
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
-  const lastDataRef = useRef<DeklarasiFormData | null>(null)
 
   const {
     register, control, watch, handleSubmit, reset, setValue,
@@ -173,16 +171,16 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
     defaultValues,
   })
 
-  const jenisDeklarasi = watch('jenisDeklarasi')
-  const sameIndikasi = watch('sameIndikasi')
-  const dari = watch('dari')
-  const ke = watch('ke')
-  const nomorCircuit = watch('nomorCircuit')
+  const formValues   = watch()
+  const jenisDeklarasi = formValues.jenisDeklarasi
+  const sameIndikasi   = formValues.sameIndikasi
+  const dari           = formValues.dari
+  const ke             = formValues.ke
+  const nomorCircuit   = formValues.nomorCircuit
 
   useEffect(() => {
     if (editingData) {
       reset(editingData)
-      setPreview('')
       setSaveStatus('idle')
     }
   }, [editingData, reset])
@@ -195,28 +193,26 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
   const isPenghantar = TWO_ENDPOINT_ASSETS.includes(jenisDeklarasi)
   const asetType = jenisDeklarasi.replace(/^Gangguan\s+/i, '')
 
-  const penghantar = dari && ke ? `${watch('tipeJaringan')} ${dari}-${ke}#${nomorCircuit}` : '—'
+  const penghantar = dari && ke ? `${formValues.tipeJaringan} ${dari}-${ke}#${nomorCircuit}` : '—'
   const bayDari = ke && nomorCircuit ? `${ke}#${nomorCircuit}` : '—'
   const bayKe = dari && nomorCircuit ? `${dari}#${nomorCircuit}` : '—'
 
-  const onGenerate = useCallback((data: DeklarasiFormData) => {
-    setPreview(generateDeklarasi(data))
-    lastDataRef.current = data
-    setSaveStatus('idle')
-  }, [])
+  const preview = useMemo(() => {
+    if (!formValues.jenisDeklarasi) return ''
+    return generateDeklarasi(formValues)
+  }, [formValues])
 
-  const handleSave = useCallback(async () => {
-    if (!lastDataRef.current) return
+  const onSave = useCallback(async (data: DeklarasiFormData) => {
     setSaveStatus('saving')
     const result = editingId
-      ? await updateGangguan(editingId, lastDataRef.current)
-      : await saveGangguan(lastDataRef.current)
+      ? await updateGangguan(editingId, data)
+      : await saveGangguan(data)
     setSaveStatus(result ? 'saved' : 'error')
     if (result && editingId) onEditComplete?.()
   }, [editingId, onEditComplete])
 
   return (
-    <form onSubmit={handleSubmit(onGenerate)} noValidate>
+    <form onSubmit={handleSubmit(onSave)} noValidate>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
         {/* ─── LEFT: Form ─────────────────────────────────── */}
@@ -434,31 +430,24 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
 
               <div className="flex gap-3">
                 <Button type="button" variant="outline" size="lg" icon={<RefreshCw className="h-4 w-4" />}
-                  onClick={() => { reset(editingData ?? defaultValues); setPreview(''); setSaveStatus('idle') }}
+                  onClick={() => { reset(editingData ?? defaultValues); setSaveStatus('idle') }}
                   className="flex-1">
                   Reset
                 </Button>
-                <Button type="submit" variant="primary" size="lg" fullWidth className="flex-[2]">
-                  Generate Pesan
+                <Button
+                  type="submit" variant="primary" size="lg" fullWidth className="flex-[2]"
+                  icon={saveStatus === 'saved' ? <CheckCircle2 className="h-4 w-4" /> : <Save className="h-4 w-4" />}
+                  loading={saveStatus === 'saving'}
+                  disabled={saveStatus === 'saving'}
+                >
+                  {saveStatus === 'saving' ? (editingId ? 'Mengupdate...' : 'Menyimpan...')
+                    : saveStatus === 'saved' ? (editingId ? 'Updated ✓' : 'Tersimpan ✓')
+                    : (editingId ? 'Update Gangguan' : 'Simpan Gangguan')}
                 </Button>
               </div>
 
-              {preview && (
-                <div className="flex items-center gap-3">
-                  <Button
-                    type="button" variant="outline" size="lg" fullWidth
-                    icon={saveStatus === 'saved' ? <CheckCircle2 className="h-4 w-4 text-green-600" /> : <Save className="h-4 w-4" />}
-                    onClick={handleSave}
-                    disabled={saveStatus === 'saving' || saveStatus === 'saved'}
-                  >
-                    {saveStatus === 'saving' ? (editingId ? 'Mengupdate...' : 'Menyimpan...')
-                      : saveStatus === 'saved' ? (editingId ? 'Updated ✓' : 'Tersimpan')
-                      : (editingId ? 'Update Gangguan' : 'Simpan Gangguan')}
-                  </Button>
-                  {saveStatus === 'error' && (
-                    <span className="text-xs text-red-500 whitespace-nowrap">Gagal menyimpan</span>
-                  )}
-                </div>
+              {saveStatus === 'error' && (
+                <p className="text-xs text-red-500 text-center">Gagal menyimpan. Coba lagi.</p>
               )}
             </>
           )}

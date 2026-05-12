@@ -1,9 +1,9 @@
-import React, { useState, useCallback, useEffect } from 'react'
+import React, { useState, useCallback, useEffect, useMemo } from 'react'
 import { useForm, Controller, useFieldArray } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import {
-  Plus, Trash2, RefreshCw, FileText, ChevronDown, ChevronUp, ClipboardList,
+  Plus, Trash2, RefreshCw, Save, CheckCircle2, FileText, ChevronDown, ChevronUp, ClipboardList,
 } from 'lucide-react'
 import { Input } from './ui/Input'
 import { Select } from './ui/Select'
@@ -11,7 +11,7 @@ import { Textarea } from './ui/Textarea'
 import { Button } from './ui/Button'
 import { WhatsAppPreview } from './WhatsAppPreview'
 import { generateLaporan, toRomawi, TWO_ENDPOINT_ASSETS } from '../lib/templates'
-import { listGangguan, getGangguan } from '../lib/gangguan-api'
+import { listGangguan, getGangguan, saveRecord } from '../lib/gangguan-api'
 import type { DataMaster, LaporanFormData, IndikasiSectionData, RelayItem, GangguanRecord, DeklarasiFormData } from '../types'
 
 const relaySchema = z.object({
@@ -84,13 +84,13 @@ interface LaporanFormProps {
 }
 
 export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnline, gatewayConfigured, onSendViaGateway }) => {
-  const [preview, setPreview] = useState('')
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [collapsedSections, setCollapsedSections] = useState<Set<number>>(new Set())
   const [gangguanList, setGangguanList] = useState<GangguanRecord[]>([])
   const [selectedGangguanId, setSelectedGangguanId] = useState('')
   const [isPrefilling, setIsPrefilling] = useState(false)
 
-  useEffect(() => { listGangguan().then(setGangguanList) }, [])
+  useEffect(() => { listGangguan('deklarasi').then(setGangguanList) }, [])
 
   const {
     register,
@@ -166,7 +166,7 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
     setIsPrefilling(true)
     const record = await getGangguan(Number(id))
     setIsPrefilling(false)
-    if (record?.data) prefillFromGangguan(record.data)
+    if (record?.data) prefillFromGangguan(record.data as DeklarasiFormData)
   }, [prefillFromGangguan])
 
   const toggleSection = (idx: number) => {
@@ -206,12 +206,30 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
     )
   }
 
-  const onGenerate = useCallback((data: LaporanFormData) => {
-    setPreview(generateLaporan(data))
+  const formValues = watch()
+  const preview = useMemo(() => {
+    if (!formValues.lokasi) return ''
+    return generateLaporan(formValues)
+  }, [formValues])
+
+  const onSave = useCallback(async (data: LaporanFormData) => {
+    setSaveStatus('saving')
+    const result = await saveRecord({
+      type: 'laporan',
+      data,
+      meta: {
+        label: 'Laporan Gangguan',
+        tanggal: data.tanggal,
+        waktu: '',
+        lokasi: data.lokasi,
+        summary: `${data.sections.length} seksi`,
+      },
+    })
+    setSaveStatus(result ? 'saved' : 'error')
   }, [])
 
   return (
-    <form onSubmit={handleSubmit(onGenerate)} noValidate>
+    <form onSubmit={handleSubmit(onSave)} noValidate>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* ─── LEFT: Form ─────────────────────────────────── */}
         <div className="space-y-5">
@@ -522,13 +540,23 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
               variant="outline"
               size="lg"
               icon={<RefreshCw className="h-4 w-4" />}
-              onClick={() => { reset(defaultValues); setPreview('') }}
+              onClick={() => { reset(defaultValues); setSaveStatus('idle') }}
             >
               Reset
             </Button>
-            <Button type="submit" variant="primary" size="lg" fullWidth>
-              Generate Laporan
+            <Button
+              type="submit" variant="primary" size="lg" fullWidth
+              icon={saveStatus === 'saved' ? <CheckCircle2 className="h-4 w-4" /> : <Save className="h-4 w-4" />}
+              loading={saveStatus === 'saving'}
+              disabled={saveStatus === 'saving'}
+            >
+              {saveStatus === 'saving' ? 'Menyimpan...'
+                : saveStatus === 'saved' ? 'Tersimpan ✓'
+                : 'Simpan Laporan'}
             </Button>
+            {saveStatus === 'error' && (
+              <p className="text-xs text-red-500 text-center mt-1">Gagal menyimpan. Coba lagi.</p>
+            )}
           </div>
         </div>
 

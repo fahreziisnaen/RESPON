@@ -6,7 +6,7 @@ import {
 } from 'lucide-react'
 import { DeklarasiForm } from './components/DeklarasiForm'
 import { LaporanForm } from './components/LaporanForm'
-import { RiwayatGangguan } from './components/RiwayatGangguan'
+import { RiwayatPage } from './components/RiwayatPage'
 import { ManuverForm } from './components/ManuverForm'
 import { ManuverTemplateModal } from './components/ManuverTemplateModal'
 import { DataMasterModal } from './components/DataMasterModal'
@@ -48,7 +48,7 @@ type RecentItem = { id: number; jenis_deklarasi: string; tanggal: string; waktu:
 
 export default function App() {
   const { isAuthenticated, isAdmin, isAdminGi, session, error: authError, loading: authLoading, login, logout, setError: setAuthError, patchSession } = useAuth()
-  const { gatewayConfig, recipients, dataMaster, updateGatewayConfig, updateRecipients, updateDataMaster } = useSettings()
+  const { gatewayConfig, recipients, dataMaster, syncError, clearSyncError, updateGatewayConfig, updateRecipients, updateDataMaster } = useSettings(session?.token)
 
   const [currentPage, setCurrentPage]     = useState<PageType>('dashboard')
   const [editingId, setEditingId]         = useState<number | null>(null)
@@ -520,7 +520,7 @@ export default function App() {
                 lockedGi={isAdminGi ? (session?.gi || undefined) : undefined} />
             )}
             {currentPage === 'riwayat' && (
-              <RiwayatGangguan onEdit={handleEditGangguan} />
+              <RiwayatPage onEditDeklarasi={handleEditGangguan} />
             )}
 
             {currentPage === 'jurnal_gangguan' && (
@@ -633,6 +633,24 @@ export default function App() {
           </button>
         </div>
       </nav>
+
+      {/* ── Sync error toast ─────────────────────────────────── */}
+      {syncError && (
+        <div className="fixed bottom-20 lg:bottom-6 inset-x-4 lg:inset-x-auto lg:right-6 lg:left-auto lg:max-w-sm z-[60] animate-slide-up">
+          <div className="bg-red-600 text-white rounded-2xl shadow-card-lg px-4 py-3 flex items-start gap-3">
+            <WifiOff className="h-4 w-4 flex-shrink-0 mt-0.5" />
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-bold">Gagal Sinkronisasi ke Server</p>
+              <p className="text-[11px] text-white/80 mt-0.5 leading-snug">{syncError}</p>
+              <p className="text-[11px] text-white/60 mt-1">Data tersimpan lokal. Akan otomatis tersimpan ke server saat koneksi pulih.</p>
+            </div>
+            <button type="button" onClick={clearSyncError}
+              className="h-5 w-5 flex items-center justify-center text-white/70 hover:text-white flex-shrink-0">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ── Modals ───────────────────────────────────────────────── */}
       <UserManagementModal open={userMgmtOpen} onClose={() => setUserMgmtOpen(false)}

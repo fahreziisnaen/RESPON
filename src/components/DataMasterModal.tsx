@@ -9,7 +9,7 @@ interface DataMasterModalProps {
   open: boolean
   onClose: () => void
   data: DataMaster
-  onSave: (data: DataMaster) => void
+  onSave: (data: DataMaster) => void | Promise<void>
 }
 
 type StringArrayKey = Exclude<keyof DataMaster, 'manuverTemplates'>

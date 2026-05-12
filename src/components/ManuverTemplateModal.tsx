@@ -1,44 +1,50 @@
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import {
   X, Plus, Trash2, ChevronDown, ChevronUp, ArrowUp, ArrowDown,
-  Save, Zap, MapPin,
+  Save, Zap, MapPin, Filter,
 } from 'lucide-react'
-import type { DataMaster, ManuverTemplate, ManuverStep, ManuverJenis, ManuverAksi } from '../types'
+import type { DataMaster, ManuverTemplate, ManuverStep } from '../types'
 
 interface ManuverTemplateModalProps {
   open: boolean
   onClose: () => void
   data: DataMaster
-  onSave: (data: DataMaster) => void
-}
-
-const JENIS_BADGE: Record<ManuverJenis, string> = {
-  pembebasan: 'bg-red-50 text-red-700 border-red-200',
-  penormalan: 'bg-green-50 text-green-700 border-green-200',
+  onSave: (data: DataMaster) => void | Promise<void>
 }
 
 function makeStep(): ManuverStep {
   return { id: crypto.randomUUID(), namaAlat: '', aksi: 'Lepas' }
 }
 
-function makeTemplate(gi: string, jenis: ManuverJenis): ManuverTemplate {
-  return { id: crypto.randomUUID(), nama: '', gi, jenis, steps: [] }
+function makeTemplate(gi: string): ManuverTemplate {
+  return { id: crypto.randomUUID(), nama: '', gi, steps: [] }
 }
 
 export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
   open, onClose, data, onSave,
 }) => {
   const [templates, setTemplates] = useState<ManuverTemplate[]>(
-    // migrate old templates that may not have gi field
     (data.manuverTemplates ?? []).map(t => ({ ...t, gi: t.gi ?? '' }))
   )
+  const [filterGi, setFilterGi] = useState<string>('')
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [showAddForm, setShowAddForm] = useState(false)
   const [newGi, setNewGi] = useState('')
-  const [newJenis, setNewJenis] = useState<ManuverJenis>('pembebasan')
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null)
 
   if (!open) return null
+
+  const lokasi = data.lokasi
+
+  // GIs that actually have templates
+  const giWithTemplates = useMemo(
+    () => [...new Set(templates.map(t => t.gi).filter(Boolean))].sort(),
+    [templates],
+  )
+
+  const visibleTemplates = filterGi
+    ? templates.filter(t => t.gi === filterGi)
+    : templates
 
   const toggleExpand = (id: string) =>
     setExpanded(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n })
@@ -48,15 +54,13 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
     onClose()
   }
 
-  // Check if a template already exists for this GI + jenis combo
-  const isDuplicate = (gi: string, jenis: ManuverJenis) =>
-    templates.some(t => t.gi === gi && t.jenis === jenis)
-
   const addTemplate = () => {
-    if (!newGi || isDuplicate(newGi, newJenis)) return
-    const t = makeTemplate(newGi, newJenis)
+    const gi = newGi || filterGi
+    if (!gi) return
+    const t = makeTemplate(gi)
     setTemplates(prev => [...prev, t])
     setExpanded(prev => new Set([...prev, t.id]))
+    setFilterGi(gi)
     setNewGi('')
     setShowAddForm(false)
   }
@@ -95,11 +99,6 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
     updateTemplate(tId, { steps })
   }
 
-  const dupBlocked = newGi ? isDuplicate(newGi, newJenis) : false
-
-  // Group templates by GI for display
-  const lokasi = data.lokasi
-
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 animate-fade-in">
       <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-card-lg w-full sm:max-w-2xl flex flex-col h-[92vh] sm:h-auto sm:max-h-[88vh]">
@@ -126,7 +125,7 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
               onClick={() => setShowAddForm(v => !v)}
               className="flex items-center gap-1.5 h-8 px-3 rounded-xl bg-pln-blue text-white text-xs font-semibold hover:bg-pln-blue-dark transition-colors"
             >
-              <Plus className="h-3.5 w-3.5" /> Tambah Template
+              <Plus className="h-3.5 w-3.5" /> Tambah
             </button>
             <button type="button" onClick={onClose}
               className="h-8 w-8 flex items-center justify-center rounded-xl text-gray-400 hover:bg-pln-surface transition-colors">
@@ -135,51 +134,73 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
           </div>
         </div>
 
+        {/* GI Filter bar */}
+        <div className="px-5 pt-3 pb-2 flex-shrink-0">
+          <div className="flex items-center gap-2">
+            <Filter className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
+            <div className="flex gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setFilterGi('')}
+                className={[
+                  'h-7 px-3 rounded-full text-xs font-medium transition-colors border',
+                  filterGi === ''
+                    ? 'bg-pln-blue text-white border-pln-blue'
+                    : 'bg-white text-gray-600 border-pln-border hover:bg-pln-surface',
+                ].join(' ')}
+              >
+                Semua ({templates.length})
+              </button>
+              {giWithTemplates.map(gi => (
+                <button
+                  key={gi}
+                  type="button"
+                  onClick={() => setFilterGi(gi)}
+                  className={[
+                    'h-7 px-3 rounded-full text-xs font-medium transition-colors border',
+                    filterGi === gi
+                      ? 'bg-pln-blue text-white border-pln-blue'
+                      : 'bg-white text-gray-600 border-pln-border hover:bg-pln-surface',
+                  ].join(' ')}
+                >
+                  {gi} ({templates.filter(t => t.gi === gi).length})
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
         {/* Add template form */}
         {showAddForm && (
-          <div className="mx-5 mt-4 p-4 bg-pln-surface border border-pln-border rounded-2xl space-y-3 animate-scale-in">
+          <div className="mx-5 mb-2 p-4 bg-pln-surface border border-pln-border rounded-2xl space-y-3 animate-scale-in flex-shrink-0">
             <p className="field-label">Template Baru</p>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="text-xs text-gray-500 mb-1 block">GI / Lokasi</label>
-                <select
-                  value={newGi}
-                  onChange={e => setNewGi(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
-                >
-                  <option value="">Pilih GI...</option>
-                  {lokasi.map(l => (
-                    <option key={l} value={l}>{l}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="text-xs text-gray-500 mb-1 block">Jenis</label>
-                <select
-                  value={newJenis}
-                  onChange={e => setNewJenis(e.target.value as ManuverJenis)}
-                  className="h-10 w-full rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
-                >
-                  <option value="pembebasan">Pembebasan Tegangan</option>
-                  <option value="penormalan">Penormalan Tegangan</option>
-                </select>
-              </div>
+            <div>
+              <label className="text-xs text-gray-500 mb-1 block">GI / Lokasi</label>
+              <select
+                value={newGi || filterGi}
+                onChange={e => setNewGi(e.target.value)}
+                className="field-select !h-10"
+              >
+                <option value="">Pilih GI...</option>
+                {lokasi.map(l => (
+                  <option key={l} value={l}>{l}</option>
+                ))}
+              </select>
             </div>
-
-            {dupBlocked && (
-              <p className="text-xs text-amber-600 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
-                Template <strong>{newJenis}</strong> untuk <strong>{newGi}</strong> sudah ada. Edit template yang ada.
-              </p>
-            )}
-
+            <p className="text-xs text-gray-400">
+              Satu GI bisa punya banyak template. Isi nama template setelah dibuat.
+            </p>
             <div className="flex gap-2 justify-end">
               <button type="button" onClick={() => { setShowAddForm(false); setNewGi('') }}
                 className="h-8 px-3 rounded-xl border border-pln-border text-xs text-gray-600 hover:bg-pln-surface transition-colors">
                 Batal
               </button>
-              <button type="button" onClick={addTemplate} disabled={!newGi || dupBlocked}
-                className="h-8 px-4 rounded-xl bg-pln-blue text-white text-xs font-semibold hover:bg-pln-blue-dark disabled:opacity-40 transition-colors">
+              <button
+                type="button"
+                onClick={addTemplate}
+                disabled={!(newGi || filterGi)}
+                className="h-8 px-4 rounded-xl bg-pln-blue text-white text-xs font-semibold hover:bg-pln-blue-dark disabled:opacity-40 transition-colors"
+              >
                 Buat Template
               </button>
             </div>
@@ -187,14 +208,16 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
         )}
 
         {/* Template list */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-3">
-          {templates.length === 0 && (
+        <div className="flex-1 overflow-y-auto px-5 pb-5 space-y-3">
+          {visibleTemplates.length === 0 && (
             <div className="text-center py-10 text-gray-400 text-sm">
-              Belum ada template. Klik "+ Tambah Template" untuk mulai.
+              {filterGi
+                ? `Belum ada template untuk ${filterGi}.`
+                : 'Belum ada template. Klik "+ Tambah" untuk mulai.'}
             </div>
           )}
 
-          {templates.map(t => {
+          {visibleTemplates.map(t => {
             const isOpen = expanded.has(t.id)
             const isConfirmDelete = deleteConfirmId === t.id
 
@@ -209,24 +232,19 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
                       : <ChevronDown className="h-4 w-4 text-gray-400 flex-shrink-0" />}
                     <div className="flex items-center gap-1.5 min-w-0">
                       <MapPin className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
-                      <span className="text-sm font-semibold text-gray-800 truncate">{t.gi || '—'}</span>
+                      <span className="text-xs text-gray-500 flex-shrink-0">{t.gi || '—'}</span>
+                      {t.nama && (
+                        <>
+                          <span className="text-gray-300">·</span>
+                          <span className="text-sm font-semibold text-gray-800 truncate">{t.nama}</span>
+                        </>
+                      )}
+                      {!t.nama && (
+                        <span className="text-sm text-gray-400 italic truncate">Belum diberi nama</span>
+                      )}
                     </div>
                   </button>
 
-                  <select
-                    value={t.jenis}
-                    onChange={e => {
-                      const newJenis = e.target.value as ManuverJenis
-                      if (!isDuplicate(t.gi, newJenis) || t.jenis === newJenis) {
-                        updateTemplate(t.id, { jenis: newJenis })
-                      }
-                    }}
-                    onClick={e => e.stopPropagation()}
-                    className={`text-xs font-medium px-2 py-1 rounded-full border cursor-pointer focus:outline-none ${JENIS_BADGE[t.jenis]}`}
-                  >
-                    <option value="pembebasan">Pembebasan</option>
-                    <option value="penormalan">Penormalan</option>
-                  </select>
                   <span className="text-xs text-gray-400 flex-shrink-0">{t.steps.length} step</span>
 
                   {isConfirmDelete ? (
@@ -245,7 +263,6 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
                   )}
                 </div>
 
-                {/* Nama template (editable, shown when expanded) */}
                 {isOpen && (
                   <div className="px-4 pt-3 pb-0">
                     <input
@@ -260,6 +277,12 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
                 {/* Steps */}
                 {isOpen && (
                   <div className="px-4 pb-4 pt-3 space-y-2">
+                    {/* Legend */}
+                    <div className="flex gap-3 text-xs text-gray-400 bg-pln-surface rounded-xl px-3 py-2 border border-pln-border">
+                      <span>Isi urutan <strong>Pembebasan</strong> (Lepas).</span>
+                      <span>Penormalan = dibalik otomatis (Masuk).</span>
+                    </div>
+
                     {t.steps.length === 0 && (
                       <p className="text-xs text-gray-400 text-center py-2">
                         Belum ada langkah. Klik "+ Tambah Step".
@@ -281,14 +304,7 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
                           </button>
                         </div>
 
-                        <select
-                          value={step.aksi}
-                          onChange={e => updateStep(t.id, step.id, { aksi: e.target.value as ManuverAksi })}
-                          className="h-8 w-28 rounded-xl border border-pln-border px-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 flex-shrink-0"
-                        >
-                          <option value="Masuk">🔴 Masuk</option>
-                          <option value="Lepas">🟢 Lepas</option>
-                        </select>
+                        <span className="text-sm flex-shrink-0 w-6 text-center text-gray-400">{idx + 1}.</span>
 
                         <input
                           value={step.namaAlat}

@@ -173,6 +173,7 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
   if (!open) return null
 
   const inputCls     = 'h-10 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors w-full'
+  const selectCls    = inputCls + ' appearance-none pr-8'
   const btnPrimary   = 'h-8 px-4 rounded-xl bg-pln-blue text-white text-xs font-semibold hover:bg-pln-blue-dark disabled:opacity-50 flex items-center gap-1.5 transition-colors'
   const btnSecondary = 'h-8 px-3 rounded-xl border border-pln-border text-xs text-gray-600 hover:bg-pln-surface transition-colors'
 
@@ -235,13 +236,13 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
               </label>
               <div className="flex-1 space-y-3">
                 <input placeholder="Username *" value={addUsername} onChange={e => setAddUsername(e.target.value)} className={inputCls} />
-                <select value={addRole} onChange={e => { setAddRole(e.target.value as UserRole); setAddGi('') }} className={inputCls}>
+                <select value={addRole} onChange={e => { setAddRole(e.target.value as UserRole); setAddGi('') }} className={selectCls}>
                   <option value="user">User</option>
                   <option value="admin">Admin</option>
                   <option value="admin_gi">Admin GI</option>
                 </select>
                 {addRole === 'admin_gi' && (
-                  <select value={addGi} onChange={e => setAddGi(e.target.value)} className={inputCls}>
+                  <select value={addGi} onChange={e => setAddGi(e.target.value)} className={selectCls}>
                     <option value="">Pilih GI... *</option>
                     {lokasiList.map(l => <option key={l} value={l}>{l}</option>)}
                   </select>
@@ -390,13 +391,13 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
                       </label>
                       <div className="flex-1 space-y-3">
                         <input placeholder="Username" value={editUsername} onChange={e => setEditUsername(e.target.value)} className={inputCls} />
-                        <select value={editRole} onChange={e => { setEditRole(e.target.value as UserRole); setEditGi('') }} className={inputCls}>
+                        <select value={editRole} onChange={e => { setEditRole(e.target.value as UserRole); setEditGi('') }} className={selectCls}>
                           <option value="user">User</option>
                           <option value="admin">Admin</option>
                           <option value="admin_gi">Admin GI</option>
                         </select>
                         {editRole === 'admin_gi' && (
-                          <select value={editGi} onChange={e => setEditGi(e.target.value)} className={inputCls}>
+                          <select value={editGi} onChange={e => setEditGi(e.target.value)} className={selectCls}>
                             <option value="">Pilih GI... *</option>
                             {lokasiList.map(l => <option key={l} value={l}>{l}</option>)}
                           </select>

@@ -4,6 +4,8 @@ import { listGangguan, getGangguan, deleteGangguan } from '../lib/gangguan-api'
 import { generateDeklarasi } from '../lib/templates'
 import type { GangguanRecord, DeklarasiFormData } from '../types'
 
+type DeklarasiRecord = GangguanRecord & { data: DeklarasiFormData }
+
 interface RiwayatGangguanProps {
   onEdit: (id: number, data: DeklarasiFormData) => void
 }
@@ -111,7 +113,7 @@ function ViewModal({ record, onClose }: { record: GangguanRecord & { data: Dekla
 export const RiwayatGangguan: React.FC<RiwayatGangguanProps> = ({ onEdit }) => {
   const [list, setList] = useState<GangguanRecord[]>([])
   const [loading, setLoading] = useState(true)
-  const [viewRecord, setViewRecord] = useState<(GangguanRecord & { data: DeklarasiFormData }) | null>(null)
+  const [viewRecord, setViewRecord] = useState<DeklarasiRecord | null>(null)
   const [loadingViewId, setLoadingViewId] = useState<number | null>(null)
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -129,12 +131,12 @@ export const RiwayatGangguan: React.FC<RiwayatGangguanProps> = ({ onEdit }) => {
     setLoadingViewId(id)
     const record = await getGangguan(id)
     setLoadingViewId(null)
-    if (record) setViewRecord(record)
+    if (record) setViewRecord(record as DeklarasiRecord)
   }
 
   const handleEdit = async (id: number) => {
     const record = await getGangguan(id)
-    if (record?.data) onEdit(id, record.data)
+    if (record?.data) onEdit(id, record.data as DeklarasiFormData)
   }
 
   const handleDelete = async (id: number) => {

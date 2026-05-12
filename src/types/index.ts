@@ -28,15 +28,18 @@ export interface IndikasiSectionData {
   fl: string
 }
 
+export type HistoryType = 'deklarasi' | 'laporan' | 'manuver' | 'jurnal_gangguan'
+
 export interface GangguanRecord {
   id: number
   created_at: string
+  type: HistoryType
   jenis_deklarasi: string
   tanggal: string
   waktu: string
   lokasi: string
   jenis_gangguan: string
-  data?: DeklarasiFormData
+  data?: unknown
 }
 
 export interface DeklarasiFormData {
@@ -104,8 +107,8 @@ export interface ManuverTemplate {
   id: string
   nama: string
   gi: string
-  jenis: ManuverJenis
   steps: ManuverStep[]
+  // jenis removed: steps = pembebasan order; penormalan = reversed + aksi flipped
 }
 
 export interface ManuverFormData {
@@ -118,6 +121,7 @@ export interface ManuverFormData {
   pK3: string
   dispatcher: string
   templateId: string
+  nomorUrut: string
   penutup: string
 }
 

@@ -54,6 +54,7 @@ for (const col of [
   "ALTER TABLE users ADD COLUMN no_hp     TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE users ADD COLUMN avatar    TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE users ADD COLUMN gi        TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE gangguan ADD COLUMN type TEXT NOT NULL DEFAULT 'deklarasi'",
 ]) {
   try { db.exec(col) } catch { /* column already exists */ }
 }
@@ -71,16 +72,19 @@ const stmts = {
 
   // Gangguan
   insertGangguan: db.prepare(`
-    INSERT INTO gangguan (jenis_deklarasi, tanggal, waktu, lokasi, jenis_gangguan, data_json)
-    VALUES (@jenis_deklarasi, @tanggal, @waktu, @lokasi, @jenis_gangguan, @data_json)
+    INSERT INTO gangguan (type, jenis_deklarasi, tanggal, waktu, lokasi, jenis_gangguan, data_json)
+    VALUES (@type, @jenis_deklarasi, @tanggal, @waktu, @lokasi, @jenis_gangguan, @data_json)
   `),
   listGangguan:   db.prepare(
-    'SELECT id, created_at, jenis_deklarasi, tanggal, waktu, lokasi, jenis_gangguan FROM gangguan ORDER BY id DESC'
+    'SELECT id, created_at, type, jenis_deklarasi, tanggal, waktu, lokasi, jenis_gangguan FROM gangguan ORDER BY id DESC'
+  ),
+  listGangguanByType: db.prepare(
+    'SELECT id, created_at, type, jenis_deklarasi, tanggal, waktu, lokasi, jenis_gangguan FROM gangguan WHERE type = ? ORDER BY id DESC'
   ),
   getGangguan:    db.prepare('SELECT * FROM gangguan WHERE id = ?'),
   updateGangguan: db.prepare(`
     UPDATE gangguan
-    SET jenis_deklarasi=@jenis_deklarasi, tanggal=@tanggal, waktu=@waktu,
+    SET type=@type, jenis_deklarasi=@jenis_deklarasi, tanggal=@tanggal, waktu=@waktu,
         lokasi=@lokasi, jenis_gangguan=@jenis_gangguan, data_json=@data_json
     WHERE id=@id
   `),
@@ -132,6 +136,13 @@ function requireAdmin(req, res, next) {
   next()
 }
 
+function requireAnyAuth(req, res, next) {
+  const s = getSession(req)
+  if (!s) return res.status(401).json({ error: 'Unauthorized' })
+  req.authSession = s
+  next()
+}
+
 // ── Express app ───────────────────────────────────────────
 const TWO_ENDPOINT = ['Gangguan Penghantar', 'Gangguan Kabel']
 
@@ -178,19 +189,21 @@ app.post('/api/auth/logout', (req, res) => {
 })
 
 // ── Settings ──────────────────────────────────────────────
-app.get('/api/settings/:key', (req, res) => {
+app.get('/api/settings/:key', requireAnyAuth, (req, res) => {
   const row = stmts.getSetting.get(req.params.key)
   res.json({ value: row ? JSON.parse(row.value) : null })
 })
 
-app.put('/api/settings/:key', (req, res) => {
+app.put('/api/settings/:key', requireAdmin, (req, res) => {
   stmts.upsertSetting.run(req.params.key, JSON.stringify(req.body))
   res.json({ ok: true })
 })
 
 // ── Gangguan CRUD ─────────────────────────────────────────
-app.get('/api/gangguan', (_req, res) => {
-  res.json(stmts.listGangguan.all())
+app.get('/api/gangguan', (req, res) => {
+  const { type } = req.query
+  const rows = type ? stmts.listGangguanByType.all(type) : stmts.listGangguan.all()
+  res.json(rows)
 })
 
 app.get('/api/gangguan/:id', (req, res) => {
@@ -200,39 +213,83 @@ app.get('/api/gangguan/:id', (req, res) => {
 })
 
 app.post('/api/gangguan', (req, res) => {
-  const data = req.body
-  if (!data?.jenisDeklarasi) {
-    return res.status(400).json({ error: 'data gangguan tidak valid' })
+  const body = req.body
+  // Detect format: new format has explicit 'type' field; legacy format has 'jenisDeklarasi' at root
+  const type = body.type ?? (body.jenisDeklarasi ? 'deklarasi' : null)
+  if (!type) return res.status(400).json({ error: 'data gangguan tidak valid' })
+
+  let params
+  if (type === 'deklarasi') {
+    const data = body.data ?? body   // support both new and legacy format
+    if (!data?.jenisDeklarasi) return res.status(400).json({ error: 'data gangguan tidak valid' })
+    const isPenghantar = TWO_ENDPOINT.includes(data.jenisDeklarasi)
+    const lokasi = isPenghantar ? `${data.dari} - ${data.ke}` : (data.lokasiGI ?? '')
+    params = {
+      type: 'deklarasi',
+      jenis_deklarasi: data.jenisDeklarasi,
+      tanggal:         data.tanggal ?? '',
+      waktu:           data.waktu ?? '',
+      lokasi,
+      jenis_gangguan:  data.jenisGangguan ?? '',
+      data_json:       JSON.stringify(data),
+    }
+  } else {
+    const { data, meta } = body
+    if (!data || !meta) return res.status(400).json({ error: 'data tidak valid' })
+    params = {
+      type,
+      jenis_deklarasi: meta.label ?? type,
+      tanggal:         meta.tanggal ?? '',
+      waktu:           meta.waktu ?? '',
+      lokasi:          meta.lokasi ?? '',
+      jenis_gangguan:  meta.summary ?? '',
+      data_json:       JSON.stringify(data),
+    }
   }
-  const isPenghantar = TWO_ENDPOINT.includes(data.jenisDeklarasi)
-  const lokasi = isPenghantar ? `${data.dari} - ${data.ke}` : (data.lokasiGI ?? '')
-  const result = stmts.insertGangguan.run({
-    jenis_deklarasi: data.jenisDeklarasi,
-    tanggal:         data.tanggal,
-    waktu:           data.waktu,
-    lokasi,
-    jenis_gangguan:  data.jenisGangguan,
-    data_json:       JSON.stringify(data),
-  })
+
+  const result = stmts.insertGangguan.run(params)
   const created = stmts.getGangguan.get(result.lastInsertRowid)
   res.status(201).json({ ...created, data: JSON.parse(created.data_json) })
 })
 
 app.put('/api/gangguan/:id', (req, res) => {
-  const data = req.body
-  if (!data?.jenisDeklarasi) return res.status(400).json({ error: 'data gangguan tidak valid' })
-  if (!stmts.getGangguan.get(req.params.id)) return res.status(404).json({ error: 'Not found' })
-  const isPenghantar = TWO_ENDPOINT.includes(data.jenisDeklarasi)
-  const lokasi = isPenghantar ? `${data.dari} - ${data.ke}` : (data.lokasiGI ?? '')
-  stmts.updateGangguan.run({
-    jenis_deklarasi: data.jenisDeklarasi,
-    tanggal:         data.tanggal,
-    waktu:           data.waktu,
-    lokasi,
-    jenis_gangguan:  data.jenisGangguan,
-    data_json:       JSON.stringify(data),
-    id:              req.params.id,
-  })
+  const existing = stmts.getGangguan.get(req.params.id)
+  if (!existing) return res.status(404).json({ error: 'Not found' })
+  const body = req.body
+  const type = body.type ?? existing.type ?? 'deklarasi'
+
+  let params
+  if (type === 'deklarasi') {
+    const data = body.data ?? body
+    if (!data?.jenisDeklarasi) return res.status(400).json({ error: 'data gangguan tidak valid' })
+    const isPenghantar = TWO_ENDPOINT.includes(data.jenisDeklarasi)
+    const lokasi = isPenghantar ? `${data.dari} - ${data.ke}` : (data.lokasiGI ?? '')
+    params = {
+      type: 'deklarasi',
+      jenis_deklarasi: data.jenisDeklarasi,
+      tanggal:         data.tanggal ?? '',
+      waktu:           data.waktu ?? '',
+      lokasi,
+      jenis_gangguan:  data.jenisGangguan ?? '',
+      data_json:       JSON.stringify(data),
+      id:              req.params.id,
+    }
+  } else {
+    const { data, meta } = body
+    if (!data || !meta) return res.status(400).json({ error: 'data tidak valid' })
+    params = {
+      type,
+      jenis_deklarasi: meta.label ?? type,
+      tanggal:         meta.tanggal ?? '',
+      waktu:           meta.waktu ?? '',
+      lokasi:          meta.lokasi ?? '',
+      jenis_gangguan:  meta.summary ?? '',
+      data_json:       JSON.stringify(data),
+      id:              req.params.id,
+    }
+  }
+
+  stmts.updateGangguan.run(params)
   const updated = stmts.getGangguan.get(req.params.id)
   res.json({ ...updated, data: JSON.parse(updated.data_json) })
 })

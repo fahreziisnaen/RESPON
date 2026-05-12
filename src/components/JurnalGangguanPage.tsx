@@ -1,9 +1,10 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useCallback } from 'react'
 import { format } from 'date-fns'
-import { Zap, MapPin, Radio, Shield, Gauge, CloudRain, Activity } from 'lucide-react'
+import { Zap, MapPin, Radio, Shield, Gauge, CloudRain, Activity, Save, CheckCircle2 } from 'lucide-react'
 import type { DataMaster, JurnalGangguanFormData, JenisPeralatanJurnal } from '../types'
 import { JENIS_PERALATAN_JURNAL } from '../types'
 import { generateJurnalGangguan } from '../lib/templates'
+import { saveRecord } from '../lib/gangguan-api'
 import { WhatsAppPreview } from './WhatsAppPreview'
 
 interface JurnalGangguanPageProps {
@@ -100,6 +101,25 @@ export function JurnalGangguanPage({
     setForm(prev => ({ ...prev, ...patch }))
 
   const preview = useMemo(() => generateJurnalGangguan(form), [form])
+
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+
+  const handleSave = useCallback(async () => {
+    if (!form.gi || !form.tanggal) return
+    setSaveStatus('saving')
+    const result = await saveRecord({
+      type: 'jurnal_gangguan',
+      data: form,
+      meta: {
+        label: 'Jurnal Gangguan',
+        tanggal: form.tanggal,
+        waktu: form.waktu,
+        lokasi: form.gi,
+        summary: form.jenis,
+      },
+    })
+    setSaveStatus(result ? 'saved' : 'error')
+  }, [form])
 
   const inputCls   = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors'
   const selectCls  = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors appearance-none'
@@ -350,6 +370,28 @@ export function JurnalGangguanPage({
               className={inputCls + ' mt-2'}
             />
           </div>
+        </div>
+
+        {/* Save button */}
+        <div className="flex flex-col gap-1.5">
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={!form.gi || !form.tanggal || saveStatus === 'saving'}
+            className={[
+              'w-full h-11 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-40',
+              saveStatus === 'saved'
+                ? 'bg-green-50 text-green-700 border border-green-200'
+                : 'bg-pln-blue text-white hover:bg-pln-blue-dark',
+            ].join(' ')}
+          >
+            {saveStatus === 'saved'
+              ? <><CheckCircle2 className="h-4 w-4" /> Tersimpan ✓</>
+              : <><Save className="h-4 w-4" /> Simpan ke Riwayat</>}
+          </button>
+          {saveStatus === 'error' && (
+            <p className="text-xs text-red-500 text-center">Gagal menyimpan. Coba lagi.</p>
+          )}
         </div>
 
       </div>

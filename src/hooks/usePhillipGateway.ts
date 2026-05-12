@@ -5,8 +5,8 @@ import { testGatewayConnection, sendMessage } from '../lib/phillip-gateway'
 export function usePhillipGateway(
   config: GatewayConfig,
   recipients: GatewayRecipient[],
-  onUpdateConfig: (cfg: GatewayConfig) => void,
-  onUpdateRecipients: (recs: GatewayRecipient[]) => void,
+  onUpdateConfig: (cfg: GatewayConfig) => void | Promise<void>,
+  onUpdateRecipients: (recs: GatewayRecipient[]) => void | Promise<void>,
 ) {
   const [gatewayOnline, setGatewayOnline] = useState<boolean | null>(null)
   const [checking, setChecking] = useState(false)
