@@ -1,0 +1,542 @@
+import express          from 'express'
+import mysql            from 'mysql2/promise'
+import multer           from 'multer'
+import { createHash, randomUUID } from 'crypto'
+import { dirname, join, extname } from 'path'
+import { fileURLToPath }  from 'url'
+import { mkdirSync, existsSync, unlink } from 'fs'
+
+const __dirname   = dirname(fileURLToPath(import.meta.url))
+const UPLOADS_DIR = process.env.UPLOADS_DIR ?? join(__dirname, 'uploads')
+const PORT        = parseInt(process.env.PORT ?? '3001')
+const MAX_UPLOAD  = parseInt(process.env.MAX_UPLOAD_BYTES ?? String(10 * 1024 * 1024))
+
+if (!existsSync(UPLOADS_DIR)) mkdirSync(UPLOADS_DIR, { recursive: true })
+
+// ── MySQL Connection Pool ─────────────────────────────────────
+const pool = mysql.createPool({
+  host:               process.env.MYSQL_HOST     ?? 'localhost',
+  port:               parseInt(process.env.MYSQL_PORT ?? '3306'),
+  database:           process.env.MYSQL_DATABASE ?? 'pln_db',
+  user:               process.env.MYSQL_USER     ?? 'pln_user',
+  password:           process.env.MYSQL_PASSWORD ?? '',
+  waitForConnections: true,
+  connectionLimit:    10,
+  timezone:           '+07:00',
+  dateStrings:        true,
+})
+
+// ── Helpers ───────────────────────────────────────────────────
+const sha256 = text => createHash('sha256').update(text).digest('hex')
+
+const TWO_ENDPOINT = ['Gangguan Penghantar', 'Gangguan Kabel']
+
+function gatewayBase(url) {
+  return url.replace(/\/$/, '').replace(/\/(send-message|health)\/?$/, '')
+}
+
+// Wraps async route handlers so Express receives thrown errors
+const h = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next)
+
+// ── Multer ────────────────────────────────────────────────────
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, UPLOADS_DIR),
+  filename: (_req, file, cb) => {
+    const ext = extname(file.originalname).toLowerCase() || '.jpg'
+    cb(null, `${Date.now()}_${Math.random().toString(36).slice(2, 8)}${ext}`)
+  },
+})
+const upload = multer({
+  storage,
+  limits: { fileSize: MAX_UPLOAD },
+  fileFilter: (_req, file, cb) =>
+    cb(null, /^image\/(jpeg|png|webp|gif)$/.test(file.mimetype)),
+})
+
+// ── DB Init & Seed ────────────────────────────────────────────
+async function initDB() {
+  const conn = await pool.getConnection()
+  try {
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS settings (
+        \`key\`  VARCHAR(100) PRIMARY KEY,
+        value    LONGTEXT NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `)
+
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS gangguan (
+        id              INT AUTO_INCREMENT PRIMARY KEY,
+        created_at      DATETIME DEFAULT NOW(),
+        type            VARCHAR(50)  NOT NULL DEFAULT 'deklarasi',
+        jenis_deklarasi VARCHAR(255),
+        tanggal         DATE,
+        waktu           TIME,
+        lokasi          VARCHAR(255),
+        jenis_gangguan  VARCHAR(255),
+        data_json       LONGTEXT     NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `)
+
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS users (
+        id            INT AUTO_INCREMENT PRIMARY KEY,
+        username      VARCHAR(100) UNIQUE NOT NULL,
+        password_hash VARCHAR(64)  NOT NULL,
+        role          VARCHAR(20)  NOT NULL DEFAULT 'user',
+        full_name     VARCHAR(255) NOT NULL DEFAULT '',
+        jabatan       VARCHAR(255) NOT NULL DEFAULT '',
+        no_induk      VARCHAR(50)  NOT NULL DEFAULT '',
+        no_hp         VARCHAR(20)  NOT NULL DEFAULT '',
+        avatar        TEXT         NOT NULL DEFAULT '',
+        gi            VARCHAR(100) NOT NULL DEFAULT '',
+        created_at    DATETIME DEFAULT NOW()
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `)
+
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS sessions (
+        token      VARCHAR(36) PRIMARY KEY,
+        user_id    INT    NOT NULL,
+        role       VARCHAR(20) NOT NULL,
+        expires_at BIGINT NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `)
+
+    // ── Seed: insert only if key not yet present ──────────────
+    const SEEDS = {
+      data_master: {
+        jenisGangguan: [
+          'Reclose Sukses', 'Reclose Gagal',
+          'Trip Distance Zone 1', 'Trip Distance Zone 2', 'Trip Distance Zone 3',
+          'Trip OCR', 'Trip GFR', 'Trip Differential', 'Trip Overcurrent',
+          'Trip Buchholz', 'Trip Winding Temperature', 'Trip Oil Temperature',
+          'Manual Trip', 'PMT Trip',
+          'Gangguan Trafo', 'Gangguan Penghantar', 'Gangguan GI',
+          'Gangguan Bus', 'Gangguan Kabel',
+        ],
+        tujuan: [
+          'MUP2B Jatim', 'UP2B Jatim', 'UPT Surabaya', 'UPT Malang',
+          'UPT Madiun', 'UPT Gresik', 'Bapak Manager UP2B Jatim',
+        ],
+        dispatcher: [
+          'Dispatcher UP2B Jatim', 'Dispatcher UP2B Jawa-Madura-Bali',
+          'Dispatcher UPT Surabaya', 'Dispatcher UPT Malang',
+          'Dispatcher UPT Madiun', 'Dispatcher UPT Gresik',
+        ],
+        indikasi: [
+          'AR Operated', 'AR Success', 'AR Failed',
+          'Distance Trip Zone 1', 'Distance Trip Zone 2', 'Distance Trip Zone 3',
+          'OCR Trip', 'GFR Trip', 'Differential Trip', 'Overcurrent Trip',
+          'Buchholz Trip', 'Winding Temperature Trip', 'Oil Temperature Trip',
+          'LCD Fault phase R', 'LCD Fault phase S', 'LCD Fault phase T',
+          'LCD Fault phase RS', 'LCD Fault phase ST', 'LCD Fault phase RT',
+          'LCD Fault phase RST', 'Ground Fault', 'Manual Trip', 'No Relay Indication',
+        ],
+        lokasi: [
+          'UIT JBM', 'GI Lawang', 'GI Situbondo', 'GI Banyuwangi',
+          'GI Probolinggo', 'GI Jember', 'GI Lumajang', 'GI Kediri',
+          'GI Malang', 'GI Surabaya Selatan', 'GI Surabaya Barat',
+          'GI Gresik', 'GI Krian', 'GI Mojokerto', 'GI Madiun',
+          'GI Ngawi', 'GI Bojonegoro', 'GI Lamongan', 'GI Paiton', 'GI Besuki',
+        ],
+        tipeJaringan: ['SUTT', 'SKTT', 'SUTET', 'SUTTAS'],
+        uptUltg: [
+          'UPT Surabaya - ULTG Surabaya Selatan', 'UPT Surabaya - ULTG Surabaya Barat',
+          'UPT Surabaya - ULTG Gresik', 'UPT Surabaya - ULTG Krian',
+          'UPT Malang - ULTG Malang', 'UPT Malang - ULTG Jember',
+          'UPT Malang - ULTG Banyuwangi', 'UPT Malang - ULTG Situbondo',
+          'UPT Malang - ULTG Probolinggo',
+          'UPT Madiun - ULTG Madiun', 'UPT Madiun - ULTG Kediri',
+          'UPT Madiun - ULTG Ngawi', 'UPT Madiun - ULTG Bojonegoro',
+        ],
+        jenisAset: [
+          'Gangguan Trafo', 'Gangguan Penghantar', 'Gangguan GI', 'Gangguan IBT',
+          'Gangguan Kabel', 'Gangguan Bus', 'Gangguan Reaktor', 'Gangguan Kapasitor Bank',
+        ],
+        statusGangguan: [
+          'Energize', 'Proses Investigasi', 'Proses Perbaikan',
+          'Proses Uji Coba', 'Selesai', 'Dalam Proses', 'Standby',
+        ],
+        ttd: ['MULTG Surabaya'],
+        cc:  ['SRM HarTrans UIT JBM', 'MUPT MALANG'],
+        manuverTemplates: [],
+      },
+      recipients: [
+        { id: '1', name: 'Dispatcher UP2B Jatim', destination: 'dispatcher-up2b', type: 'alias' },
+        { id: '2', name: 'MUP2B Jatim',           destination: 'mup2b-jatim',     type: 'alias' },
+        { id: '3', name: 'Grup Gangguan PLN',      destination: 'gangguan-pln',    type: 'alias' },
+      ],
+      gateway_config: { url: '', apiKey: '', from: '' },
+    }
+
+    for (const [key, value] of Object.entries(SEEDS)) {
+      const [res] = await conn.query(
+        'INSERT IGNORE INTO settings (`key`, value) VALUES (?, ?)',
+        [key, JSON.stringify(value)],
+      )
+      if (res.affectedRows > 0) console.log(`[seed] ${key} inserted`)
+    }
+
+    // ── Create default admin if users table is empty ──────────
+    const [[{ cnt }]] = await conn.query('SELECT COUNT(*) AS cnt FROM users')
+    if (cnt === 0) {
+      const username = process.env.ADMIN_USERNAME ?? 'admin'
+      const hash     = process.env.ADMIN_PASSWORD_HASH ?? sha256(process.env.ADMIN_PASSWORD ?? 'admin123')
+      await conn.query(
+        "INSERT INTO users (username, password_hash, role, full_name) VALUES (?, ?, 'admin', 'Administrator')",
+        [username, hash],
+      )
+      console.log(`[init] Admin user '${username}' created`)
+    }
+
+    // Clean up expired sessions
+    await conn.query('DELETE FROM sessions WHERE expires_at <= ?', [Date.now()])
+
+    console.log('[db] MySQL ready')
+  } finally {
+    conn.release()
+  }
+}
+
+// ── Auth Middleware ───────────────────────────────────────────
+async function authenticate(req, res) {
+  const token = req.headers.authorization?.replace(/^Bearer\s+/, '').trim()
+  if (!token) { res.status(401).json({ error: 'Unauthorized' }); return null }
+
+  const [[session]] = await pool.execute(
+    'SELECT user_id, role FROM sessions WHERE token = ? AND expires_at > ?',
+    [token, Date.now()],
+  )
+  if (!session) { res.status(401).json({ error: 'Session expired atau tidak valid' }); return null }
+  return session
+}
+
+const requireAnyAuth = h(async (req, res, next) => {
+  const session = await authenticate(req, res)
+  if (!session) return
+  req.authSession = session
+  next()
+})
+
+const requireAdmin = h(async (req, res, next) => {
+  const session = await authenticate(req, res)
+  if (!session) return
+  if (session.role !== 'admin') return res.status(403).json({ error: 'Forbidden' })
+  req.authSession = session
+  next()
+})
+
+// ── Express App ───────────────────────────────────────────────
+const app = express()
+app.use(express.json({ limit: '2mb' }))
+app.use('/api/uploads', express.static(UPLOADS_DIR))
+
+// ── Health ────────────────────────────────────────────────────
+app.get('/api/health', h(async (_req, res) => {
+  await pool.execute('SELECT 1')
+  res.json({ ok: true })
+}))
+
+// ── File Uploads ──────────────────────────────────────────────
+app.post('/api/upload', upload.single('file'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Tidak ada file yang diunggah' })
+  res.json({ url: `/api/uploads/${req.file.filename}`, filename: req.file.filename })
+})
+
+app.delete('/api/uploads/:filename', (req, res) => {
+  const safeName = req.params.filename.replace(/[^a-zA-Z0-9._-]/g, '')
+  unlink(join(UPLOADS_DIR, safeName), (err) => {
+    if (err && err.code !== 'ENOENT') return res.status(500).json({ error: 'Gagal menghapus file' })
+    res.json({ ok: true })
+  })
+})
+
+// ── Auth ──────────────────────────────────────────────────────
+app.post('/api/auth/login', h(async (req, res) => {
+  const { username, password, remember } = req.body ?? {}
+  if (!username || !password) {
+    return res.status(400).json({ error: 'Username dan password wajib diisi' })
+  }
+
+  const [[user]] = await pool.execute(
+    'SELECT * FROM users WHERE username = ? AND password_hash = ?',
+    [username.trim(), sha256(password)],
+  )
+  if (!user) return res.status(401).json({ error: 'Username atau password salah' })
+
+  const token     = randomUUID()
+  const ttl       = remember ? 30 * 24 * 60 * 60 * 1000 : 8 * 60 * 60 * 1000
+  const expiresAt = Date.now() + ttl
+
+  await pool.execute(
+    'INSERT INTO sessions (token, user_id, role, expires_at) VALUES (?, ?, ?, ?)',
+    [token, user.id, user.role, expiresAt],
+  )
+
+  res.json({
+    token, expiresAt,
+    userId:    user.id,
+    username:  user.username,
+    role:      user.role,
+    full_name: user.full_name,
+    jabatan:   user.jabatan,
+    no_induk:  user.no_induk,
+    no_hp:     user.no_hp,
+    avatar:    user.avatar,
+    gi:        user.gi,
+  })
+}))
+
+app.post('/api/auth/logout', h(async (req, res) => {
+  const token = req.headers.authorization?.replace(/^Bearer\s+/, '').trim()
+  if (token) await pool.execute('DELETE FROM sessions WHERE token = ?', [token])
+  res.json({ ok: true })
+}))
+
+// ── Settings ──────────────────────────────────────────────────
+app.get('/api/settings/:key', h(async (req, res) => {
+  const [[row]] = await pool.execute(
+    'SELECT value FROM settings WHERE `key` = ?',
+    [req.params.key],
+  )
+  res.json({ value: row ? JSON.parse(row.value) : null })
+}))
+
+app.put('/api/settings/:key', requireAdmin, h(async (req, res) => {
+  await pool.execute(
+    'INSERT INTO settings (`key`, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
+    [req.params.key, JSON.stringify(req.body)],
+  )
+  res.json({ ok: true })
+}))
+
+// ── Gangguan CRUD ─────────────────────────────────────────────
+app.get('/api/gangguan', h(async (req, res) => {
+  const { type } = req.query
+  const sql = type
+    ? 'SELECT id, created_at, type, jenis_deklarasi, tanggal, waktu, lokasi, jenis_gangguan FROM gangguan WHERE type = ? ORDER BY id DESC'
+    : 'SELECT id, created_at, type, jenis_deklarasi, tanggal, waktu, lokasi, jenis_gangguan FROM gangguan ORDER BY id DESC'
+  const [rows] = await pool.execute(sql, type ? [type] : [])
+  res.json(rows)
+}))
+
+app.get('/api/gangguan/:id', h(async (req, res) => {
+  const [[row]] = await pool.execute('SELECT * FROM gangguan WHERE id = ?', [req.params.id])
+  if (!row) return res.status(404).json({ error: 'Tidak ditemukan' })
+  res.json({ ...row, data: JSON.parse(row.data_json) })
+}))
+
+function buildGangguanParams(type, body) {
+  if (type === 'deklarasi') {
+    const data        = body.data ?? body
+    const isPenghantar = TWO_ENDPOINT.includes(data.jenisDeklarasi)
+    const lokasi       = isPenghantar ? `${data.dari} - ${data.ke}` : (data.lokasiGI ?? '')
+    return {
+      type:            'deklarasi',
+      jenis_deklarasi: data.jenisDeklarasi ?? '',
+      tanggal:         data.tanggal  || null,
+      waktu:           data.waktu    || null,
+      lokasi,
+      jenis_gangguan:  data.jenisGangguan ?? '',
+      data_json:       JSON.stringify(data),
+    }
+  }
+  const { data, meta } = body
+  return {
+    type,
+    jenis_deklarasi: meta.label    ?? type,
+    tanggal:         meta.tanggal  || null,
+    waktu:           meta.waktu    || null,
+    lokasi:          meta.lokasi   ?? '',
+    jenis_gangguan:  meta.summary  ?? '',
+    data_json:       JSON.stringify(data),
+  }
+}
+
+app.post('/api/gangguan', h(async (req, res) => {
+  const body = req.body
+  const type = body.type ?? (body.jenisDeklarasi ? 'deklarasi' : null)
+  if (!type) return res.status(400).json({ error: 'Data gangguan tidak valid' })
+
+  const p = buildGangguanParams(type, body)
+  const [result] = await pool.execute(
+    'INSERT INTO gangguan (type, jenis_deklarasi, tanggal, waktu, lokasi, jenis_gangguan, data_json) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [p.type, p.jenis_deklarasi, p.tanggal, p.waktu, p.lokasi, p.jenis_gangguan, p.data_json],
+  )
+  const [[created]] = await pool.execute('SELECT * FROM gangguan WHERE id = ?', [result.insertId])
+  res.status(201).json({ ...created, data: JSON.parse(created.data_json) })
+}))
+
+app.put('/api/gangguan/:id', h(async (req, res) => {
+  const [[existing]] = await pool.execute('SELECT * FROM gangguan WHERE id = ?', [req.params.id])
+  if (!existing) return res.status(404).json({ error: 'Tidak ditemukan' })
+
+  const body = req.body
+  const type = body.type ?? existing.type ?? 'deklarasi'
+  const p    = buildGangguanParams(type, body)
+
+  await pool.execute(
+    'UPDATE gangguan SET type=?, jenis_deklarasi=?, tanggal=?, waktu=?, lokasi=?, jenis_gangguan=?, data_json=? WHERE id=?',
+    [p.type, p.jenis_deklarasi, p.tanggal, p.waktu, p.lokasi, p.jenis_gangguan, p.data_json, req.params.id],
+  )
+  const [[updated]] = await pool.execute('SELECT * FROM gangguan WHERE id = ?', [req.params.id])
+  res.json({ ...updated, data: JSON.parse(updated.data_json) })
+}))
+
+app.delete('/api/gangguan/:id', h(async (req, res) => {
+  await pool.execute('DELETE FROM gangguan WHERE id = ?', [req.params.id])
+  res.json({ ok: true })
+}))
+
+// ── User Management (admin only) ──────────────────────────────
+app.get('/api/users', requireAdmin, h(async (_req, res) => {
+  const [rows] = await pool.execute(
+    'SELECT id, username, role, full_name, jabatan, no_induk, no_hp, avatar, gi, created_at FROM users ORDER BY id',
+  )
+  res.json(rows)
+}))
+
+app.post('/api/users', requireAdmin, h(async (req, res) => {
+  const {
+    username, password, role,
+    full_name = '', jabatan = '', no_induk = '', no_hp = '', avatar = '', gi = '',
+  } = req.body ?? {}
+
+  if (!username?.trim() || !password || !['admin', 'user', 'admin_gi'].includes(role)) {
+    return res.status(400).json({ error: 'username, password, dan role wajib diisi' })
+  }
+  try {
+    const [result] = await pool.execute(
+      'INSERT INTO users (username, password_hash, role, full_name, jabatan, no_induk, no_hp, avatar, gi) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [username.trim(), sha256(password), role, full_name, jabatan, no_induk, no_hp, avatar, gi],
+    )
+    const [[user]] = await pool.execute(
+      'SELECT id, username, role, full_name, jabatan, no_induk, no_hp, avatar, gi, created_at FROM users WHERE id = ?',
+      [result.insertId],
+    )
+    res.status(201).json(user)
+  } catch (e) {
+    if (e.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Username sudah digunakan' })
+    throw e
+  }
+}))
+
+app.put('/api/users/:id', requireAdmin, h(async (req, res) => {
+  const [[user]] = await pool.execute(
+    'SELECT id, username, role, full_name, jabatan, no_induk, no_hp, avatar, gi FROM users WHERE id = ?',
+    [req.params.id],
+  )
+  if (!user) return res.status(404).json({ error: 'User tidak ditemukan' })
+
+  const { username, role, password, full_name, jabatan, no_induk, no_hp, avatar, gi } = req.body ?? {}
+  try {
+    await pool.execute(
+      'UPDATE users SET username=?, role=?, full_name=?, jabatan=?, no_induk=?, no_hp=?, avatar=?, gi=? WHERE id=?',
+      [
+        username?.trim()  ?? user.username,
+        role              ?? user.role,
+        full_name         ?? user.full_name,
+        jabatan           ?? user.jabatan,
+        no_induk          ?? user.no_induk,
+        no_hp             ?? user.no_hp,
+        avatar            ?? user.avatar,
+        gi                ?? user.gi,
+        req.params.id,
+      ],
+    )
+  } catch (e) {
+    if (e.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Username sudah digunakan' })
+    throw e
+  }
+
+  if (password) {
+    await pool.execute('UPDATE users SET password_hash=? WHERE id=?', [sha256(password), req.params.id])
+  }
+
+  const [[updated]] = await pool.execute(
+    'SELECT id, username, role, full_name, jabatan, no_induk, no_hp, avatar, gi, created_at FROM users WHERE id = ?',
+    [req.params.id],
+  )
+  res.json(updated)
+}))
+
+app.delete('/api/users/:id', requireAdmin, h(async (req, res) => {
+  const id = Number(req.params.id)
+  if (req.authSession.user_id === id) {
+    return res.status(400).json({ error: 'Tidak dapat menghapus akun sendiri' })
+  }
+  const [[user]] = await pool.execute('SELECT role FROM users WHERE id = ?', [id])
+  if (!user) return res.status(404).json({ error: 'User tidak ditemukan' })
+  if (user.role === 'admin') {
+    const [[{ cnt }]] = await pool.execute("SELECT COUNT(*) AS cnt FROM users WHERE role = 'admin'")
+    if (cnt <= 1) return res.status(400).json({ error: 'Tidak dapat menghapus admin terakhir' })
+  }
+  await pool.execute('DELETE FROM sessions WHERE user_id = ?', [id])
+  await pool.execute('DELETE FROM users WHERE id = ?', [id])
+  res.json({ ok: true })
+}))
+
+// ── WhatsApp Gateway Proxy ────────────────────────────────────
+app.post('/api/proxy/test', h(async (req, res) => {
+  const { url, apiKey } = req.body ?? {}
+  if (!url) return res.status(400).json({ ok: false, error: 'url wajib diisi' })
+
+  const base    = gatewayBase(url)
+  const headers = apiKey ? { Authorization: `Bearer ${apiKey}` } : {}
+
+  for (const path of ['/health', '/']) {
+    try {
+      await fetch(`${base}${path}`, { headers, signal: AbortSignal.timeout(5000) })
+      return res.json({ ok: true })
+    } catch { /* coba path berikutnya */ }
+  }
+  res.json({ ok: false, error: 'Tidak dapat terhubung ke gateway' })
+}))
+
+app.post('/api/proxy/send', h(async (req, res) => {
+  const { url, apiKey, from, destination, message } = req.body ?? {}
+  if (!url || !destination || !message) {
+    return res.status(400).json({ success: false, error: 'url, destination, dan message wajib diisi' })
+  }
+
+  const base    = gatewayBase(url)
+  const payload = { message, id: destination }
+  if (from?.trim()) payload.from = from.trim()
+
+  try {
+    const response = await fetch(`${base}/send-message`, {
+      method:  'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+      },
+      body:   JSON.stringify(payload),
+      signal: AbortSignal.timeout(15000),
+    })
+    const json = await response.json().catch(() => ({}))
+    res.status(response.status).json(json)
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    res.json({ success: false, error: msg.includes('timed out') ? 'Timeout — gateway tidak merespons' : msg })
+  }
+}))
+
+// ── Global Error Handler ──────────────────────────────────────
+app.use((err, req, res, _next) => {
+  console.error(`[error] ${req.method} ${req.path}:`, err)
+  res.status(500).json({ error: 'Internal server error' })
+})
+
+// ── Start ─────────────────────────────────────────────────────
+async function start() {
+  try {
+    await initDB()
+    app.listen(PORT, () => console.log(`[server] Berjalan di port ${PORT}`))
+  } catch (err) {
+    console.error('[fatal] Gagal start server:', err.message)
+    process.exit(1)
+  }
+}
+
+start()

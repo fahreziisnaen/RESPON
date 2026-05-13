@@ -8,11 +8,8 @@ export const DEFAULT_GATEWAY_CONFIG: GatewayConfig = {
   from: '',
 }
 
-export const DEFAULT_RECIPIENTS: GatewayRecipient[] = [
-  { id: '1', name: 'Dispatcher UP2B Jatim', destination: 'dispatcher-up2b', type: 'alias' },
-  { id: '2', name: 'MUP2B Jatim',           destination: 'mup2b-jatim',     type: 'alias' },
-  { id: '3', name: 'Grup Gangguan PLN',      destination: 'gangguan-pln',    type: 'alias' },
-]
+// Empty default — real data always comes from the API (SQLite).
+export const DEFAULT_RECIPIENTS: GatewayRecipient[] = []
 
 
 // ─── API calls (proxied via backend to avoid CORS) ────────────

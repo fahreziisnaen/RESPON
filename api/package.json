@@ -1,15 +1,15 @@
 {
-  "name": "pln-settings-api",
+  "name": "pln-alerting-api",
   "version": "1.0.0",
   "type": "module",
-  "main": "index.mjs",
+  "main": "server.mjs",
   "scripts": {
-    "start": "node index.mjs",
-    "dev": "node --watch index.mjs"
+    "start": "node server.mjs",
+    "dev":   "node --watch server.mjs"
   },
   "dependencies": {
     "express": "^4.18.2",
-    "better-sqlite3": "^9.4.3",
-    "multer": "^1.4.5-lts.1"
+    "mysql2":  "^3.9.7",
+    "multer":  "^1.4.5-lts.1"
   }
 }

@@ -1,31 +1,27 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { GatewayConfig, GatewayRecipient, DataMaster } from '../types'
-import { DEFAULT_GATEWAY_CONFIG, DEFAULT_RECIPIENTS } from '../lib/wa-gateway'
-import { DEFAULT_DATA_MASTER, saveDataMaster } from '../lib/data-master'
+import { DEFAULT_GATEWAY_CONFIG } from '../lib/wa-gateway'
+import { DEFAULT_DATA_MASTER, getDataMaster, saveDataMaster } from '../lib/data-master'
 import { fetchSetting, putSetting } from '../lib/settings-api'
 
-const GW_CONFIG_KEY  = 'gateway_config'
-const RECIPIENTS_KEY = 'recipients'
+const GW_CONFIG_KEY   = 'gateway_config'
+const RECIPIENTS_KEY  = 'recipients'
 const DATA_MASTER_KEY = 'data_master'
 
 /**
  * Application-level settings hook.
- *
- * Gateway config, recipients, and data master are APPLICATION config —
- * they live in the database and are shared across all users/devices.
- *
- * - GET: no auth needed (public endpoint)
- * - PUT: requires admin token
+ * All data comes from the API (MySQL). localStorage is only an offline cache.
+ * No hardcoded defaults — the API seeds initial data on first run.
  */
 export function useSettings(token?: string) {
+  // Initialise from localStorage cache so forms aren't empty during the API fetch
   const [gatewayConfig, setGatewayConfig] = useState<GatewayConfig>(DEFAULT_GATEWAY_CONFIG)
-  const [recipients, setRecipients]       = useState<GatewayRecipient[]>(DEFAULT_RECIPIENTS)
-  const [dataMaster, setDataMaster]       = useState<DataMaster>(DEFAULT_DATA_MASTER)
-  const [syncing, setSyncing]             = useState(true)   // starts true — loading from DB
+  const [recipients, setRecipients]       = useState<GatewayRecipient[]>([])
+  const [dataMaster, setDataMaster]       = useState<DataMaster>(() => getDataMaster())
+  const [syncing, setSyncing]             = useState(true)
   const [synced, setSynced]               = useState(false)
   const [syncError, setSyncError]         = useState<string | null>(null)
 
-  // Load app config from DB on mount — no auth needed
   useEffect(() => {
     let cancelled = false
     setSyncing(true)
@@ -36,19 +32,20 @@ export function useSettings(token?: string) {
       fetchSetting<DataMaster>(DATA_MASTER_KEY),
     ]).then(([gwCfg, recs, dm]) => {
       if (cancelled) return
-      if (gwCfg) {
-        setGatewayConfig({ ...DEFAULT_GATEWAY_CONFIG, ...gwCfg })
-      }
-      if (recs && Array.isArray(recs) && recs.length > 0) {
-        setRecipients(recs)
-      }
-      if (dm) {
-        const merged = { ...DEFAULT_DATA_MASTER, ...dm }
+
+      if (gwCfg) setGatewayConfig(gwCfg)
+
+      if (recs && Array.isArray(recs)) setRecipients(recs)
+
+      if (dm && typeof dm === 'object') {
+        // Merge with empty default just to ensure all keys exist (forward-compat)
+        const merged: DataMaster = { ...DEFAULT_DATA_MASTER, ...dm }
         setDataMaster(merged)
-        saveDataMaster(merged)  // keep data-master localStorage for offline form usage
+        saveDataMaster(merged)
       }
     }).catch(() => {
       if (!cancelled) setSyncError('Gagal memuat konfigurasi dari server.')
+      // Keep localStorage cache as fallback — already initialised above
     }).finally(() => {
       if (!cancelled) {
         setSyncing(false)
@@ -57,25 +54,25 @@ export function useSettings(token?: string) {
     })
 
     return () => { cancelled = true }
-  }, [])  // app config — load once on mount, no token needed
+  }, [token])
 
   const updateGatewayConfig = useCallback(async (cfg: GatewayConfig) => {
     setGatewayConfig(cfg)
     const ok = await putSetting(GW_CONFIG_KEY, cfg, token)
-    if (!ok) setSyncError('Gagal menyimpan konfigurasi gateway ke server. Cek koneksi API.')
+    if (!ok) setSyncError('Gagal menyimpan konfigurasi gateway ke server.')
   }, [token])
 
   const updateRecipients = useCallback(async (recs: GatewayRecipient[]) => {
     setRecipients(recs)
     const ok = await putSetting(RECIPIENTS_KEY, recs, token)
-    if (!ok) setSyncError('Gagal menyimpan daftar kontak ke server. Cek koneksi API.')
+    if (!ok) setSyncError('Gagal menyimpan daftar kontak ke server.')
   }, [token])
 
   const updateDataMaster = useCallback(async (dm: DataMaster) => {
     setDataMaster(dm)
     saveDataMaster(dm)
     const ok = await putSetting(DATA_MASTER_KEY, dm, token)
-    if (!ok) setSyncError('Gagal menyimpan data master ke server. Cek koneksi API.')
+    if (!ok) setSyncError('Gagal menyimpan data master ke server.')
   }, [token])
 
   const clearSyncError = useCallback(() => setSyncError(null), [])

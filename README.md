@@ -120,8 +120,8 @@ cp .env.example .env
 
 ```env
 # Akun admin awal (hanya dipakai saat database kosong / pertama kali deploy)
-PLN_USERNAME=admin
-PLN_PASSWORD_HASH=   # sha256 dari password (lihat di bawah)
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD_HASH=   # sha256 dari password (lihat di bawah)
 
 # Port host (default 8081)
 APP_PORT=8081
@@ -131,7 +131,7 @@ Generate hash password:
 
 ```bash
 echo -n "password-anda" | sha256sum
-# Salin output (tanpa spasi dan '-') ke PLN_PASSWORD_HASH
+# Salin output (tanpa spasi dan '-') ke ADMIN_PASSWORD_HASH
 ```
 
 **3. Build dan jalankan**
