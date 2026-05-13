@@ -4,6 +4,8 @@ services:
     image: mysql:8.0
     container_name: pln-mysql
     restart: unless-stopped
+    ports:
+      - "${MYSQL_HOST_PORT:-3307}:3306"
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE:      ${MYSQL_DATABASE:-pln_db}
