@@ -1,6 +1,6 @@
 import { format, parseISO } from 'date-fns'
 import { id as idLocale } from 'date-fns/locale'
-import type { DeklarasiFormData, LaporanFormData, IndikasiSectionData, ManuverFormData, ManuverTemplate, JurnalGangguanFormData, CounterFasa } from '../types'
+import type { DeklarasiFormData, LaporanFormData, IndikasiSectionData, ManuverFormData, ManuverTemplate, JurnalGangguanFormData, CounterFasa, LaporanPekerjaanFormData } from '../types'
 
 export const formatIndonesianDate = (dateStr: string): string => {
   if (!dateStr) return '—'
@@ -170,6 +170,7 @@ export const generateManuver = (
   data: ManuverFormData,
   template: ManuverTemplate,
   stepWaktu: string[],
+  manualWaktu: string[] = [],
 ): string => {
   const isPenormalan = data.jenis === 'penormalan'
   const jenisLabel = isPenormalan ? 'Penormalan Tegangan' : 'Pembebasan Tegangan'
@@ -182,12 +183,21 @@ export const generateManuver = (
     ? [...template.steps].reverse()
     : template.steps
   const aksi = isPenormalan ? 'Masuk' : 'Lepas'
+  const emoji = isPenormalan ? '🔴' : '🟢'
 
   const stepsText = effectiveSteps.map((step, i) => {
-    const emoji = isPenormalan ? '🔴' : '🟢'
     const waktu = stepWaktu[i]?.trim() || '--:--'
     return `${emoji} ${waktu}  ${step.namaAlat} ${aksi}`
   }).join('\n')
+
+  const activeManual = (data.manualSteps ?? []).filter(s => s.enabled && s.namaAlat.trim())
+  const manualText = activeManual.length
+    ? '\n\n📝 Langkah Tambahan:\n' + activeManual.map((s, i) => {
+        const emo = s.aksi === 'Masuk' ? '🔴' : '🟢'
+        const wkt = manualWaktu[i]?.trim() || '--:--'
+        return `${emo} ${wkt}  ${s.namaAlat} ${s.aksi}`
+      }).join('\n')
+    : ''
 
   const namaTemplate = [template.nama, data.nomorUrut].filter(Boolean).join(' ')
 
@@ -205,7 +215,7 @@ ${data.pekerjaan || '—'}
    📡 Dispatcher: ${data.dispatcher || '—'}
 
 🔄 ${namaTemplate}:
-${stepsText}
+${stepsText}${manualText}
 
 ${data.penutup || '—'}`
 }
@@ -297,5 +307,44 @@ export function generateJurnalGangguan(d: JurnalGangguanFormData): string {
     `🌤️ Kondisi Cuaca : ${d.cuaca || '—'}`,
   )
 
+  if (d.petugasPiket || d.nomorHp) {
+    lines.push(
+      '',
+      `👤 Petugas Piket : ${d.petugasPiket || '—'}`,
+      `📱 No. HP        : ${d.nomorHp || '—'}`,
+    )
+  }
+
   return lines.join('\n')
+}
+
+// ─── Laporan Pekerjaan ───────────────────────────────────────
+
+export function generateLaporanPekerjaan(d: LaporanPekerjaanFormData, withBidang = false): string {
+  const tipeLabel = d.tipe === 'kritikal' ? 'KRITIKAL' : 'HARIAN'
+  const jumlahFoto = d.photoUrls.length
+
+  const itemsText = d.items
+    .filter(item => item.pekerjaan.trim())
+    .map((item, idx) => {
+      const bidangStr = withBidang && item.bidang ? ` [${item.bidang}]` : ''
+      const persen = item.persentase ? ` ➜ Progres: *${item.persentase}%*` : ''
+      return `${idx + 1}. ${item.pekerjaan}${bidangStr}${persen}`
+    }).join('\n')
+
+  const fotoLine = jumlahFoto > 0
+    ? `\n📸 Foto: ${jumlahFoto} foto terlampir`
+    : ''
+
+  const ketLine = d.keterangan.trim()
+    ? `\n\nKeterangan:\n${d.keterangan.trim()}`
+    : ''
+
+  return `📋 LAPORAN PEKERJAAN ${tipeLabel}
+${d.lokasi || '—'}
+📅 ${d.timestamp || '—'}
+${'─'.repeat(30)}
+
+${itemsText || '—'}
+${fotoLine}${ketLine}`
 }

@@ -1,17 +1,36 @@
 import express from 'express'
 import { createRequire } from 'module'
 import { createHash } from 'crypto'
-import { dirname, join } from 'path'
+import { dirname, join, extname } from 'path'
 import { fileURLToPath } from 'url'
 import { mkdirSync, existsSync } from 'fs'
 
 const require = createRequire(import.meta.url)
 const Database = require('better-sqlite3')
+const multer   = require('multer')
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
-const DATA_DIR = process.env.DATA_DIR ?? join(__dirname, 'data')
+const DATA_DIR    = process.env.DATA_DIR ?? join(__dirname, 'data')
+const UPLOADS_DIR = join(DATA_DIR, 'uploads')
 
-if (!existsSync(DATA_DIR)) mkdirSync(DATA_DIR, { recursive: true })
+if (!existsSync(DATA_DIR))    mkdirSync(DATA_DIR,    { recursive: true })
+if (!existsSync(UPLOADS_DIR)) mkdirSync(UPLOADS_DIR, { recursive: true })
+
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, UPLOADS_DIR),
+  filename: (_req, file, cb) => {
+    const ts  = Date.now()
+    const ext = extname(file.originalname).toLowerCase() || '.jpg'
+    cb(null, `${ts}_${Math.random().toString(36).slice(2, 8)}${ext}`)
+  },
+})
+const upload = multer({
+  storage,
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    cb(null, /^image\/(jpeg|png|webp|gif)$/.test(file.mimetype))
+  },
+})
 
 const db = new Database(join(DATA_DIR, 'app.db'))
 db.pragma('journal_mode = WAL')
@@ -155,6 +174,20 @@ app.use(express.json({ limit: '2mb' }))
 
 // ── Health ────────────────────────────────────────────────
 app.get('/api/health', (_req, res) => res.json({ ok: true }))
+
+// ── File uploads ──────────────────────────────────────────
+app.use('/api/uploads', express.static(UPLOADS_DIR))
+
+app.post('/api/upload', upload.single('file'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'No file uploaded' })
+  res.json({ url: `/api/uploads/${req.file.filename}`, filename: req.file.filename })
+})
+
+app.delete('/api/uploads/:filename', (req, res) => {
+  const { unlink } = require('fs')
+  const safeName = req.params.filename.replace(/[^a-zA-Z0-9._-]/g, '')
+  unlink(join(UPLOADS_DIR, safeName), () => res.json({ ok: true }))
+})
 
 // ── Auth ──────────────────────────────────────────────────
 app.post('/api/auth/login', (req, res) => {

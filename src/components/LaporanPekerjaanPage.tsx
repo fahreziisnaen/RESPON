@@ -1,0 +1,375 @@
+import { useState, useMemo, useCallback, useRef } from 'react'
+import { format } from 'date-fns'
+import { id as idLocale } from 'date-fns/locale'
+import {
+  ClipboardList, Plus, Trash2, Upload, X, Image, Save, CheckCircle2,
+} from 'lucide-react'
+import type {
+  DataMaster, LaporanPekerjaanFormData, PekerjaanItem, LaporanTipe, BidangType,
+} from '../types'
+import { BIDANG_LIST } from '../types'
+import { generateLaporanPekerjaan } from '../lib/templates'
+import { saveRecord } from '../lib/gangguan-api'
+import { WhatsAppPreview } from './WhatsAppPreview'
+
+interface LaporanPekerjaanPageProps {
+  dataMaster: DataMaster
+  gatewayOnline: boolean | null
+  gatewayConfigured: boolean
+  onSendViaGateway: (message: string) => void
+  lockedGi?: string
+  showBidang?: boolean
+}
+
+function makeItem(): PekerjaanItem {
+  return { id: crypto.randomUUID(), pekerjaan: '', persentase: '', bidang: '' }
+}
+
+function nowTimestamp(): string {
+  return format(new Date(), "d MMMM yyyy HH:mm 'WIB'", { locale: idLocale })
+}
+
+const MAX_PHOTOS: Record<LaporanTipe, number> = { harian: 2, kritikal: 4 }
+
+export function LaporanPekerjaanPage({
+  dataMaster,
+  gatewayOnline,
+  gatewayConfigured,
+  onSendViaGateway,
+  lockedGi,
+  showBidang = false,
+}: LaporanPekerjaanPageProps) {
+  const [form, setForm] = useState<LaporanPekerjaanFormData>(() => ({
+    tipe: 'harian',
+    timestamp: nowTimestamp(),
+    lokasi: lockedGi ?? '',
+    items: [makeItem()],
+    photoUrls: [],
+    keterangan: '',
+  }))
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const [uploading, setUploading] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const set = (patch: Partial<LaporanPekerjaanFormData>) =>
+    setForm(prev => ({ ...prev, ...patch }))
+
+  const refreshTimestamp = () => set({ timestamp: nowTimestamp() })
+
+  const addItem = () => set({ items: [...form.items, makeItem()] })
+
+  const removeItem = (id: string) =>
+    set({ items: form.items.filter(i => i.id !== id) })
+
+  const updateItem = (id: string, patch: Partial<PekerjaanItem>) =>
+    set({ items: form.items.map(i => i.id === id ? { ...i, ...patch } : i) })
+
+  const maxPhotos = MAX_PHOTOS[form.tipe]
+
+  const handleFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? [])
+    if (!files.length) return
+    const remaining = maxPhotos - form.photoUrls.length
+    const toUpload = files.slice(0, remaining)
+    if (!toUpload.length) return
+
+    setUploading(true)
+    const uploaded: string[] = []
+    for (const file of toUpload) {
+      const fd = new FormData()
+      fd.append('file', file)
+      try {
+        const res = await fetch('/api/upload', { method: 'POST', body: fd })
+        if (res.ok) {
+          const json = await res.json()
+          uploaded.push(json.url as string)
+        }
+      } catch { /* ignore single file failure */ }
+    }
+    set({ photoUrls: [...form.photoUrls, ...uploaded] })
+    setUploading(false)
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }, [form.photoUrls, maxPhotos])
+
+  const removePhoto = (url: string) =>
+    set({ photoUrls: form.photoUrls.filter(u => u !== url) })
+
+  const preview = useMemo(() => generateLaporanPekerjaan(form, showBidang), [form, showBidang])
+
+  const handleSave = useCallback(async () => {
+    if (!form.lokasi) return
+    setSaveStatus('saving')
+    const result = await saveRecord({
+      type: 'laporan_pekerjaan',
+      data: form,
+      meta: {
+        label: `Laporan Pekerjaan ${form.tipe === 'kritikal' ? 'Kritikal' : 'Harian'}`,
+        tanggal: format(new Date(), 'yyyy-MM-dd'),
+        waktu: format(new Date(), 'HH:mm'),
+        lokasi: form.lokasi,
+        summary: `${form.items.filter(i => i.pekerjaan.trim()).length} pekerjaan`,
+      },
+    })
+    setSaveStatus(result ? 'saved' : 'error')
+  }, [form])
+
+  const inputCls = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors'
+  const selectCls = inputCls + ' appearance-none'
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+      {/* ── Left: Form ─────────────────────────────────────────── */}
+      <div className="space-y-3">
+
+        {/* Header info */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-blue-50">
+              <ClipboardList className="h-3.5 w-3.5 text-pln-blue" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Informasi Laporan</span>
+          </div>
+          <div className="card-section-body">
+
+            {/* Tipe toggle */}
+            <div>
+              <label className="field-label">Tipe Laporan</label>
+              <div className="flex gap-2">
+                {(['harian', 'kritikal'] as LaporanTipe[]).map(t => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => set({ tipe: t })}
+                    className={[
+                      'flex-1 h-9 rounded-xl border text-sm font-semibold transition-all',
+                      form.tipe === t
+                        ? t === 'kritikal'
+                          ? 'bg-red-600 border-red-600 text-white'
+                          : 'bg-pln-blue border-pln-blue text-white'
+                        : 'bg-white border-pln-border text-gray-600 hover:border-pln-blue',
+                    ].join(' ')}
+                  >
+                    {t === 'kritikal' ? '🔴 Kritikal' : '📋 Harian'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Lokasi */}
+            <div>
+              <label className="field-label">Lokasi / GI</label>
+              <select
+                value={form.lokasi}
+                onChange={e => set({ lokasi: e.target.value })}
+                disabled={!!lockedGi}
+                className={selectCls + (lockedGi ? ' opacity-70 cursor-not-allowed' : '')}
+              >
+                <option value="">Pilih lokasi...</option>
+                {dataMaster.lokasi.map(l => (
+                  <option key={l} value={l}>{l}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Timestamp */}
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="field-label mb-0">Waktu Laporan</label>
+                <button
+                  type="button"
+                  onClick={refreshTimestamp}
+                  className="text-[10px] text-pln-blue font-semibold hover:underline"
+                >
+                  Perbarui waktu
+                </button>
+              </div>
+              <input
+                value={form.timestamp}
+                onChange={e => set({ timestamp: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Pekerjaan items */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-amber-50">
+              <ClipboardList className="h-3.5 w-3.5 text-amber-600" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Daftar Pekerjaan</span>
+          </div>
+          <div className="card-section-body">
+            <div className="space-y-3">
+              {form.items.map((item, idx) => (
+                <div key={item.id} className="rounded-xl border border-pln-border bg-pln-surface p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-gray-500">Pekerjaan {idx + 1}</span>
+                    {form.items.length > 1 && (
+                      <button type="button" onClick={() => removeItem(item.id)}
+                        className="h-6 w-6 flex items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-500 transition-colors">
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    value={item.pekerjaan}
+                    onChange={e => updateItem(item.id, { pekerjaan: e.target.value })}
+                    placeholder="Nama / deskripsi pekerjaan..."
+                    className="h-9 w-full rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
+                  />
+                  <div className={['grid gap-2', showBidang ? 'grid-cols-2' : 'grid-cols-1'].join(' ')}>
+                    <div>
+                      <label className="text-[10px] text-gray-400 mb-0.5 block">Persentase (%)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={item.persentase}
+                        onChange={e => updateItem(item.id, { persentase: e.target.value })}
+                        placeholder="0–100"
+                        className="h-8 w-full rounded-lg border border-pln-border px-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
+                      />
+                    </div>
+                    {showBidang && (
+                      <div>
+                        <label className="text-[10px] text-gray-400 mb-0.5 block">Bidang</label>
+                        <select
+                          value={item.bidang}
+                          onChange={e => updateItem(item.id, { bidang: e.target.value as BidangType | '' })}
+                          className="h-8 w-full rounded-lg border border-pln-border px-2 text-sm bg-white focus:outline-none appearance-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
+                        >
+                          <option value="">Pilih bidang...</option>
+                          {BIDANG_LIST.map(b => (
+                            <option key={b} value={b}>{b}</option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={addItem}
+              className="w-full h-9 rounded-xl border border-dashed border-pln-border text-xs text-gray-400 hover:border-pln-blue hover:text-pln-blue transition-colors flex items-center justify-center gap-1.5 mt-1"
+            >
+              <Plus className="h-3.5 w-3.5" /> Tambah Pekerjaan
+            </button>
+          </div>
+        </div>
+
+        {/* Photo upload */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-purple-50">
+              <Image className="h-3.5 w-3.5 text-purple-600" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Foto</span>
+            <span className="ml-auto text-[10px] text-gray-400">
+              maks {maxPhotos} foto ({form.tipe})
+            </span>
+          </div>
+          <div className="card-section-body">
+            {form.photoUrls.length > 0 && (
+              <div className="grid grid-cols-2 gap-2 mb-2">
+                {form.photoUrls.map(url => (
+                  <div key={url} className="relative group rounded-xl overflow-hidden border border-pln-border aspect-video bg-gray-100">
+                    <img src={url} alt="" className="h-full w-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => removePhoto(url)}
+                      className="absolute top-1 right-1 h-6 w-6 flex items-center justify-center rounded-full bg-red-600 text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {form.photoUrls.length < maxPhotos && (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  onChange={handleFileChange}
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploading}
+                  className="w-full h-10 rounded-xl border border-dashed border-pln-border text-xs text-gray-400 hover:border-pln-blue hover:text-pln-blue transition-colors flex items-center justify-center gap-2 disabled:opacity-40"
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  {uploading ? 'Mengunggah...' : `Upload Foto (${form.photoUrls.length}/${maxPhotos})`}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Keterangan */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-gray-50">
+              <ClipboardList className="h-3.5 w-3.5 text-gray-400" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Keterangan</span>
+            <span className="ml-auto text-[10px] text-gray-400">opsional</span>
+          </div>
+          <div className="card-section-body">
+            <textarea
+              rows={2}
+              value={form.keterangan}
+              onChange={e => set({ keterangan: e.target.value })}
+              placeholder="Catatan tambahan..."
+              className="rounded-xl border border-pln-border px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors resize-none"
+            />
+          </div>
+        </div>
+
+        {/* Save */}
+        <div className="flex flex-col gap-1.5">
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={!form.lokasi || saveStatus === 'saving'}
+            className={[
+              'w-full h-11 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-40',
+              saveStatus === 'saved'
+                ? 'bg-green-50 text-green-700 border border-green-200'
+                : 'bg-pln-blue text-white hover:bg-pln-blue-dark',
+            ].join(' ')}
+          >
+            {saveStatus === 'saved'
+              ? <><CheckCircle2 className="h-4 w-4" /> Tersimpan ✓</>
+              : <><Save className="h-4 w-4" /> Simpan ke Riwayat</>}
+          </button>
+          {saveStatus === 'error' && (
+            <p className="text-xs text-red-500 text-center">Gagal menyimpan. Coba lagi.</p>
+          )}
+        </div>
+      </div>
+
+      {/* ── Right: Preview ─────────────────────────────────────── */}
+      <div className="xl:sticky xl:top-6 xl:self-start">
+        <div className="card-section">
+          <WhatsAppPreview
+            message={preview}
+            title="Preview Laporan Pekerjaan"
+            gatewayOnline={gatewayOnline}
+            gatewayConfigured={gatewayConfigured}
+            onSendViaGateway={() => onSendViaGateway(preview)}
+          />
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -28,7 +28,7 @@ export interface IndikasiSectionData {
   fl: string
 }
 
-export type HistoryType = 'deklarasi' | 'laporan' | 'manuver' | 'jurnal_gangguan'
+export type HistoryType = 'deklarasi' | 'laporan' | 'manuver' | 'jurnal_gangguan' | 'laporan_pekerjaan'
 
 export interface GangguanRecord {
   id: number
@@ -111,6 +111,13 @@ export interface ManuverTemplate {
   // jenis removed: steps = pembebasan order; penormalan = reversed + aksi flipped
 }
 
+export interface ManualStep {
+  id: string
+  enabled: boolean
+  namaAlat: string
+  aksi: ManuverAksi
+}
+
 export interface ManuverFormData {
   jenis: ManuverJenis
   gi: string
@@ -123,6 +130,7 @@ export interface ManuverFormData {
   templateId: string
   nomorUrut: string
   penutup: string
+  manualSteps: ManualStep[]
 }
 
 // ─── Jurnal Gangguan ─────────────────────────────────────────
@@ -156,6 +164,30 @@ export interface JurnalGangguanFormData {
   laS:             CounterFasa
   laT:             CounterFasa
   cuaca:           string
+  petugasPiket:    string
+  nomorHp:         string
+}
+
+// ─── Laporan Pekerjaan ───────────────────────────────────────
+
+export type LaporanTipe = 'harian' | 'kritikal'
+export type BidangType = 'Harpro' | 'Hargi' | 'Harjar' | 'K3LKam'
+export const BIDANG_LIST = ['Harpro', 'Hargi', 'Harjar', 'K3LKam'] as const
+
+export interface PekerjaanItem {
+  id: string
+  pekerjaan: string
+  persentase: string
+  bidang: BidangType | ''
+}
+
+export interface LaporanPekerjaanFormData {
+  tipe: LaporanTipe
+  timestamp: string
+  lokasi: string
+  items: PekerjaanItem[]
+  photoUrls: string[]
+  keterangan: string
 }
 
 export type UserRole = 'admin' | 'user' | 'admin_gi'

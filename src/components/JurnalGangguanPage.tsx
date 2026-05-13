@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback } from 'react'
 import { format } from 'date-fns'
-import { Zap, MapPin, Radio, Shield, Gauge, CloudRain, Activity, Save, CheckCircle2 } from 'lucide-react'
+import { Zap, MapPin, Radio, Shield, Gauge, CloudRain, Activity, Save, CheckCircle2, UserCheck } from 'lucide-react'
 import type { DataMaster, JurnalGangguanFormData, JenisPeralatanJurnal } from '../types'
 import { JENIS_PERALATAN_JURNAL } from '../types'
 import { generateJurnalGangguan } from '../lib/templates'
@@ -33,6 +33,8 @@ const DEFAULT_FORM: JurnalGangguanFormData = {
   laS:  { sebelum: '', sesudah: '' },
   laT:  { sebelum: '', sesudah: '' },
   cuaca:          '',
+  petugasPiket:   '',
+  nomorHp:        '',
 }
 
 const CUACA_OPTIONS = [
@@ -369,6 +371,39 @@ export function JurnalGangguanPage({
               placeholder="Atau ketik kondisi cuaca..."
               className={inputCls + ' mt-2'}
             />
+          </div>
+        </div>
+
+        {/* Petugas Piket */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-indigo-50">
+              <UserCheck className="h-3.5 w-3.5 text-indigo-600" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Petugas Piket</span>
+          </div>
+          <div className="card-section-body">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="field-label">Nama Petugas</label>
+                <input
+                  value={form.petugasPiket}
+                  onChange={e => set({ petugasPiket: e.target.value })}
+                  placeholder="Nama petugas piket"
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className="field-label">Nomor HP</label>
+                <input
+                  type="tel"
+                  value={form.nomorHp}
+                  onChange={e => set({ nomorHp: e.target.value })}
+                  placeholder="08xxxxxxxxxx"
+                  className={inputCls}
+                />
+              </div>
+            </div>
           </div>
         </div>
 

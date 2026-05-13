@@ -4,9 +4,9 @@ import {
   FileText, Zap, History, ClipboardList, Database,
 } from 'lucide-react'
 import { listGangguan, getGangguan, deleteGangguan } from '../lib/gangguan-api'
-import { generateDeklarasi, generateLaporan, generateJurnalGangguan } from '../lib/templates'
+import { generateDeklarasi, generateLaporan, generateJurnalGangguan, generateLaporanPekerjaan } from '../lib/templates'
 import type {
-  GangguanRecord, HistoryType, DeklarasiFormData, LaporanFormData, JurnalGangguanFormData,
+  GangguanRecord, HistoryType, DeklarasiFormData, LaporanFormData, JurnalGangguanFormData, LaporanPekerjaanFormData,
 } from '../types'
 
 interface RiwayatPageProps {
@@ -16,20 +16,22 @@ interface RiwayatPageProps {
 // ── Type meta ─────────────────────────────────────────────
 
 const TYPE_META: Record<HistoryType, { label: string; icon: React.ElementType; color: string; badge: string }> = {
-  deklarasi:       { label: 'Deklarasi',       icon: AlertTriangle, color: 'text-pln-blue',    badge: 'bg-pln-blue-50 text-pln-blue border-pln-blue-100' },
-  laporan:         { label: 'Laporan',          icon: ClipboardList, color: 'text-emerald-600', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  manuver:         { label: 'Jurnal Manuver',   icon: Zap,           color: 'text-amber-600',   badge: 'bg-amber-50 text-amber-700 border-amber-200'       },
-  jurnal_gangguan: { label: 'Jurnal Gangguan',  icon: History,       color: 'text-red-600',     badge: 'bg-red-50 text-red-700 border-red-200'             },
+  deklarasi:         { label: 'Deklarasi',         icon: AlertTriangle, color: 'text-pln-blue',    badge: 'bg-pln-blue-50 text-pln-blue border-pln-blue-100'    },
+  laporan:           { label: 'Laporan',            icon: ClipboardList, color: 'text-emerald-600', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200'   },
+  manuver:           { label: 'Jurnal Manuver',     icon: Zap,           color: 'text-amber-600',   badge: 'bg-amber-50 text-amber-700 border-amber-200'         },
+  jurnal_gangguan:   { label: 'Jurnal Gangguan',    icon: History,       color: 'text-red-600',     badge: 'bg-red-50 text-red-700 border-red-200'               },
+  laporan_pekerjaan: { label: 'Laporan Pekerjaan',  icon: FileText,      color: 'text-indigo-600',  badge: 'bg-indigo-50 text-indigo-700 border-indigo-200'      },
 }
 
 const TYPE_LEFT: Record<HistoryType, string> = {
-  deklarasi:       'bg-pln-blue',
-  laporan:         'bg-emerald-500',
-  manuver:         'bg-amber-500',
-  jurnal_gangguan: 'bg-red-500',
+  deklarasi:         'bg-pln-blue',
+  laporan:           'bg-emerald-500',
+  manuver:           'bg-amber-500',
+  jurnal_gangguan:   'bg-red-500',
+  laporan_pekerjaan: 'bg-indigo-500',
 }
 
-const ALL_TYPES: HistoryType[] = ['deklarasi', 'laporan', 'manuver', 'jurnal_gangguan']
+const ALL_TYPES: HistoryType[] = ['deklarasi', 'laporan', 'manuver', 'jurnal_gangguan', 'laporan_pekerjaan']
 
 // ── Generate message from stored data ─────────────────────
 
@@ -38,9 +40,10 @@ function resolveMessage(record: GangguanRecord & { data: unknown }): string {
   // Manuver stores _message at save time (template can change)
   if (record.type === 'manuver' && typeof data._message === 'string') return data._message
   try {
-    if (record.type === 'deklarasi')       return generateDeklarasi(data as unknown as DeklarasiFormData)
-    if (record.type === 'laporan')         return generateLaporan(data as unknown as LaporanFormData)
-    if (record.type === 'jurnal_gangguan') return generateJurnalGangguan(data as unknown as JurnalGangguanFormData)
+    if (record.type === 'deklarasi')          return generateDeklarasi(data as unknown as DeklarasiFormData)
+    if (record.type === 'laporan')            return generateLaporan(data as unknown as LaporanFormData)
+    if (record.type === 'jurnal_gangguan')    return generateJurnalGangguan(data as unknown as JurnalGangguanFormData)
+    if (record.type === 'laporan_pekerjaan')  return generateLaporanPekerjaan(data as unknown as LaporanPekerjaanFormData)
   } catch {
     return '(Tidak dapat memuat pesan)'
   }

@@ -41,5 +41,17 @@ services:
       retries: 3
       start_period: 10s
 
+  db-viewer:
+    image: coleifer/sqlite-web
+    container_name: pln-db-viewer
+    restart: unless-stopped
+    ports:
+      - '${DB_VIEWER_PORT:-8082}:8080'
+    volumes:
+      - pln_data:/data:ro
+    command: ["-H", "0.0.0.0", "-p", "8080", "-x", "/data/app.db"]
+    depends_on:
+      - api
+
 volumes:
   pln_data:

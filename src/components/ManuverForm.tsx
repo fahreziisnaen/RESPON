@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { format } from 'date-fns'
-import { Zap, Users, Briefcase, FileText, Save, CheckCircle2 } from 'lucide-react'
-import type { DataMaster, ManuverFormData, ManuverJenis } from '../types'
+import { Zap, Users, Briefcase, FileText, Save, CheckCircle2, Plus } from 'lucide-react'
+import type { DataMaster, ManuverFormData, ManuverJenis, ManualStep, ManuverAksi } from '../types'
 import { generateManuver } from '../lib/templates'
 import { saveRecord } from '../lib/gangguan-api'
 import { WhatsAppPreview } from './WhatsAppPreview'
@@ -17,6 +17,14 @@ interface ManuverFormProps {
 const PENUTUP_PEMBEBASAN = 'Bismillah semoga pekerjaan berjalan lancar, personil serta peralatan aman.'
 const PENUTUP_PENORMALAN = 'Alhamdulillah pekerjaan dapat berjalan lancar, personil serta peralatan aman.'
 
+const BLANK_MANUAL_STEPS = (): ManualStep[] =>
+  Array.from({ length: 5 }, () => ({
+    id: crypto.randomUUID(),
+    enabled: false,
+    namaAlat: '',
+    aksi: 'Lepas' as ManuverAksi,
+  }))
+
 const DEFAULT_FORM: ManuverFormData = {
   jenis: 'pembebasan',
   gi: '',
@@ -29,6 +37,7 @@ const DEFAULT_FORM: ManuverFormData = {
   templateId: '',
   nomorUrut: '',
   penutup: PENUTUP_PEMBEBASAN,
+  manualSteps: BLANK_MANUAL_STEPS(),
 }
 
 export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSendViaGateway, lockedGi }: ManuverFormProps) {
@@ -36,8 +45,10 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
   const [form, setForm] = useState<ManuverFormData>(() => ({
     ...DEFAULT_FORM,
     gi: lockedGi ?? DEFAULT_FORM.gi,
+    manualSteps: BLANK_MANUAL_STEPS(),
   }))
   const [stepWaktu, setStepWaktu] = useState<string[]>([])
+  const [manualWaktu, setManualWaktu] = useState<string[]>(Array(5).fill(''))
 
   const set = (patch: Partial<ManuverFormData>) => setForm(prev => ({ ...prev, ...patch }))
 
@@ -72,8 +83,8 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
 
   const preview = useMemo(() => {
     if (!selectedTemplate) return ''
-    return generateManuver(form, selectedTemplate, stepWaktu)
-  }, [form, selectedTemplate, stepWaktu])
+    return generateManuver(form, selectedTemplate, stepWaktu, manualWaktu)
+  }, [form, selectedTemplate, stepWaktu, manualWaktu])
 
   const updateStepWaktu = (idx: number, val: string) =>
     setStepWaktu(prev => { const n = [...prev]; n[idx] = val; return n })
@@ -271,6 +282,70 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
             {selectedTemplate && selectedTemplate.steps.length === 0 && (
               <p className="text-xs text-gray-400 italic text-center py-2">Template ini belum memiliki langkah.</p>
             )}
+          </div>
+        </div>
+
+        {/* Manual Steps */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-orange-50">
+              <Plus className="h-3.5 w-3.5 text-orange-500" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Langkah Tambahan</span>
+            <span className="ml-auto text-[10px] text-gray-400">opsional</span>
+          </div>
+          <div className="card-section-body">
+            <p className="text-xs text-gray-400">Tambahkan langkah manual di luar template. Aktifkan dengan klik checkbox.</p>
+            <div className="space-y-2 mt-1">
+              {form.manualSteps.map((step, idx) => (
+                <div key={step.id} className={[
+                  'flex items-center gap-2 rounded-xl border px-3 py-2 transition-colors',
+                  step.enabled ? 'border-pln-blue bg-blue-50/40' : 'border-pln-border bg-pln-surface',
+                ].join(' ')}>
+                  <input
+                    type="checkbox"
+                    checked={step.enabled}
+                    onChange={e => {
+                      const updated = [...form.manualSteps]
+                      updated[idx] = { ...step, enabled: e.target.checked }
+                      set({ manualSteps: updated })
+                    }}
+                    className="h-4 w-4 rounded accent-pln-blue flex-shrink-0"
+                  />
+                  <select
+                    value={step.aksi}
+                    disabled={!step.enabled}
+                    onChange={e => {
+                      const updated = [...form.manualSteps]
+                      updated[idx] = { ...step, aksi: e.target.value as ManuverAksi }
+                      set({ manualSteps: updated })
+                    }}
+                    className="h-7 w-20 rounded-lg border border-pln-border bg-white px-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-pln-blue/30 disabled:opacity-40 flex-shrink-0"
+                  >
+                    <option value="Lepas">🟢 Lepas</option>
+                    <option value="Masuk">🔴 Masuk</option>
+                  </select>
+                  <input
+                    type="time"
+                    value={manualWaktu[idx] ?? ''}
+                    disabled={!step.enabled}
+                    onChange={e => setManualWaktu(prev => { const n = [...prev]; n[idx] = e.target.value; return n })}
+                    className="w-24 h-7 rounded-lg border border-pln-border bg-white px-2 text-xs focus:outline-none focus:ring-2 focus:ring-pln-blue/30 disabled:opacity-40 flex-shrink-0"
+                  />
+                  <input
+                    value={step.namaAlat}
+                    disabled={!step.enabled}
+                    onChange={e => {
+                      const updated = [...form.manualSteps]
+                      updated[idx] = { ...step, namaAlat: e.target.value }
+                      set({ manualSteps: updated })
+                    }}
+                    placeholder={`Langkah ${idx + 1}...`}
+                    className="flex-1 h-7 rounded-lg border border-pln-border bg-white px-2 text-xs focus:outline-none focus:ring-2 focus:ring-pln-blue/30 disabled:opacity-40"
+                  />
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 
