@@ -53,6 +53,7 @@ interface WhatsAppPreviewProps {
   message: string
   title: string
   phoneNumber?: string
+  imageUrl?: string
   // Gateway integration
   gatewayOnline: boolean | null
   gatewayConfigured: boolean
@@ -63,6 +64,7 @@ export const WhatsAppPreview: React.FC<WhatsAppPreviewProps> = ({
   message,
   title,
   phoneNumber,
+  imageUrl,
   gatewayOnline,
   gatewayConfigured,
   onSendViaGateway,
@@ -144,7 +146,7 @@ export const WhatsAppPreview: React.FC<WhatsAppPreviewProps> = ({
 
         {/* Messages */}
         <div className="p-3 overflow-y-auto" style={{ maxHeight: '380px' }}>
-          {isEmpty ? (
+          {isEmpty && !imageUrl ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <MessageSquare className="h-12 w-12 text-gray-300 mb-3" />
               <p className="text-sm text-gray-400">Preview pesan akan muncul di sini</p>
@@ -153,10 +155,19 @@ export const WhatsAppPreview: React.FC<WhatsAppPreviewProps> = ({
           ) : (
             <div className="flex justify-end">
               <div
-                className="relative max-w-[92%] rounded-lg rounded-tr-sm px-3 py-2 shadow-sm"
+                className="relative max-w-[92%] rounded-lg rounded-tr-sm shadow-sm overflow-hidden"
                 style={{ background: '#DCF8C6' }}
               >
-                <div className="break-words">
+                {/* Grid foto di atas bubble */}
+                {imageUrl && (
+                  <img
+                    src={imageUrl}
+                    alt="Grid foto laporan"
+                    className="w-full block"
+                    style={{ maxHeight: 280, objectFit: 'cover' }}
+                  />
+                )}
+                <div className="break-words px-3 py-2">
                   <MessageBody text={message} />
                 </div>
                 <div className="flex items-center justify-end gap-1 mt-1.5">

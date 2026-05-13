@@ -61,7 +61,8 @@ export default function App() {
   const [fabOpen, setFabOpen]             = useState(false)
   const [clockStr, setClockStr]           = useState('')
   const [recentList, setRecentList]       = useState<RecentItem[]>([])
-  const [pendingMessage, setPendingMessage] = useState('')
+  const [pendingMessage, setPendingMessage]   = useState('')
+  const [pendingImageUrl, setPendingImageUrl] = useState<string | undefined>(undefined)
 
   const [dmOpen, setDmOpen]                           = useState(false)
   const [gwSettingsOpen, setGwSettingsOpen]           = useState(false)
@@ -109,15 +110,16 @@ export default function App() {
 
   const handleEditComplete = useCallback(() => { setEditingId(null); setEditingData(null) }, [])
 
-  const openRecipientSelector = useCallback((message: string) => {
+  const openRecipientSelector = useCallback((message: string, imageUrl?: string) => {
     setPendingMessage(message)
+    setPendingImageUrl(imageUrl)
     if (!isConfigured || gatewayOnline !== true) setGwSettingsOpen(true)
     else setRecipientOpen(true)
   }, [isConfigured, gatewayOnline])
 
   const handleSendBulk = useCallback(
-    (selected: GatewayRecipient[], message: string, onUpdate: (o: SendOutcome[]) => void) =>
-      sendBulk(selected, message, onUpdate),
+    (selected: GatewayRecipient[], message: string, onUpdate: (o: SendOutcome[]) => void, imageUrl?: string) =>
+      sendBulk(selected, message, onUpdate, imageUrl),
     [sendBulk],
   )
 
@@ -682,7 +684,7 @@ export default function App() {
         config={config} recipients={recipients} gatewayOnline={gatewayOnline} checking={checking}
         onSaveConfig={updateConfig} onSaveRecipients={updateGwRecipients} />
       <RecipientSelector open={recipientOpen} onClose={() => setRecipientOpen(false)}
-        message={pendingMessage} recipients={recipients} gatewayOnline={gatewayOnline}
+        message={pendingMessage} imageUrl={pendingImageUrl} recipients={recipients} gatewayOnline={gatewayOnline}
         onSendBulk={handleSendBulk}
         onOpenSettings={() => { setRecipientOpen(false); setGwSettingsOpen(true) }} />
     </div>

@@ -187,6 +187,7 @@ export interface LaporanPekerjaanFormData {
   lokasi: string
   items: PekerjaanItem[]
   photoUrls: string[]
+  photoGridUrl: string
   keterangan: string
 }
 

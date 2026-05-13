@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from 'react'
 import type { GatewayConfig, GatewayRecipient, SendOutcome } from '../types'
-import { testGatewayConnection, sendMessage } from '../lib/wa-gateway'
+import { testGatewayConnection, sendMessage, sendImageMessage } from '../lib/wa-gateway'
 
 export function useWaGateway(
   config: GatewayConfig,
@@ -33,6 +33,7 @@ export function useWaGateway(
       selectedRecipients: GatewayRecipient[],
       message: string,
       onUpdate: (outcomes: SendOutcome[]) => void,
+      imageUrl?: string,
     ) => {
       const outcomes: SendOutcome[] = selectedRecipients.map(r => ({
         recipient: r,
@@ -45,7 +46,9 @@ export function useWaGateway(
         outcomes[i] = { ...outcomes[i], status: 'sending' }
         onUpdate([...outcomes])
 
-        const result = await sendMessage(config, outcomes[i].recipient.destination, message)
+        const result = imageUrl
+          ? await sendImageMessage(config, outcomes[i].recipient.destination, imageUrl, message)
+          : await sendMessage(config, outcomes[i].recipient.destination, message)
 
         outcomes[i] = { ...outcomes[i], result, status: result.success ? 'done' : 'error' }
         onUpdate([...outcomes])

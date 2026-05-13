@@ -1,8 +1,8 @@
-import { useState, useMemo, useCallback, useRef } from 'react'
+import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { format } from 'date-fns'
 import { id as idLocale } from 'date-fns/locale'
 import {
-  ClipboardList, Plus, Trash2, Upload, X, Image, Save, CheckCircle2,
+  ClipboardList, Plus, Trash2, Upload, X, Image, Save, CheckCircle2, Loader2,
 } from 'lucide-react'
 import type {
   DataMaster, LaporanPekerjaanFormData, PekerjaanItem, LaporanTipe, BidangType,
@@ -10,13 +10,14 @@ import type {
 import { BIDANG_LIST } from '../types'
 import { generateLaporanPekerjaan } from '../lib/templates'
 import { saveRecord } from '../lib/gangguan-api'
+import { buildPhotoGrid } from '../lib/photo-grid'
 import { WhatsAppPreview } from './WhatsAppPreview'
 
 interface LaporanPekerjaanPageProps {
   dataMaster: DataMaster
   gatewayOnline: boolean | null
   gatewayConfigured: boolean
-  onSendViaGateway: (message: string) => void
+  onSendViaGateway: (message: string, imageUrl?: string) => void
   lockedGi?: string
   showBidang?: boolean
 }
@@ -29,7 +30,7 @@ function nowTimestamp(): string {
   return format(new Date(), "d MMMM yyyy HH:mm 'WIB'", { locale: idLocale })
 }
 
-const MAX_PHOTOS: Record<LaporanTipe, number> = { harian: 2, kritikal: 4 }
+const MAX_PHOTOS = 5
 
 export function LaporanPekerjaanPage({
   dataMaster,
@@ -45,10 +46,12 @@ export function LaporanPekerjaanPage({
     lokasi: lockedGi ?? '',
     items: [makeItem()],
     photoUrls: [],
+    photoGridUrl: '',
     keterangan: '',
   }))
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [uploading, setUploading] = useState(false)
+  const [buildingGrid, setBuildingGrid] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const set = (patch: Partial<LaporanPekerjaanFormData>) =>
@@ -64,12 +67,10 @@ export function LaporanPekerjaanPage({
   const updateItem = (id: string, patch: Partial<PekerjaanItem>) =>
     set({ items: form.items.map(i => i.id === id ? { ...i, ...patch } : i) })
 
-  const maxPhotos = MAX_PHOTOS[form.tipe]
-
   const handleFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? [])
     if (!files.length) return
-    const remaining = maxPhotos - form.photoUrls.length
+    const remaining = MAX_PHOTOS - form.photoUrls.length
     const toUpload = files.slice(0, remaining)
     if (!toUpload.length) return
 
@@ -89,12 +90,41 @@ export function LaporanPekerjaanPage({
     set({ photoUrls: [...form.photoUrls, ...uploaded] })
     setUploading(false)
     if (fileInputRef.current) fileInputRef.current.value = ''
-  }, [form.photoUrls, maxPhotos])
+  }, [form.photoUrls])
+
+  // Auto-build grid setiap kali photoUrls berubah
+  useEffect(() => {
+    if (form.photoUrls.length === 0) {
+      set({ photoGridUrl: '' })
+      return
+    }
+    let cancelled = false
+    setBuildingGrid(true)
+    const absoluteUrls = form.photoUrls.map(u =>
+      u.startsWith('http') ? u : `${window.location.origin}${u}`
+    )
+    buildPhotoGrid(absoluteUrls)
+      .then(async blob => {
+        if (cancelled) return
+        const fd = new FormData()
+        fd.append('file', new File([blob], 'grid.jpg', { type: 'image/jpeg' }))
+        const res = await fetch('/api/upload', { method: 'POST', body: fd })
+        if (res.ok && !cancelled) {
+          const json = await res.json()
+          set({ photoGridUrl: `${window.location.origin}${json.url as string}` })
+        }
+      })
+      .catch(() => { /* grid gagal, tidak blocking */ })
+      .finally(() => { if (!cancelled) setBuildingGrid(false) })
+    return () => { cancelled = true }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.photoUrls])
 
   const removePhoto = (url: string) =>
-    set({ photoUrls: form.photoUrls.filter(u => u !== url) })
+    set({ photoUrls: form.photoUrls.filter(u => u !== url), photoGridUrl: '' })
 
-  const preview = useMemo(() => generateLaporanPekerjaan(form, showBidang), [form, showBidang])
+  const preview  = useMemo(() => generateLaporanPekerjaan(form, showBidang), [form, showBidang])
+  const gridUrl  = form.photoGridUrl || undefined
 
   const handleSave = useCallback(async () => {
     if (!form.lokasi) return
@@ -270,28 +300,45 @@ export function LaporanPekerjaanPage({
             </div>
             <span className="text-sm font-semibold text-gray-700">Foto</span>
             <span className="ml-auto text-[10px] text-gray-400">
-              maks {maxPhotos} foto ({form.tipe})
+              maks {MAX_PHOTOS} foto
             </span>
           </div>
           <div className="card-section-body">
+            {/* Thumbnail individual */}
             {form.photoUrls.length > 0 && (
-              <div className="grid grid-cols-2 gap-2 mb-2">
-                {form.photoUrls.map(url => (
-                  <div key={url} className="relative group rounded-xl overflow-hidden border border-pln-border aspect-video bg-gray-100">
-                    <img src={url} alt="" className="h-full w-full object-cover" />
+              <div className="grid grid-cols-3 gap-1.5 mb-2">
+                {form.photoUrls.map((url, idx) => (
+                  <div key={url} className="relative group rounded-lg overflow-hidden border border-pln-border aspect-square bg-gray-100">
+                    <img src={url} alt={`foto ${idx + 1}`} className="h-full w-full object-cover" />
                     <button
                       type="button"
                       onClick={() => removePhoto(url)}
-                      className="absolute top-1 right-1 h-6 w-6 flex items-center justify-center rounded-full bg-red-600 text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="absolute top-1 right-1 h-5 w-5 flex items-center justify-center rounded-full bg-red-600 text-white opacity-0 group-hover:opacity-100 transition-opacity"
                     >
-                      <X className="h-3 w-3" />
+                      <X className="h-2.5 w-2.5" />
                     </button>
                   </div>
                 ))}
               </div>
             )}
 
-            {form.photoUrls.length < maxPhotos && (
+            {/* Grid preview */}
+            {buildingGrid && (
+              <div className="flex items-center gap-2 text-xs text-gray-400 mb-2">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Membuat grid foto...
+              </div>
+            )}
+            {form.photoGridUrl && !buildingGrid && (
+              <div className="rounded-xl overflow-hidden border border-pln-border mb-2">
+                <img src={form.photoGridUrl} alt="Grid foto" className="w-full block" />
+                <p className="text-[10px] text-gray-400 text-center py-1.5">
+                  Grid foto yang akan dikirim ke WA
+                </p>
+              </div>
+            )}
+
+            {form.photoUrls.length < MAX_PHOTOS && (
               <>
                 <input
                   ref={fileInputRef}
@@ -304,11 +351,11 @@ export function LaporanPekerjaanPage({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  disabled={uploading}
+                  disabled={uploading || buildingGrid}
                   className="w-full h-10 rounded-xl border border-dashed border-pln-border text-xs text-gray-400 hover:border-pln-blue hover:text-pln-blue transition-colors flex items-center justify-center gap-2 disabled:opacity-40"
                 >
                   <Upload className="h-3.5 w-3.5" />
-                  {uploading ? 'Mengunggah...' : `Upload Foto (${form.photoUrls.length}/${maxPhotos})`}
+                  {uploading ? 'Mengunggah...' : `Upload Foto (${form.photoUrls.length}/${MAX_PHOTOS})`}
                 </button>
               </>
             )}
@@ -363,10 +410,11 @@ export function LaporanPekerjaanPage({
         <div className="card-section">
           <WhatsAppPreview
             message={preview}
+            imageUrl={gridUrl}
             title="Preview Laporan Pekerjaan"
             gatewayOnline={gatewayOnline}
             gatewayConfigured={gatewayConfigured}
-            onSendViaGateway={() => onSendViaGateway(preview)}
+            onSendViaGateway={() => onSendViaGateway(preview, gridUrl)}
           />
         </div>
       </div>

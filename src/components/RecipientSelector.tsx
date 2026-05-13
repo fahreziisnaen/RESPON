@@ -11,12 +11,14 @@ interface RecipientSelectorProps {
   open: boolean
   onClose: () => void
   message: string
+  imageUrl?: string
   recipients: GatewayRecipient[]
   gatewayOnline: boolean | null
   onSendBulk: (
     selected: GatewayRecipient[],
     message: string,
     onUpdate: (outcomes: SendOutcome[]) => void,
+    imageUrl?: string,
   ) => Promise<SendOutcome[]>
   onOpenSettings: () => void
 }
@@ -36,7 +38,7 @@ const TYPE_COLOR: Record<RecipientType, string> = {
 }
 
 export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
-  open, onClose, message, recipients, gatewayOnline,
+  open, onClose, message, imageUrl, recipients, gatewayOnline,
   onSendBulk, onOpenSettings,
 }) => {
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -66,7 +68,7 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
     const targets = recipients.filter(r => selected.has(r.id))
     if (!targets.length) return
     setView('sending')
-    await onSendBulk(targets, message, setOutcomes)
+    await onSendBulk(targets, message, setOutcomes, imageUrl)
     setView('results')
   }
 

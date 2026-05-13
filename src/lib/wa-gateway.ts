@@ -31,7 +31,7 @@ export async function testGatewayConnection(cfg: GatewayConfig): Promise<boolean
   }
 }
 
-/** Send one message to one destination — proxied through /api/proxy/send */
+/** Send one text message to one destination — proxied through /api/proxy/send */
 export async function sendMessage(
   cfg: GatewayConfig,
   destination: string,
@@ -50,7 +50,41 @@ export async function sendMessage(
       }),
       signal: AbortSignal.timeout(20000),
     })
+    const json = await res.json() as WaSendResult
+    if (!res.ok) {
+      return { success: false, error: (json as { error?: string }).error ?? `HTTP ${res.status}` }
+    }
+    return json
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err)
+    return {
+      success: false,
+      error: msg.includes('timed out') ? 'Timeout — gateway tidak merespons' : msg,
+    }
+  }
+}
 
+/** Send image (with caption) then text — proxied through /api/proxy/send-image */
+export async function sendImageMessage(
+  cfg: GatewayConfig,
+  destination: string,
+  imageUrl: string,
+  caption: string,
+): Promise<WaSendResult> {
+  try {
+    const res = await fetch('/api/proxy/send-image', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        url: cfg.url,
+        apiKey: cfg.apiKey,
+        from: cfg.from,
+        destination,
+        imageUrl,
+        caption,
+      }),
+      signal: AbortSignal.timeout(30000),
+    })
     const json = await res.json() as WaSendResult
     if (!res.ok) {
       return { success: false, error: (json as { error?: string }).error ?? `HTTP ${res.status}` }

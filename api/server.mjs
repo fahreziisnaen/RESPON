@@ -522,6 +522,50 @@ app.post('/api/proxy/send', h(async (req, res) => {
   }
 }))
 
+app.post('/api/proxy/send-image', h(async (req, res) => {
+  const { url, apiKey, from, destination, imageUrl, caption } = req.body ?? {}
+  if (!url || !destination || !imageUrl) {
+    return res.status(400).json({ success: false, error: 'url, destination, dan imageUrl wajib diisi' })
+  }
+
+  const base    = gatewayBase(url)
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+  }
+  const fromVal = from?.trim() || undefined
+
+  // Coba endpoint /send-image (Baileys / WA-JS format)
+  try {
+    const payload = { id: destination, url: imageUrl, caption: caption ?? '' }
+    if (fromVal) payload.from = fromVal
+    const response = await fetch(`${base}/send-image`, {
+      method: 'POST', headers,
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(25000),
+    })
+    const json = await response.json().catch(() => ({}))
+    if (response.ok) return res.json(json)
+    // Jika endpoint tidak ada, fallback ke send-message biasa
+  } catch { /* endpoint tidak ada, lanjut fallback */ }
+
+  // Fallback: kirim text saja (gateway tidak support send-image)
+  try {
+    const payload = { message: caption ?? '', id: destination }
+    if (fromVal) payload.from = fromVal
+    const response = await fetch(`${base}/send-message`, {
+      method: 'POST', headers,
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(15000),
+    })
+    const json = await response.json().catch(() => ({}))
+    res.status(response.status).json(json)
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    res.json({ success: false, error: msg.includes('timed out') ? 'Timeout — gateway tidak merespons' : msg })
+  }
+}))
+
 // ── Global Error Handler ──────────────────────────────────────
 app.use((err, req, res, _next) => {
   console.error(`[error] ${req.method} ${req.path}:`, err)
