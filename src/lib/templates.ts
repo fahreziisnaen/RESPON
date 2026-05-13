@@ -320,31 +320,39 @@ export function generateJurnalGangguan(d: JurnalGangguanFormData): string {
 
 // ─── Laporan Pekerjaan ───────────────────────────────────────
 
-export function generateLaporanPekerjaan(d: LaporanPekerjaanFormData, withBidang = false): string {
-  const tipeLabel = d.tipe === 'kritikal' ? 'KRITIKAL' : 'HARIAN'
-  const jumlahFoto = d.photoUrls.length
+export function generateLaporanPekerjaan(d: LaporanPekerjaanFormData): string {
+  // Header: ULTG mode has UPT/ULTG/BID lines; admin GI mode just shows GI name
+  let header: string
+  if (d.uptUltg) {
+    const [uptPart = '', ultgPart = ''] = d.uptUltg.split(' - ')
+    const uptLine  = uptPart.trim().toUpperCase()
+    const ultgLine = ultgPart.trim().toUpperCase()
+    const bidLine  = d.bidangLaporan ? `BID. ${d.bidangLaporan.toUpperCase()}` : ''
+    header = [uptLine, ultgLine, bidLine].filter(Boolean).join('\n')
+  } else {
+    // Admin GI — just the GI name
+    header = d.lokasi ? `GI ${d.lokasi.toUpperCase()}` : '—'
+  }
 
-  const itemsText = d.items
+  const progressLines = d.items
     .filter(item => item.pekerjaan.trim())
     .map((item, idx) => {
-      const bidangStr = withBidang && item.bidang ? ` [${item.bidang}]` : ''
-      const persen = item.persentase ? ` ➜ Progres: *${item.persentase}%*` : ''
-      return `${idx + 1}. ${item.pekerjaan}${bidangStr}${persen}`
+      const persen = String(item.persentase).trim()
+      const suffix = persen === '100' ? ' ✅' : persen ? ` *${persen}%*` : ''
+      return `${idx + 1}. ${item.pekerjaan}${suffix}`
     }).join('\n')
 
-  const fotoLine = jumlahFoto > 0
-    ? `\n📸 Foto: ${jumlahFoto} foto terlampir`
-    : ''
+  return `${header}
+${d.timestamp || '—'}
 
-  const ketLine = d.keterangan.trim()
-    ? `\n\nKeterangan:\n${d.keterangan.trim()}`
-    : ''
+Pekerjaan : ${d.namaPekerjaan.trim() || '—'}
 
-  return `📋 LAPORAN PEKERJAAN ${tipeLabel}
-${d.lokasi || '—'}
-📅 ${d.timestamp || '—'}
-${'─'.repeat(30)}
+Progress :
+${progressLines || '—'}
 
-${itemsText || '—'}
-${fotoLine}${ketLine}`
+Note : ${d.keterangan.trim() ? '\n' + d.keterangan.trim() : ''}
+
+Cuaca : ${d.cuaca.trim() || '—'}
+
+Alhamdulilah pekerjaan aman dan lancar. Semoga kondisi sistem dan peralatan senantiasa aman dan andal.`
 }

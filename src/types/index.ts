@@ -183,9 +183,13 @@ export interface PekerjaanItem {
 
 export interface LaporanPekerjaanFormData {
   tipe: LaporanTipe
+  uptUltg: string
+  bidangLaporan: BidangType | ''
   timestamp: string
   lokasi: string
+  namaPekerjaan: string
   items: PekerjaanItem[]
+  cuaca: string
   photoUrls: string[]
   photoGridUrl: string
   keterangan: string

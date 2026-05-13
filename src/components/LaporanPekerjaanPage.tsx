@@ -5,7 +5,7 @@ import {
   ClipboardList, Plus, Trash2, Upload, Image, Save, CheckCircle2, Loader2, LayoutGrid,
 } from 'lucide-react'
 import type {
-  DataMaster, LaporanPekerjaanFormData, PekerjaanItem, LaporanTipe, BidangType,
+  DataMaster, LaporanPekerjaanFormData, PekerjaanItem, BidangType,
 } from '../types'
 import { BIDANG_LIST } from '../types'
 import { generateLaporanPekerjaan } from '../lib/templates'
@@ -28,10 +28,10 @@ function makeItem(): PekerjaanItem {
 }
 
 function nowTimestamp(): string {
-  return format(new Date(), "d MMMM yyyy HH:mm 'WIB'", { locale: idLocale })
+  return format(new Date(), "EEEE, d MMMM yyyy", { locale: idLocale })
 }
 
-const MAX_PHOTOS = 5
+const MAX_PHOTOS = 4
 
 export function LaporanPekerjaanPage({
   dataMaster,
@@ -43,9 +43,13 @@ export function LaporanPekerjaanPage({
 }: LaporanPekerjaanPageProps) {
   const [form, setForm] = useState<LaporanPekerjaanFormData>(() => ({
     tipe: 'harian',
+    uptUltg: showBidang ? (dataMaster.uptUltg[0] ?? '') : '',
+    bidangLaporan: '',
     timestamp: nowTimestamp(),
     lokasi: lockedGi ?? '',
+    namaPekerjaan: '',
     items: [makeItem()],
+    cuaca: '',
     photoUrls: [],
     photoGridUrl: '',
     keterangan: '',
@@ -109,7 +113,7 @@ export function LaporanPekerjaanPage({
     setGridModalOpen(false)
   }
 
-  const preview = useMemo(() => generateLaporanPekerjaan(form, showBidang), [form, showBidang])
+  const preview = useMemo(() => generateLaporanPekerjaan(form), [form])
   const gridUrl = form.photoGridUrl || undefined
 
   const handleSave = useCallback(async () => {
@@ -148,29 +152,37 @@ export function LaporanPekerjaanPage({
           </div>
           <div className="card-section-body">
 
-            {/* Tipe toggle */}
-            <div>
-              <label className="field-label">Tipe Laporan</label>
-              <div className="flex gap-2">
-                {(['harian', 'kritikal'] as LaporanTipe[]).map(t => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => set({ tipe: t })}
-                    className={[
-                      'flex-1 h-9 rounded-xl border text-sm font-semibold transition-all',
-                      form.tipe === t
-                        ? t === 'kritikal'
-                          ? 'bg-red-600 border-red-600 text-white'
-                          : 'bg-pln-blue border-pln-blue text-white'
-                        : 'bg-white border-pln-border text-gray-600 hover:border-pln-blue',
-                    ].join(' ')}
+            {/* UPT / ULTG + Bidang — hanya untuk user ULTG */}
+            {showBidang && (
+              <>
+                <div>
+                  <label className="field-label">UPT / ULTG</label>
+                  <select
+                    value={form.uptUltg}
+                    onChange={e => set({ uptUltg: e.target.value })}
+                    className={selectCls}
                   >
-                    {t === 'kritikal' ? '🔴 Kritikal' : '📋 Harian'}
-                  </button>
-                ))}
-              </div>
-            </div>
+                    <option value="">Pilih UPT / ULTG...</option>
+                    {dataMaster.uptUltg.map(u => (
+                      <option key={u} value={u}>{u}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="field-label">Bidang</label>
+                  <select
+                    value={form.bidangLaporan}
+                    onChange={e => set({ bidangLaporan: e.target.value as BidangType | '' })}
+                    className={selectCls}
+                  >
+                    <option value="">Pilih bidang...</option>
+                    {BIDANG_LIST.map(b => (
+                      <option key={b} value={b}>{b}</option>
+                    ))}
+                  </select>
+                </div>
+              </>
+            )}
 
             {/* Lokasi */}
             <div>
@@ -188,16 +200,16 @@ export function LaporanPekerjaanPage({
               </select>
             </div>
 
-            {/* Timestamp */}
+            {/* Tanggal */}
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="field-label mb-0">Waktu Laporan</label>
+                <label className="field-label mb-0">Tanggal</label>
                 <button
                   type="button"
                   onClick={refreshTimestamp}
                   className="text-[10px] text-pln-blue font-semibold hover:underline"
                 >
-                  Perbarui waktu
+                  Hari ini
                 </button>
               </div>
               <input
@@ -209,20 +221,51 @@ export function LaporanPekerjaanPage({
           </div>
         </div>
 
-        {/* Pekerjaan items */}
+        {/* Nama Pekerjaan + Cuaca */}
         <div className="card-section">
           <div className="card-section-header">
             <div className="section-dot bg-amber-50">
               <ClipboardList className="h-3.5 w-3.5 text-amber-600" />
             </div>
-            <span className="text-sm font-semibold text-gray-700">Daftar Pekerjaan</span>
+            <span className="text-sm font-semibold text-gray-700">Detail Pekerjaan</span>
+          </div>
+          <div className="card-section-body">
+            <div>
+              <label className="field-label">Nama / Judul Pekerjaan</label>
+              <textarea
+                rows={2}
+                value={form.namaPekerjaan}
+                onChange={e => set({ namaPekerjaan: e.target.value })}
+                placeholder="Contoh: Pemeliharaan 2 Tahunan Relay Proteksi TL Bay New Porong #2 di GI Sidoarjo"
+                className="rounded-xl border border-pln-border px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors resize-none"
+              />
+            </div>
+            <div>
+              <label className="field-label">Cuaca</label>
+              <input
+                value={form.cuaca}
+                onChange={e => set({ cuaca: e.target.value })}
+                placeholder="Cerah / Berawan / Hujan..."
+                className={inputCls}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Progress items */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-green-50">
+              <ClipboardList className="h-3.5 w-3.5 text-green-600" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Progress Pekerjaan</span>
           </div>
           <div className="card-section-body">
             <div className="space-y-3">
               {form.items.map((item, idx) => (
                 <div key={item.id} className="rounded-xl border border-pln-border bg-pln-surface p-3 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-gray-500">Pekerjaan {idx + 1}</span>
+                    <span className="text-xs font-semibold text-gray-500">Langkah {idx + 1}</span>
                     {form.items.length > 1 && (
                       <button type="button" onClick={() => removeItem(item.id)}
                         className="h-6 w-6 flex items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-500 transition-colors">
@@ -233,12 +276,12 @@ export function LaporanPekerjaanPage({
                   <input
                     value={item.pekerjaan}
                     onChange={e => updateItem(item.id, { pekerjaan: e.target.value })}
-                    placeholder="Nama / deskripsi pekerjaan..."
+                    placeholder="Nama langkah / aktivitas..."
                     className="h-9 w-full rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
                   />
-                  <div className={['grid gap-2', showBidang ? 'grid-cols-2' : 'grid-cols-1'].join(' ')}>
+                  <div className="grid grid-cols-2 gap-2 items-end">
                     <div>
-                      <label className="text-[10px] text-gray-400 mb-0.5 block">Persentase (%)</label>
+                      <label className="text-[10px] text-gray-400 mb-0.5 block">Progress (%)</label>
                       <input
                         type="number"
                         min="0"
@@ -249,21 +292,14 @@ export function LaporanPekerjaanPage({
                         className="h-8 w-full rounded-lg border border-pln-border px-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
                       />
                     </div>
-                    {showBidang && (
-                      <div>
-                        <label className="text-[10px] text-gray-400 mb-0.5 block">Bidang</label>
-                        <select
-                          value={item.bidang}
-                          onChange={e => updateItem(item.id, { bidang: e.target.value as BidangType | '' })}
-                          className="h-8 w-full rounded-lg border border-pln-border px-2 text-sm bg-white focus:outline-none appearance-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
-                        >
-                          <option value="">Pilih bidang...</option>
-                          {BIDANG_LIST.map(b => (
-                            <option key={b} value={b}>{b}</option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
+                    <div className={[
+                      'h-8 rounded-lg flex items-center justify-center text-xs font-semibold border',
+                      String(item.persentase) === '100'
+                        ? 'bg-green-50 border-green-200 text-green-700'
+                        : 'bg-gray-50 border-pln-border text-gray-400',
+                    ].join(' ')}>
+                      {String(item.persentase) === '100' ? '✅ Selesai' : item.persentase ? `${item.persentase}%` : '—'}
+                    </div>
                   </div>
                 </div>
               ))}
@@ -273,7 +309,7 @@ export function LaporanPekerjaanPage({
               onClick={addItem}
               className="w-full h-9 rounded-xl border border-dashed border-pln-border text-xs text-gray-400 hover:border-pln-blue hover:text-pln-blue transition-colors flex items-center justify-center gap-1.5 mt-1"
             >
-              <Plus className="h-3.5 w-3.5" /> Tambah Pekerjaan
+              <Plus className="h-3.5 w-3.5" /> Tambah Langkah
             </button>
           </div>
         </div>
