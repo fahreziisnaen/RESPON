@@ -181,8 +181,8 @@ async function initDB() {
     // ── Create default admin if users table is empty ──────────
     const [[{ cnt }]] = await conn.query('SELECT COUNT(*) AS cnt FROM users')
     if (cnt === 0) {
-      const username = process.env.ADMIN_USERNAME ?? 'admin'
-      const hash     = process.env.ADMIN_PASSWORD_HASH ?? sha256(process.env.ADMIN_PASSWORD ?? 'admin123')
+      const username = process.env.ADMIN_USERNAME || 'admin'
+      const hash     = process.env.ADMIN_PASSWORD_HASH || sha256(process.env.ADMIN_PASSWORD || 'admin123')
       await conn.query(
         "INSERT INTO users (username, password_hash, role, full_name) VALUES (?, ?, 'admin', 'Administrator')",
         [username, hash],
