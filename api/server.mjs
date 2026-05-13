@@ -88,7 +88,7 @@ async function initDB() {
         jabatan       VARCHAR(255) NOT NULL DEFAULT '',
         no_induk      VARCHAR(50)  NOT NULL DEFAULT '',
         no_hp         VARCHAR(20)  NOT NULL DEFAULT '',
-        avatar        TEXT         NOT NULL DEFAULT '',
+        avatar        MEDIUMTEXT,
         gi            VARCHAR(100) NOT NULL DEFAULT '',
         created_at    DATETIME DEFAULT NOW()
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
@@ -283,7 +283,7 @@ app.post('/api/auth/login', h(async (req, res) => {
     jabatan:   user.jabatan,
     no_induk:  user.no_induk,
     no_hp:     user.no_hp,
-    avatar:    user.avatar,
+    avatar:    user.avatar ?? '',
     gi:        user.gi,
   })
 }))
