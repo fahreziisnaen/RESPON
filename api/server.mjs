@@ -529,34 +529,18 @@ app.post('/api/proxy/send-image', h(async (req, res) => {
   }
 
   const base    = gatewayBase(url)
-  const headers = {
-    'Content-Type': 'application/json',
-    ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
-  }
-  const fromVal = from?.trim() || undefined
+  const payload = { message: caption ?? '', image: imageUrl, id: destination }
+  if (from?.trim()) payload.from = from.trim()
 
-  // Coba endpoint /send-image (Baileys / WA-JS format)
   try {
-    const payload = { id: destination, url: imageUrl, caption: caption ?? '' }
-    if (fromVal) payload.from = fromVal
-    const response = await fetch(`${base}/send-image`, {
-      method: 'POST', headers,
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(25000),
-    })
-    const json = await response.json().catch(() => ({}))
-    if (response.ok) return res.json(json)
-    // Jika endpoint tidak ada, fallback ke send-message biasa
-  } catch { /* endpoint tidak ada, lanjut fallback */ }
-
-  // Fallback: kirim text saja (gateway tidak support send-image)
-  try {
-    const payload = { message: caption ?? '', id: destination }
-    if (fromVal) payload.from = fromVal
     const response = await fetch(`${base}/send-message`, {
-      method: 'POST', headers,
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(15000),
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+      },
+      body:   JSON.stringify(payload),
+      signal: AbortSignal.timeout(25000),
     })
     const json = await response.json().catch(() => ({}))
     res.status(response.status).json(json)
