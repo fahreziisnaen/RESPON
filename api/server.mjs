@@ -528,14 +528,22 @@ app.use((err, req, res, _next) => {
   res.status(500).json({ error: 'Internal server error' })
 })
 
-// ── Start ─────────────────────────────────────────────────────
-async function start() {
-  try {
-    await initDB()
-    app.listen(PORT, () => console.log(`[server] Berjalan di port ${PORT}`))
-  } catch (err) {
-    console.error('[fatal] Gagal start server:', err.message)
-    process.exit(1)
+// ── Start (with retry) ───────────────────────────────────────
+async function start(retries = 10, delayMs = 5000) {
+  for (let i = 1; i <= retries; i++) {
+    try {
+      await initDB()
+      app.listen(PORT, () => console.log(`[server] Berjalan di port ${PORT}`))
+      return
+    } catch (err) {
+      console.error(`[fatal] Gagal start server (percobaan ${i}/${retries}):`, err.message)
+      if (i < retries) {
+        console.log(`[server] Mencoba lagi dalam ${delayMs / 1000}s...`)
+        await new Promise(r => setTimeout(r, delayMs))
+      } else {
+        process.exit(1)
+      }
+    }
   }
 }
 

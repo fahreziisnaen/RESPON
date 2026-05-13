@@ -14,7 +14,7 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "--silent"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
       interval: 15s
       timeout:  5s
       retries:  10
@@ -46,10 +46,10 @@ services:
       - "host.docker.internal:host-gateway"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:3001/api/health"]
-      interval: 30s
+      interval: 15s
       timeout:  5s
-      retries:  3
-      start_period: 15s
+      retries:  5
+      start_period: 30s
 
   app:
     build:
