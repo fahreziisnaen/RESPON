@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
-import { X, Upload, Loader2, CheckCircle2, Image } from 'lucide-react'
+import { X, Upload, Loader2, CheckCircle2, Image, GripVertical } from 'lucide-react'
 import { Modal } from './ui/Modal'
 import { Button } from './ui/Button'
 import { buildPhotoGrid } from '../lib/photo-grid'
@@ -22,6 +22,12 @@ export const PhotoGridModal: React.FC<PhotoGridModalProps> = ({
   const [uploading, setUploading] = useState(false)
   const [uploadState, setUploadState] = useState<{ index: number; total: number; percent: number } | null>(null)
   const [confirming, setConfirming] = useState(false)
+
+  // Drag state
+  const dragFromRef = useRef<number | null>(null)
+  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null)
+  const [draggingIdx, setDraggingIdx] = useState<number | null>(null)
+
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   // Reset when modal opens
@@ -31,6 +37,8 @@ export const PhotoGridModal: React.FC<PhotoGridModalProps> = ({
       setUploading(false)
       setUploadState(null)
       setConfirming(false)
+      setDragOverIdx(null)
+      setDraggingIdx(null)
     }
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -61,6 +69,50 @@ export const PhotoGridModal: React.FC<PhotoGridModalProps> = ({
   useEffect(() => {
     return () => { setGridBlobUrl(prev => { if (prev) URL.revokeObjectURL(prev); return null }) }
   }, [])
+
+  // ── Drag handlers ────────────────────────────────────────────
+
+  const handleDragStart = (e: React.DragEvent, idx: number) => {
+    dragFromRef.current = idx
+    setDraggingIdx(idx)
+    e.dataTransfer.effectAllowed = 'move'
+    // Transparent ghost — we draw our own highlight via CSS
+    const ghost = document.createElement('div')
+    ghost.style.position = 'absolute'
+    ghost.style.top = '-9999px'
+    document.body.appendChild(ghost)
+    e.dataTransfer.setDragImage(ghost, 0, 0)
+    setTimeout(() => document.body.removeChild(ghost), 0)
+  }
+
+  const handleDragOver = (e: React.DragEvent, idx: number) => {
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'move'
+    if (dragOverIdx !== idx) setDragOverIdx(idx)
+  }
+
+  const handleDrop = (e: React.DragEvent, toIdx: number) => {
+    e.preventDefault()
+    const fromIdx = dragFromRef.current
+    dragFromRef.current = null
+    setDragOverIdx(null)
+    setDraggingIdx(null)
+    if (fromIdx === null || fromIdx === toIdx) return
+    setPhotos(prev => {
+      const next = [...prev]
+      const [moved] = next.splice(fromIdx, 1)
+      next.splice(toIdx, 0, moved)
+      return next
+    })
+  }
+
+  const handleDragEnd = () => {
+    dragFromRef.current = null
+    setDragOverIdx(null)
+    setDraggingIdx(null)
+  }
+
+  // ── File upload ──────────────────────────────────────────────
 
   const handleAddFiles = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? [])
@@ -133,28 +185,65 @@ export const PhotoGridModal: React.FC<PhotoGridModalProps> = ({
           )}
         </div>
 
-        {/* Thumbnail strip */}
+        {/* Draggable thumbnail strip */}
         {photos.length > 0 && (
-          <div className="grid grid-cols-5 gap-1.5">
-            {photos.map((url, idx) => (
-              <div
-                key={url}
-                className="relative group rounded-lg overflow-hidden border border-pln-border aspect-square bg-gray-100"
-              >
-                <img src={url} alt={`foto ${idx + 1}`} className="h-full w-full object-cover" />
-                <button
-                  type="button"
-                  onClick={() => removePhoto(url)}
-                  className="absolute top-0.5 right-0.5 h-5 w-5 flex items-center justify-center rounded-full bg-red-600 text-white opacity-0 group-hover:opacity-100 transition-opacity"
-                  title="Hapus foto"
-                >
-                  <X className="h-2.5 w-2.5" />
-                </button>
-                <div className="absolute bottom-0 inset-x-0 bg-black/40 text-white text-[9px] text-center py-0.5 pointer-events-none">
-                  {idx + 1}
-                </div>
-              </div>
-            ))}
+          <div>
+            <p className="text-[10px] text-gray-400 mb-1.5 flex items-center gap-1">
+              <GripVertical className="h-3 w-3" />
+              Drag foto untuk mengubah urutan
+            </p>
+            <div className="grid grid-cols-5 gap-1.5">
+              {photos.map((url, idx) => {
+                const isDragging  = draggingIdx === idx
+                const isDropTarget = dragOverIdx === idx && draggingIdx !== idx
+
+                return (
+                  <div
+                    key={url}
+                    draggable
+                    onDragStart={e => handleDragStart(e, idx)}
+                    onDragOver={e => handleDragOver(e, idx)}
+                    onDrop={e => handleDrop(e, idx)}
+                    onDragEnd={handleDragEnd}
+                    className={[
+                      'relative group rounded-lg overflow-hidden border aspect-square bg-gray-100',
+                      'cursor-grab active:cursor-grabbing select-none transition-all duration-150',
+                      isDragging   ? 'opacity-30 scale-95 border-pln-blue'  : 'border-pln-border',
+                      isDropTarget ? 'ring-2 ring-pln-blue ring-offset-1 scale-105' : '',
+                    ].join(' ')}
+                  >
+                    <img
+                      src={url}
+                      alt={`foto ${idx + 1}`}
+                      className="h-full w-full object-cover pointer-events-none"
+                      draggable={false}
+                    />
+
+                    {/* Remove button */}
+                    <button
+                      type="button"
+                      onClick={() => removePhoto(url)}
+                      className="absolute top-0.5 right-0.5 h-5 w-5 flex items-center justify-center rounded-full bg-red-600 text-white opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                      title="Hapus foto"
+                    >
+                      <X className="h-2.5 w-2.5" />
+                    </button>
+
+                    {/* Number badge */}
+                    <div className="absolute bottom-0 inset-x-0 bg-black/50 text-white text-[9px] text-center py-0.5 pointer-events-none font-medium">
+                      {idx + 1}
+                    </div>
+
+                    {/* Drop-here indicator */}
+                    {isDropTarget && (
+                      <div className="absolute inset-0 bg-pln-blue/10 pointer-events-none rounded-lg flex items-center justify-center">
+                        <div className="w-0.5 h-3/4 bg-pln-blue rounded-full" />
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
           </div>
         )}
 
