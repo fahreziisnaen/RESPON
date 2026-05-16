@@ -8,7 +8,7 @@ import { mkdirSync, existsSync, unlink } from 'fs'
 
 const __dirname   = dirname(fileURLToPath(import.meta.url))
 const UPLOADS_DIR = process.env.UPLOADS_DIR ?? join(__dirname, 'uploads')
-const PORT        = parseInt(process.env.PORT ?? '3001')
+const PORT        = parseInt(process.env.PORT ?? '8080')
 const MAX_UPLOAD  = parseInt(process.env.MAX_UPLOAD_BYTES ?? String(10 * 1024 * 1024))
 
 if (!existsSync(UPLOADS_DIR)) mkdirSync(UPLOADS_DIR, { recursive: true })

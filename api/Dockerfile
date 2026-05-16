@@ -8,9 +8,9 @@ FROM node:20-alpine
 WORKDIR /app
 COPY --from=builder /build/node_modules ./node_modules
 COPY --from=builder /build/server.mjs   ./
-ENV PORT=3001
+ENV PORT=8080
 ENV UPLOADS_DIR=/app/uploads
-EXPOSE 3001
+EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD wget -qO- http://localhost:3001/api/health || exit 1
+  CMD wget -qO- http://localhost:8080/api/health || exit 1
 CMD ["node", "server.mjs"]

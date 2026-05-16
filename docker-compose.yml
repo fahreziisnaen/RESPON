@@ -27,7 +27,7 @@ services:
     container_name: pln-api
     restart: unless-stopped
     environment:
-      PORT:         3001
+      PORT:         8080
       MYSQL_HOST:   mysql
       MYSQL_PORT:   3306
       MYSQL_DATABASE: ${MYSQL_DATABASE:-pln_db}
@@ -45,7 +45,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:3001/api/health"]
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/api/health"]
       interval: 15s
       timeout:  5s
       retries:  5
