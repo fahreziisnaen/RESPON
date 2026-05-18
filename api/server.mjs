@@ -57,10 +57,21 @@ const upload = multer({
 async function initDB() {
   const conn = await pool.getConnection()
   try {
+    // ── Tables ────────────────────────────────────────────────
     await conn.query(`
       CREATE TABLE IF NOT EXISTS settings (
         \`key\`  VARCHAR(100) PRIMARY KEY,
         value    LONGTEXT NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `)
+
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS master_data (
+        id         INT AUTO_INCREMENT PRIMARY KEY,
+        category   VARCHAR(100) NOT NULL,
+        value      VARCHAR(500) NOT NULL,
+        sort_order INT NOT NULL DEFAULT 0,
+        UNIQUE KEY uq_cat_val (category, value(191))
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     `)
 
@@ -103,79 +114,138 @@ async function initDB() {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     `)
 
-    // ── Seed: insert only if key not yet present ──────────────
-    const SEEDS = {
-      data_master: {
-        jenisGangguan: [
-          'Reclose Sukses', 'Reclose Gagal',
-          'Trip Distance Zone 1', 'Trip Distance Zone 2', 'Trip Distance Zone 3',
-          'Trip OCR', 'Trip GFR', 'Trip Differential', 'Trip Overcurrent',
-          'Trip Buchholz', 'Trip Winding Temperature', 'Trip Oil Temperature',
-          'Manual Trip', 'PMT Trip',
-          'Gangguan Trafo', 'Gangguan Penghantar', 'Gangguan GI',
-          'Gangguan Bus', 'Gangguan Kabel',
-        ],
-        tujuan: [
-          'MUP2B Jatim', 'UP2B Jatim', 'UPT Surabaya', 'UPT Malang',
-          'UPT Madiun', 'UPT Gresik', 'Bapak Manager UP2B Jatim',
-        ],
-        dispatcher: [
-          'Dispatcher UP2B Jatim', 'Dispatcher UP2B Jawa-Madura-Bali',
-          'Dispatcher UPT Surabaya', 'Dispatcher UPT Malang',
-          'Dispatcher UPT Madiun', 'Dispatcher UPT Gresik',
-        ],
-        indikasi: [
-          'AR Operated', 'AR Success', 'AR Failed',
-          'Distance Trip Zone 1', 'Distance Trip Zone 2', 'Distance Trip Zone 3',
-          'OCR Trip', 'GFR Trip', 'Differential Trip', 'Overcurrent Trip',
-          'Buchholz Trip', 'Winding Temperature Trip', 'Oil Temperature Trip',
-          'LCD Fault phase R', 'LCD Fault phase S', 'LCD Fault phase T',
-          'LCD Fault phase RS', 'LCD Fault phase ST', 'LCD Fault phase RT',
-          'LCD Fault phase RST', 'Ground Fault', 'Manual Trip', 'No Relay Indication',
-        ],
-        lokasi: [
-          'UIT JBM', 'GI Lawang', 'GI Situbondo', 'GI Banyuwangi',
-          'GI Probolinggo', 'GI Jember', 'GI Lumajang', 'GI Kediri',
-          'GI Malang', 'GI Surabaya Selatan', 'GI Surabaya Barat',
-          'GI Gresik', 'GI Krian', 'GI Mojokerto', 'GI Madiun',
-          'GI Ngawi', 'GI Bojonegoro', 'GI Lamongan', 'GI Paiton', 'GI Besuki',
-        ],
-        tipeJaringan: ['SUTT', 'SKTT', 'SUTET', 'SUTTAS'],
-        uptUltg: [
-          'UPT Surabaya - ULTG Surabaya Selatan', 'UPT Surabaya - ULTG Surabaya Barat',
-          'UPT Surabaya - ULTG Gresik', 'UPT Surabaya - ULTG Krian',
-          'UPT Malang - ULTG Malang', 'UPT Malang - ULTG Jember',
-          'UPT Malang - ULTG Banyuwangi', 'UPT Malang - ULTG Situbondo',
-          'UPT Malang - ULTG Probolinggo',
-          'UPT Madiun - ULTG Madiun', 'UPT Madiun - ULTG Kediri',
-          'UPT Madiun - ULTG Ngawi', 'UPT Madiun - ULTG Bojonegoro',
-        ],
-        jenisAset: [
-          'Gangguan Trafo', 'Gangguan Penghantar', 'Gangguan GI', 'Gangguan IBT',
-          'Gangguan Kabel', 'Gangguan Bus', 'Gangguan Reaktor', 'Gangguan Kapasitor Bank',
-        ],
-        statusGangguan: [
-          'Energize', 'Proses Investigasi', 'Proses Perbaikan',
-          'Proses Uji Coba', 'Selesai', 'Dalam Proses', 'Standby',
-        ],
-        ttd: ['MULTG Surabaya'],
-        cc:  ['SRM HarTrans UIT JBM', 'MUPT MALANG'],
-        manuverTemplates: [],
-      },
+    // ── Column migrations (idempotent) ────────────────────────
+    const colMigrations = [
+      "ALTER TABLE users ADD COLUMN IF NOT EXISTS role       VARCHAR(20)  NOT NULL DEFAULT 'user'",
+      "ALTER TABLE users ADD COLUMN IF NOT EXISTS full_name  VARCHAR(255) NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN IF NOT EXISTS jabatan    VARCHAR(255) NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN IF NOT EXISTS no_induk   VARCHAR(50)  NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN IF NOT EXISTS no_hp      VARCHAR(20)  NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar     MEDIUMTEXT",
+      "ALTER TABLE users ADD COLUMN IF NOT EXISTS gi         VARCHAR(100) NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at DATETIME DEFAULT NOW()",
+      "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS role    VARCHAR(20) NOT NULL DEFAULT 'user'",
+    ]
+    for (const sql of colMigrations) {
+      await conn.query(sql).catch(err => {
+        if (err.code !== 'ER_DUP_FIELDNAME')
+          console.warn('[migration] Unexpected error:', err.message, '|', sql)
+      })
+    }
+
+    // ── Migrate old settings.data_master JSON → master_data table ──
+    // Runs once: if master_data is empty but old JSON blob exists, import it.
+    const [[{ mdCnt }]] = await conn.query('SELECT COUNT(*) AS mdCnt FROM master_data')
+    if (mdCnt === 0) {
+      const [[oldRow]] = await conn.query("SELECT value FROM settings WHERE `key` = 'data_master'")
+      if (oldRow) {
+        const old = JSON.parse(oldRow.value)
+        for (const [cat, items] of Object.entries(old)) {
+          if (!Array.isArray(items)) continue
+          for (let i = 0; i < items.length; i++) {
+            if (typeof items[i] !== 'string') continue
+            await conn.query(
+              'INSERT IGNORE INTO master_data (category, value, sort_order) VALUES (?, ?, ?)',
+              [cat, items[i], i],
+            )
+          }
+        }
+        // Move manuverTemplates to its own settings key
+        if (Array.isArray(old.manuverTemplates)) {
+          await conn.query(
+            "INSERT IGNORE INTO settings (`key`, value) VALUES ('manuver_templates', ?)",
+            [JSON.stringify(old.manuverTemplates)],
+          )
+        }
+        await conn.query("DELETE FROM settings WHERE `key` = 'data_master'")
+        console.log('[migration] data_master JSON → master_data table done')
+      }
+    }
+
+    // ── Seed master_data (INSERT IGNORE = never overwrites user edits) ──
+    // Add new items here freely; existing rows are never touched.
+    const MASTER_SEEDS = {
+      jenisGangguan: [
+        'Reclose Sukses', 'Reclose Gagal',
+        'Trip Distance Zone 1', 'Trip Distance Zone 2', 'Trip Distance Zone 3',
+        'Trip OCR', 'Trip GFR', 'Trip Differential', 'Trip Overcurrent',
+        'Trip Buchholz', 'Trip Winding Temperature', 'Trip Oil Temperature',
+        'Manual Trip', 'PMT Trip',
+        'Gangguan Trafo', 'Gangguan Penghantar', 'Gangguan GI',
+        'Gangguan Bus', 'Gangguan Kabel',
+      ],
+      tujuan: [
+        'MUP2B Jatim', 'UP2B Jatim', 'UPT Surabaya', 'UPT Malang',
+        'UPT Madiun', 'UPT Gresik', 'Bapak Manager UP2B Jatim',
+      ],
+      dispatcher: [
+        'Dispatcher UP2B Jatim', 'Dispatcher UP2B Jawa-Madura-Bali',
+        'Dispatcher UPT Surabaya', 'Dispatcher UPT Malang',
+        'Dispatcher UPT Madiun', 'Dispatcher UPT Gresik',
+      ],
+      indikasi: [
+        'AR Operated', 'AR Success', 'AR Failed',
+        'Distance Trip Zone 1', 'Distance Trip Zone 2', 'Distance Trip Zone 3',
+        'OCR Trip', 'GFR Trip', 'Differential Trip', 'Overcurrent Trip',
+        'Buchholz Trip', 'Winding Temperature Trip', 'Oil Temperature Trip',
+        'LCD Fault phase R', 'LCD Fault phase S', 'LCD Fault phase T',
+        'LCD Fault phase RS', 'LCD Fault phase ST', 'LCD Fault phase RT',
+        'LCD Fault phase RST', 'Ground Fault', 'Manual Trip', 'No Relay Indication',
+      ],
+      lokasi: [
+        'UIT JBM', 'GI Lawang', 'GI Situbondo', 'GI Banyuwangi',
+        'GI Probolinggo', 'GI Jember', 'GI Lumajang', 'GI Kediri',
+        'GI Malang', 'GI Surabaya Selatan', 'GI Surabaya Barat',
+        'GI Gresik', 'GI Krian', 'GI Mojokerto', 'GI Madiun',
+        'GI Ngawi', 'GI Bojonegoro', 'GI Lamongan', 'GI Paiton', 'GI Besuki',
+      ],
+      tipeJaringan: ['SUTT', 'SKTT', 'SUTET', 'SUTTAS'],
+      uptUltg: [
+        'UPT Surabaya - ULTG Surabaya Selatan', 'UPT Surabaya - ULTG Surabaya Barat',
+        'UPT Surabaya - ULTG Gresik', 'UPT Surabaya - ULTG Krian',
+        'UPT Malang - ULTG Malang', 'UPT Malang - ULTG Jember',
+        'UPT Malang - ULTG Banyuwangi', 'UPT Malang - ULTG Situbondo',
+        'UPT Malang - ULTG Probolinggo',
+        'UPT Madiun - ULTG Madiun', 'UPT Madiun - ULTG Kediri',
+        'UPT Madiun - ULTG Ngawi', 'UPT Madiun - ULTG Bojonegoro',
+      ],
+      jenisAset: [
+        'Gangguan Trafo', 'Gangguan Penghantar', 'Gangguan GI', 'Gangguan IBT',
+        'Gangguan Kabel', 'Gangguan Bus', 'Gangguan Reaktor', 'Gangguan Kapasitor Bank',
+      ],
+      statusGangguan: [
+        'Energize', 'Proses Investigasi', 'Proses Perbaikan',
+        'Proses Uji Coba', 'Selesai', 'Dalam Proses', 'Standby',
+      ],
+      ttd: ['MULTG Surabaya'],
+      cc:  ['SRM HarTrans UIT JBM', 'MUPT MALANG'],
+    }
+
+    for (const [category, items] of Object.entries(MASTER_SEEDS)) {
+      for (let i = 0; i < items.length; i++) {
+        await conn.query(
+          'INSERT IGNORE INTO master_data (category, value, sort_order) VALUES (?, ?, ?)',
+          [category, items[i], i],
+        )
+      }
+    }
+
+    // ── Seed settings (config only, not master data) ──────────
+    const SETTINGS_SEEDS = {
       recipients: [
         { id: '1', name: 'Dispatcher UP2B Jatim', destination: 'dispatcher-up2b', type: 'alias' },
         { id: '2', name: 'MUP2B Jatim',           destination: 'mup2b-jatim',     type: 'alias' },
         { id: '3', name: 'Grup Gangguan PLN',      destination: 'gangguan-pln',    type: 'alias' },
       ],
-      gateway_config: { url: '', apiKey: '', from: '' },
+      gateway_config:    { url: '', apiKey: '', from: '' },
+      manuver_templates: [],
     }
-
-    for (const [key, value] of Object.entries(SEEDS)) {
-      const [res] = await conn.query(
+    for (const [key, value] of Object.entries(SETTINGS_SEEDS)) {
+      const [r] = await conn.query(
         'INSERT IGNORE INTO settings (`key`, value) VALUES (?, ?)',
         [key, JSON.stringify(value)],
       )
-      if (res.affectedRows > 0) console.log(`[seed] ${key} inserted`)
+      if (r.affectedRows > 0) console.log(`[seed] settings.${key} inserted`)
     }
 
     // ── Create default admin if users table is empty ──────────
@@ -239,12 +309,12 @@ app.get('/api/health', h(async (_req, res) => {
 }))
 
 // ── File Uploads ──────────────────────────────────────────────
-app.post('/api/upload', upload.single('file'), (req, res) => {
+app.post('/api/upload', requireAnyAuth, upload.single('file'), (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Tidak ada file yang diunggah' })
   res.json({ url: `/api/uploads/${req.file.filename}`, filename: req.file.filename })
 })
 
-app.delete('/api/uploads/:filename', (req, res) => {
+app.delete('/api/uploads/:filename', requireAnyAuth, (req, res) => {
   const safeName = req.params.filename.replace(/[^a-zA-Z0-9._-]/g, '')
   unlink(join(UPLOADS_DIR, safeName), (err) => {
     if (err && err.code !== 'ENOENT') return res.status(500).json({ error: 'Gagal menghapus file' })
@@ -295,6 +365,51 @@ app.post('/api/auth/logout', h(async (req, res) => {
 }))
 
 // ── Settings ──────────────────────────────────────────────────
+
+// GET data_master: baca dari tabel master_data (relasional)
+app.get('/api/settings/data_master', h(async (_req, res) => {
+  const [rows] = await pool.execute(
+    'SELECT category, value FROM master_data ORDER BY category, sort_order, id',
+  )
+  const result = {}
+  for (const row of rows) {
+    if (!result[row.category]) result[row.category] = []
+    result[row.category].push(row.value)
+  }
+  // Ambil manuverTemplates dari settings
+  const [[tmpl]] = await pool.execute("SELECT value FROM settings WHERE `key` = 'manuver_templates'")
+  result.manuverTemplates = tmpl ? JSON.parse(tmpl.value) : []
+  res.json({ value: result })
+}))
+
+// PUT data_master: simpan per-category ke master_data (ganti isi category yg dikirim)
+app.put('/api/settings/data_master', requireAdmin, h(async (req, res) => {
+  const data = req.body
+  const STRING_CATEGORIES = [
+    'jenisGangguan', 'tujuan', 'dispatcher', 'indikasi', 'lokasi',
+    'tipeJaringan', 'uptUltg', 'jenisAset', 'statusGangguan', 'ttd', 'cc',
+  ]
+  for (const category of STRING_CATEGORIES) {
+    const items = data[category]
+    if (!Array.isArray(items)) continue
+    await pool.execute('DELETE FROM master_data WHERE category = ?', [category])
+    for (let i = 0; i < items.length; i++) {
+      if (typeof items[i] !== 'string' || !items[i].trim()) continue
+      await pool.execute(
+        'INSERT INTO master_data (category, value, sort_order) VALUES (?, ?, ?)',
+        [category, items[i].trim(), i],
+      )
+    }
+  }
+  if (Array.isArray(data.manuverTemplates)) {
+    await pool.execute(
+      "INSERT INTO settings (`key`, value) VALUES ('manuver_templates', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)",
+      [JSON.stringify(data.manuverTemplates)],
+    )
+  }
+  res.json({ ok: true })
+}))
+
 app.get('/api/settings/:key', h(async (req, res) => {
   const [[row]] = await pool.execute(
     'SELECT value FROM settings WHERE `key` = ?',
@@ -354,7 +469,7 @@ function buildGangguanParams(type, body) {
   }
 }
 
-app.post('/api/gangguan', h(async (req, res) => {
+app.post('/api/gangguan', requireAnyAuth, h(async (req, res) => {
   const body = req.body
   const type = body.type ?? (body.jenisDeklarasi ? 'deklarasi' : null)
   if (!type) return res.status(400).json({ error: 'Data gangguan tidak valid' })
@@ -368,7 +483,7 @@ app.post('/api/gangguan', h(async (req, res) => {
   res.status(201).json({ ...created, data: JSON.parse(created.data_json) })
 }))
 
-app.put('/api/gangguan/:id', h(async (req, res) => {
+app.put('/api/gangguan/:id', requireAnyAuth, h(async (req, res) => {
   const [[existing]] = await pool.execute('SELECT * FROM gangguan WHERE id = ?', [req.params.id])
   if (!existing) return res.status(404).json({ error: 'Tidak ditemukan' })
 
@@ -384,7 +499,7 @@ app.put('/api/gangguan/:id', h(async (req, res) => {
   res.json({ ...updated, data: JSON.parse(updated.data_json) })
 }))
 
-app.delete('/api/gangguan/:id', h(async (req, res) => {
+app.delete('/api/gangguan/:id', requireAnyAuth, h(async (req, res) => {
   await pool.execute('DELETE FROM gangguan WHERE id = ?', [req.params.id])
   res.json({ ok: true })
 }))
@@ -430,6 +545,9 @@ app.put('/api/users/:id', requireAdmin, h(async (req, res) => {
   if (!user) return res.status(404).json({ error: 'User tidak ditemukan' })
 
   const { username, role, password, full_name, jabatan, no_induk, no_hp, avatar, gi } = req.body ?? {}
+  if (role !== undefined && !['admin', 'user', 'admin_gi'].includes(role)) {
+    return res.status(400).json({ error: 'Role tidak valid' })
+  }
   try {
     await pool.execute(
       'UPDATE users SET username=?, role=?, full_name=?, jabatan=?, no_induk=?, no_hp=?, avatar=?, gi=? WHERE id=?',

@@ -1,3 +1,10 @@
+function getToken(): string | null {
+  try {
+    const raw = localStorage.getItem('pln_auth_v2') ?? sessionStorage.getItem('pln_auth_v2')
+    return raw ? (JSON.parse(raw) as { token?: string }).token ?? null : null
+  } catch { return null }
+}
+
 /** Upload a single file via XHR with progress callback. Returns the server URL. */
 export function uploadWithProgress(
   file: File,
@@ -29,6 +36,8 @@ export function uploadWithProgress(
 
     xhr.onerror = () => reject(new Error('Network error during upload'))
     xhr.open('POST', '/api/upload')
+    const token = getToken()
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`)
     xhr.send(fd)
   })
 }
