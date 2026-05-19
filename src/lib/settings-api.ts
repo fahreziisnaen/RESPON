@@ -13,7 +13,7 @@ export async function fetchSetting<T>(key: string, token?: string): Promise<T | 
   }
 }
 
-export async function putSetting<T>(key: string, value: T, token?: string): Promise<boolean> {
+export async function putSetting<T>(key: string, value: T, token?: string): Promise<{ ok: boolean; status: number }> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   if (token) headers['Authorization'] = `Bearer ${token}`
 
@@ -24,9 +24,11 @@ export async function putSetting<T>(key: string, value: T, token?: string): Prom
         headers,
         body: JSON.stringify(value),
       })
-      if (res.ok) return true
+      if (res.ok) return { ok: true, status: res.status }
+      // Auth errors won't be fixed by retrying
+      if (res.status === 401 || res.status === 403) return { ok: false, status: res.status }
     } catch { /* network error, will retry */ }
     if (attempt < 2) await new Promise(r => setTimeout(r, 800 * (attempt + 1)))
   }
-  return false
+  return { ok: false, status: 0 }
 }

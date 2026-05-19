@@ -56,24 +56,30 @@ export function useSettings(token?: string) {
     return () => { cancelled = true }
   }, [token])
 
+  const handlePutError = useCallback((status: number, msg: string) => {
+    if (status === 401) setSyncError('Sesi telah berakhir, silakan login ulang.')
+    else if (status === 403) setSyncError('Akses ditolak. Pastikan akun Anda memiliki izin yang cukup.')
+    else setSyncError(msg)
+  }, [])
+
   const updateGatewayConfig = useCallback(async (cfg: GatewayConfig) => {
     setGatewayConfig(cfg)
-    const ok = await putSetting(GW_CONFIG_KEY, cfg, token)
-    if (!ok) setSyncError('Gagal menyimpan konfigurasi gateway ke server.')
-  }, [token])
+    const { ok, status } = await putSetting(GW_CONFIG_KEY, cfg, token)
+    if (!ok) handlePutError(status, 'Gagal menyimpan konfigurasi gateway ke server.')
+  }, [token, handlePutError])
 
   const updateRecipients = useCallback(async (recs: GatewayRecipient[]) => {
     setRecipients(recs)
-    const ok = await putSetting(RECIPIENTS_KEY, recs, token)
-    if (!ok) setSyncError('Gagal menyimpan daftar kontak ke server.')
-  }, [token])
+    const { ok, status } = await putSetting(RECIPIENTS_KEY, recs, token)
+    if (!ok) handlePutError(status, 'Gagal menyimpan daftar kontak ke server.')
+  }, [token, handlePutError])
 
   const updateDataMaster = useCallback(async (dm: DataMaster) => {
     setDataMaster(dm)
     saveDataMaster(dm)
-    const ok = await putSetting(DATA_MASTER_KEY, dm, token)
-    if (!ok) setSyncError('Gagal menyimpan data master ke server.')
-  }, [token])
+    const { ok, status } = await putSetting(DATA_MASTER_KEY, dm, token)
+    if (!ok) handlePutError(status, 'Gagal menyimpan data master ke server.')
+  }, [token, handlePutError])
 
   const clearSyncError = useCallback(() => setSyncError(null), [])
 
