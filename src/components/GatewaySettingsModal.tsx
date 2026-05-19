@@ -104,17 +104,20 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
     setLocalRec(prev => prev.filter(r => r.id !== id))
   }
 
+  // After a manual test, testResult takes priority over the background ping
+  const effectiveOnline = testResult !== null ? testResult : gatewayOnline
+
   const statusIcon = () => {
     if (checking || testing) return <Loader2 className="h-4 w-4 animate-spin text-pln-blue" />
-    if (gatewayOnline === true || testResult === true) return <CheckCircle2 className="h-4 w-4 text-green-500" />
-    if (gatewayOnline === false || testResult === false) return <WifiOff className="h-4 w-4 text-red-400" />
+    if (effectiveOnline === true) return <CheckCircle2 className="h-4 w-4 text-green-500" />
+    if (effectiveOnline === false) return <WifiOff className="h-4 w-4 text-red-400" />
     return <Wifi className="h-4 w-4 text-gray-400" />
   }
 
   const statusText = () => {
     if (checking || testing) return 'Mengecek...'
-    if (testResult === true || gatewayOnline === true) return 'Terhubung ✓'
-    if (testResult === false || gatewayOnline === false) return 'Tidak terhubung'
+    if (effectiveOnline === true) return 'Terhubung ✓'
+    if (effectiveOnline === false) return 'Tidak terhubung'
     return localCfg.url ? 'Belum dicek' : 'URL belum diisi'
   }
 
