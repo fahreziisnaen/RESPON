@@ -1,6 +1,6 @@
 import { format, parseISO } from 'date-fns'
 import { id as idLocale } from 'date-fns/locale'
-import type { DeklarasiFormData, LaporanFormData, IndikasiSectionData, ManuverFormData, ManuverTemplate, JurnalGangguanFormData, CounterFasa, LaporanPekerjaanFormData } from '../types'
+import type { DeklarasiFormData, LaporanFormData, IndikasiSectionData, ManuverFormData, ManuverTemplate, JurnalGangguanFormData, CounterFasa, LaporanPekerjaanFormData, JurnalBebanFormData } from '../types'
 
 export const formatIndonesianDate = (dateStr: string): string => {
   if (!dateStr) return '—'
@@ -355,4 +355,53 @@ Note : ${d.keterangan.trim() ? '\n' + d.keterangan.trim() : ''}
 Cuaca : ${d.cuaca.trim() || '—'}
 
 Alhamdulilah pekerjaan aman dan lancar. Semoga kondisi sistem dan peralatan senantiasa aman dan andal.`
+}
+
+// ─── Jurnal Beban ────────────────────────────────────────────
+
+export function generateJurnalBeban(d: JurnalBebanFormData): string {
+  let dateStr = '—'
+  if (d.tanggal) {
+    try { dateStr = format(parseISO(d.tanggal), 'd MMMM yyyy', { locale: idLocale }) }
+    catch { dateStr = d.tanggal }
+  }
+  const jamStr = d.jam || '--:--'
+  const header = `Laporan Beban GI ${d.tegangan} ${(d.lokasi || '—').toUpperCase()}`
+
+  const busbarLines = d.busbar.filter(b => b.nama.trim())
+    .map(b => `${b.nama} | ${b.v1} kV | ${b.v2} kV | ${b.v3} kV`).join('\n')
+
+  const pengantarLines = d.penghantar.filter(p => p.nama.trim())
+    .map(p => `${p.nama} | ${p.arus} A | ${p.daya} MW | ${p.mvar} MVAR | ${p.persen}%`).join('\n')
+
+  const trafoLines = d.trafo.filter(t => t.nama.trim())
+    .map(t => `${t.nama} | ${t.arus} A | ${t.daya} MW | ${t.mvar} MVAR | ${t.persen}% | ${t.tegSekunder} kV`).join('\n')
+
+  const suhuLines = d.suhuTrafo.filter(s => s.nama.trim())
+    .map(s => `${s.nama} | ${s.suhu1}°C | ${s.suhu2}°C | ${s.suhu3}°C`).join('\n')
+
+  return [
+    header,
+    `${dateStr} | Jam ${jamStr} WIB`,
+    '',
+    'Tegangan Busbar',
+    busbarLines || '—',
+    '',
+    'Beban Penghantar & SC',
+    pengantarLines || '—',
+    '',
+    'Beban Trafo',
+    trafoLines || '—',
+    '',
+    'Suhu Trafo',
+    suhuLines || '—',
+    '',
+    `Cuaca : ${d.cuaca || '—'}`,
+    `Instalasi : ${d.instalasi || '—'}`,
+    '',
+    `Pek Hari ini : ${d.pekHariIni || 'Tidak Ada'}`,
+    `Pek Besok : ${d.pekBesok || 'Tidak Ada'}`,
+    `Piket GI : ${d.piketGi || '—'}`,
+    `No HP : ${d.noHp || '—'}`,
+  ].join('\n')
 }

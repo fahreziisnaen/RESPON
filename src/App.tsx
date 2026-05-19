@@ -44,6 +44,7 @@ const NAV_ITEMS: { id: PageType; label: string; icon: React.ElementType }[] = [
   { id: 'manuver',            label: 'Jurnal Manuver',     icon: Zap           },
   { id: 'jurnal_gangguan',    label: 'Jurnal Gangguan',    icon: History       },
   { id: 'laporan_pekerjaan',  label: 'Laporan Pekerjaan',  icon: FileText      },
+  { id: 'laporan_beban',      label: 'Laporan Beban',      icon: Database      },
   { id: 'riwayat',            label: 'Riwayat Gangguan',   icon: Database      },
 ]
 
@@ -207,7 +208,7 @@ export default function App() {
             { id: 'jurnal_gangguan'    as PageType, label: 'Jurnal Gangguan',   icon: History  },
             { id: 'laporan_beban'      as PageType, label: 'Laporan Beban',     icon: Database },
             { id: 'laporan_pekerjaan'  as PageType, label: 'Laporan Pekerjaan', icon: FileText },
-          ] : NAV_ITEMS).map(item => {
+          ] : NAV_ITEMS.filter(item => item.id !== 'laporan_beban' || isAdmin)).map(item => {
             const active = currentPage === item.id
             return (
               <button key={item.id} type="button" onClick={() => navigate(item.id)}
@@ -540,7 +541,15 @@ export default function App() {
                 lockedGi={isAdminGi ? (session?.gi || undefined) : undefined}
               />
             )}
-            {currentPage === 'laporan_beban' && <LaporanBebanPage />}
+            {currentPage === 'laporan_beban' && (
+              <LaporanBebanPage
+                dataMaster={dataMaster}
+                gatewayOnline={gatewayOnline}
+                gatewayConfigured={isConfigured}
+                onSendViaGateway={openRecipientSelector}
+                lockedGi={isAdminGi ? (session?.gi || undefined) : undefined}
+              />
+            )}
 
             {currentPage === 'laporan_pekerjaan' && (
               <LaporanPekerjaanPage

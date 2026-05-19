@@ -28,7 +28,7 @@ export interface IndikasiSectionData {
   fl: string
 }
 
-export type HistoryType = 'deklarasi' | 'laporan' | 'manuver' | 'jurnal_gangguan' | 'laporan_pekerjaan'
+export type HistoryType = 'deklarasi' | 'laporan' | 'manuver' | 'jurnal_gangguan' | 'laporan_pekerjaan' | 'laporan_beban'
 
 export interface GangguanRecord {
   id: number
@@ -193,6 +193,60 @@ export interface LaporanPekerjaanFormData {
   photoUrls: string[]
   photoGridUrl: string
   keterangan: string
+}
+
+// ─── Jurnal Beban ────────────────────────────────────────────
+
+export interface BusbarItem {
+  id: string
+  nama: string
+  v1: string
+  v2: string
+  v3: string
+}
+
+export interface PengantarItem {
+  id: string
+  nama: string
+  arus: string
+  daya: string
+  mvar: string
+  persen: string
+}
+
+export interface TrafoBebanItem {
+  id: string
+  nama: string
+  arus: string
+  daya: string
+  mvar: string
+  persen: string
+  tegSekunder: string
+}
+
+export interface SuhuTrafoItem {
+  id: string
+  nama: string
+  suhu1: string
+  suhu2: string
+  suhu3: string
+}
+
+export interface JurnalBebanFormData {
+  lokasi: string
+  tegangan: string
+  tanggal: string
+  jam: string
+  busbar: BusbarItem[]
+  penghantar: PengantarItem[]
+  trafo: TrafoBebanItem[]
+  suhuTrafo: SuhuTrafoItem[]
+  cuaca: string
+  instalasi: string
+  pekHariIni: string
+  pekBesok: string
+  piketGi: string
+  noHp: string
 }
 
 export type UserRole = 'admin' | 'user' | 'admin_gi'
