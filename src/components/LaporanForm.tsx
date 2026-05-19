@@ -3,7 +3,8 @@ import { useForm, Controller, useFieldArray } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import {
-  Plus, Trash2, RefreshCw, Save, CheckCircle2, FileText, ChevronDown, ChevronUp, ClipboardList,
+  Plus, Trash2, RefreshCw, Save, CheckCircle2, FileText, ChevronDown, ChevronUp,
+  ClipboardList, Link2,
 } from 'lucide-react'
 import { Input } from './ui/Input'
 import { Select } from './ui/Select'
@@ -12,7 +13,12 @@ import { Button } from './ui/Button'
 import { WhatsAppPreview } from './WhatsAppPreview'
 import { generateLaporan, toRomawi, TWO_ENDPOINT_ASSETS } from '../lib/templates'
 import { listGangguan, getGangguan, saveRecord } from '../lib/gangguan-api'
-import type { DataMaster, LaporanFormData, IndikasiSectionData, RelayItem, GangguanRecord, DeklarasiFormData } from '../types'
+import type {
+  DataMaster, LaporanFormData, IndikasiSectionData, RelayItem,
+  GangguanRecord, DeklarasiFormData, JurnalGangguanFormData,
+} from '../types'
+
+// ─── Zod schema ───────────────────────────────────────────────
 
 const relaySchema = z.object({
   id: z.string(),
@@ -24,57 +30,75 @@ const indikasiSecSchema = z.object({
   id: z.string(),
   gi: z.string(),
   bay: z.string(),
+  status: z.string().optional(),
   indikasiList: z.string(),
   relayList: z.array(relaySchema),
+  counterPmt: z.string().optional(),
+  counterLa: z.string().optional(),
   fl: z.string(),
 })
 
 const sectionSchema = z.object({
   id: z.string(),
+  jenis: z.enum(['trafo', 'penghantar']),
   jenisGangguan: z.string().min(1, 'Pilih jenis gangguan'),
   detailAset: z.string().min(1, 'Isi detail aset'),
   uptUltg: z.string().min(1, 'Pilih UPT-ULTG'),
   waktu: z.string().min(1, 'Isi waktu'),
   kronologi: z.string().min(1, 'Isi kronologi'),
   indikasiSections: z.array(indikasiSecSchema),
-  tindakan: z.string(),
-  status: z.string(),
+  penyebab: z.string(),
+  dampak: z.string(),
+  tindakLanjut: z.string(),
+  penormalan: z.string(),
 })
 
 const schema = z.object({
   lokasi: z.string().min(1, 'Pilih lokasi'),
   tanggal: z.string().min(1, 'Pilih tanggal'),
   sections: z.array(sectionSchema).min(1),
-  keterangan: z.string(),
+  lainLain: z.string(),
 })
 
-const makeIndikasiSection = (): IndikasiSectionData => ({
+// ─── Defaults ─────────────────────────────────────────────────
+
+export const makeIndikasiSection = (): IndikasiSectionData => ({
   id: crypto.randomUUID(),
   gi: '',
   bay: '',
+  status: '',
   indikasiList: '',
   relayList: [{ id: crypto.randomUUID(), name: '', value: '' }],
+  counterPmt: '',
+  counterLa: '',
   fl: '',
 })
 
-const makeSection = (): z.infer<typeof sectionSchema> => ({
+const makeSection = (jenis: 'trafo' | 'penghantar' = 'trafo'): z.infer<typeof sectionSchema> => ({
   id: crypto.randomUUID(),
+  jenis,
   jenisGangguan: '',
   detailAset: '',
   uptUltg: '',
   waktu: '',
   kronologi: '',
-  indikasiSections: [makeIndikasiSection()],
-  tindakan: '',
-  status: 'Proses Investigasi',
+  indikasiSections: jenis === 'penghantar'
+    ? [makeIndikasiSection(), makeIndikasiSection()]
+    : [makeIndikasiSection()],
+  penyebab: '',
+  dampak: '',
+  tindakLanjut: '',
+  penormalan: '',
 })
 
 const defaultValues: LaporanFormData = {
   lokasi: '',
   tanggal: new Date().toISOString().slice(0, 10),
   sections: [makeSection()],
-  keterangan: '',
+  lainLain: '',
 }
+
+// ─── Component ────────────────────────────────────────────────
 
 interface LaporanFormProps {
   dataMaster: DataMaster
@@ -83,22 +107,28 @@ interface LaporanFormProps {
   onSendViaGateway: (message: string) => void
 }
 
-export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnline, gatewayConfigured, onSendViaGateway }) => {
+export const LaporanForm: React.FC<LaporanFormProps> = ({
+  dataMaster, gatewayOnline, gatewayConfigured, onSendViaGateway,
+}) => {
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [collapsedSections, setCollapsedSections] = useState<Set<number>>(new Set())
-  const [gangguanList, setGangguanList] = useState<GangguanRecord[]>([])
-  const [selectedGangguanId, setSelectedGangguanId] = useState('')
+
+  // Deklarasi picker (global prefill)
+  const [deklarasiList, setDeklarasiList] = useState<GangguanRecord[]>([])
+  const [selectedDeklId, setSelectedDeklId] = useState('')
   const [isPrefilling, setIsPrefilling] = useState(false)
 
-  useEffect(() => { listGangguan('deklarasi').then(setGangguanList) }, [])
+  // Jurnal gangguan picker (per-section link)
+  const [jurnalList, setJurnalList] = useState<GangguanRecord[]>([])
+  const [selectedJurnalIds, setSelectedJurnalIds] = useState<Record<number, string>>({})
+
+  useEffect(() => {
+    listGangguan('deklarasi').then(setDeklarasiList)
+    listGangguan('jurnal_gangguan').then(setJurnalList)
+  }, [])
 
   const {
-    register,
-    control,
-    handleSubmit,
-    reset,
-    watch,
-    setValue,
+    register, control, handleSubmit, reset, watch, setValue,
     formState: { errors },
   } = useForm<LaporanFormData>({
     resolver: zodResolver(schema),
@@ -110,7 +140,9 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
     name: 'sections',
   })
 
-  const prefillFromGangguan = useCallback((d: DeklarasiFormData) => {
+  // ─── Prefill from Deklarasi (global, section 0) ───────────────
+
+  const prefillFromDeklarasi = useCallback((d: DeklarasiFormData) => {
     const isPenghantar = TWO_ENDPOINT_ASSETS.includes(d.jenisDeklarasi)
 
     const toRelayList = (text: string): RelayItem[] => {
@@ -123,60 +155,116 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
     const indikasiSections: IndikasiSectionData[] = isPenghantar ? [
       {
         id: crypto.randomUUID(),
-        gi: d.dari,
-        bay: `${d.ke}#${d.nomorCircuit}`,
-        indikasiList: d.indikasiDari,
-        relayList: toRelayList(d.relayDari),
+        gi: d.dari, bay: `${d.ke}#${d.nomorCircuit}`,
+        status: '', indikasiList: d.indikasiDari,
+        relayList: toRelayList(d.relayDari), counterPmt: '', counterLa: '',
         fl: d.flDari,
       },
       {
         id: crypto.randomUUID(),
-        gi: d.ke,
-        bay: `${d.dari}#${d.nomorCircuit}`,
-        indikasiList: d.sameIndikasi ? d.indikasiDari : d.indikasiKe,
+        gi: d.ke, bay: `${d.dari}#${d.nomorCircuit}`,
+        status: '', indikasiList: d.sameIndikasi ? d.indikasiDari : d.indikasiKe,
         relayList: toRelayList(d.sameIndikasi ? d.relayDari : d.relayKe),
+        counterPmt: '', counterLa: '',
         fl: d.sameIndikasi ? d.flDari : d.flKe,
       },
     ] : [
       {
         id: crypto.randomUUID(),
-        gi: d.lokasiGI,
-        bay: d.namaAset,
-        indikasiList: d.indikasiAset,
-        relayList: toRelayList(d.relayAset),
+        gi: d.lokasiGI, bay: d.namaAset,
+        status: '', indikasiList: d.indikasiAset,
+        relayList: toRelayList(d.relayAset), counterPmt: '', counterLa: '',
         fl: d.flAset,
       },
     ]
 
-    const detailAset = isPenghantar
-      ? `${d.tipeJaringan} ${d.dari}-${d.ke}#${d.nomorCircuit}`
-      : d.namaAset
-
     setValue('tanggal', d.tanggal)
     if (!isPenghantar) setValue('lokasi', d.lokasiGI)
+    setValue('sections.0.jenis', isPenghantar ? 'penghantar' : 'trafo')
     setValue('sections.0.jenisGangguan', d.jenisDeklarasi)
-    setValue('sections.0.detailAset', detailAset)
+    setValue('sections.0.detailAset', isPenghantar
+      ? `${d.tipeJaringan} ${d.dari}-${d.ke}#${d.nomorCircuit}`
+      : d.namaAset)
     setValue('sections.0.waktu', d.waktu)
     setValue('sections.0.indikasiSections', indikasiSections)
   }, [setValue])
 
-  const handleGangguanChange = useCallback(async (id: string) => {
-    setSelectedGangguanId(id)
+  const handleDeklarasiChange = useCallback(async (id: string) => {
+    setSelectedDeklId(id)
     if (!id) return
     setIsPrefilling(true)
     const record = await getGangguan(Number(id))
     setIsPrefilling(false)
-    if (record?.data) prefillFromGangguan(record.data as DeklarasiFormData)
-  }, [prefillFromGangguan])
+    if (record?.data) prefillFromDeklarasi(record.data as DeklarasiFormData)
+  }, [prefillFromDeklarasi])
 
-  const toggleSection = (idx: number) => {
+  // ─── Prefill from Jurnal Gangguan (per section) ──────────────
+
+  const prefillFromJurnal = useCallback((jurnal: JurnalGangguanFormData, secIdx: number) => {
+    const isPenghantar = ['Penghantar', 'Kabel'].includes(jurnal.jenis)
+
+    const fmtCounter = (fasa: { sebelum: string; sesudah: string }, label: string): string => {
+      if (!fasa.sebelum && !fasa.sesudah) return ''
+      const diff = parseInt(fasa.sesudah || '0') - parseInt(fasa.sebelum || '0')
+      const diffStr = diff > 0 ? `+${diff}` : `${diff}`
+      return `${label}: ${fasa.sebelum} → ${fasa.sesudah} (${diffStr})`
+    }
+
+    const pmtLines = [
+      fmtCounter(jurnal.pmtR, 'R'),
+      fmtCounter(jurnal.pmtS, 'S'),
+      fmtCounter(jurnal.pmtT, 'T'),
+    ].filter(Boolean)
+
+    const laLines = [
+      fmtCounter(jurnal.laR, 'R'),
+      fmtCounter(jurnal.laS, 'S'),
+      fmtCounter(jurnal.laT, 'T'),
+    ].filter(Boolean)
+
+    const relayList: RelayItem[] = jurnal.relayProteksi.trim()
+      ? [{ id: crypto.randomUUID(), name: 'Proteksi', value: jurnal.relayProteksi }]
+      : [{ id: crypto.randomUUID(), name: '', value: '' }]
+
+    const indikasiSection: IndikasiSectionData = {
+      id: crypto.randomUUID(),
+      gi: jurnal.gi,
+      bay: jurnal.bay,
+      status: jurnal.statusPmt,
+      indikasiList: jurnal.annunciator,
+      relayList,
+      counterPmt: pmtLines.join(' / '),
+      counterLa: isPenghantar ? laLines.join(' / ') : '',
+      fl: jurnal.faultLocatorKm,
+    }
+
+    const currentSections = watch(`sections.${secIdx}.indikasiSections`) ?? []
+    const newSections = isPenghantar
+      ? [indikasiSection, currentSections[1] ?? makeIndikasiSection()]
+      : [indikasiSection]
+
+    setValue(`sections.${secIdx}.jenis`, isPenghantar ? 'penghantar' : 'trafo')
+    setValue(`sections.${secIdx}.waktu`, jurnal.waktu.slice(0, 5))
+    setValue(`sections.${secIdx}.kronologi`,
+      `${jurnal.statusPmt} ${jurnal.bay} GI ${jurnal.gi}`.trim())
+    setValue(`sections.${secIdx}.indikasiSections`, newSections)
+  }, [setValue, watch])
+
+  const handleJurnalChange = useCallback(async (id: string, secIdx: number) => {
+    setSelectedJurnalIds(prev => ({ ...prev, [secIdx]: id }))
+    if (!id) return
+    const record = await getGangguan(Number(id))
+    if (record?.data) prefillFromJurnal(record.data as JurnalGangguanFormData, secIdx)
+  }, [prefillFromJurnal])
+
+  // ─── Helpers ──────────────────────────────────────────────────
+
+  const toggleSection = (idx: number) =>
     setCollapsedSections(prev => {
       const next = new Set(prev)
-      if (next.has(idx)) next.delete(idx)
-      else next.add(idx)
+      next.has(idx) ? next.delete(idx) : next.add(idx)
       return next
     })
-  }
 
   const addIndikasiSection = (secIdx: number) => {
     const current = watch(`sections.${secIdx}.indikasiSections`)
@@ -206,6 +294,8 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
     )
   }
 
+  // ─── Preview & Save ───────────────────────────────────────────
+
   const formValues = watch()
   const preview = useMemo(() => {
     if (!formValues.lokasi) return ''
@@ -228,38 +318,42 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
     setSaveStatus(result ? 'saved' : 'error')
   }, [])
 
+  // ─── Render ───────────────────────────────────────────────────
+
   return (
     <form onSubmit={handleSubmit(onSave)} noValidate>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+
         {/* ─── LEFT: Form ─────────────────────────────────── */}
         <div className="space-y-5">
-          {/* Gangguan Picker */}
+
+          {/* Prefill dari Deklarasi (global) */}
           <section className="card-section">
             <div className="card-section-header">
               <div className="section-dot bg-pln-blue-50">
                 <ClipboardList className="h-3.5 w-3.5 text-pln-blue" />
               </div>
-              <h3 className="text-sm font-semibold text-gray-800">Prefill dari Gangguan Tersimpan</h3>
+              <h3 className="text-sm font-semibold text-gray-800">Prefill dari Deklarasi</h3>
             </div>
             <div className="card-section-body">
               <select
                 className="field-select disabled:opacity-50"
-                value={selectedGangguanId}
-                onChange={e => handleGangguanChange(e.target.value)}
+                value={selectedDeklId}
+                onChange={e => handleDeklarasiChange(e.target.value)}
                 disabled={isPrefilling}
               >
-                <option value="">— Pilih gangguan tersimpan (opsional) —</option>
-                {gangguanList.map(g => (
+                <option value="">— Pilih deklarasi tersimpan (opsional) —</option>
+                {deklarasiList.map(g => (
                   <option key={g.id} value={String(g.id)}>
                     {g.tanggal} {g.waktu} — {g.jenis_deklarasi} ({g.lokasi || g.jenis_gangguan})
                   </option>
                 ))}
               </select>
-              {gangguanList.length === 0 && (
-                <p className="text-xs text-gray-400 mt-2">Belum ada gangguan tersimpan. Generate deklarasi lalu klik "Simpan Gangguan".</p>
+              {deklarasiList.length === 0 && (
+                <p className="text-xs text-gray-400 mt-2">Belum ada deklarasi tersimpan.</p>
               )}
               {isPrefilling && (
-                <p className="text-xs text-pln-blue animate-pulse mt-2">Memuat data gangguan...</p>
+                <p className="text-xs text-pln-blue animate-pulse mt-2">Memuat data...</p>
               )}
             </div>
           </section>
@@ -275,25 +369,27 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
             <div className="card-section-body">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Controller name="lokasi" control={control} render={({ field }) => (
-                  <Select label="Lokasi" required placeholder="Pilih lokasi..." options={dataMaster.lokasi}
-                    error={(errors.lokasi as { message?: string } | undefined)?.message} {...field} />
+                  <Select label="Lokasi" required placeholder="Pilih lokasi..."
+                    options={dataMaster.lokasi}
+                    error={(errors.lokasi as { message?: string } | undefined)?.message}
+                    {...field} />
                 )} />
                 <Input label="Tanggal" type="date" required {...register('tanggal')} />
               </div>
             </div>
           </section>
 
-          {/* Dynamic Sections */}
+          {/* Dynamic Sections (BAB I, II, ...) */}
           {sectionFields.map((sec, secIdx) => {
             const collapsed = collapsedSections.has(secIdx)
-            const indikasiSections = watch(`sections.${secIdx}.indikasiSections`) ?? []
             const sectionErrors = errors.sections?.[secIdx]
+            const jenisVal = watch(`sections.${secIdx}.jenis`)
+            const isPenghantar = jenisVal === 'penghantar'
+            const indikasiSections = watch(`sections.${secIdx}.indikasiSections`) ?? []
 
             return (
-              <section
-                key={sec.id}
-                className="card-section animate-fade-in"
-              >
+              <section key={sec.id} className="card-section animate-fade-in">
+
                 {/* Section Header */}
                 <div className="card-section-header">
                   <button
@@ -305,11 +401,13 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
                       {toRomawi(secIdx + 1)}
                     </span>
                     <span className="text-sm font-semibold text-gray-700 truncate">
-                      {watch(`sections.${secIdx}.jenisGangguan`) || `Bagian ${toRomawi(secIdx + 1)}`}
+                      {watch(`sections.${secIdx}.jenisGangguan`)
+                        ? `Gangguan ${watch(`sections.${secIdx}.jenisGangguan`)}`
+                        : `Bagian ${toRomawi(secIdx + 1)}`}
                     </span>
                     {collapsed
                       ? <ChevronDown className="h-4 w-4 text-gray-400 ml-auto flex-shrink-0" />
-                      : <ChevronUp className="h-4 w-4 text-gray-400 ml-auto flex-shrink-0" />}
+                      : <ChevronUp   className="h-4 w-4 text-gray-400 ml-auto flex-shrink-0" />}
                   </button>
                   {sectionFields.length > 1 && (
                     <button
@@ -323,67 +421,118 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
                 </div>
 
                 {!collapsed && (
-                  <div className="card-section-body space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="card-section-body space-y-5">
+
+                    {/* Info Dasar */}
+                    <div className="space-y-3">
+                      {/* Jenis radio */}
+                      <div>
+                        <p className="field-label mb-1.5">Jenis Peralatan</p>
+                        <div className="flex gap-3">
+                          {(['trafo', 'penghantar'] as const).map(j => (
+                            <label key={j} className="flex items-center gap-2 cursor-pointer">
+                              <input
+                                type="radio"
+                                value={j}
+                                {...register(`sections.${secIdx}.jenis`)}
+                                className="accent-pln-blue"
+                              />
+                              <span className="text-sm text-gray-700 capitalize">{j}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <Controller
+                          name={`sections.${secIdx}.jenisGangguan`}
+                          control={control}
+                          render={({ field }) => (
+                            <Select
+                              label="Jenis Gangguan"
+                              required
+                              placeholder="Pilih..."
+                              options={dataMaster.jenisAset}
+                              error={sectionErrors?.jenisGangguan?.message}
+                              {...field}
+                            />
+                          )}
+                        />
+                        <Input
+                          label="Waktu"
+                          type="time"
+                          required
+                          error={sectionErrors?.waktu?.message}
+                          {...register(`sections.${secIdx}.waktu`)}
+                        />
+                      </div>
+
+                      <Textarea
+                        label="Detail Aset"
+                        placeholder="Trip PMT Incoming 20kV TR Bay Trafo #2 150/22kV 60 MVA GI Rungkut"
+                        required
+                        error={sectionErrors?.detailAset?.message}
+                        {...register(`sections.${secIdx}.detailAset`)}
+                      />
+
                       <Controller
-                        name={`sections.${secIdx}.jenisGangguan`}
+                        name={`sections.${secIdx}.uptUltg`}
                         control={control}
                         render={({ field }) => (
                           <Select
-                            label="Jenis Gangguan"
+                            label="UPT - ULTG"
                             required
-                            placeholder="Pilih..."
-                            options={dataMaster.jenisAset}
-                            error={sectionErrors?.jenisGangguan?.message}
+                            placeholder="Pilih UPT-ULTG..."
+                            options={dataMaster.uptUltg}
+                            error={sectionErrors?.uptUltg?.message}
                             {...field}
                           />
                         )}
                       />
-                      <Input
-                        label="Waktu"
-                        type="time"
+                    </div>
+
+                    {/* 1. Kronologi */}
+                    <div className="space-y-2">
+                      <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">
+                        1. Kronologi Gangguan
+                      </p>
+                      {/* Link dari Jurnal GI */}
+                      {jurnalList.length > 0 && (
+                        <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-xl px-3 py-2">
+                          <Link2 className="h-3.5 w-3.5 text-pln-blue flex-shrink-0" />
+                          <select
+                            className="flex-1 text-xs bg-transparent outline-none text-gray-700"
+                            value={selectedJurnalIds[secIdx] ?? ''}
+                            onChange={e => handleJurnalChange(e.target.value, secIdx)}
+                          >
+                            <option value="">— Link dari Jurnal Gangguan GI —</option>
+                            {jurnalList.map(j => (
+                              <option key={j.id} value={String(j.id)}>
+                                {j.tanggal} {j.waktu} — {j.lokasi} {j.jenis_gangguan}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+                      <Textarea
+                        label=""
+                        placeholder={'PMT Incoming 20kV TR Bay Trafo #2 150/22kV 60 MVA GI Rungkut Trip\n(baris berikutnya jadi bullet *)'}
                         required
-                        error={sectionErrors?.waktu?.message}
-                        {...register(`sections.${secIdx}.waktu`)}
+                        error={sectionErrors?.kronologi?.message}
+                        hint="Teks setelah 'Pukul [waktu] WIB'. Baris kedua dst menjadi bullet *."
+                        {...register(`sections.${secIdx}.kronologi`)}
                       />
                     </div>
 
-                    <Textarea
-                      label="Detail Aset"
-                      placeholder="Trip PMT Incoming 20kV TR Bay Trafo #2 150/22kV 60 MVA GI Lawang"
-                      required
-                      error={sectionErrors?.detailAset?.message}
-                      {...register(`sections.${secIdx}.detailAset`)}
-                    />
-
-                    <Controller
-                      name={`sections.${secIdx}.uptUltg`}
-                      control={control}
-                      render={({ field }) => (
-                        <Select
-                          label="UPT - ULTG"
-                          required
-                          placeholder="Pilih UPT-ULTG..."
-                          options={dataMaster.uptUltg}
-                          error={sectionErrors?.uptUltg?.message}
-                          {...field}
-                        />
-                      )}
-                    />
-
-                    <Textarea
-                      label="Kronologi"
-                      placeholder="PMT Incoming 20kV TR Bay Trafo #2 150/22kV 60 MVA GI Lawang Trip"
-                      required
-                      hint="Teks setelah 'Pukul [waktu] WIB'"
-                      error={sectionErrors?.kronologi?.message}
-                      {...register(`sections.${secIdx}.kronologi`)}
-                    />
-
-                    {/* Indikasi Sections */}
+                    {/* 2. Indikasi dan Relai */}
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-sm font-medium text-gray-700">Indikasi &amp; Relay</span>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">
+                          2. Indikasi dan Relai
+                          {isPenghantar && (
+                            <span className="ml-1 text-pln-blue font-normal">(2 sisi)</span>
+                          )}
+                        </p>
                         <button
                           type="button"
                           onClick={() => addIndikasiSection(secIdx)}
@@ -397,6 +546,9 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
                         const relayList = watch(
                           `sections.${secIdx}.indikasiSections.${indIdx}.relayList`,
                         ) ?? []
+                        const sideLabel = isPenghantar
+                          ? indIdx === 0 ? 'Sisi 1' : 'Sisi 2'
+                          : 'GI'
                         return (
                           <div
                             key={indSec.id}
@@ -404,7 +556,7 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
                           >
                             <div className="flex items-center justify-between">
                               <span className="text-xs font-semibold text-gray-500 uppercase">
-                                GI {indIdx + 1}
+                                {sideLabel} {isPenghantar ? '' : indIdx + 1}
                               </span>
                               {indikasiSections.length > 1 && (
                                 <button
@@ -420,19 +572,25 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                               <Input
                                 label="Nama GI"
-                                placeholder="Lawang"
+                                placeholder="Rungkut"
                                 {...register(`sections.${secIdx}.indikasiSections.${indIdx}.gi`)}
                               />
                               <Input
                                 label="Bay"
-                                placeholder="Trafo #2"
+                                placeholder="Trafo #2 / Maspion #1"
                                 {...register(`sections.${secIdx}.indikasiSections.${indIdx}.bay`)}
                               />
                             </div>
 
+                            <Input
+                              label="Status PMT"
+                              placeholder="Trip PMT Incoming 20kV"
+                              {...register(`sections.${secIdx}.indikasiSections.${indIdx}.status`)}
+                            />
+
                             <Textarea
-                              label="Indikasi"
-                              placeholder={'AR Operated\nAR Success'}
+                              label="Indikasi Annunciator"
+                              placeholder={'NS51 Trip\nAR Lockout'}
                               {...register(`sections.${secIdx}.indikasiSections.${indIdx}.indikasiList`)}
                             />
 
@@ -440,7 +598,7 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
                             <div className="space-y-2">
                               <div className="flex items-center justify-between">
                                 <span className="text-xs font-medium text-gray-600">
-                                  Relay (akan di-bold)
+                                  Relay Proteksi
                                 </span>
                                 <button
                                   type="button"
@@ -451,63 +609,82 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
                                 </button>
                               </div>
                               {relayList.map((relay, relIdx) => (
-                                <div key={relay.id} className="flex gap-2 items-center">
-                                  <input
-                                    placeholder="Nama relay"
-                                    className="flex-1 h-9 rounded-xl border border-pln-border px-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue bg-white"
-                                    {...register(
-                                      `sections.${secIdx}.indikasiSections.${indIdx}.relayList.${relIdx}.name`,
+                                <div key={relay.id} className="space-y-1">
+                                  <div className="flex gap-2 items-center">
+                                    <input
+                                      placeholder="Nama relay (mis: SBEF, Distance)"
+                                      className="flex-1 h-9 rounded-xl border border-pln-border px-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue bg-white"
+                                      {...register(
+                                        `sections.${secIdx}.indikasiSections.${indIdx}.relayList.${relIdx}.name`,
+                                      )}
+                                    />
+                                    {relayList.length > 1 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => removeRelayItem(secIdx, indIdx, relIdx)}
+                                        className="text-red-400 hover:text-red-600 flex-shrink-0"
+                                      >
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                      </button>
                                     )}
-                                  />
-                                  <input
-                                    placeholder="Nilai"
-                                    className="w-20 sm:w-28 h-9 rounded-xl border border-pln-border px-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue bg-white"
+                                  </div>
+                                  <textarea
+                                    placeholder={'Pickup N\nSBEF IN>1\nArus gangguan In: 30,22 A'}
+                                    rows={3}
+                                    className="w-full rounded-xl border border-pln-border px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue bg-white resize-y"
                                     {...register(
                                       `sections.${secIdx}.indikasiSections.${indIdx}.relayList.${relIdx}.value`,
                                     )}
                                   />
-                                  {relayList.length > 1 && (
-                                    <button
-                                      type="button"
-                                      onClick={() => removeRelayItem(secIdx, indIdx, relIdx)}
-                                      className="text-red-400 hover:text-red-600 flex-shrink-0"
-                                    >
-                                      <Trash2 className="h-3.5 w-3.5" />
-                                    </button>
-                                  )}
                                 </div>
                               ))}
                             </div>
 
-                            <Input
-                              label="FL (km)"
-                              placeholder="68.41"
-                              type="number"
-                              step="0.01"
-                              {...register(`sections.${secIdx}.indikasiSections.${indIdx}.fl`)}
-                            />
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              <Input
+                                label="Counter PMT"
+                                placeholder="490 → 491 (+1)"
+                                {...register(`sections.${secIdx}.indikasiSections.${indIdx}.counterPmt`)}
+                              />
+                              {isPenghantar && (
+                                <Input
+                                  label="Counter LA"
+                                  placeholder="R:62-63 S:42 T:92"
+                                  {...register(`sections.${secIdx}.indikasiSections.${indIdx}.counterLa`)}
+                                />
+                              )}
+                              <Input
+                                label="FL (km)"
+                                placeholder="35.00"
+                                type="number"
+                                step="0.01"
+                                {...register(`sections.${secIdx}.indikasiSections.${indIdx}.fl`)}
+                              />
+                            </div>
                           </div>
                         )
                       })}
                     </div>
 
-                    <Textarea
-                      label="Tindakan"
-                      placeholder="PMT di-racking out, proses investigasi..."
-                      {...register(`sections.${secIdx}.tindakan`)}
-                    />
-
-                    <Controller
-                      name={`sections.${secIdx}.status`}
-                      control={control}
-                      render={({ field }) => (
-                        <Select
-                          label="Status"
-                          options={dataMaster.statusGangguan}
-                          {...field}
+                    {/* 3–6. Narasi */}
+                    {[
+                      { num: 3, label: 'Penyebab Gangguan',     field: 'penyebab',    placeholder: '- Dari rekaman rele...\n- Diduga disebabkan oleh...' },
+                      { num: 4, label: 'Dampak Gangguan',       field: 'dampak',      placeholder: '- Beban padam sekitar 28 MW' },
+                      { num: 5, label: 'Tindak Lanjut Gangguan', field: 'tindakLanjut', placeholder: '- Pemeriksaan visual peralatan\n- Download rekaman relay' },
+                      { num: 6, label: 'Penormalan',            field: 'penormalan',  placeholder: 'GI Buduran\n- Pht Maspion 1 // 17.26' },
+                    ].map(({ num, label, field, placeholder }) => (
+                      <div key={field} className="space-y-1">
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">
+                          {num}. {label}
+                        </p>
+                        <Textarea
+                          label=""
+                          placeholder={placeholder}
+                          {...register(`sections.${secIdx}.${field}` as Parameters<typeof register>[0])}
                         />
-                      )}
-                    />
+                      </div>
+                    ))}
+
                   </div>
                 )}
               </section>
@@ -520,16 +697,17 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
             onClick={() => appendSection(makeSection())}
             className="w-full h-11 rounded-2xl border-2 border-dashed border-pln-blue/30 text-pln-blue text-sm font-medium hover:border-pln-blue hover:bg-pln-blue-50 transition-all flex items-center justify-center gap-2"
           >
-            <Plus className="h-4 w-4" /> Tambah Bagian Gangguan
+            <Plus className="h-4 w-4" /> Tambah Bagian Gangguan (BAB)
           </button>
 
-          {/* Keterangan */}
+          {/* Lain-Lain (BAB terakhir) */}
           <section className="card-section">
             <div className="card-section-body">
               <Textarea
-                label="Keterangan Tambahan"
-                placeholder="Catatan tambahan (opsional)"
-                {...register('keterangan')}
+                label="Lain-Lain (BAB terakhir)"
+                placeholder="* Nihil"
+                hint="Kosongkan untuk otomatis '* Nihil'"
+                {...register('lainLain')}
               />
             </div>
           </section>
@@ -554,10 +732,10 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({ dataMaster, gatewayOnl
                 : saveStatus === 'saved' ? 'Tersimpan ✓'
                 : 'Simpan Laporan'}
             </Button>
-            {saveStatus === 'error' && (
-              <p className="text-xs text-red-500 text-center mt-1">Gagal menyimpan. Coba lagi.</p>
-            )}
           </div>
+          {saveStatus === 'error' && (
+            <p className="text-xs text-red-500 text-center">Gagal menyimpan. Coba lagi.</p>
+          )}
         </div>
 
         {/* ─── RIGHT: Preview ──────────────────────────────── */}

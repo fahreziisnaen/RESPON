@@ -278,9 +278,8 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
                 {isOpen && (
                   <div className="px-4 pb-4 pt-3 space-y-2">
                     {/* Legend */}
-                    <div className="flex gap-3 text-xs text-gray-400 bg-pln-surface rounded-xl px-3 py-2 border border-pln-border">
-                      <span>Isi urutan <strong>Pembebasan</strong> (Lepas).</span>
-                      <span>Penormalan = dibalik otomatis (Masuk).</span>
+                    <div className="text-xs text-gray-400 bg-pln-surface rounded-xl px-3 py-2 border border-pln-border">
+                      Isi urutan &amp; aksi <strong>Pembebasan</strong>. Penormalan = dibalik otomatis &amp; aksi dibalik per langkah.
                     </div>
 
                     {t.steps.length === 0 && (
@@ -312,6 +311,19 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
                           placeholder="Nama alat, e.g. PMS Bus A PHT 150KV JEMBER#1"
                           className="flex-1 h-8 rounded-xl border border-pln-border px-2.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
                         />
+
+                        <button
+                          type="button"
+                          onClick={() => updateStep(t.id, step.id, { aksi: step.aksi === 'Masuk' ? 'Lepas' : 'Masuk' })}
+                          className={[
+                            'flex-shrink-0 h-7 px-2 rounded-lg text-xs font-semibold transition-colors border',
+                            step.aksi === 'Masuk'
+                              ? 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100'
+                              : 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100',
+                          ].join(' ')}
+                        >
+                          {step.aksi === 'Masuk' ? '🔴 Masuk' : '🟢 Lepas'}
+                        </button>
 
                         <button type="button" onClick={() => deleteStep(t.id, step.id)}
                           className="h-7 w-7 flex items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-500 transition-colors flex-shrink-0">

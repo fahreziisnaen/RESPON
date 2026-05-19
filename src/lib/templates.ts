@@ -120,49 +120,89 @@ ${blockquoteText(relayAset)}${flLine}
 Analisa awal: ${keterangan || 'Proses Investigasi'}${generateFooter(data.ttd, data.cc)}`
 }
 
-const renderIndikasiSection = (sec: IndikasiSectionData): string => {
-  const indikasiLines = sec.indikasiList.split('\n').map(l => l.trim()).filter(Boolean).map(i => `  - ${i}`).join('\n')
-  const relayLines = sec.relayList
-    .filter(r => r.name.trim())
-    .map(r => `    - *${r.name}*${r.value ? ': ' + r.value : ''}`)
-    .join('\n')
+const renderIndikasiLaporan = (sec: IndikasiSectionData, isPenghantar: boolean): string => {
+  const parts: string[] = []
 
-  return `• ${sec.gi} bay ${sec.bay}:
-${indikasiLines || '  - -'}${relayLines ? '\n  - Relay:\n' + relayLines : ''}${sec.fl ? '\n  - FL: ' + sec.fl + ' km' : ''}`
+  if (isPenghantar && (sec.gi || sec.bay)) {
+    parts.push(`${sec.gi}${sec.bay ? ` ${sec.bay}` : ''}`)
+  }
+  if (sec.status) parts.push(`Status : ${sec.status}`)
+
+  const annLines = sec.indikasiList.split('\n').map(l => l.trim()).filter(Boolean)
+  if (annLines.length) {
+    parts.push(`Indikasi Annunciator :\n${annLines.map(l => `- ${l}`).join('\n')}`)
+  }
+
+  const validRelays = sec.relayList.filter(r => r.name.trim())
+  for (const r of validRelays) {
+    const valLines = r.value.split('\n').map(l => l.trim()).filter(Boolean)
+    const valText = valLines.length ? `\n${valLines.map(l => `- ${l}`).join('\n')}` : ''
+    parts.push(`Indikasi Relay ${r.name} :${valText}`)
+  }
+
+  if (sec.counterPmt) parts.push(`Counter PMT : ${sec.counterPmt}`)
+  if (sec.counterLa)  parts.push(`Counter LA : ${sec.counterLa}`)
+  if (sec.fl)         parts.push(`FL : ${sec.fl} km`)
+
+  return parts.join('\n\n')
 }
 
 export const generateLaporan = (data: LaporanFormData): string => {
-  const { lokasi, tanggal, sections, keterangan } = data
+  const { lokasi, tanggal, sections } = data
+  const lainLain = data.lainLain ?? data.keterangan ?? ''
 
   const sectionsText = sections.map((sec, idx) => {
+    const isPenghantar = sec.jenis === 'penghantar'
+
+    const kronologiLines = (sec.kronologi || '').split('\n').map(l => l.trim()).filter(Boolean)
+    const kronologiText = kronologiLines.length > 1
+      ? `* Pukul ${sec.waktu} WIB, ${kronologiLines[0]}\n${kronologiLines.slice(1).map(l => `* ${l}`).join('\n')}`
+      : `Pukul ${sec.waktu} WIB ${kronologiLines[0] ?? ''}`
+
     const indikasiText = sec.indikasiSections
-      .filter(s => s.gi.trim())
-      .map(renderIndikasiSection)
+      .filter(s => s.gi.trim() || s.status || s.indikasiList.trim())
+      .map(s => renderIndikasiLaporan(s, isPenghantar))
       .join('\n\n')
 
-    return `${toRomawi(idx + 1)}. ${sec.jenisGangguan}
+    const penyebab   = sec.penyebab   || '-'
+    const dampak     = sec.dampak     || '-'
+    const tindakLanjut = sec.tindakLanjut || sec.tindakan || '-'
+    const penormalan = sec.penormalan || '-'
+
+    return `${toRomawi(idx + 1)}. Gangguan ${sec.jenisGangguan}
 ${sec.detailAset}
 ${sec.uptUltg}
 
-Kronologi Gangguan
-Pukul ${sec.waktu} WIB ${sec.kronologi}
+1. Kronologi Gangguan
+${kronologiText}
 
-Indikasi dan Relay
+2. Indikasi dan Relai
 ${indikasiText || '-'}
 
-Tindakan
-${sec.tindakan || '-'}
+3. Penyebab Gangguan
+${penyebab}
 
-Status: ${sec.status}`
-  }).join('\n\n' + '─'.repeat(40) + '\n\n')
+4. Dampak Gangguan
+${dampak}
+
+5. Tindak Lanjut Gangguan
+${tindakLanjut}
+
+6. Penormalan
+${penormalan}`
+  }).join('\n\n' + '─'.repeat(34) + '\n\n')
+
+  const lainLainText = `${toRomawi(sections.length + 1)}. Lain-Lain\n${lainLain || '* Nihil'}`
 
   return `Laporan Gangguan ${lokasi}
 ${formatIndonesianDate(tanggal)}
 
-${sectionsText}${keterangan ? '\n\nKeterangan:\n' + keterangan : ''}
+${sectionsText}
+
+${lainLainText}
 
 Demikian Kami Laporkan.
-Semoga instalasi dan sistem senantiasa aman dan danal.
+Semoga instalasi dan sistem senantiasa aman dan andal.
 Aamin 🤲`
 }
 
@@ -178,16 +218,17 @@ export const generateManuver = (
     ? format(parseISO(data.tanggal), 'd MMMM yyyy')
     : '—'
 
-  // Pembebasan = as-is (Lepas); Penormalan = reversed + Masuk
   const effectiveSteps = isPenormalan
-    ? [...template.steps].reverse()
+    ? [...template.steps].reverse().map(s => ({
+        ...s,
+        aksi: (s.aksi === 'Masuk' ? 'Lepas' : 'Masuk') as typeof s.aksi,
+      }))
     : template.steps
-  const aksi = isPenormalan ? 'Masuk' : 'Lepas'
-  const emoji = isPenormalan ? '🔴' : '🟢'
 
   const stepsText = effectiveSteps.map((step, i) => {
     const waktu = stepWaktu[i]?.trim() || '--:--'
-    return `${emoji} ${waktu}  ${step.namaAlat} ${aksi}`
+    const emoji = step.aksi === 'Masuk' ? '🔴' : '🟢'
+    return `${emoji} ${waktu}  ${step.namaAlat} ${step.aksi}`
   }).join('\n')
 
   const activeManual = (data.manualSteps ?? []).filter(s => s.enabled && s.namaAlat.trim())

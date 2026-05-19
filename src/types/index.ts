@@ -23,8 +23,11 @@ export interface IndikasiSectionData {
   id: string
   gi: string
   bay: string
-  indikasiList: string
+  status?: string       // "Trip PMT 20kV ..."
+  indikasiList: string  // Annunciator items, one per line
   relayList: RelayItem[]
+  counterPmt?: string   // "490 → 491 (+1)" or per-phase
+  counterLa?: string    // "R:62-63 S:42 T:92" (penghantar only)
   fl: string
 }
 
@@ -75,21 +78,28 @@ export interface DeklarasiFormData {
 
 export interface LaporanSectionData {
   id: string
+  jenis: 'trafo' | 'penghantar'
   jenisGangguan: string
   detailAset: string
   uptUltg: string
   waktu: string
   kronologi: string
   indikasiSections: IndikasiSectionData[]
-  tindakan: string
-  status: string
+  penyebab: string
+  dampak: string
+  tindakLanjut: string
+  penormalan: string
+  // backward compat — old saved records may have these
+  tindakan?: string
+  status?: string
 }
 
 export interface LaporanFormData {
   lokasi: string
   tanggal: string
   sections: LaporanSectionData[]
-  keterangan: string
+  lainLain: string
+  keterangan?: string  // backward compat
 }
 
 export type TabType = 'deklarasi' | 'laporan' | 'riwayat' | 'manuver'

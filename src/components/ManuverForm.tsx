@@ -250,16 +250,17 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
             {selectedTemplate && selectedTemplate.steps.length > 0 && (() => {
               const isPenormalan = form.jenis === 'penormalan'
               const displaySteps = isPenormalan
-                ? [...selectedTemplate.steps].reverse()
+                ? [...selectedTemplate.steps].reverse().map(s => ({
+                    ...s,
+                    aksi: (s.aksi === 'Masuk' ? 'Lepas' : 'Masuk') as typeof s.aksi,
+                  }))
                 : selectedTemplate.steps
-              const aksiLabel = isPenormalan ? 'Masuk' : 'Lepas'
-              const emoji = isPenormalan ? '🔴' : '🟢'
               return (
                 <div className="space-y-2.5">
                   <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Waktu per langkah</p>
                   {displaySteps.map((step, idx) => (
                     <div key={step.id} className="flex items-center gap-2 rounded-xl bg-pln-surface border border-pln-border px-3 py-2">
-                      <span className="text-sm flex-shrink-0">{emoji}</span>
+                      <span className="text-sm flex-shrink-0">{step.aksi === 'Masuk' ? '🔴' : '🟢'}</span>
                       <input
                         type="time"
                         value={stepWaktu[idx] ?? ''}
@@ -269,9 +270,9 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
                       <span className="text-xs text-gray-700 truncate flex-1 min-w-0">{step.namaAlat}</span>
                       <span className={[
                         'badge flex-shrink-0',
-                        isPenormalan ? 'badge-red' : 'badge-green',
+                        step.aksi === 'Masuk' ? 'badge-red' : 'badge-green',
                       ].join(' ')}>
-                        {aksiLabel}
+                        {step.aksi}
                       </span>
                     </div>
                   ))}
