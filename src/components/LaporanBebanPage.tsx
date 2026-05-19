@@ -102,7 +102,7 @@ export function LaporanBebanPage({
       type: 'laporan_beban',
       data: form,
       meta: {
-        label: `Laporan Beban GI ${form.tegangan} ${form.lokasi}`,
+        label: `Jurnal Beban GI ${form.tegangan} ${form.lokasi}`,
         tanggal: form.tanggal,
         waktu: form.jam,
         lokasi: form.lokasi,
@@ -403,7 +403,7 @@ export function LaporanBebanPage({
       <div className="space-y-4">
         <WhatsAppPreview
           message={preview}
-          title="Preview Laporan Beban"
+          title="Preview Jurnal Beban"
           gatewayOnline={gatewayOnline}
           gatewayConfigured={gatewayConfigured}
           onSendViaGateway={() => onSendViaGateway(preview)}

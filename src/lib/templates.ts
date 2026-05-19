@@ -366,7 +366,7 @@ export function generateJurnalBeban(d: JurnalBebanFormData): string {
     catch { dateStr = d.tanggal }
   }
   const jamStr = d.jam || '--:--'
-  const header = `Laporan Beban GI ${d.tegangan} ${(d.lokasi || '—').toUpperCase()}`
+  const header = `Jurnal Beban GI ${d.tegangan} ${(d.lokasi || '—').toUpperCase()}`
 
   const busbarLines = d.busbar.filter(b => b.nama.trim())
     .map(b => `${b.nama} | ${b.v1} kV | ${b.v2} kV | ${b.v3} kV`).join('\n')

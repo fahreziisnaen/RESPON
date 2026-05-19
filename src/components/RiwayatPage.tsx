@@ -21,7 +21,7 @@ const TYPE_META: Record<HistoryType, { label: string; icon: React.ElementType; c
   manuver:           { label: 'Jurnal Manuver',     icon: Zap,           color: 'text-amber-600',   badge: 'bg-amber-50 text-amber-700 border-amber-200'         },
   jurnal_gangguan:   { label: 'Jurnal Gangguan',    icon: History,       color: 'text-red-600',     badge: 'bg-red-50 text-red-700 border-red-200'               },
   laporan_pekerjaan: { label: 'Laporan Pekerjaan',  icon: FileText,      color: 'text-indigo-600',  badge: 'bg-indigo-50 text-indigo-700 border-indigo-200'      },
-  laporan_beban:     { label: 'Laporan Beban',      icon: Database,      color: 'text-emerald-600', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200'    },
+  laporan_beban:     { label: 'Jurnal Beban',      icon: Database,      color: 'text-emerald-600', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200'    },
 }
 
 const TYPE_LEFT: Record<HistoryType, string> = {

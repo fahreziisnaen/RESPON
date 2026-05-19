@@ -162,8 +162,9 @@ async function initDB() {
       }
     }
 
-    // ── Seed master_data (INSERT IGNORE = never overwrites user edits) ──
-    // Add new items here freely; existing rows are never touched.
+    // ── Seed master_data ──────────────────────────────────────────
+    // First deploy: seed all. Subsequent deploys: only seed brand-new categories.
+    // Items deleted by the user are never re-added.
     const MASTER_SEEDS = {
       jenisGangguan: [
         'Reclose Sukses', 'Reclose Gagal',
@@ -221,12 +222,41 @@ async function initDB() {
       cc:  ['SRM HarTrans UIT JBM', 'MUPT MALANG'],
     }
 
-    for (const [category, items] of Object.entries(MASTER_SEEDS)) {
-      for (let i = 0; i < items.length; i++) {
-        await conn.query(
-          'INSERT IGNORE INTO master_data (category, value, sort_order) VALUES (?, ?, ?)',
-          [category, items[i], i],
+    const [[seededRow]] = await conn.query("SELECT 1 AS x FROM settings WHERE `key` = 'master_data_seeded'")
+    if (!seededRow) {
+      // Check if data already exists (e.g. migrated from old JSON blob)
+      const [[{ total }]] = await conn.query('SELECT COUNT(*) AS total FROM master_data')
+      if (total > 0) {
+        // Data already present — just mark as seeded, don't re-add anything
+        await conn.query("INSERT IGNORE INTO settings (`key`, value) VALUES ('master_data_seeded', '1')")
+        console.log('[seed] master_data_seeded flag set (data already exists, skipped re-seed)')
+      } else {
+        // Fresh install — seed everything
+        for (const [category, items] of Object.entries(MASTER_SEEDS)) {
+          for (let i = 0; i < items.length; i++) {
+            await conn.query(
+              'INSERT IGNORE INTO master_data (category, value, sort_order) VALUES (?, ?, ?)',
+              [category, items[i], i],
+            )
+          }
+        }
+        await conn.query("INSERT IGNORE INTO settings (`key`, value) VALUES ('master_data_seeded', '1')")
+        console.log('[seed] master_data seeded (fresh install)')
+      }
+    } else {
+      // Subsequent deploys — only seed categories that don't exist yet (new features)
+      for (const [category, items] of Object.entries(MASTER_SEEDS)) {
+        const [[{ cnt }]] = await conn.query(
+          'SELECT COUNT(*) AS cnt FROM master_data WHERE category = ?', [category],
         )
+        if (cnt > 0) continue
+        for (let i = 0; i < items.length; i++) {
+          await conn.query(
+            'INSERT IGNORE INTO master_data (category, value, sort_order) VALUES (?, ?, ?)',
+            [category, items[i], i],
+          )
+        }
+        console.log(`[seed] master_data.${category} seeded (new category)`)
       }
     }
 
