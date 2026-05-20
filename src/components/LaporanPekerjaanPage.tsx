@@ -5,7 +5,7 @@ import {
   ClipboardList, Plus, Trash2, Upload, Image, Save, CheckCircle2, Loader2, LayoutGrid,
 } from 'lucide-react'
 import type {
-  DataMaster, LaporanPekerjaanFormData, PekerjaanItem, BidangType,
+  DataMaster, LaporanPekerjaanFormData, PekerjaanItem,
 } from '../types'
 import { BIDANG_LIST } from '../types'
 import { generateLaporanPekerjaan } from '../lib/templates'
@@ -172,13 +172,22 @@ export function LaporanPekerjaanPage({
                   <label className="field-label">Bidang</label>
                   <select
                     value={form.bidangLaporan}
-                    onChange={e => set({ bidangLaporan: e.target.value as BidangType | '' })}
+                    onChange={e => set({ bidangLaporan: e.target.value })}
                     className={selectCls}
                   >
                     <option value="">Pilih bidang...</option>
-                    {BIDANG_LIST.map(b => (
-                      <option key={b} value={b}>{b}</option>
-                    ))}
+                    <optgroup label="Bidang">
+                      {BIDANG_LIST.map(b => (
+                        <option key={b} value={b}>{b}</option>
+                      ))}
+                    </optgroup>
+                    {dataMaster.lokasi.length > 0 && (
+                      <optgroup label="GI">
+                        {dataMaster.lokasi.map(gi => (
+                          <option key={gi} value={gi}>{gi}</option>
+                        ))}
+                      </optgroup>
+                    )}
                   </select>
                 </div>
               </>
@@ -437,16 +446,22 @@ export function LaporanPekerjaanPage({
             className={[
               'w-full h-11 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-40',
               saveStatus === 'saved'
-                ? 'bg-green-50 text-green-700 border border-green-200'
+                ? 'bg-green-500 text-white'
+                : saveStatus === 'error'
+                ? 'bg-red-500 text-white'
                 : 'bg-pln-blue text-white hover:bg-pln-blue-dark',
             ].join(' ')}
           >
-            {saveStatus === 'saved'
-              ? <><CheckCircle2 className="h-4 w-4" /> Tersimpan ✓</>
+            {saveStatus === 'saving' ? <><Loader2 className="h-4 w-4 animate-spin" /> Menyimpan...</>
+              : saveStatus === 'saved' ? <><CheckCircle2 className="h-4 w-4" /> Tersimpan</>
+              : saveStatus === 'error' ? <><Save className="h-4 w-4" /> Gagal Simpan</>
               : <><Save className="h-4 w-4" /> Simpan ke Riwayat</>}
           </button>
           {saveStatus === 'error' && (
-            <p className="text-xs text-red-500 text-center">Gagal menyimpan. Coba lagi.</p>
+            <p className="text-xs text-red-500 text-center">Gagal menyimpan ke database. Periksa koneksi dan coba lagi.</p>
+          )}
+          {saveStatus === 'saved' && (
+            <p className="text-xs text-green-600 text-center">Data berhasil disimpan ke riwayat.</p>
           )}
         </div>
       </div>

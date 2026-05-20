@@ -15,6 +15,7 @@ export const DEFAULT_DATA_MASTER: DataMaster = {
   ttd:              [],
   cc:               [],
   manuverTemplates: [],
+  arusNominalPenghantar: [],
 }
 
 const STORAGE_KEY = 'pln_data_master_v2'

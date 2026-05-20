@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { format } from 'date-fns'
-import { Zap, Users, Briefcase, FileText, Save, CheckCircle2, Plus } from 'lucide-react'
+import { Zap, Users, Briefcase, FileText, Save, CheckCircle2, Plus, Loader2 } from 'lucide-react'
 import type { DataMaster, ManuverFormData, ManuverJenis, ManualStep, ManuverAksi } from '../types'
 import { generateManuver } from '../lib/templates'
 import { saveRecord } from '../lib/gangguan-api'
@@ -378,16 +378,22 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
             className={[
               'w-full h-11 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-40',
               saveStatus === 'saved'
-                ? 'bg-green-50 text-green-700 border border-green-200'
+                ? 'bg-green-500 text-white'
+                : saveStatus === 'error'
+                ? 'bg-red-500 text-white'
                 : 'bg-pln-blue text-white hover:bg-pln-blue-dark',
             ].join(' ')}
           >
-            {saveStatus === 'saved'
-              ? <><CheckCircle2 className="h-4 w-4" /> Tersimpan ✓</>
+            {saveStatus === 'saving' ? <><Loader2 className="h-4 w-4 animate-spin" /> Menyimpan...</>
+              : saveStatus === 'saved' ? <><CheckCircle2 className="h-4 w-4" /> Tersimpan</>
+              : saveStatus === 'error' ? <><Save className="h-4 w-4" /> Gagal Simpan</>
               : <><Save className="h-4 w-4" /> Simpan ke Riwayat</>}
           </button>
           {saveStatus === 'error' && (
-            <p className="text-xs text-red-500 text-center">Gagal menyimpan. Coba lagi.</p>
+            <p className="text-xs text-red-500 text-center mt-1">Gagal menyimpan ke database. Periksa koneksi dan coba lagi.</p>
+          )}
+          {saveStatus === 'saved' && (
+            <p className="text-xs text-green-600 text-center mt-1">Data berhasil disimpan ke riwayat.</p>
           )}
         </div>
       </div>

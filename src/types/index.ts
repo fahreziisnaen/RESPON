@@ -1,3 +1,10 @@
+export interface ArusNominalItem {
+  id: string
+  gi: string
+  nama: string         // nama bay/penghantar
+  arusNominal: string  // dalam Ampere
+}
+
 export interface DataMaster {
   jenisGangguan: string[]
   tujuan: string[]
@@ -11,6 +18,7 @@ export interface DataMaster {
   ttd: string[]
   cc: string[]
   manuverTemplates: ManuverTemplate[]
+  arusNominalPenghantar: ArusNominalItem[]
 }
 
 export interface RelayItem {
@@ -188,13 +196,13 @@ export interface PekerjaanItem {
   id: string
   pekerjaan: string
   persentase: string
-  bidang: BidangType | ''
+  bidang: string
 }
 
 export interface LaporanPekerjaanFormData {
   tipe: LaporanTipe
   uptUltg: string
-  bidangLaporan: BidangType | ''
+  bidangLaporan: string
   timestamp: string
   lokasi: string
   namaPekerjaan: string

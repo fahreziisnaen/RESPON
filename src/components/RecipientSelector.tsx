@@ -119,10 +119,10 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
           {view === 'results' && (
             <>
               <div className="grid grid-cols-2 gap-3 mb-1">
-                <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-center">
-                  <CheckCircle2 className="h-5 w-5 text-pln-blue mx-auto mb-1" />
-                  <p className="text-xl font-bold text-pln-blue">{successCount}</p>
-                  <p className="text-xs text-pln-blue font-medium">Diterima Gateway</p>
+                <div className="bg-green-50 border border-green-200 rounded-xl p-3 text-center">
+                  <CheckCircle2 className="h-5 w-5 text-green-600 mx-auto mb-1" />
+                  <p className="text-xl font-bold text-green-700">{successCount}</p>
+                  <p className="text-xs text-green-700 font-medium">Berhasil Dikirim</p>
                 </div>
                 <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-center">
                   <XCircle className="h-5 w-5 text-red-500 mx-auto mb-1" />
@@ -130,14 +130,6 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
                   <p className="text-xs text-red-500 font-medium">Gagal Kirim</p>
                 </div>
               </div>
-              {successCount > 0 && (
-                <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-                  <span className="text-amber-500 text-sm mt-0.5">⚠️</span>
-                  <p className="text-xs text-amber-700 leading-relaxed">
-                    Pesan diterima gateway dan sedang diproses. Pengiriman ke WhatsApp dilakukan secara asinkron — pastikan instance WhatsApp di gateway terhubung.
-                  </p>
-                </div>
-              )}
             </>
           )}
 
@@ -150,7 +142,7 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
                   key={o.recipient.id}
                   className={[
                     'flex items-center gap-3 px-3 py-2.5 rounded-xl border transition-colors',
-                    o.status === 'done'    ? 'bg-blue-50 border-blue-200' :
+                    o.status === 'done'    ? 'bg-green-50 border-green-200' :
                     o.status === 'error'   ? 'bg-red-50 border-red-200' :
                     o.status === 'sending' ? 'bg-blue-50 border-blue-200' :
                     'bg-pln-surface border-pln-border',
@@ -158,7 +150,7 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
                 >
                   {/* Status icon */}
                   <div className="flex-shrink-0">
-                    {o.status === 'done'    && <CheckCircle2 className="h-4 w-4 text-pln-blue" />}
+                    {o.status === 'done'    && <CheckCircle2 className="h-4 w-4 text-green-600" />}
                     {o.status === 'error'   && <XCircle className="h-4 w-4 text-red-500" />}
                     {o.status === 'sending' && <Loader2 className="h-4 w-4 text-pln-blue animate-spin" />}
                     {o.status === 'pending' && <Clock className="h-4 w-4 text-gray-400" />}
@@ -172,16 +164,16 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
                   {/* Info */}
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-gray-800 truncate">{o.recipient.name}</p>
-                    {o.status === 'error' && o.result?.error && (
-                      <p className="text-xs text-red-500 truncate">{o.result.error}</p>
-                    )}
-                    {o.status === 'done' && (
-                      <p className="text-xs text-pln-blue">
-                        Diterima gateway{o.result?.jobId ? ` · Job #${o.result.jobId}` : ''} — sedang diproses
+                    {o.status === 'error' && (
+                      <p className="text-xs text-red-500">
+                        {o.result?.error ?? 'Gagal mengirim pesan'}
                       </p>
                     )}
+                    {o.status === 'done' && (
+                      <p className="text-xs text-green-600 font-medium">Berhasil dikirim ✓</p>
+                    )}
                     {o.status === 'sending' && (
-                      <p className="text-xs text-pln-blue">Mengirim ke gateway...</p>
+                      <p className="text-xs text-pln-blue">Mengirim...</p>
                     )}
                     {o.status === 'pending' && (
                       <p className="text-xs text-gray-400">Menunggu...</p>

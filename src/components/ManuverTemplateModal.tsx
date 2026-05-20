@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react'
 import {
   X, Plus, Trash2, ChevronDown, ChevronUp, ArrowUp, ArrowDown,
-  Save, Zap, MapPin, Filter,
+  Save, Zap, MapPin, Filter, Loader2,
 } from 'lucide-react'
 import type { DataMaster, ManuverTemplate, ManuverStep } from '../types'
 
@@ -49,8 +49,12 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
   const toggleExpand = (id: string) =>
     setExpanded(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n })
 
-  const handleSave = () => {
-    onSave({ ...data, manuverTemplates: templates })
+  const [saving, setSaving] = useState(false)
+
+  const handleSave = async () => {
+    setSaving(true)
+    await onSave({ ...data, manuverTemplates: templates })
+    setSaving(false)
     onClose()
   }
 
@@ -349,9 +353,11 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
             className="h-9 px-4 rounded-xl border border-pln-border text-sm text-gray-600 hover:bg-pln-surface transition-colors">
             Batal
           </button>
-          <button type="button" onClick={handleSave}
-            className="h-9 px-5 rounded-xl bg-pln-blue text-white text-sm font-semibold hover:bg-pln-blue-dark flex items-center gap-2 transition-colors">
-            <Save className="h-4 w-4" /> Simpan Template
+          <button type="button" onClick={handleSave} disabled={saving}
+            className="h-9 px-5 rounded-xl bg-pln-blue text-white text-sm font-semibold hover:bg-pln-blue-dark flex items-center gap-2 transition-colors disabled:opacity-60">
+            {saving
+              ? <><Loader2 className="h-4 w-4 animate-spin" /> Menyimpan...</>
+              : <><Save className="h-4 w-4" /> Simpan Template</>}
           </button>
         </div>
       </div>

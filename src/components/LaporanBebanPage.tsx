@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
 import { format } from 'date-fns'
-import { Plus, Trash2, Save, CheckCircle2, Loader2, RefreshCw } from 'lucide-react'
+import { Plus, Trash2, Save, CheckCircle2, Loader2, RefreshCw, Settings2 } from 'lucide-react'
 import type {
   DataMaster, JurnalBebanFormData,
   BusbarItem, PengantarItem, TrafoBebanItem, SuhuTrafoItem,
@@ -8,12 +8,14 @@ import type {
 import { generateJurnalBeban } from '../lib/templates'
 import { saveRecord } from '../lib/gangguan-api'
 import { WhatsAppPreview } from './WhatsAppPreview'
+import { ArusNominalModal } from './ArusNominalModal'
 
 interface LaporanBebanPageProps {
   dataMaster: DataMaster
   gatewayOnline: boolean | null
   gatewayConfigured: boolean
   onSendViaGateway: (message: string) => void
+  onUpdateDataMaster?: (data: DataMaster) => void
   lockedGi?: string
 }
 
@@ -57,15 +59,25 @@ function initForm(dataMaster: DataMaster, lockedGi?: string): JurnalBebanFormDat
 const inputCls = 'w-full border border-pln-border rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue bg-white'
 const labelCls = 'block text-xs font-semibold text-gray-500 mb-1'
 
+function calcPersen(arus: string, arusNominal: string): string {
+  const a = parseFloat(arus)
+  const an = parseFloat(arusNominal)
+  if (!isNaN(a) && !isNaN(an) && an > 0)
+    return String(Math.round((a / an) * 1000) / 10)
+  return ''
+}
+
 export function LaporanBebanPage({
   dataMaster,
   gatewayOnline,
   gatewayConfigured,
   onSendViaGateway,
+  onUpdateDataMaster,
   lockedGi,
 }: LaporanBebanPageProps) {
   const [form, setForm] = useState<JurnalBebanFormData>(() => initForm(dataMaster, lockedGi))
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const [showArusNominal, setShowArusNominal] = useState(false)
 
   const set = (patch: Partial<JurnalBebanFormData>) => setForm(prev => ({ ...prev, ...patch }))
 
@@ -80,8 +92,28 @@ export function LaporanBebanPage({
   // ── Penghantar ───────────────────────────────────────────────
   const addPenghantar = () => set({ penghantar: [...form.penghantar, makePenghantar()] })
   const removePenghantar = (id: string) => set({ penghantar: form.penghantar.filter(p => p.id !== id) })
-  const updatePenghantar = (id: string, patch: Partial<PengantarItem>) =>
-    set({ penghantar: form.penghantar.map(p => p.id === id ? { ...p, ...patch } : p) })
+  const updatePenghantar = (id: string, patch: Partial<PengantarItem>) => {
+    set({
+      penghantar: form.penghantar.map(p => {
+        if (p.id !== id) return p
+        const next = { ...p, ...patch }
+        // auto-calc persen when arus or nama changes
+        const arusNominalEntry = (dataMaster.arusNominalPenghantar ?? []).find(
+          an => an.gi === form.lokasi && an.nama === next.nama,
+        )
+        if (arusNominalEntry && (patch.arus !== undefined || patch.nama !== undefined)) {
+          next.persen = calcPersen(next.arus, arusNominalEntry.arusNominal)
+        }
+        return next
+      }),
+    })
+  }
+
+  const arusNominalListId = 'arus-nominal-datalist-' + form.lokasi.replace(/\s/g, '_')
+  const arusNominalForGi = useMemo(
+    () => (dataMaster.arusNominalPenghantar ?? []).filter(an => an.gi === form.lokasi),
+    [dataMaster.arusNominalPenghantar, form.lokasi],
+  )
 
   // ── Trafo Beban ──────────────────────────────────────────────
   const addTrafo = () => set({ trafo: [...form.trafo, makeTrafo()] })
@@ -203,50 +235,83 @@ export function LaporanBebanPage({
           </div>
         </div>
 
+        {/* datalist for penghantar names */}
+        <datalist id={arusNominalListId}>
+          {arusNominalForGi.map(an => <option key={an.id} value={an.nama} />)}
+        </datalist>
+
         {/* Beban Penghantar & SC */}
         <div className="bg-white rounded-2xl border border-pln-border p-4 shadow-card">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-bold text-gray-800">Beban Penghantar & SC</h3>
-            <button type="button" onClick={addPenghantar}
-              className="flex items-center gap-1 text-xs font-semibold text-pln-blue hover:text-pln-blue-dark">
-              <Plus className="h-3.5 w-3.5" /> Tambah
-            </button>
+            <div className="flex items-center gap-2">
+              {onUpdateDataMaster && (
+                <button type="button" onClick={() => setShowArusNominal(true)}
+                  title="Data Master Arus Nominal"
+                  className="flex items-center gap-1 text-xs font-semibold text-gray-500 hover:text-pln-blue">
+                  <Settings2 className="h-3.5 w-3.5" />
+                </button>
+              )}
+              <button type="button" onClick={addPenghantar}
+                className="flex items-center gap-1 text-xs font-semibold text-pln-blue hover:text-pln-blue-dark">
+                <Plus className="h-3.5 w-3.5" /> Tambah
+              </button>
+            </div>
           </div>
           <div className="space-y-2">
-            {form.penghantar.map((p, idx) => (
-              <div key={p.id} className="border border-pln-border rounded-xl p-2.5 bg-gray-50/60">
-                <div className="flex gap-2 mb-2">
-                  <input className={inputCls + ' flex-1'} placeholder={`Nama Penghantar ${idx + 1} (mis. PHT 150KV BANYUWANGI#1)`}
-                    value={p.nama} onChange={e => updatePenghantar(p.id, { nama: e.target.value })} />
-                  <button type="button" onClick={() => removePenghantar(p.id)}
-                    className="flex-shrink-0 h-9 w-9 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 flex items-center justify-center transition-colors">
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+            {form.penghantar.map((p, idx) => {
+              const nominalEntry = arusNominalForGi.find(an => an.nama === p.nama)
+              return (
+                <div key={p.id} className="border border-pln-border rounded-xl p-2.5 bg-gray-50/60">
+                  <div className="flex gap-2 mb-2">
+                    <input
+                      className={inputCls + ' flex-1'}
+                      list={arusNominalListId}
+                      placeholder={`Nama Penghantar ${idx + 1} (mis. PHT 150KV BANYUWANGI#1)`}
+                      value={p.nama}
+                      onChange={e => updatePenghantar(p.id, { nama: e.target.value })}
+                    />
+                    <button type="button" onClick={() => removePenghantar(p.id)}
+                      className="flex-shrink-0 h-9 w-9 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 flex items-center justify-center transition-colors">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                    <div>
+                      <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Arus (A)</label>
+                      <input type="number" step="0.01" className={inputCls} placeholder="0.00"
+                        value={p.arus} onChange={e => updatePenghantar(p.id, { arus: e.target.value })} />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Daya (MW)</label>
+                      <input type="number" step="0.01" className={inputCls} placeholder="0.00"
+                        value={p.daya} onChange={e => updatePenghantar(p.id, { daya: e.target.value })} />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">MVAR</label>
+                      <input type="number" step="0.01" className={inputCls} placeholder="0.00"
+                        value={p.mvar} onChange={e => updatePenghantar(p.id, { mvar: e.target.value })} />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">
+                        Beban (%)
+                        {nominalEntry && (
+                          <span className="ml-1 text-pln-blue font-normal">
+                            In={nominalEntry.arusNominal}A
+                          </span>
+                        )}
+                      </label>
+                      <input type="number" step="0.01"
+                        className={inputCls + (nominalEntry ? ' bg-gray-50 cursor-not-allowed text-pln-blue font-medium' : '')}
+                        placeholder="0.00"
+                        value={p.persen}
+                        readOnly={!!nominalEntry}
+                        onChange={e => !nominalEntry && updatePenghantar(p.id, { persen: e.target.value })} />
+                    </div>
+                  </div>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                  <div>
-                    <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Arus (A)</label>
-                    <input type="number" step="0.01" className={inputCls} placeholder="0.00"
-                      value={p.arus} onChange={e => updatePenghantar(p.id, { arus: e.target.value })} />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Daya (MW)</label>
-                    <input type="number" step="0.01" className={inputCls} placeholder="0.00"
-                      value={p.daya} onChange={e => updatePenghantar(p.id, { daya: e.target.value })} />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">MVAR</label>
-                    <input type="number" step="0.01" className={inputCls} placeholder="0.00"
-                      value={p.mvar} onChange={e => updatePenghantar(p.id, { mvar: e.target.value })} />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Beban (%)</label>
-                    <input type="number" step="0.01" className={inputCls} placeholder="0.00"
-                      value={p.persen} onChange={e => updatePenghantar(p.id, { persen: e.target.value })} />
-                  </div>
-                </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </div>
 
@@ -374,28 +439,36 @@ export function LaporanBebanPage({
         </div>
 
         {/* Action row */}
-        <div className="flex items-center gap-3">
-          <button type="button" onClick={handleReset}
-            className="flex items-center gap-1.5 h-9 px-3 rounded-xl border border-pln-border bg-white text-xs font-semibold text-gray-600 hover:bg-gray-50 transition-colors">
-            <RefreshCw className="h-3.5 w-3.5" /> Reset
-          </button>
-          <button type="button" onClick={handleSave} disabled={saveStatus === 'saving'}
-            className={[
-              'flex items-center gap-1.5 h-9 px-4 rounded-xl text-xs font-semibold transition-colors',
-              saveStatus === 'saved'
-                ? 'bg-emerald-500 text-white'
-                : saveStatus === 'error'
-                ? 'bg-red-500 text-white'
-                : 'bg-pln-blue text-white hover:bg-pln-blue-dark',
-            ].join(' ')}>
-            {saveStatus === 'saving' ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              : saveStatus === 'saved' ? <CheckCircle2 className="h-3.5 w-3.5" />
-              : <Save className="h-3.5 w-3.5" />}
-            {saveStatus === 'saving' ? 'Menyimpan...'
-              : saveStatus === 'saved' ? 'Tersimpan'
-              : saveStatus === 'error' ? 'Gagal Simpan'
-              : 'Simpan'}
-          </button>
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={handleReset}
+              className="flex items-center gap-1.5 h-9 px-3 rounded-xl border border-pln-border bg-white text-xs font-semibold text-gray-600 hover:bg-gray-50 transition-colors">
+              <RefreshCw className="h-3.5 w-3.5" /> Reset
+            </button>
+            <button type="button" onClick={handleSave} disabled={saveStatus === 'saving'}
+              className={[
+                'flex items-center gap-1.5 h-9 px-4 rounded-xl text-xs font-semibold transition-colors',
+                saveStatus === 'saved'
+                  ? 'bg-emerald-500 text-white'
+                  : saveStatus === 'error'
+                  ? 'bg-red-500 text-white'
+                  : 'bg-pln-blue text-white hover:bg-pln-blue-dark',
+              ].join(' ')}>
+              {saveStatus === 'saving' ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                : saveStatus === 'saved' ? <CheckCircle2 className="h-3.5 w-3.5" />
+                : <Save className="h-3.5 w-3.5" />}
+              {saveStatus === 'saving' ? 'Menyimpan...'
+                : saveStatus === 'saved' ? 'Tersimpan'
+                : saveStatus === 'error' ? 'Gagal Simpan'
+                : 'Simpan'}
+            </button>
+          </div>
+          {saveStatus === 'error' && (
+            <p className="text-xs text-red-500">Gagal menyimpan ke database. Periksa koneksi dan coba lagi.</p>
+          )}
+          {saveStatus === 'saved' && (
+            <p className="text-xs text-green-600">Data berhasil disimpan.</p>
+          )}
         </div>
       </div>
 
@@ -409,6 +482,15 @@ export function LaporanBebanPage({
           onSendViaGateway={() => onSendViaGateway(preview)}
         />
       </div>
+
+      {/* Arus Nominal Modal */}
+      {showArusNominal && onUpdateDataMaster && (
+        <ArusNominalModal
+          data={dataMaster}
+          onSave={onUpdateDataMaster}
+          onClose={() => setShowArusNominal(false)}
+        />
+      )}
 
     </div>
   )

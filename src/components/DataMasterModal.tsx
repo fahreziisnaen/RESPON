@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Plus, Trash2, RotateCcw, Save, ChevronDown, ChevronRight } from 'lucide-react'
+import { Plus, Trash2, RotateCcw, Save, ChevronDown, ChevronRight, Loader2 } from 'lucide-react'
 import { Modal } from './ui/Modal'
 import { Button } from './ui/Button'
 import type { DataMaster } from '../types'
@@ -12,7 +12,7 @@ interface DataMasterModalProps {
   onSave: (data: DataMaster) => void | Promise<void>
 }
 
-type StringArrayKey = Exclude<keyof DataMaster, 'manuverTemplates'>
+type StringArrayKey = Exclude<keyof DataMaster, 'manuverTemplates' | 'arusNominalPenghantar'>
 
 const FIELD_LABELS: Record<StringArrayKey, string> = {
   jenisGangguan: 'Jenis Gangguan',
@@ -32,6 +32,7 @@ export const DataMasterModal: React.FC<DataMasterModalProps> = ({ open, onClose,
   const [local, setLocal] = useState<DataMaster>(data)
   const [expanded, setExpanded] = useState<Set<StringArrayKey>>(new Set(['jenisGangguan']))
   const [newItems, setNewItems] = useState<Partial<Record<StringArrayKey, string>>>({})
+  const [saving, setSaving] = useState(false)
 
   const toggleExpand = (key: StringArrayKey) => {
     setExpanded(prev => {
@@ -62,8 +63,10 @@ export const DataMasterModal: React.FC<DataMasterModalProps> = ({ open, onClose,
     }
   }
 
-  const handleSave = () => {
-    onSave(local)
+  const handleSave = async () => {
+    setSaving(true)
+    await onSave(local)
+    setSaving(false)
     onClose()
   }
 
@@ -146,8 +149,13 @@ export const DataMasterModal: React.FC<DataMasterModalProps> = ({ open, onClose,
         <Button variant="outline" size="sm" onClick={onClose}>
           Batal
         </Button>
-        <Button variant="primary" size="sm" icon={<Save className="h-3.5 w-3.5" />} onClick={handleSave}>
-          Simpan
+        <Button
+          variant="primary" size="sm"
+          icon={saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+          disabled={saving}
+          onClick={handleSave}
+        >
+          {saving ? 'Menyimpan...' : 'Simpan'}
         </Button>
       </div>
     </Modal>
