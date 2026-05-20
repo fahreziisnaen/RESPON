@@ -107,64 +107,87 @@ export function ArusNominalModal({ data, onSave, onClose }: Props) {
               Belum ada data. Tambah manual atau import dari Template Manuver.
             </p>
           ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs font-semibold text-gray-500 border-b border-pln-border">
-                  <th className="pb-2 w-8">#</th>
-                  {!filterGi && <th className="pb-2 pr-2">GI</th>}
-                  <th className="pb-2 pr-2">Nama Bay / Penghantar</th>
-                  <th className="pb-2 pr-2 w-36">Arus Nominal (A)</th>
-                  <th className="pb-2 w-8"></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-pln-border/50">
+            <>
+              {/* Desktop: table layout */}
+              <div className="hidden sm:block overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-xs font-semibold text-gray-500 border-b border-pln-border">
+                      <th className="pb-2 w-8">#</th>
+                      {!filterGi && <th className="pb-2 pr-2">GI</th>}
+                      <th className="pb-2 pr-2">Nama Bay / Penghantar</th>
+                      <th className="pb-2 pr-2 w-32">Arus Nominal (A)</th>
+                      <th className="pb-2 w-8"></th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-pln-border/50">
+                    {filtered.map((it, idx) => (
+                      <tr key={it.id}>
+                        <td className="py-1.5 pr-2 text-xs text-gray-400">{idx + 1}</td>
+                        {!filterGi && (
+                          <td className="py-1.5 pr-2">
+                            <select className={inputCls} value={it.gi}
+                              onChange={e => updateItem(it.id, { gi: e.target.value })}>
+                              <option value="">-- GI --</option>
+                              {giOptions.map(gi => <option key={gi} value={gi}>{gi}</option>)}
+                            </select>
+                          </td>
+                        )}
+                        <td className="py-1.5 pr-2">
+                          <input className={inputCls} placeholder="Nama bay / penghantar"
+                            value={it.nama} onChange={e => updateItem(it.id, { nama: e.target.value })} />
+                        </td>
+                        <td className="py-1.5 pr-2">
+                          <input type="number" step="0.01" min="0" className={inputCls} placeholder="0"
+                            value={it.arusNominal} onChange={e => updateItem(it.id, { arusNominal: e.target.value })} />
+                        </td>
+                        <td className="py-1.5">
+                          <button type="button" onClick={() => removeItem(it.id)}
+                            className="h-7 w-7 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 flex items-center justify-center transition-colors">
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile: card layout */}
+              <div className="sm:hidden space-y-3">
                 {filtered.map((it, idx) => (
-                  <tr key={it.id}>
-                    <td className="py-1.5 pr-2 text-xs text-gray-400">{idx + 1}</td>
+                  <div key={it.id} className="border border-pln-border rounded-xl p-3 bg-gray-50/60">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-semibold text-gray-400">#{idx + 1}</span>
+                      <button type="button" onClick={() => removeItem(it.id)}
+                        className="h-7 w-7 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 flex items-center justify-center transition-colors">
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                     {!filterGi && (
-                      <td className="py-1.5 pr-2">
-                        <select
-                          className={inputCls}
-                          value={it.gi}
-                          onChange={e => updateItem(it.id, { gi: e.target.value })}
-                        >
+                      <div className="mb-2">
+                        <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">GI</label>
+                        <select className={inputCls} value={it.gi}
+                          onChange={e => updateItem(it.id, { gi: e.target.value })}>
                           <option value="">-- GI --</option>
                           {giOptions.map(gi => <option key={gi} value={gi}>{gi}</option>)}
                         </select>
-                      </td>
+                      </div>
                     )}
-                    <td className="py-1.5 pr-2">
-                      <input
-                        className={inputCls}
-                        placeholder="Nama bay / penghantar"
-                        value={it.nama}
-                        onChange={e => updateItem(it.id, { nama: e.target.value })}
-                      />
-                    </td>
-                    <td className="py-1.5 pr-2">
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        className={inputCls}
-                        placeholder="0"
-                        value={it.arusNominal}
-                        onChange={e => updateItem(it.id, { arusNominal: e.target.value })}
-                      />
-                    </td>
-                    <td className="py-1.5">
-                      <button
-                        type="button"
-                        onClick={() => removeItem(it.id)}
-                        className="h-7 w-7 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 flex items-center justify-center transition-colors"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </td>
-                  </tr>
+                    <div className="mb-2">
+                      <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Nama Bay / Penghantar</label>
+                      <input className={inputCls} placeholder="Nama bay / penghantar"
+                        value={it.nama} onChange={e => updateItem(it.id, { nama: e.target.value })} />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Arus Nominal (A)</label>
+                      <input type="number" step="0.01" min="0" className={inputCls} placeholder="0"
+                        value={it.arusNominal} onChange={e => updateItem(it.id, { arusNominal: e.target.value })} />
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            </>
           )}
         </div>
 

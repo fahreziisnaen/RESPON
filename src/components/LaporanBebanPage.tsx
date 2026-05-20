@@ -442,21 +442,21 @@ export function LaporanBebanPage({
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center gap-3">
             <button type="button" onClick={handleReset}
-              className="flex items-center gap-1.5 h-9 px-3 rounded-xl border border-pln-border bg-white text-xs font-semibold text-gray-600 hover:bg-gray-50 transition-colors">
-              <RefreshCw className="h-3.5 w-3.5" /> Reset
+              className="flex items-center gap-1.5 h-11 px-4 rounded-xl border border-pln-border bg-white text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-colors">
+              <RefreshCw className="h-4 w-4" /> Reset
             </button>
             <button type="button" onClick={handleSave} disabled={saveStatus === 'saving'}
               className={[
-                'flex items-center gap-1.5 h-9 px-4 rounded-xl text-xs font-semibold transition-colors',
+                'flex-1 flex items-center justify-center gap-2 h-11 rounded-xl text-sm font-semibold transition-colors disabled:opacity-60',
                 saveStatus === 'saved'
                   ? 'bg-emerald-500 text-white'
                   : saveStatus === 'error'
                   ? 'bg-red-500 text-white'
                   : 'bg-pln-blue text-white hover:bg-pln-blue-dark',
               ].join(' ')}>
-              {saveStatus === 'saving' ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                : saveStatus === 'saved' ? <CheckCircle2 className="h-3.5 w-3.5" />
-                : <Save className="h-3.5 w-3.5" />}
+              {saveStatus === 'saving' ? <Loader2 className="h-4 w-4 animate-spin" />
+                : saveStatus === 'saved' ? <CheckCircle2 className="h-4 w-4" />
+                : <Save className="h-4 w-4" />}
               {saveStatus === 'saving' ? 'Menyimpan...'
                 : saveStatus === 'saved' ? 'Tersimpan'
                 : saveStatus === 'error' ? 'Gagal Simpan'

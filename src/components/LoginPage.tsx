@@ -119,7 +119,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
             {/* Top accent — yellow then blue, matching brand */}
             <div className="h-1 bg-gradient-to-r from-pln-yellow via-pln-blue to-pln-blue-light" />
 
-            <div className="px-6 py-7 space-y-5">
+            <form onSubmit={handleSubmit} className="px-6 py-7 space-y-5">
               <div>
                 <h2 className="text-gray-900 font-bold text-lg">Masuk ke Sistem</h2>
                 <p className="text-gray-400 text-xs mt-0.5">Gunakan akun yang telah diberikan admin</p>
@@ -185,8 +185,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
               <Button type="submit" variant="primary" size="lg" fullWidth
                 loading={loading}
                 disabled={isLocked || !username.trim() || !password}
-                icon={!loading ? <LogIn className="h-4 w-4" /> : undefined}
-                onClick={handleSubmit as never}>
+                icon={!loading ? <LogIn className="h-4 w-4" /> : undefined}>
                 {loading ? 'Memverifikasi...' : 'Masuk'}
               </Button>
 
@@ -197,7 +196,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
                   {5 - attempts} percobaan tersisa
                 </div>
               )}
-            </div>
+            </form>
           </div>
 
           <p className="text-center text-gray-400 text-xs mt-6 uppercase tracking-widest">
