@@ -140,7 +140,7 @@ export function LaporanPekerjaanPage({
   })
 
   const handleSave = useCallback(async () => {
-    const canSave = showBidang ? (!!form.uptUltg && !!form.bidangLaporan) : !!form.lokasi
+    const canSave = showBidang ? (!!form.uptUltg && !!form.bidangLaporan) : (!!form.uptUltg && !!form.lokasi)
     if (!canSave) return
     setSaveStatus('saving')
     const result = editingId
@@ -219,22 +219,37 @@ export function LaporanPekerjaanPage({
               </>
             )}
 
-            {/* Lokasi — hanya untuk admin GI */}
+            {/* UPT/ULTG + Lokasi — untuk admin GI */}
             {!showBidang && (
-              <div>
-                <label className="field-label">Lokasi / GI</label>
-                <select
-                  value={form.lokasi}
-                  onChange={e => set({ lokasi: e.target.value })}
-                  disabled={!!singleGi}
-                  className={selectCls + (singleGi ? ' opacity-70 cursor-not-allowed' : '')}
-                >
-                  <option value="">Pilih lokasi...</option>
-                  {(lockedGis ?? dataMaster.lokasi).map(l => (
-                    <option key={l} value={l}>{l}</option>
-                  ))}
-                </select>
-              </div>
+              <>
+                <div>
+                  <label className="field-label">UPT / ULTG</label>
+                  <select
+                    value={form.uptUltg}
+                    onChange={e => set({ uptUltg: e.target.value })}
+                    className={selectCls}
+                  >
+                    <option value="">Pilih UPT / ULTG...</option>
+                    {dataMaster.uptUltg.map(u => (
+                      <option key={u} value={u}>{u}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="field-label">Lokasi / GI</label>
+                  <select
+                    value={form.lokasi}
+                    onChange={e => set({ lokasi: e.target.value })}
+                    disabled={!!singleGi}
+                    className={selectCls + (singleGi ? ' opacity-70 cursor-not-allowed' : '')}
+                  >
+                    <option value="">Pilih lokasi...</option>
+                    {(lockedGis ?? dataMaster.lokasi).map(l => (
+                      <option key={l} value={l}>{l}</option>
+                    ))}
+                  </select>
+                </div>
+              </>
             )}
 
             {/* Tanggal */}
@@ -495,7 +510,7 @@ export function LaporanPekerjaanPage({
           <button
             type="button"
             onClick={handleSave}
-            disabled={(showBidang ? (!form.uptUltg || !form.bidangLaporan) : !form.lokasi) || saveStatus === 'saving'}
+            disabled={(showBidang ? (!form.uptUltg || !form.bidangLaporan) : (!form.uptUltg || !form.lokasi)) || saveStatus === 'saving'}
             className={[
               'w-full h-11 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-40',
               saveStatus === 'saved'
