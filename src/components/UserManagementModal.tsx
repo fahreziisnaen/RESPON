@@ -28,28 +28,34 @@ interface UserManagementModalProps {
 }
 
 const ROLE_BADGE: Record<UserRole, string> = {
-  admin:      'bg-purple-100 text-purple-700 border-purple-200',
+  superadmin: 'bg-purple-100 text-purple-700 border-purple-200',
   admin_ultg: 'bg-pln-blue-50 text-pln-blue border-pln-blue-100',
   admin_gi:   'bg-amber-100 text-amber-700 border-amber-200',
 }
 
 const ROLE_ICON: Record<UserRole, React.ReactNode> = {
-  admin:      <ShieldCheck className="h-3 w-3" />,
+  superadmin: <ShieldCheck className="h-3 w-3" />,
   admin_ultg: <User className="h-3 w-3" />,
   admin_gi:   <Briefcase className="h-3 w-3" />,
 }
 
 const ROLE_LABEL: Record<UserRole, string> = {
-  admin:      'Admin',
+  superadmin: 'Superadmin',
   admin_ultg: 'Admin ULTG',
   admin_gi:   'Admin GI',
 }
 
+const LEGACY_ROLE_MAP: Record<string, UserRole> = { admin: 'superadmin', user: 'admin_ultg' }
+function normalizeRole(r: string): UserRole {
+  return (LEGACY_ROLE_MAP[r] ?? r) as UserRole
+}
+
 function RoleBadge({ role }: { role: UserRole }) {
+  const r = normalizeRole(role as string)
   return (
-    <span className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full border ${ROLE_BADGE[role]}`}>
-      {ROLE_ICON[role]}
-      {ROLE_LABEL[role]}
+    <span className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full border ${ROLE_BADGE[r] ?? 'bg-gray-100 text-gray-600 border-gray-200'}`}>
+      {ROLE_ICON[r] ?? <User className="h-3 w-3" />}
+      {ROLE_LABEL[r] ?? r}
     </span>
   )
 }
@@ -134,7 +140,7 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
   const startEdit = (u: UserRecord) => {
     setEditingId(u.id)
     setEditUsername(u.username)
-    setEditRole(u.role)
+    setEditRole(normalizeRole(u.role as string))
     setEditGi(u.gi ?? '')
     setEditPassword('')
     setEditFullName(u.full_name ?? '')
@@ -238,8 +244,8 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
                 <input placeholder="Username *" value={addUsername} onChange={e => setAddUsername(e.target.value)} className={inputCls} />
                 <select value={addRole} onChange={e => { setAddRole(e.target.value as UserRole); setAddGi('') }} className={selectCls}>
                   <option value="admin_ultg">Admin ULTG</option>
-                  <option value="admin">Admin</option>
                   <option value="admin_gi">Admin GI</option>
+                  <option value="superadmin">Superadmin</option>
                 </select>
                 {addRole === 'admin_gi' && (
                   <select value={addGi} onChange={e => setAddGi(e.target.value)} className={selectCls}>
@@ -392,9 +398,9 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
                       <div className="flex-1 space-y-3">
                         <input placeholder="Username" value={editUsername} onChange={e => setEditUsername(e.target.value)} className={inputCls} />
                         <select value={editRole} onChange={e => { setEditRole(e.target.value as UserRole); setEditGi('') }} className={selectCls}>
-                          <option value="user">User</option>
-                          <option value="admin">Admin</option>
+                          <option value="admin_ultg">Admin ULTG</option>
                           <option value="admin_gi">Admin GI</option>
+                          <option value="superadmin">Superadmin</option>
                         </select>
                         {editRole === 'admin_gi' && (
                           <select value={editGi} onChange={e => setEditGi(e.target.value)} className={selectCls}>

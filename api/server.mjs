@@ -133,9 +133,11 @@ async function initDB() {
       })
     }
 
-    // ── Rename role 'user' → 'admin_ultg' (idempotent) ──────────
-    await conn.query("UPDATE users    SET role = 'admin_ultg' WHERE role = 'user'")
-    await conn.query("UPDATE sessions SET role = 'admin_ultg' WHERE role = 'user'")
+    // ── Rename roles (idempotent) ─────────────────────────────
+    await conn.query("UPDATE users    SET role = 'admin_ultg'  WHERE role = 'user'")
+    await conn.query("UPDATE sessions SET role = 'admin_ultg'  WHERE role = 'user'")
+    await conn.query("UPDATE users    SET role = 'superadmin'  WHERE role = 'admin'")
+    await conn.query("UPDATE sessions SET role = 'superadmin'  WHERE role = 'admin'")
     // Ensure column DEFAULT is updated on existing tables
     await conn.query("ALTER TABLE users MODIFY COLUMN role VARCHAR(20) NOT NULL DEFAULT 'admin_ultg'")
 
@@ -290,7 +292,7 @@ async function initDB() {
       const username = process.env.ADMIN_USERNAME || 'admin'
       const hash     = process.env.ADMIN_PASSWORD_HASH || sha256(process.env.ADMIN_PASSWORD || 'admin123')
       await conn.query(
-        "INSERT INTO users (username, password_hash, role, full_name) VALUES (?, ?, 'admin', 'Administrator')",
+        "INSERT INTO users (username, password_hash, role, full_name) VALUES (?, ?, 'superadmin', 'Administrator')",
         [username, hash],
       )
       console.log(`[init] Admin user '${username}' created`)
@@ -328,7 +330,7 @@ const requireAnyAuth = h(async (req, res, next) => {
 const requireAdmin = h(async (req, res, next) => {
   const session = await authenticate(req, res)
   if (!session) return
-  if (session.role !== 'admin') return res.status(403).json({ error: 'Forbidden' })
+  if (session.role !== 'superadmin') return res.status(403).json({ error: 'Forbidden' })
   req.authSession = session
   next()
 })
@@ -554,7 +556,7 @@ app.post('/api/users', requireAdmin, h(async (req, res) => {
     full_name = '', jabatan = '', no_induk = '', no_hp = '', avatar = '', gi = '',
   } = req.body ?? {}
 
-  if (!username?.trim() || !password || !['admin', 'admin_ultg', 'admin_gi'].includes(role)) {
+  if (!username?.trim() || !password || !['superadmin', 'admin_ultg', 'admin_gi'].includes(role)) {
     return res.status(400).json({ error: 'username, password, dan role wajib diisi' })
   }
   try {
@@ -581,7 +583,7 @@ app.put('/api/users/:id', requireAdmin, h(async (req, res) => {
   if (!user) return res.status(404).json({ error: 'User tidak ditemukan' })
 
   const { username, role, password, full_name, jabatan, no_induk, no_hp, avatar, gi } = req.body ?? {}
-  if (role !== undefined && !['admin', 'admin_ultg', 'admin_gi'].includes(role)) {
+  if (role !== undefined && !['superadmin', 'admin_ultg', 'admin_gi'].includes(role)) {
     return res.status(400).json({ error: 'Role tidak valid' })
   }
   try {
@@ -622,8 +624,8 @@ app.delete('/api/users/:id', requireAdmin, h(async (req, res) => {
   }
   const [[user]] = await pool.execute('SELECT role FROM users WHERE id = ?', [id])
   if (!user) return res.status(404).json({ error: 'User tidak ditemukan' })
-  if (user.role === 'admin') {
-    const [[{ cnt }]] = await pool.execute("SELECT COUNT(*) AS cnt FROM users WHERE role = 'admin'")
+  if (user.role === 'superadmin') {
+    const [[{ cnt }]] = await pool.execute("SELECT COUNT(*) AS cnt FROM users WHERE role = 'superadmin'")
     if (cnt <= 1) return res.status(400).json({ error: 'Tidak dapat menghapus admin terakhir' })
   }
   await pool.execute('DELETE FROM sessions WHERE user_id = ?', [id])

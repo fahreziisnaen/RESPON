@@ -11,7 +11,7 @@ import { ManuverForm } from './components/ManuverForm'
 import { ManuverTemplateModal } from './components/ManuverTemplateModal'
 import { DataMasterModal } from './components/DataMasterModal'
 import { GatewaySettingsModal } from './components/GatewaySettingsModal'
-import { UserManagementModal } from './components/UserManagementModal'
+import { UserManagementPage } from './components/UserManagementPage'
 import { RecipientSelector } from './components/RecipientSelector'
 import { LoginPage } from './components/LoginPage'
 import { AkunPage } from './components/AkunPage'
@@ -23,7 +23,7 @@ import { useAuth } from './hooks/useAuth'
 import { useSettings } from './hooks/useSettings'
 import type { GatewayRecipient, SendOutcome, DeklarasiFormData } from './types'
 
-type PageType = 'dashboard' | 'deklarasi' | 'laporan' | 'manuver' | 'riwayat' | 'akun' | 'jurnal_gangguan' | 'laporan_beban' | 'laporan_pekerjaan'
+type PageType = 'dashboard' | 'deklarasi' | 'laporan' | 'manuver' | 'riwayat' | 'akun' | 'jurnal_gangguan' | 'laporan_beban' | 'laporan_pekerjaan' | 'user_management'
 
 const PAGE_META: Record<PageType, { title: string; subtitle: string; icon: React.ElementType; color: string }> = {
   dashboard:          { title: 'Dashboard',             subtitle: 'Selamat datang di ULTG Report System',    icon: LayoutGrid,    color: 'text-pln-blue'    },
@@ -35,6 +35,7 @@ const PAGE_META: Record<PageType, { title: string; subtitle: string; icon: React
   jurnal_gangguan:    { title: 'Jurnal Gangguan GI',                  subtitle: 'Catatan jurnal kejadian gangguan GI',         icon: History,       color: 'text-red-600'     },
   laporan_beban:      { title: 'Jurnal Beban GI',                     subtitle: 'Jurnal beban gardu induk',                    icon: Database,      color: 'text-emerald-600' },
   laporan_pekerjaan:  { title: 'Laporan Progress Pekerjaan ULTG & GI', subtitle: 'Laporan proses pekerjaan harian/kritikal',  icon: FileText,      color: 'text-indigo-600'  },
+  user_management:    { title: 'Manajemen User',                        subtitle: 'Kelola akun pengguna sistem',               icon: Users,         color: 'text-purple-600'  },
 }
 
 const NAV_ITEMS: { id: PageType; label: string; icon: React.ElementType }[] = [
@@ -67,7 +68,6 @@ export default function App() {
 
   const [dmOpen, setDmOpen]                           = useState(false)
   const [gwSettingsOpen, setGwSettingsOpen]           = useState(false)
-  const [userMgmtOpen, setUserMgmtOpen]               = useState(false)
   const [manuverTemplateOpen, setManuverTemplateOpen] = useState(false)
   const [recipientOpen, setRecipientOpen]             = useState(false)
 
@@ -166,7 +166,7 @@ export default function App() {
 
   const adminCards = isAdmin ? [
     { title: 'Data Master',      desc: 'Kelola data master: jenis gangguan, lokasi, dispatcher, dan lainnya.', btn: 'Kelola Data',     sub: 'Konfigurasi formulir',  icon: Database,  iBg: 'bg-indigo-100', iColor: 'text-indigo-600', bCls: 'bg-indigo-600 hover:bg-indigo-700 text-white', onClick: () => setDmOpen(true)             },
-    { title: 'Manajemen User',   desc: 'Tambah, edit, dan kelola akun pengguna beserta foto profil.',          btn: 'Kelola User',     sub: 'Admin only',            icon: Users,     iBg: 'bg-teal-100',   iColor: 'text-teal-600',   bCls: 'bg-teal-600 hover:bg-teal-700 text-white',     onClick: () => setUserMgmtOpen(true)       },
+    { title: 'Manajemen User',   desc: 'Tambah, edit, dan kelola akun pengguna beserta foto profil.',          btn: 'Kelola User',     sub: 'Admin only',            icon: Users,     iBg: 'bg-teal-100',   iColor: 'text-teal-600',   bCls: 'bg-teal-600 hover:bg-teal-700 text-white',     onClick: () => navigate('user_management') },
     { title: 'Template Manuver', desc: 'Buat dan kelola template langkah-langkah manuver per gardu induk.',   btn: 'Kelola Template', sub: 'Template per GI',       icon: Zap,       iBg: 'bg-orange-100', iColor: 'text-orange-500', bCls: 'bg-orange-500 hover:bg-orange-600 text-white', onClick: () => setManuverTemplateOpen(true) },
     { title: 'WA Gateway',       desc: 'Konfigurasi koneksi WhatsApp Gateway dan kelola daftar penerima.',    btn: 'Pengaturan',      sub: systemStatus.label,      icon: Settings2, iBg: 'bg-green-100',  iColor: 'text-green-600',  bCls: 'bg-gray-800 hover:bg-gray-900 text-white',     onClick: () => setGwSettingsOpen(true)     },
   ] : []
@@ -240,7 +240,7 @@ export default function App() {
               { label: 'Data Master',      icon: Database,  onClick: () => { setDmOpen(true);             setSidebarOpen(false) } },
               { label: 'Template Manuver', icon: Zap,       onClick: () => { setManuverTemplateOpen(true); setSidebarOpen(false) } },
               { label: 'WA Gateway',       icon: Settings2, onClick: () => { setGwSettingsOpen(true);      setSidebarOpen(false) }, dot: gwDot },
-              { label: 'Manajemen User',   icon: Users,     onClick: () => { setUserMgmtOpen(true);        setSidebarOpen(false) } },
+              { label: 'Manajemen User',   icon: Users,     onClick: () => navigate('user_management') },
             ].map(item => (
               <button key={item.label} type="button" onClick={item.onClick}
                 className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-white/70 hover:bg-white/10 hover:text-white transition-all duration-150">
@@ -262,7 +262,7 @@ export default function App() {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-white text-xs font-semibold truncate">{session?.full_name || session?.username}</p>
-              <p className="text-white/50 text-[10px] truncate">{session?.jabatan || (isAdmin ? 'Administrator' : isAdminGi ? `Admin GI · ${session?.gi || '—'}` : 'Operator')}</p>
+              <p className="text-white/50 text-[10px] truncate">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi || '—'}` : 'Admin ULTG')}</p>
             </div>
             <button type="button" onClick={logout} title="Logout"
               className="h-7 w-7 flex items-center justify-center rounded-lg text-white/50 hover:bg-red-500/20 hover:text-red-300 transition-colors">
@@ -346,7 +346,7 @@ export default function App() {
               </div>
               <div className="text-left">
                 <p className="text-xs font-semibold text-gray-800 leading-none">{session?.full_name || session?.username}</p>
-                <p className="text-[10px] text-gray-400 leading-none mt-0.5">{session?.jabatan || (isAdmin ? 'Administrator' : isAdminGi ? `Admin GI · ${session?.gi || '—'}` : 'Operator')}</p>
+                <p className="text-[10px] text-gray-400 leading-none mt-0.5">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi || '—'}` : 'Admin ULTG')}</p>
               </div>
               <ChevronDown className={['h-3.5 w-3.5 text-gray-400 transition-transform duration-200', userMenuOpen ? 'rotate-180' : ''].join(' ')} />
             </button>
@@ -357,7 +357,7 @@ export default function App() {
                 <div className="absolute top-full right-0 mt-1.5 w-52 bg-white rounded-xl border border-pln-border shadow-card-md overflow-hidden animate-scale-in z-50">
                   <div className="px-4 py-3 border-b border-pln-border">
                     <p className="text-sm font-semibold text-gray-900">{session?.full_name || session?.username}</p>
-                    <p className="text-xs text-gray-400 mt-0.5">{session?.jabatan || (isAdmin ? 'Administrator' : isAdminGi ? `Admin GI · ${session?.gi || '—'}` : 'Operator')}</p>
+                    <p className="text-xs text-gray-400 mt-0.5">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi || '—'}` : 'Admin ULTG')}</p>
                   </div>
                   <button type="button" onClick={() => { logout(); setUserMenuOpen(false) }}
                     className="w-full flex items-center gap-2.5 px-4 py-3 text-sm text-red-600 hover:bg-red-50 transition-colors">
@@ -564,6 +564,13 @@ export default function App() {
               />
             )}
 
+            {currentPage === 'user_management' && (
+              <UserManagementPage
+                token={session?.token ?? ''}
+                currentUserId={session?.userId ?? 0}
+              />
+            )}
+
             {currentPage === 'akun' && session && (
               <AkunPage
                 session={session}
@@ -573,7 +580,7 @@ export default function App() {
                 onLogout={logout}
                 onPatchSession={patchSession}
                 onOpenDm={() => setDmOpen(true)}
-                onOpenUserMgmt={() => setUserMgmtOpen(true)}
+                onOpenUserMgmt={() => navigate('user_management')}
                 onOpenManuverTemplate={() => setManuverTemplateOpen(true)}
                 onOpenGwSettings={() => setGwSettingsOpen(true)}
               />
@@ -686,8 +693,6 @@ export default function App() {
       )}
 
       {/* ── Modals ───────────────────────────────────────────────── */}
-      <UserManagementModal open={userMgmtOpen} onClose={() => setUserMgmtOpen(false)}
-        token={session?.token ?? ''} currentUserId={session?.userId ?? 0} />
       <ManuverTemplateModal open={manuverTemplateOpen} onClose={() => setManuverTemplateOpen(false)}
         data={dataMaster} onSave={updateDataMaster} />
       <DataMasterModal open={dmOpen} onClose={() => setDmOpen(false)}

@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react'
 
-export type UserRole = 'admin' | 'admin_ultg' | 'admin_gi'
+export type UserRole = 'superadmin' | 'admin_ultg' | 'admin_gi'
 
 export interface AuthSession {
   token: string
@@ -18,13 +18,23 @@ export interface AuthSession {
 
 const SESSION_KEY = 'pln_auth_v2'
 
+const LEGACY_ROLE: Record<string, UserRole> = { admin: 'superadmin', user: 'admin_ultg' }
+
 function loadSession(): AuthSession | null {
   for (const store of [sessionStorage, localStorage]) {
     try {
       const raw = store.getItem(SESSION_KEY)
       if (!raw) continue
       const s = JSON.parse(raw) as AuthSession
-      if (Date.now() < s.expiresAt) return s
+      if (Date.now() < s.expiresAt) {
+        // Migrate old role names stored in browser session
+        const mapped = LEGACY_ROLE[s.role as string]
+        if (mapped) {
+          s.role = mapped
+          store.setItem(SESSION_KEY, JSON.stringify(s))
+        }
+        return s
+      }
       store.removeItem(SESSION_KEY)
     } catch { /* ignore */ }
   }
@@ -37,7 +47,7 @@ export function useAuth() {
   const [loading, setLoading] = useState(false)
 
   const isAuthenticated = Boolean(session && Date.now() < session.expiresAt)
-  const isAdmin = session?.role === 'admin'
+  const isAdmin = session?.role === 'superadmin'
   const isAdminGi = session?.role === 'admin_gi'
 
   const login = useCallback(async (username: string, password: string, remember: boolean) => {

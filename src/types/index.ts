@@ -267,7 +267,7 @@ export interface JurnalBebanFormData {
   noHp: string
 }
 
-export type UserRole = 'admin' | 'admin_ultg' | 'admin_gi'
+export type UserRole = 'superadmin' | 'admin_ultg' | 'admin_gi'
 
 export interface UserRecord {
   id: number
