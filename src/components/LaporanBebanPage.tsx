@@ -504,7 +504,9 @@ export function LaporanBebanPage({
                   <div className="grid grid-cols-3 gap-1.5">
                     {(['suhu1', 'suhu2', 'suhu3'] as const).map((k, si) => (
                       <div key={k}>
-                        <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Suhu {si + 1} (°C)</label>
+                        <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">
+                          {['OTI', 'WTI HV', 'WTI LV'][si]} (°C)
+                        </label>
                         <input type="number" step="1" className={inputCls} placeholder="0"
                           value={s[k]} onChange={e => updateSuhu(s.id, { [k]: e.target.value })} />
                       </div>
