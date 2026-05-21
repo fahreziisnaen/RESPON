@@ -424,7 +424,7 @@ export function generateJurnalBeban(d: JurnalBebanFormData): string {
     .map(t => `${t.nama} | ${t.arus} A | ${t.daya} MW | ${t.mvar} MVAR | ${t.persen}% | ${t.tegSekunder} kV`).join('\n')
 
   const suhuLines = d.suhuTrafo.filter(s => s.nama.trim())
-    .map(s => `${s.nama} | ${s.suhu1}°C | ${s.suhu2}°C | ${s.suhu3}°C`).join('\n')
+    .map(s => `${s.nama} | OTI: ${s.suhu1}°C | WTI HV: ${s.suhu2}°C | WTI LV: ${s.suhu3}°C`).join('\n')
 
   return [
     header,
