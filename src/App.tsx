@@ -181,6 +181,7 @@ export default function App() {
     { id: 'laporan_beban'      as PageType, title: 'Jurnal Beban GI',                      desc: 'Jurnal beban tegangan busbar, penghantar, trafo, dan suhu.', btn: 'Buat Jurnal',  sub: 'Tegangan & beban GI',      icon: Database,  iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('laporan_beban')      },
     { id: 'jurnal_gangguan'    as PageType, title: 'Jurnal Gangguan GI',                   desc: 'Catat jurnal kejadian gangguan di gardu induk.',             btn: 'Buat Jurnal',  sub: 'Counter PMT & relay',      icon: History,   iBg: 'bg-red-100',     iColor: 'text-red-600',     bCls: 'bg-red-600 hover:bg-red-700 text-white',         onClick: () => navigate('jurnal_gangguan')    },
     { id: 'laporan_pekerjaan'  as PageType, title: 'Laporan Progress Pekerjaan ULTG & GI', desc: 'Laporan proses pekerjaan harian dan kritikal GI.',           btn: 'Buat Laporan', sub: 'Harian / kritikal',        icon: FileText,  iBg: 'bg-indigo-100',  iColor: 'text-indigo-600',  bCls: 'bg-indigo-600 hover:bg-indigo-700 text-white',   onClick: () => navigate('laporan_pekerjaan')  },
+    { id: 'riwayat'            as PageType, title: 'Riwayat GI',                           desc: 'Lihat dan kelola riwayat catatan GI yang tersimpan.',        btn: 'Lihat Riwayat', sub: 'Arsip catatan GI',         icon: Database,  iBg: 'bg-purple-100',  iColor: 'text-purple-600',  bCls: 'bg-purple-600 hover:bg-purple-700 text-white',   onClick: () => navigate('riwayat')            },
   ] : []
 
   const adminCards = isAdmin ? [
@@ -228,7 +229,12 @@ export default function App() {
             { id: 'laporan_beban'      as PageType, label: 'Jurnal Beban GI',                      icon: Database },
             { id: 'jurnal_gangguan'    as PageType, label: 'Jurnal Gangguan GI',                   icon: History  },
             { id: 'laporan_pekerjaan'  as PageType, label: 'Laporan Progress Pekerjaan ULTG & GI', icon: FileText },
-          ] : NAV_ITEMS.filter(item => item.id !== 'laporan_beban' || isAdmin)).map(item => {
+            { id: 'riwayat'            as PageType, label: 'Riwayat GI',                           icon: Database },
+          ] : NAV_ITEMS.filter(item => {
+            if (item.id === 'laporan_beban' && !isAdmin) return false
+            if ((item.id === 'manuver' || item.id === 'jurnal_gangguan') && !isAdmin) return false
+            return true
+          })).map(item => {
             const active = currentPage === item.id
             return (
               <button key={item.id} type="button" onClick={() => navigate(item.id)}
@@ -420,7 +426,11 @@ export default function App() {
             {/* Card panel — fills rest of screen, pb-24 clears tab bar */}
             <div className="bg-pln-surface -mt-6 rounded-t-3xl px-4 pt-5 pb-24">
               <div className="grid grid-cols-2 gap-3">
-                {(isAdminGi ? giCards : mainCards.filter(c => c.id !== 'laporan_beban' || isAdmin)).map((card, i) => (
+                {(isAdminGi ? giCards : mainCards.filter(c => {
+                  if (c.id === 'laporan_beban' && !isAdmin) return false
+                  if ((c.id === 'manuver' || c.id === 'jurnal_gangguan') && !isAdmin) return false
+                  return true
+                })).map((card, i) => (
                   <button key={i} type="button" onClick={card.onClick}
                     className="bg-white rounded-2xl border border-pln-border shadow-card p-4 flex items-center gap-3 text-left active:scale-[0.97] transition-all duration-150">
                     <div className={['h-12 w-12 rounded-2xl flex items-center justify-center flex-shrink-0', card.iBg].join(' ')}>
@@ -482,7 +492,11 @@ export default function App() {
 
             <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-4">Menu Operasional</p>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
-              {(isAdminGi ? giCards : [...mainCards.filter(c => c.id !== 'laporan_beban' || isAdmin), ...adminCards]).map((card, i) => (
+              {(isAdminGi ? giCards : [...mainCards.filter(c => {
+                if (c.id === 'laporan_beban' && !isAdmin) return false
+                if ((c.id === 'manuver' || c.id === 'jurnal_gangguan') && !isAdmin) return false
+                return true
+              }), ...adminCards]).map((card, i) => (
                 <div key={i} className="card-hover p-6 flex flex-col items-center text-center group">
                   {/* Concentric circle: outer halo + inner solid */}
                   <div className="relative flex items-center justify-center h-20 w-20 mb-5 flex-shrink-0">
@@ -555,7 +569,18 @@ export default function App() {
                 onEditComplete={handleEditComplete} />
             )}
             {currentPage === 'riwayat' && (
-              <RiwayatPage onEditDeklarasi={handleEditGangguan} onEditRecord={handleEditRecord} />
+              <RiwayatPage
+                onEditDeklarasi={handleEditGangguan}
+                onEditRecord={handleEditRecord}
+                allowedTypes={
+                  isAdminGi
+                    ? ['manuver', 'jurnal_gangguan', 'laporan_beban', 'laporan_pekerjaan']
+                    : !isAdmin
+                    ? ['deklarasi', 'laporan', 'laporan_pekerjaan']
+                    : undefined
+                }
+                allowedLokasi={isAdminGi ? giList : undefined}
+              />
             )}
 
             {currentPage === 'jurnal_gangguan' && (
@@ -650,7 +675,8 @@ export default function App() {
               { label: 'Jurnal Manuver GI',                    desc: 'Catat pembebasan / penormalan',           icon: Zap,           bg: 'bg-amber-100',    color: 'text-amber-600',   page: 'manuver'            as PageType },
               { label: 'Jurnal Gangguan GI',                   desc: 'Catat kejadian gangguan di gardu induk',  icon: History,       bg: 'bg-red-100',      color: 'text-red-600',     page: 'jurnal_gangguan'    as PageType },
               { label: 'Laporan Progress Pekerjaan ULTG & GI', desc: 'Laporan proses pekerjaan harian/kritikal', icon: FileText,    bg: 'bg-indigo-100',   color: 'text-indigo-600',  page: 'laporan_pekerjaan'  as PageType },
-            ]).map(item => (
+            ].filter(item => isAdmin || (item.page !== 'manuver' && item.page !== 'jurnal_gangguan'))
+            ).map(item => (
               <button key={item.label} type="button" onClick={() => navigate(item.page)}
                 className="w-full flex items-center gap-4 px-4 py-3.5 border-b border-pln-border last:border-0 hover:bg-pln-surface active:bg-pln-surface transition-colors">
                 <div className={['h-11 w-11 rounded-2xl flex items-center justify-center flex-shrink-0', item.bg].join(' ')}>

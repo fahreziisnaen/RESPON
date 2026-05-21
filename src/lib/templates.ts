@@ -362,11 +362,14 @@ export function generateJurnalGangguan(d: JurnalGangguanFormData): string {
 // ─── Laporan Pekerjaan ───────────────────────────────────────
 
 export function generateLaporanPekerjaan(d: LaporanPekerjaanFormData): string {
-  // Header: admin_ultg shows bidang; admin_gi shows GI name
+  // Header: admin_ultg shows UPT/ULTG + bidang; admin_gi shows GI name
   let header: string
-  if (d.bidangLaporan && !d.lokasi) {
-    // Admin ULTG — just the bidang
-    header = `BID. ${d.bidangLaporan.toUpperCase()}`
+  if (d.uptUltg) {
+    const [uptPart = '', ultgPart = ''] = d.uptUltg.split(' - ')
+    const uptLine  = uptPart.trim().toUpperCase()
+    const ultgLine = ultgPart.trim().toUpperCase()
+    const bidLine  = d.bidangLaporan ? `BID. ${d.bidangLaporan.toUpperCase()}` : ''
+    header = [uptLine, ultgLine, bidLine].filter(Boolean).join('\n')
   } else {
     // Admin GI — just the GI name
     header = d.lokasi ? `GI ${d.lokasi.toUpperCase()}` : '—'

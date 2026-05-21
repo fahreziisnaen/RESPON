@@ -134,13 +134,13 @@ export function LaporanPekerjaanPage({
       label: `Laporan Pekerjaan ${f.tipe === 'kritikal' ? 'Kritikal' : 'Harian'}`,
       tanggal: format(new Date(), 'yyyy-MM-dd'),
       waktu: format(new Date(), 'HH:mm'),
-      lokasi: showBidang ? f.bidangLaporan : f.lokasi,
+      lokasi: showBidang ? (f.bidangLaporan || f.uptUltg) : f.lokasi,
       summary: `${f.items.filter(i => i.pekerjaan.trim()).length} pekerjaan`,
     },
   })
 
   const handleSave = useCallback(async () => {
-    const canSave = showBidang ? !!form.bidangLaporan : !!form.lokasi
+    const canSave = showBidang ? (!!form.uptUltg && !!form.bidangLaporan) : !!form.lokasi
     if (!canSave) return
     setSaveStatus('saving')
     const result = editingId
@@ -187,21 +187,36 @@ export function LaporanPekerjaanPage({
           </div>
           <div className="card-section-body">
 
-            {/* Bidang — hanya untuk user ULTG */}
+            {/* UPT / ULTG + Bidang — hanya untuk user ULTG */}
             {showBidang && (
-              <div>
-                <label className="field-label">Bidang</label>
-                <select
-                  value={form.bidangLaporan}
-                  onChange={e => set({ bidangLaporan: e.target.value })}
-                  className={selectCls}
-                >
-                  <option value="">Pilih bidang...</option>
-                  {BIDANG_LIST.map(b => (
-                    <option key={b} value={b}>{b}</option>
-                  ))}
-                </select>
-              </div>
+              <>
+                <div>
+                  <label className="field-label">UPT / ULTG</label>
+                  <select
+                    value={form.uptUltg}
+                    onChange={e => set({ uptUltg: e.target.value })}
+                    className={selectCls}
+                  >
+                    <option value="">Pilih UPT / ULTG...</option>
+                    {dataMaster.uptUltg.map(u => (
+                      <option key={u} value={u}>{u}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="field-label">Bidang</label>
+                  <select
+                    value={form.bidangLaporan}
+                    onChange={e => set({ bidangLaporan: e.target.value })}
+                    className={selectCls}
+                  >
+                    <option value="">Pilih bidang...</option>
+                    {BIDANG_LIST.map(b => (
+                      <option key={b} value={b}>{b}</option>
+                    ))}
+                  </select>
+                </div>
+              </>
             )}
 
             {/* Lokasi — hanya untuk admin GI */}
@@ -480,7 +495,7 @@ export function LaporanPekerjaanPage({
           <button
             type="button"
             onClick={handleSave}
-            disabled={(showBidang ? !form.bidangLaporan : !form.lokasi) || saveStatus === 'saving'}
+            disabled={(showBidang ? (!form.uptUltg || !form.bidangLaporan) : !form.lokasi) || saveStatus === 'saving'}
             className={[
               'w-full h-11 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-40',
               saveStatus === 'saved'

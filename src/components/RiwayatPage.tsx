@@ -12,6 +12,8 @@ import type {
 interface RiwayatPageProps {
   onEditDeklarasi: (id: number, data: DeklarasiFormData) => void
   onEditRecord: (id: number, type: HistoryType, data: unknown) => void
+  allowedTypes?: HistoryType[]
+  allowedLokasi?: string[]
 }
 
 // ── Type meta ─────────────────────────────────────────────
@@ -139,7 +141,7 @@ function ActionBtn({ children, title, onClick, disabled, className }: {
 
 // ── Main Component ────────────────────────────────────────
 
-export const RiwayatPage: React.FC<RiwayatPageProps> = ({ onEditDeklarasi, onEditRecord }) => {
+export const RiwayatPage: React.FC<RiwayatPageProps> = ({ onEditDeklarasi, onEditRecord, allowedTypes, allowedLokasi }) => {
   const [list, setList] = useState<GangguanRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [filterType, setFilterType] = useState<HistoryType | 'all'>('all')
@@ -183,23 +185,34 @@ export const RiwayatPage: React.FC<RiwayatPageProps> = ({ onEditDeklarasi, onEdi
     setList(prev => prev.filter(r => r.id !== id))
   }
 
-  // Unique lokasi values for filter
-  const lokasiOptions = useMemo(() =>
-    [...new Set(list.map(r => r.lokasi).filter(Boolean))].sort(),
-    [list],
+  const visibleTypes = useMemo(() =>
+    allowedTypes ? ALL_TYPES.filter(t => allowedTypes.includes(t)) : ALL_TYPES,
+    [allowedTypes],
   )
 
-  const filtered = useMemo(() => list.filter(r => {
+  const baseList = useMemo(() => list.filter(r => {
+    if (allowedTypes && !allowedTypes.includes(r.type)) return false
+    if (allowedLokasi && allowedLokasi.length > 0 && !allowedLokasi.includes(r.lokasi ?? '')) return false
+    return true
+  }), [list, allowedTypes, allowedLokasi])
+
+  // Unique lokasi values for filter
+  const lokasiOptions = useMemo(() =>
+    [...new Set(baseList.map(r => r.lokasi).filter(Boolean))].sort(),
+    [baseList],
+  )
+
+  const filtered = useMemo(() => baseList.filter(r => {
     if (filterType !== 'all' && r.type !== filterType) return false
     if (filterLokasi && r.lokasi !== filterLokasi) return false
     return true
-  }), [list, filterType, filterLokasi])
+  }), [baseList, filterType, filterLokasi])
 
   const countByType = useMemo(() => {
-    const counts: Record<string, number> = { all: list.length }
-    for (const t of ALL_TYPES) counts[t] = list.filter(r => r.type === t).length
+    const counts: Record<string, number> = { all: baseList.length }
+    for (const t of ALL_TYPES) counts[t] = baseList.filter(r => r.type === t).length
     return counts
-  }, [list])
+  }, [baseList])
 
   if (loading) {
     return (
@@ -228,7 +241,7 @@ export const RiwayatPage: React.FC<RiwayatPageProps> = ({ onEditDeklarasi, onEdi
               ].join(' ')}>
               <Database className="h-3 w-3" /> Semua ({countByType.all})
             </button>
-            {ALL_TYPES.map(t => {
+            {visibleTypes.map(t => {
               const m = TYPE_META[t]
               const Icon = m.icon
               return (
@@ -267,7 +280,7 @@ export const RiwayatPage: React.FC<RiwayatPageProps> = ({ onEditDeklarasi, onEdi
         <div className="flex items-center gap-1.5 px-1">
           <span className="text-sm font-semibold text-gray-700">{filtered.length}</span>
           <span className="text-sm text-gray-400">
-            {filtered.length === list.length ? 'catatan tersimpan' : `dari ${list.length} catatan`}
+            {filtered.length === baseList.length ? 'catatan tersimpan' : `dari ${baseList.length} catatan`}
           </span>
         </div>
 
@@ -278,10 +291,10 @@ export const RiwayatPage: React.FC<RiwayatPageProps> = ({ onEditDeklarasi, onEdi
               <FileText className="h-6 w-6 text-gray-300" />
             </div>
             <p className="text-sm font-semibold text-gray-500">
-              {list.length === 0 ? 'Belum ada catatan tersimpan' : 'Tidak ada catatan yang cocok'}
+              {baseList.length === 0 ? 'Belum ada catatan tersimpan' : 'Tidak ada catatan yang cocok'}
             </p>
             <p className="text-xs text-gray-400 mt-1">
-              {list.length === 0
+              {baseList.length === 0
                 ? 'Isi form lalu klik "Simpan ke Riwayat"'
                 : 'Coba ubah filter di atas'}
             </p>
