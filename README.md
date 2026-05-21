@@ -1,6 +1,6 @@
 # PLN Report System — ULTG Surabaya Selatan
 
-Aplikasi web PWA untuk operasional pelaporan gangguan dan manuver ULTG SBS. Mendukung generate pesan WhatsApp, laporan terstruktur, jurnal manuver, dan pengiriman bulk via [WA Gateway](https://github.com/fahreziisnaen/ULTG-SBS-WA).
+Aplikasi web PWA untuk operasional pelaporan gangguan, manuver, beban, dan pekerjaan ULTG & GI Surabaya Selatan. Mendukung generate pesan WhatsApp berformat baku, pengiriman bulk via [WA Gateway](https://github.com/fahreziisnaen/ULTG-SBS-WA), dan manajemen riwayat laporan.
 
 ---
 
@@ -8,17 +8,20 @@ Aplikasi web PWA untuk operasional pelaporan gangguan dan manuver ULTG SBS. Mend
 
 | Modul | Keterangan |
 |---|---|
-| **Deklarasi Gangguan** | Generate pesan WA deklarasi dengan format baku: penghantar, indikasi, relay, fault locator, per GI |
-| **Laporan Gangguan** | Generate laporan lengkap multi-seksi: kronologi, indikasi, tindakan, status |
-| **Jurnal Manuver** | Generate jurnal pembebasan / penormalan berdasarkan template langkah-langkah |
-| **Riwayat Gangguan** | Lihat, edit, hapus, dan ekspor riwayat semua deklarasi gangguan |
-| **Kirim via Gateway** | Pilih penerima (alias / grup / kontak) dan kirim bulk dengan progress real-time |
-| **Manajemen User** | Admin dapat tambah / edit / hapus user, lengkap dengan foto profil |
-| **Data Master** | Kelola daftar dropdown: jenis gangguan, lokasi, dispatcher, relay, TTD, CC, dll. |
-| **Template Manuver** | Buat dan kelola template langkah manuver per GI |
-| **Konfigurasi Gateway** | Simpan URL, API key, dan instance WA; tersimpan di server |
-| **PWA** | Dapat di-install sebagai aplikasi di HP / desktop |
-| **Responsif** | Sidebar layout desktop, mobile-first dashboard dengan profil card |
+| **Deklarasi Gangguan ULTG** | Generate pesan WA deklarasi dengan format baku: penghantar, indikasi, relay, fault locator, per GI |
+| **Laporan Gangguan ULTG** | Generate laporan lengkap multi-seksi: kronologi, indikasi, relay, tindakan, normalisasi |
+| **Jurnal Manuver GI** | Generate jurnal pembebasan / penormalan berdasarkan template langkah per GI |
+| **Jurnal Gangguan GI** | Catat kejadian gangguan di gardu induk: counter PMT, LA, annunciator, relay, fault locator |
+| **Jurnal Beban GI** | Catat beban tegangan busbar, arus penghantar, daya trafo, dan suhu trafo (OTI / WTI HV / WTI LV) |
+| **Laporan Progress Pekerjaan** | Laporan pekerjaan harian / kritikal dengan foto grid, cuaca, dan bidang (Harpro/Hargi/Harjar/K3) |
+| **Riwayat Laporan** | Lihat, salin, edit, dan hapus riwayat semua jenis laporan; filter per tipe dan lokasi |
+| **Kirim via Gateway** | Pilih penerima (alias / grup / kontak) dan kirim pesan + foto bulk dengan progress real-time |
+| **Data Master** | Kelola daftar dropdown: jenis gangguan, lokasi GI, dispatcher, relay, TTD, CC, UPT/ULTG, dll. |
+| **Template Manuver** | Buat dan kelola template langkah manuver + arus nominal per GI |
+| **Manajemen User** | Admin: tambah, edit, hapus user beserta foto profil, role, dan data profil |
+| **Konfigurasi Gateway** | Simpan URL, API key, instance WA Gateway; tersimpan di server |
+| **PWA** | Dapat di-install sebagai aplikasi di HP / desktop, auto-update |
+| **Responsif** | Sidebar layout desktop, mobile-first dashboard dengan bottom tab bar dan FAB |
 
 ---
 
@@ -27,13 +30,15 @@ Aplikasi web PWA untuk operasional pelaporan gangguan dan manuver ULTG SBS. Mend
 | Layer | Teknologi |
 |---|---|
 | Frontend | React 18 + TypeScript 5 + Vite 5 |
-| Styling | TailwindCSS 3 + Poppins font |
+| Styling | TailwindCSS 3 + Poppins / Inter font |
 | Form | react-hook-form + zod |
 | Icons | lucide-react |
-| PWA | vite-plugin-pwa + Workbox |
+| Date | date-fns 3 |
+| PWA | vite-plugin-pwa + Workbox 7 |
 | Backend API | Express.js (Node 20) |
-| Database | SQLite via better-sqlite3 |
-| Web server | nginx Alpine |
+| Database | MySQL 8.0 (mysql2) |
+| File Upload | multer |
+| Web server | nginx 1.25 Alpine |
 | Container | Docker + Docker Compose |
 
 ---
@@ -43,17 +48,33 @@ Aplikasi web PWA untuk operasional pelaporan gangguan dan manuver ULTG SBS. Mend
 ```
 Browser
   │
-  ├─ GET /          → nginx → dist/ (SPA React)
-  ├─ GET /api/*     → nginx → api:3001 (Express)
-  └─ GET /health    → nginx → 200 OK
+  ├─ GET /           → nginx → dist/ (SPA React)
+  ├─ POST /api/*     → nginx → api:3001 (Express)
+  ├─ GET /api/uploads/* → nginx → volume file statis
+  └─ GET /health     → nginx → 200 OK
 
-Docker Compose
-  ├─ app  (nginx Alpine, port 8081)
-  └─ api  (node:20-alpine, internal port 3001)
-       └─ volume: pln_data:/app/data/app.db
+Docker Compose (4 service)
+  ├─ app     (nginx Alpine, port host: 8081)
+  ├─ api     (node:20-alpine, internal 3001)
+  │    └─ volume: pln_uploads:/app/uploads
+  ├─ mysql   (mysql:8.0, internal)
+  │    └─ volume: mysql_data:/var/lib/mysql
+  └─ adminer (port host: 8082) — DB admin GUI
 ```
 
-Semua data (settings, gangguan, users, sessions) disimpan dalam satu file SQLite `app.db` di Docker volume — persisten lintas browser dan device.
+Semua data disimpan di MySQL dan persisten di Docker volume `mysql_data`. File upload (avatar, foto) tersimpan di volume `pln_uploads`.
+
+---
+
+## Role Pengguna
+
+| Role | Akses |
+|---|---|
+| **superadmin** | Akses penuh: semua modul + Data Master + Template Manuver + WA Gateway + Manajemen User |
+| **admin_ultg** | Deklarasi Gangguan, Laporan Gangguan, Laporan Progress Pekerjaan, Riwayat (tipe ULTG) |
+| **admin_gi** | Jurnal Manuver, Jurnal Beban, Jurnal Gangguan, Laporan Progress Pekerjaan, Riwayat (GI sendiri) |
+
+Admin GI hanya dapat mengakses dan melihat riwayat data dari GI yang ditugaskan kepadanya.
 
 ---
 
@@ -62,36 +83,53 @@ Semua data (settings, gangguan, users, sessions) disimpan dalam satu file SQLite
 ```
 .
 ├── src/
+│   ├── App.tsx                        # Root: sidebar, routing, modal state
+│   ├── main.tsx                       # Entry point + PWA registration
 │   ├── components/
-│   │   ├── DeklarasiForm.tsx      # Form + preview deklarasi gangguan
-│   │   ├── LaporanForm.tsx        # Form + preview laporan gangguan
-│   │   ├── ManuverForm.tsx        # Form + preview jurnal manuver
-│   │   ├── RiwayatGangguan.tsx    # Tabel riwayat + view/edit modal
-│   │   ├── UserManagementModal.tsx # CRUD user + upload foto profil
-│   │   ├── DataMasterModal.tsx    # Edit data master
-│   │   ├── ManuverTemplateModal.tsx # Kelola template manuver
-│   │   ├── GatewaySettingsModal.tsx # Konfigurasi WA gateway
-│   │   ├── RecipientSelector.tsx  # Pilih penerima + kirim bulk
-│   │   └── LoginPage.tsx          # Halaman login
+│   │   ├── ui/                        # Komponen UI dasar (Button, Input, Modal, Select, dll.)
+│   │   ├── LoginPage.tsx              # Halaman login + brute-force protection
+│   │   ├── DeklarasiForm.tsx          # Form + preview deklarasi gangguan
+│   │   ├── LaporanForm.tsx            # Form + preview laporan gangguan multi-seksi
+│   │   ├── ManuverForm.tsx            # Form + preview jurnal manuver
+│   │   ├── JurnalGangguanPage.tsx     # Form + preview jurnal gangguan GI
+│   │   ├── LaporanBebanPage.tsx       # Form + preview jurnal beban GI
+│   │   ├── LaporanPekerjaanPage.tsx   # Form + preview laporan progress pekerjaan
+│   │   ├── RiwayatPage.tsx            # Riwayat semua laporan + view/edit/delete
+│   │   ├── AkunPage.tsx               # Profil dan pengaturan akun pengguna
+│   │   ├── UserManagementPage.tsx     # CRUD user + upload avatar (admin only)
+│   │   ├── DataMasterModal.tsx        # Edit data master dropdown
+│   │   ├── ManuverTemplateModal.tsx   # Kelola template manuver per GI
+│   │   ├── ArusNominalModal.tsx       # Edit arus nominal penghantar per GI
+│   │   ├── GatewaySettingsModal.tsx   # Konfigurasi WA Gateway + daftar penerima
+│   │   ├── RecipientSelector.tsx      # Pilih penerima + kirim bulk WA
+│   │   ├── WhatsAppPreview.tsx        # Preview format pesan WA
+│   │   └── PhotoGridModal.tsx         # Grid foto dengan drag-and-drop (sentuh & mouse)
 │   ├── hooks/
-│   │   ├── useAuth.ts             # Login, session, brute-force protection
-│   │   ├── useSettings.ts         # Sinkronisasi settings ke API
-│   │   └── useWaGateway.ts        # Koneksi & kirim bulk WA
+│   │   ├── useAuth.ts                 # Login, session, brute-force protection
+│   │   ├── useSettings.ts             # Sinkronisasi settings ke API
+│   │   ├── useWaGateway.ts            # Koneksi & kirim bulk WA
+│   │   └── useLocalStorage.ts         # Helper localStorage
 │   ├── lib/
-│   │   ├── templates.ts           # Generator teks pesan WA
-│   │   ├── settings-api.ts        # HTTP client ke /api/settings
-│   │   ├── users-api.ts           # HTTP client ke /api/users
-│   │   └── wa-gateway.ts          # WA Gateway client
-│   ├── types/index.ts             # TypeScript interfaces
-│   └── App.tsx                    # Root: layout sidebar + routing
+│   │   ├── templates.ts               # Generator teks pesan WA semua format
+│   │   ├── gangguan-api.ts            # HTTP client ke /api/gangguan
+│   │   ├── settings-api.ts            # HTTP client ke /api/settings
+│   │   ├── users-api.ts               # HTTP client ke /api/users
+│   │   ├── wa-gateway.ts              # WA Gateway client
+│   │   ├── upload.ts                  # File upload (avatar, foto)
+│   │   ├── photo-grid.ts              # Layout grid foto
+│   │   ├── data-master.ts             # Utilitas data master
+│   │   └── whatsapp.ts                # Helper format WhatsApp
+│   └── types/index.ts                 # Semua TypeScript interface & type
 ├── api/
-│   ├── index.mjs                  # Express server + SQLite (semua endpoint)
+│   ├── server.mjs                     # Express + MySQL (semua endpoint REST)
 │   ├── package.json
-│   └── Dockerfile
+│   └── Dockerfile                     # Multi-stage: Node 20 builder → Node 20 Alpine
 ├── public/
-│   └── logo-harpro.png
-├── nginx.conf                     # SPA + reverse proxy ke api:3001
-├── Dockerfile                     # Multi-stage: Node builder → nginx
+│   ├── logo-harpro.png
+│   ├── favicon.svg
+│   └── manifest.json
+├── nginx.conf                         # SPA + reverse proxy ke api:3001
+├── Dockerfile                         # Multi-stage: Node builder → nginx
 ├── docker-compose.yml
 └── .env.example
 ```
@@ -104,7 +142,7 @@ Semua data (settings, gangguan, users, sessions) disimpan dalam satu file SQLite
 
 - Docker Engine ≥ 24
 - Docker Compose v2
-- WA Gateway sudah berjalan dan dapat diakses dari server ini
+- WA Gateway sudah berjalan dan dapat diakses dari server
 
 ### Langkah
 
@@ -119,15 +157,24 @@ cp .env.example .env
 **2. Edit `.env`**
 
 ```env
-# Akun admin awal (hanya dipakai saat database kosong / pertama kali deploy)
-ADMIN_USERNAME=admin
-ADMIN_PASSWORD_HASH=   # sha256 dari password (lihat di bawah)
+# MySQL
+MYSQL_ROOT_PASSWORD=your_root_password
+MYSQL_DATABASE=pln_alerting
+MYSQL_USER=pln_user
+MYSQL_PASSWORD=your_db_password
 
-# Port host (default 8081)
+# Akun admin awal (dipakai saat tabel users masih kosong)
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=password-awal-anda
+# Atau gunakan hash SHA-256:
+# ADMIN_PASSWORD_HASH=<hash>
+
+# Port host (default)
 APP_PORT=8081
+ADMINER_PORT=8082
 ```
 
-Generate hash password:
+Generate hash password (opsional):
 
 ```bash
 echo -n "password-anda" | sha256sum
@@ -142,9 +189,10 @@ docker compose up -d --build
 
 **4. Akses aplikasi**
 
-Buka `http://<ip-server>:8081`, login dengan akun admin awal.
+- Aplikasi: `http://<ip-server>:8081`
+- Adminer (DB GUI): `http://<ip-server>:8082`
 
-Setelah login, tambah user lain via menu **Manajemen User** (Admin only).
+Login dengan akun admin awal, kemudian tambah user lain via menu **Manajemen User**.
 
 ### Update
 
@@ -153,7 +201,7 @@ git pull origin main
 docker compose up -d --build
 ```
 
-Data tidak hilang karena tersimpan di Docker volume `pln_data`.
+Data tetap aman di Docker volume `mysql_data` dan `pln_uploads`.
 
 ---
 
@@ -167,13 +215,13 @@ Klik ikon **WA Gateway** di sidebar → tab **Koneksi**:
 |---|---|
 | URL | URL WA Gateway, contoh: `http://192.168.1.10:3000` |
 | API Key | Bearer token dari WA Gateway (kosongkan jika tidak pakai) |
-| Instance | Nama instance WA, contoh: `wa1` (kosongkan untuk default) |
+| Instance | Nama instance WA (kosongkan untuk default) |
 
 Klik **Test Koneksi** untuk verifikasi, lalu **Simpan**.
 
 ### 2. Daftar Penerima
 
-Tab **Penerima** di modal Gateway → tambah penerima:
+Tab **Penerima** → tambah penerima:
 
 | Tipe | `destination` |
 |---|---|
@@ -183,15 +231,15 @@ Tab **Penerima** di modal Gateway → tambah penerima:
 
 ### 3. Data Master
 
-Klik **Data Master** di sidebar → edit daftar dropdown sesuai kondisi operasional (jenis gangguan, lokasi GI, dispatcher, TTD, CC, dll.).
+**Data Master** di sidebar → edit dropdown sesuai kondisi operasional (jenis gangguan, lokasi GI, dispatcher, TTD, CC, UPT/ULTG, dll.).
 
 ### 4. Template Manuver
 
-Di halaman **Jurnal Manuver** → tombol **Template** → buat template langkah manuver per GI.
+Di halaman **Jurnal Manuver** → tombol **Template** → buat template langkah-langkah per GI beserta arus nominal penghantar.
 
 ### 5. Manajemen User
 
-Klik **Manajemen User** di sidebar (Admin only) → tambah user dengan username, password, role, dan informasi profil (nama, jabatan, NIP, no. HP, foto).
+**Manajemen User** di sidebar (superadmin only) → tambah user dengan username, password, role, GI yang ditugaskan, dan data profil.
 
 ---
 
@@ -201,14 +249,19 @@ Klik **Manajemen User** di sidebar (Admin only) → tambah user dengan username,
 # Install dependencies frontend
 npm install
 
+# Jalankan MySQL (gunakan Docker Compose atau MySQL lokal)
+docker compose up -d mysql
+
 # Jalankan API backend (terminal 1)
-cd api && npm install && node index.mjs
+cd api
+npm install
+node server.mjs   # atau: node --watch server.mjs
 
 # Jalankan frontend dev server (terminal 2)
 npm run dev
 ```
 
-Vite proxy sudah dikonfigurasi: `/api` → `localhost:3001`.
+Vite proxy sudah dikonfigurasi: `/api` → `localhost:8080`.
 
 ```bash
 # Build production
@@ -219,36 +272,49 @@ npm run build
 
 ## Sistem Autentikasi
 
-- **Multi-user** dengan dua role: `admin` dan `user`
-- **Admin** dapat akses semua fitur termasuk Data Master, Manajemen User, Template Manuver, WA Gateway
-- **User** hanya dapat akses fitur generate pesan dan riwayat
+- **Multi-user** dengan tiga role: `superadmin`, `admin_ultg`, `admin_gi`
+- **Superadmin**: akses penuh termasuk Data Master, Manajemen User, Template Manuver, WA Gateway
+- **Admin ULTG**: akses modul Deklarasi, Laporan Gangguan, Laporan Pekerjaan, Riwayat (tipe ULTG)
+- **Admin GI**: akses modul GI (Manuver, Beban, Jurnal Gangguan, Laporan Pekerjaan, Riwayat GI sendiri)
 - **Session**: 8 jam (sessionStorage) atau 30 hari (remember me, localStorage)
 - **Brute-force protection**: 5 percobaan gagal → lock 30 detik
 - Password disimpan sebagai SHA-256 hash
 
 ---
 
-## Backup Database
+## Backup & Restore Database
 
-Data tersimpan di Docker volume `pln_data` dalam file `app.db`.
-
-**Backup:**
+### Backup
 
 ```bash
-docker run --rm \
-  -v pln_data:/data \
-  -v $(pwd):/backup \
-  alpine tar czf /backup/pln_backup_$(date +%Y%m%d).tar.gz -C /data .
+docker compose exec mysql mysqldump \
+  -u pln_user -p your_db_password \
+  pln_alerting > backup_$(date +%Y%m%d).sql
 ```
 
-**Restore:**
+Backup file upload:
 
 ```bash
+docker run --rm \
+  -v pln_uploads:/data \
+  -v $(pwd):/backup \
+  alpine tar czf /backup/uploads_$(date +%Y%m%d).tar.gz -C /data .
+```
+
+### Restore
+
+```bash
+# Restore database
+docker compose exec -T mysql mysql \
+  -u pln_user -p your_db_password \
+  pln_alerting < backup_YYYYMMDD.sql
+
+# Restore file upload
 docker compose down
 docker run --rm \
-  -v pln_data:/data \
+  -v pln_uploads:/data \
   -v $(pwd):/backup \
-  alpine tar xzf /backup/pln_backup_YYYYMMDD.tar.gz -C /data
+  alpine tar xzf /backup/uploads_YYYYMMDD.tar.gz -C /data
 docker compose up -d
 ```
 
@@ -256,39 +322,44 @@ docker compose up -d
 
 ## Troubleshooting
 
-**Container `app` gagal start**
+**Container `app` tidak bisa akses API**
 
-API belum healthy. Cek log:
+Cek apakah container `api` dan `mysql` sudah healthy:
 ```bash
+docker compose ps
 docker compose logs api
+docker compose logs mysql
 ```
 
 **Gateway tidak bisa konek**
 
 - Jangan gunakan `localhost` sebagai URL gateway — gunakan IP server atau hostname
-- Dari dalam container, host machine dapat diakses via `host.docker.internal`
+- Dari dalam container, host machine diakses via `host.docker.internal`
 - Klik **Test Koneksi** untuk melihat detail error
 
-**Konfigurasi hilang setelah `docker compose down`**
+**Data hilang setelah `docker compose down`**
 
 Pastikan tidak menggunakan flag `--volumes`:
 ```bash
-docker compose down      # aman, data tetap ada
-docker compose down -v   # HAPUS semua data — hanya untuk reset total
+docker compose down      # aman, data tetap ada di volume
+docker compose down -v   # HAPUS semua volume — hanya untuk reset total
 ```
 
 **Reset password admin darurat**
 
 ```bash
 # Ganti password admin menjadi 'admin123'
-docker compose exec api node -e "
-  const Database = require('better-sqlite3');
-  const { createHash } = require('crypto');
-  const db = new Database('/app/data/app.db');
-  const hash = createHash('sha256').update('admin123').digest('hex');
-  db.prepare(\"UPDATE users SET password_hash=? WHERE username='admin'\").run(hash);
-  console.log('Password reset OK');
-"
+HASH=$(echo -n "admin123" | sha256sum | cut -d' ' -f1)
+docker compose exec mysql mysql \
+  -u pln_user -pyour_db_password pln_alerting \
+  -e "UPDATE users SET password_hash='$HASH' WHERE username='admin';"
+```
+
+**Port 8081 sudah dipakai**
+
+Edit `APP_PORT` di `.env`, lalu jalankan ulang:
+```bash
+docker compose up -d
 ```
 
 ---
