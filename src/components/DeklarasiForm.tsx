@@ -278,7 +278,7 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
                   <h3 className="text-sm font-semibold text-gray-800">Informasi Dasar</h3>
                 </div>
                 <div className="card-section-body space-y-4">
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid sm:grid-cols-2 gap-3">
                     <Input label="Tanggal" type="date" required error={errors.tanggal?.message} {...register('tanggal')} />
                     <Input label="Waktu (WIB)" type="time" required error={errors.waktu?.message} {...register('waktu')} />
                   </div>

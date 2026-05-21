@@ -200,7 +200,7 @@ export function JurnalGangguanPage({
             </div>
 
             {/* Tanggal + Waktu */}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid sm:grid-cols-2 gap-3">
               <div>
                 <label className="field-label">Tanggal</label>
                 <input

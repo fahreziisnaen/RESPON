@@ -271,12 +271,12 @@ export function LaporanBebanPage({
                   {TEGANGAN_OPTIONS.map(t => <option key={t}>{t}</option>)}
                 </select>
               </div>
-              <div>
+              <div className="col-span-2 sm:col-span-1">
                 <label className="field-label">Tanggal</label>
                 <input type="date" className={inputCls} value={form.tanggal}
                   onChange={e => set({ tanggal: e.target.value })} />
               </div>
-              <div>
+              <div className="col-span-2 sm:col-span-1">
                 <label className="field-label">Jam</label>
                 <div className="flex gap-1.5">
                   <input type="time" className={inputCls} value={form.jam}
