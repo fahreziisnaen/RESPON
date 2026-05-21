@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
 import { format } from 'date-fns'
-import { Plus, Trash2, Save, CheckCircle2, Loader2, RefreshCw, Settings2 } from 'lucide-react'
+import { Plus, Trash2, Save, CheckCircle2, Loader2, RefreshCw } from 'lucide-react'
 import type {
   DataMaster, JurnalBebanFormData,
   BusbarItem, PengantarItem, TrafoBebanItem, SuhuTrafoItem,
@@ -8,14 +8,12 @@ import type {
 import { generateJurnalBeban } from '../lib/templates'
 import { saveRecord } from '../lib/gangguan-api'
 import { WhatsAppPreview } from './WhatsAppPreview'
-import { ArusNominalModal } from './ArusNominalModal'
 
 interface LaporanBebanPageProps {
   dataMaster: DataMaster
   gatewayOnline: boolean | null
   gatewayConfigured: boolean
   onSendViaGateway: (message: string) => void
-  onUpdateDataMaster?: (data: DataMaster) => void
   lockedGis?: string[]
 }
 
@@ -72,13 +70,11 @@ export function LaporanBebanPage({
   gatewayOnline,
   gatewayConfigured,
   onSendViaGateway,
-  onUpdateDataMaster,
   lockedGis,
 }: LaporanBebanPageProps) {
   const singleGi = lockedGis?.length === 1 ? lockedGis[0] : undefined
   const [form, setForm] = useState<JurnalBebanFormData>(() => initForm(dataMaster, lockedGis))
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
-  const [showArusNominal, setShowArusNominal] = useState(false)
 
   const set = (patch: Partial<JurnalBebanFormData>) => setForm(prev => ({ ...prev, ...patch }))
 
@@ -126,8 +122,8 @@ export function LaporanBebanPage({
         const nomors = (t.arusNominals ?? []).filter(an => an.nomor.trim())
         if (nomors.length === 0) return [{ label: t.nama, nama: t.nama, arusNominal: '' }]
         return nomors.map(an => ({
-          label: `${t.nama} No.${an.nomor}${an.nilai ? ` (${an.nilai} A)` : ''}`,
-          nama: `${t.nama} No.${an.nomor}`,
+          label: `${t.nama} ${an.nomor}${an.nilai ? ` (${an.nilai} A)` : ''}`,
+          nama: `${t.nama} ${an.nomor}`,
           arusNominal: an.nilai,
         }))
       }),
@@ -141,8 +137,8 @@ export function LaporanBebanPage({
         const nomors = (t.arusNominals ?? []).filter(an => an.nomor.trim())
         if (nomors.length === 0) return [{ label: t.nama, nama: t.nama, arusNominal: '' }]
         return nomors.map(an => ({
-          label: `${t.nama} No.${an.nomor}${an.nilai ? ` (${an.nilai} A)` : ''}`,
-          nama: `${t.nama} No.${an.nomor}`,
+          label: `${t.nama} ${an.nomor}${an.nilai ? ` (${an.nilai} A)` : ''}`,
+          nama: `${t.nama} ${an.nomor}`,
           arusNominal: an.nilai,
         }))
       }),
@@ -294,13 +290,6 @@ export function LaporanBebanPage({
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-bold text-gray-800">Beban Penghantar & SC</h3>
             <div className="flex items-center gap-2">
-              {onUpdateDataMaster && (
-                <button type="button" onClick={() => setShowArusNominal(true)}
-                  title="Data Master Arus Nominal"
-                  className="flex items-center gap-1 text-xs font-semibold text-gray-500 hover:text-pln-blue">
-                  <Settings2 className="h-3.5 w-3.5" />
-                </button>
-              )}
               <button type="button" onClick={addPenghantar}
                 className="flex items-center gap-1 text-xs font-semibold text-pln-blue hover:text-pln-blue-dark">
                 <Plus className="h-3.5 w-3.5" /> Tambah
@@ -566,14 +555,6 @@ export function LaporanBebanPage({
         />
       </div>
 
-      {/* Arus Nominal Modal */}
-      {showArusNominal && onUpdateDataMaster && (
-        <ArusNominalModal
-          data={dataMaster}
-          onSave={onUpdateDataMaster}
-          onClose={() => setShowArusNominal(false)}
-        />
-      )}
 
     </div>
   )

@@ -549,7 +549,6 @@ export default function App() {
                 gatewayOnline={gatewayOnline}
                 gatewayConfigured={isConfigured}
                 onSendViaGateway={openRecipientSelector}
-                onUpdateDataMaster={updateDataMaster}
                 lockedGis={giList}
               />
             )}
