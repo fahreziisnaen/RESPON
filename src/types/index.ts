@@ -131,9 +131,9 @@ export interface ManuverTemplate {
 
 export interface ManualStep {
   id: string
-  enabled: boolean
   namaAlat: string
   aksi: ManuverAksi
+  waktu: string
 }
 
 export interface ManuverFormData {

@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { format } from 'date-fns'
-import { Zap, Users, Briefcase, FileText, Save, CheckCircle2, Plus, Loader2 } from 'lucide-react'
+import { Zap, Users, Briefcase, FileText, Save, CheckCircle2, Plus, Loader2, Trash2 } from 'lucide-react'
 import type { DataMaster, ManuverFormData, ManuverJenis, ManualStep, ManuverAksi } from '../types'
 import { generateManuver } from '../lib/templates'
 import { saveRecord } from '../lib/gangguan-api'
@@ -17,13 +17,12 @@ interface ManuverFormProps {
 const PENUTUP_PEMBEBASAN = 'Bismillah semoga pekerjaan berjalan lancar, personil serta peralatan aman.'
 const PENUTUP_PENORMALAN = 'Alhamdulillah pekerjaan dapat berjalan lancar, personil serta peralatan aman.'
 
-const BLANK_MANUAL_STEPS = (): ManualStep[] =>
-  Array.from({ length: 5 }, () => ({
-    id: crypto.randomUUID(),
-    enabled: false,
-    namaAlat: '',
-    aksi: 'Lepas' as ManuverAksi,
-  }))
+const makeManualStep = (): ManualStep => ({
+  id: crypto.randomUUID(),
+  namaAlat: '',
+  aksi: 'Lepas' as ManuverAksi,
+  waktu: '',
+})
 
 const DEFAULT_FORM: ManuverFormData = {
   jenis: 'pembebasan',
@@ -37,7 +36,7 @@ const DEFAULT_FORM: ManuverFormData = {
   templateId: '',
   nomorUrut: '',
   penutup: PENUTUP_PEMBEBASAN,
-  manualSteps: BLANK_MANUAL_STEPS(),
+  manualSteps: [],
 }
 
 export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSendViaGateway, lockedGis }: ManuverFormProps) {
@@ -46,11 +45,10 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
   const [form, setForm] = useState<ManuverFormData>(() => ({
     ...DEFAULT_FORM,
     gi: lockedGis?.[0] ?? DEFAULT_FORM.gi,
-    manualSteps: BLANK_MANUAL_STEPS(),
+    manualSteps: [],
   }))
   const [stepWaktu, setStepWaktu] = useState<string[]>([])
   const [stepPmsVariant, setStepPmsVariant] = useState<string[]>([])
-  const [manualWaktu, setManualWaktu] = useState<string[]>(Array(5).fill(''))
 
   const set = (patch: Partial<ManuverFormData>) => setForm(prev => ({ ...prev, ...patch }))
 
@@ -104,8 +102,8 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
 
   const preview = useMemo(() => {
     if (!selectedTemplate) return ''
-    return generateManuver(form, selectedTemplate, stepWaktu, manualWaktu, stepNameOverrides)
-  }, [form, selectedTemplate, stepWaktu, manualWaktu, stepNameOverrides])
+    return generateManuver(form, selectedTemplate, stepWaktu, stepNameOverrides)
+  }, [form, selectedTemplate, stepWaktu, stepNameOverrides])
 
   const updateStepWaktu = (idx: number, val: string) =>
     setStepWaktu(prev => { const n = [...prev]; n[idx] = val; return n })
@@ -332,60 +330,67 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
               <Plus className="h-3.5 w-3.5 text-orange-500" />
             </div>
             <span className="text-sm font-semibold text-gray-700">Langkah Tambahan</span>
-            <span className="ml-auto text-[10px] text-gray-400">opsional</span>
+            <button
+              type="button"
+              onClick={() => set({ manualSteps: [...form.manualSteps, makeManualStep()] })}
+              className="ml-auto flex items-center gap-1 h-7 px-3 rounded-lg bg-orange-50 border border-orange-200 text-orange-600 text-xs font-semibold hover:bg-orange-100 transition-colors"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Tambah
+            </button>
           </div>
           <div className="card-section-body">
-            <p className="text-xs text-gray-400">Tambahkan langkah manual di luar template. Aktifkan dengan klik checkbox.</p>
-            <div className="space-y-2 mt-1">
-              {form.manualSteps.map((step, idx) => (
-                <div key={step.id} className={[
-                  'flex items-center gap-2 rounded-xl border px-3 py-2 transition-colors',
-                  step.enabled ? 'border-pln-blue bg-blue-50/40' : 'border-pln-border bg-pln-surface',
-                ].join(' ')}>
-                  <input
-                    type="checkbox"
-                    checked={step.enabled}
-                    onChange={e => {
-                      const updated = [...form.manualSteps]
-                      updated[idx] = { ...step, enabled: e.target.checked }
-                      set({ manualSteps: updated })
-                    }}
-                    className="h-4 w-4 rounded accent-pln-blue flex-shrink-0"
-                  />
-                  <select
-                    value={step.aksi}
-                    disabled={!step.enabled}
-                    onChange={e => {
-                      const updated = [...form.manualSteps]
-                      updated[idx] = { ...step, aksi: e.target.value as ManuverAksi }
-                      set({ manualSteps: updated })
-                    }}
-                    className="h-7 w-20 rounded-lg border border-pln-border bg-white px-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-pln-blue/30 disabled:opacity-40 flex-shrink-0"
-                  >
-                    <option value="Lepas">🟢 Lepas</option>
-                    <option value="Masuk">🔴 Masuk</option>
-                  </select>
-                  <input
-                    type="time"
-                    value={manualWaktu[idx] ?? ''}
-                    disabled={!step.enabled}
-                    onChange={e => setManualWaktu(prev => { const n = [...prev]; n[idx] = e.target.value; return n })}
-                    className="w-24 h-7 rounded-lg border border-pln-border bg-white px-2 text-xs focus:outline-none focus:ring-2 focus:ring-pln-blue/30 disabled:opacity-40 flex-shrink-0"
-                  />
-                  <input
-                    value={step.namaAlat}
-                    disabled={!step.enabled}
-                    onChange={e => {
-                      const updated = [...form.manualSteps]
-                      updated[idx] = { ...step, namaAlat: e.target.value }
-                      set({ manualSteps: updated })
-                    }}
-                    placeholder={`Langkah ${idx + 1}...`}
-                    className="flex-1 h-7 rounded-lg border border-pln-border bg-white px-2 text-xs focus:outline-none focus:ring-2 focus:ring-pln-blue/30 disabled:opacity-40"
-                  />
-                </div>
-              ))}
-            </div>
+            {form.manualSteps.length === 0 ? (
+              <p className="text-xs text-gray-400 text-center py-2">
+                Belum ada langkah tambahan. Klik <span className="font-semibold">+ Tambah</span> untuk menambahkan.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {form.manualSteps.map((step, idx) => (
+                  <div key={step.id} className="flex items-center gap-2 rounded-xl border border-pln-blue bg-blue-50/40 px-3 py-2">
+                    <select
+                      value={step.aksi}
+                      onChange={e => {
+                        const updated = [...form.manualSteps]
+                        updated[idx] = { ...step, aksi: e.target.value as ManuverAksi }
+                        set({ manualSteps: updated })
+                      }}
+                      className="h-7 w-20 rounded-lg border border-pln-border bg-white px-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-pln-blue/30 flex-shrink-0"
+                    >
+                      <option value="Lepas">🟢 Lepas</option>
+                      <option value="Masuk">🔴 Masuk</option>
+                    </select>
+                    <input
+                      type="time"
+                      value={step.waktu}
+                      onChange={e => {
+                        const updated = [...form.manualSteps]
+                        updated[idx] = { ...step, waktu: e.target.value }
+                        set({ manualSteps: updated })
+                      }}
+                      className="w-24 h-7 rounded-lg border border-pln-border bg-white px-2 text-xs focus:outline-none focus:ring-2 focus:ring-pln-blue/30 flex-shrink-0"
+                    />
+                    <input
+                      value={step.namaAlat}
+                      onChange={e => {
+                        const updated = [...form.manualSteps]
+                        updated[idx] = { ...step, namaAlat: e.target.value }
+                        set({ manualSteps: updated })
+                      }}
+                      placeholder={`Langkah ${idx + 1}...`}
+                      className="flex-1 h-7 rounded-lg border border-pln-border bg-white px-2 text-xs focus:outline-none focus:ring-2 focus:ring-pln-blue/30"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => set({ manualSteps: form.manualSteps.filter((_, i) => i !== idx) })}
+                      className="h-7 w-7 flex items-center justify-center rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors flex-shrink-0"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 

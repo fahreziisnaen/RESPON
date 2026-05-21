@@ -210,7 +210,6 @@ export const generateManuver = (
   data: ManuverFormData,
   template: ManuverTemplate,
   stepWaktu: string[],
-  manualWaktu: string[] = [],
   stepNameOverrides?: (string | null)[],
 ): string => {
   const isPenormalan = data.jenis === 'penormalan'
@@ -232,11 +231,11 @@ export const generateManuver = (
     return `${emoji} ${waktu}  ${namaAlat} ${aksiLabel}`
   }).join('\n')
 
-  const activeManual = (data.manualSteps ?? []).filter(s => s.enabled && s.namaAlat.trim())
+  const activeManual = (data.manualSteps ?? []).filter(s => s.namaAlat.trim())
   const manualText = activeManual.length
-    ? '\n\n📝 Langkah Tambahan:\n' + activeManual.map((s, i) => {
+    ? '\n\n📝 Langkah Tambahan:\n' + activeManual.map(s => {
         const emo = s.aksi === 'Masuk' ? '🔴' : '🟢'
-        const wkt = manualWaktu[i]?.trim() || '--:--'
+        const wkt = s.waktu?.trim() || '--:--'
         return `${emo} ${wkt}  ${s.namaAlat} ${s.aksi}`
       }).join('\n')
     : ''
