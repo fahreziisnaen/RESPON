@@ -1,10 +1,10 @@
-import { useState, useMemo, useCallback } from 'react'
+import { useState, useMemo, useCallback, useEffect } from 'react'
 import { format } from 'date-fns'
-import { Zap, MapPin, Radio, Shield, Gauge, CloudRain, Activity, Save, CheckCircle2, UserCheck, Loader2 } from 'lucide-react'
+import { Zap, MapPin, Radio, Shield, Gauge, CloudRain, Activity, Save, CheckCircle2, UserCheck, Loader2, Pencil, X } from 'lucide-react'
 import type { DataMaster, JurnalGangguanFormData, JenisPeralatanJurnal } from '../types'
 import { JENIS_PERALATAN_JURNAL } from '../types'
 import { generateJurnalGangguan } from '../lib/templates'
-import { saveRecord } from '../lib/gangguan-api'
+import { saveRecord, updateRecord } from '../lib/gangguan-api'
 import { WhatsAppPreview } from './WhatsAppPreview'
 
 interface JurnalGangguanPageProps {
@@ -13,6 +13,9 @@ interface JurnalGangguanPageProps {
   gatewayConfigured: boolean
   onSendViaGateway: (message: string) => void
   lockedGis?: string[]
+  editingId?: number
+  editingData?: JurnalGangguanFormData
+  onEditComplete?: () => void
 }
 
 const DEFAULT_FORM: JurnalGangguanFormData = {
@@ -92,37 +95,50 @@ export function JurnalGangguanPage({
   gatewayConfigured,
   onSendViaGateway,
   lockedGis,
+  editingId,
+  editingData,
+  onEditComplete,
 }: JurnalGangguanPageProps) {
   const singleGi = lockedGis?.length === 1 ? lockedGis[0] : undefined
-  const [form, setForm] = useState<JurnalGangguanFormData>(() => ({
-    ...DEFAULT_FORM,
-    gi: lockedGis?.[0] ?? '',
-    faultLocatorGi: lockedGis?.[0] ?? '',
-  }))
+  const [form, setForm] = useState<JurnalGangguanFormData>(() =>
+    editingData ?? { ...DEFAULT_FORM, gi: lockedGis?.[0] ?? '', faultLocatorGi: lockedGis?.[0] ?? '' }
+  )
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+
+  useEffect(() => {
+    if (editingData) { setForm(editingData); setSaveStatus('idle') }
+  }, [editingData])
 
   const set = (patch: Partial<JurnalGangguanFormData>) =>
     setForm(prev => ({ ...prev, ...patch }))
 
   const preview = useMemo(() => generateJurnalGangguan(form), [form])
 
-  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const buildParams = (f: JurnalGangguanFormData) => ({
+    type: 'jurnal_gangguan' as const,
+    data: f,
+    meta: { label: 'Jurnal Gangguan', tanggal: f.tanggal, waktu: f.waktu, lokasi: f.gi, summary: f.jenis },
+  })
 
   const handleSave = useCallback(async () => {
     if (!form.gi || !form.tanggal) return
     setSaveStatus('saving')
-    const result = await saveRecord({
-      type: 'jurnal_gangguan',
-      data: form,
-      meta: {
-        label: 'Jurnal Gangguan',
-        tanggal: form.tanggal,
-        waktu: form.waktu,
-        lokasi: form.gi,
-        summary: form.jenis,
-      },
-    })
+    const result = editingId
+      ? await updateRecord(editingId, buildParams(form))
+      : await saveRecord(buildParams(form))
     setSaveStatus(result ? 'saved' : 'error')
-  }, [form])
+    if (result && editingId) onEditComplete?.()
+  }, [form, editingId, onEditComplete])
+
+  const handleSendViaGateway = useCallback(async () => {
+    if (saveStatus !== 'saved') {
+      const result = editingId
+        ? await updateRecord(editingId, buildParams(form))
+        : await saveRecord(buildParams(form))
+      if (result) { setSaveStatus('saved'); if (editingId) onEditComplete?.() }
+    }
+    onSendViaGateway(preview)
+  }, [saveStatus, form, editingId, preview, onSendViaGateway, onEditComplete])
 
   const inputCls   = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors'
   const selectCls  = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors appearance-none'
@@ -133,6 +149,15 @@ export function JurnalGangguanPage({
 
       {/* ── Left: Form ──────────────────────────────────────── */}
       <div className="space-y-3">
+
+        {/* Edit banner */}
+        {editingId && (
+          <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 flex items-center gap-2 text-sm">
+            <Pencil className="h-4 w-4 text-amber-600 flex-shrink-0" />
+            <span className="text-amber-700 font-medium flex-1">Mode Edit — Catatan #{editingId}</span>
+            <button type="button" onClick={onEditComplete} className="text-amber-500 hover:text-amber-700 text-xs font-semibold">Batal</button>
+          </div>
+        )}
 
         {/* Informasi Gangguan */}
         <div className="card-section">
@@ -426,6 +451,7 @@ export function JurnalGangguanPage({
             {saveStatus === 'saving' ? <><Loader2 className="h-4 w-4 animate-spin" /> Menyimpan...</>
               : saveStatus === 'saved' ? <><CheckCircle2 className="h-4 w-4" /> Tersimpan</>
               : saveStatus === 'error' ? <><Save className="h-4 w-4" /> Gagal Simpan</>
+              : editingId ? <><Save className="h-4 w-4" /> Perbarui Catatan</>
               : <><Save className="h-4 w-4" /> Simpan ke Riwayat</>}
           </button>
           {saveStatus === 'error' && (
@@ -446,7 +472,7 @@ export function JurnalGangguanPage({
             title="Preview Jurnal Gangguan"
             gatewayOnline={gatewayOnline}
             gatewayConfigured={gatewayConfigured}
-            onSendViaGateway={() => onSendViaGateway(preview)}
+            onSendViaGateway={handleSendViaGateway}
           />
         </div>
       </div>

@@ -1,15 +1,15 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { format } from 'date-fns'
 import {
   Plus, Trash2, Save, CheckCircle2, Loader2, RefreshCw,
-  MapPin, Zap, Activity, Gauge, Thermometer, CloudRain, UserCheck, ClipboardList,
+  MapPin, Zap, Activity, Gauge, Thermometer, CloudRain, UserCheck, ClipboardList, Pencil,
 } from 'lucide-react'
 import type {
   DataMaster, JurnalBebanFormData,
   BusbarItem, PengantarItem, TrafoBebanItem, SuhuTrafoItem,
 } from '../types'
 import { generateJurnalBeban } from '../lib/templates'
-import { saveRecord } from '../lib/gangguan-api'
+import { saveRecord, updateRecord } from '../lib/gangguan-api'
 import { WhatsAppPreview } from './WhatsAppPreview'
 
 interface LaporanBebanPageProps {
@@ -18,6 +18,9 @@ interface LaporanBebanPageProps {
   gatewayConfigured: boolean
   onSendViaGateway: (message: string) => void
   lockedGis?: string[]
+  editingId?: number
+  editingData?: JurnalBebanFormData
+  onEditComplete?: () => void
 }
 
 const TEGANGAN_OPTIONS = ['150KV', '70KV', '150/70KV']
@@ -79,10 +82,17 @@ export function LaporanBebanPage({
   gatewayConfigured,
   onSendViaGateway,
   lockedGis,
+  editingId,
+  editingData,
+  onEditComplete,
 }: LaporanBebanPageProps) {
   const singleGi = lockedGis?.length === 1 ? lockedGis[0] : undefined
-  const [form, setForm] = useState<JurnalBebanFormData>(() => initForm(dataMaster, lockedGis))
+  const [form, setForm] = useState<JurnalBebanFormData>(() => editingData ?? initForm(dataMaster, lockedGis))
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+
+  useEffect(() => {
+    if (editingData) { setForm(editingData); setSaveStatus('idle') }
+  }, [editingData])
 
   const set = (patch: Partial<JurnalBebanFormData>) => setForm(prev => ({ ...prev, ...patch }))
 
@@ -175,21 +185,36 @@ export function LaporanBebanPage({
     set({ suhuTrafo: form.suhuTrafo.map(s => s.id === id ? { ...s, ...patch } : s) })
 
   // ── Save ─────────────────────────────────────────────────────
+  const buildParams = (f: JurnalBebanFormData) => ({
+    type: 'laporan_beban' as const,
+    data: f,
+    meta: {
+      label: `Jurnal Beban GI ${f.tegangan} ${f.lokasi}`,
+      tanggal: f.tanggal,
+      waktu: f.jam,
+      lokasi: f.lokasi,
+      summary: `${f.tegangan} — ${f.tanggal}`,
+    },
+  })
+
   const handleSave = async () => {
     setSaveStatus('saving')
-    const rec = await saveRecord({
-      type: 'laporan_beban',
-      data: form,
-      meta: {
-        label: `Jurnal Beban GI ${form.tegangan} ${form.lokasi}`,
-        tanggal: form.tanggal,
-        waktu: form.jam,
-        lokasi: form.lokasi,
-        summary: `${form.tegangan} — ${form.tanggal}`,
-      },
-    })
+    const rec = editingId
+      ? await updateRecord(editingId, buildParams(form))
+      : await saveRecord(buildParams(form))
     setSaveStatus(rec ? 'saved' : 'error')
-    if (rec) setTimeout(() => setSaveStatus('idle'), 3000)
+    if (rec && !editingId) setTimeout(() => setSaveStatus('idle'), 3000)
+    if (rec && editingId) onEditComplete?.()
+  }
+
+  const handleSendViaGateway = async (message: string) => {
+    if (saveStatus !== 'saved') {
+      const rec = editingId
+        ? await updateRecord(editingId, buildParams(form))
+        : await saveRecord(buildParams(form))
+      if (rec) { setSaveStatus('saved'); if (editingId) onEditComplete?.() }
+    }
+    onSendViaGateway(message)
   }
 
   // ── Reset ────────────────────────────────────────────────────
@@ -203,6 +228,14 @@ export function LaporanBebanPage({
 
       {/* ── Left: Form ─────────────────────────────────────── */}
       <div className="space-y-3">
+
+        {editingId && (
+          <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 flex items-center gap-2 text-sm">
+            <Pencil className="h-4 w-4 text-amber-600 flex-shrink-0" />
+            <span className="text-amber-700 font-medium flex-1">Mode Edit — Catatan #{editingId}</span>
+            <button type="button" onClick={onEditComplete} className="text-amber-500 hover:text-amber-700 text-xs font-semibold">Batal</button>
+          </div>
+        )}
 
         {/* Informasi Dasar */}
         <div className="card-section">
@@ -626,6 +659,7 @@ export function LaporanBebanPage({
               {saveStatus === 'saving' ? 'Menyimpan...'
                 : saveStatus === 'saved' ? 'Tersimpan'
                 : saveStatus === 'error' ? 'Gagal Simpan'
+                : editingId ? 'Perbarui Catatan'
                 : 'Simpan ke Riwayat'}
             </button>
           </div>
@@ -646,7 +680,7 @@ export function LaporanBebanPage({
             title="Preview Jurnal Beban"
             gatewayOnline={gatewayOnline}
             gatewayConfigured={gatewayConfigured}
-            onSendViaGateway={() => onSendViaGateway(preview)}
+            onSendViaGateway={() => handleSendViaGateway(preview)}
           />
         </div>
       </div>

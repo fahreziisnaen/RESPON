@@ -79,6 +79,23 @@ export async function updateGangguan(id: number, data: DeklarasiFormData): Promi
   }
 }
 
+export async function updateRecord(
+  id: number,
+  params: Parameters<typeof saveRecord>[0],
+): Promise<GangguanRecord | null> {
+  try {
+    const res = await fetch(`/api/gangguan/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify(params),
+    })
+    if (!res.ok) return null
+    return res.json()
+  } catch {
+    return null
+  }
+}
+
 export async function deleteGangguan(id: number): Promise<boolean> {
   try {
     const res = await fetch(`/api/gangguan/${id}`, {

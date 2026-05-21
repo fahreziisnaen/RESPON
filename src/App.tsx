@@ -21,7 +21,9 @@ import { LaporanPekerjaanPage } from './components/LaporanPekerjaanPage'
 import { useWaGateway } from './hooks/useWaGateway'
 import { useAuth } from './hooks/useAuth'
 import { useSettings } from './hooks/useSettings'
-import type { GatewayRecipient, SendOutcome, DeklarasiFormData } from './types'
+import type { GatewayRecipient, SendOutcome, DeklarasiFormData, HistoryType,
+  JurnalGangguanFormData, LaporanPekerjaanFormData, JurnalBebanFormData, ManuverFormData, LaporanFormData,
+} from './types'
 
 type PageType = 'dashboard' | 'deklarasi' | 'laporan' | 'manuver' | 'riwayat' | 'akun' | 'jurnal_gangguan' | 'laporan_beban' | 'laporan_pekerjaan' | 'user_management'
 
@@ -59,6 +61,7 @@ export default function App() {
   const [currentPage, setCurrentPage]     = useState<PageType>('dashboard')
   const [editingId, setEditingId]         = useState<number | null>(null)
   const [editingData, setEditingData]     = useState<DeklarasiFormData | null>(null)
+  const [editingRecord, setEditingRecord] = useState<{ id: number; type: HistoryType; data: unknown } | null>(null)
   const [sidebarOpen, setSidebarOpen]     = useState(false)
   const [userMenuOpen, setUserMenuOpen]   = useState(false)
   const [fabOpen, setFabOpen]             = useState(false)
@@ -110,7 +113,22 @@ export default function App() {
     setEditingId(id); setEditingData(data); setCurrentPage('deklarasi'); window.scrollTo({ top: 0 })
   }, [])
 
-  const handleEditComplete = useCallback(() => { setEditingId(null); setEditingData(null) }, [])
+  const handleEditRecord = useCallback((id: number, type: HistoryType, data: unknown) => {
+    setEditingRecord({ id, type, data })
+    const pageMap: Partial<Record<HistoryType, PageType>> = {
+      jurnal_gangguan:   'jurnal_gangguan',
+      laporan:           'laporan',
+      laporan_pekerjaan: 'laporan_pekerjaan',
+      laporan_beban:     'laporan_beban',
+      manuver:           'manuver',
+    }
+    const page = pageMap[type]
+    if (page) { setCurrentPage(page); window.scrollTo({ top: 0 }) }
+  }, [])
+
+  const handleEditComplete = useCallback(() => {
+    setEditingId(null); setEditingData(null); setEditingRecord(null)
+  }, [])
 
   const openRecipientSelector = useCallback((message: string, imageUrl?: string) => {
     setPendingMessage(message)
@@ -523,15 +541,21 @@ export default function App() {
             )}
             {currentPage === 'laporan' && (
               <LaporanForm dataMaster={dataMaster} gatewayOnline={gatewayOnline}
-                gatewayConfigured={isConfigured} onSendViaGateway={openRecipientSelector} />
+                gatewayConfigured={isConfigured} onSendViaGateway={openRecipientSelector}
+                editingId={editingRecord?.type === 'laporan' ? editingRecord.id : undefined}
+                editingData={editingRecord?.type === 'laporan' ? editingRecord.data as LaporanFormData : undefined}
+                onEditComplete={handleEditComplete} />
             )}
             {currentPage === 'manuver' && (
               <ManuverForm dataMaster={dataMaster} gatewayOnline={gatewayOnline}
                 gatewayConfigured={isConfigured} onSendViaGateway={openRecipientSelector}
-                lockedGis={giList} />
+                lockedGis={giList}
+                editingId={editingRecord?.type === 'manuver' ? editingRecord.id : undefined}
+                editingData={editingRecord?.type === 'manuver' ? editingRecord.data as ManuverFormData : undefined}
+                onEditComplete={handleEditComplete} />
             )}
             {currentPage === 'riwayat' && (
-              <RiwayatPage onEditDeklarasi={handleEditGangguan} />
+              <RiwayatPage onEditDeklarasi={handleEditGangguan} onEditRecord={handleEditRecord} />
             )}
 
             {currentPage === 'jurnal_gangguan' && (
@@ -541,6 +565,9 @@ export default function App() {
                 gatewayConfigured={isConfigured}
                 onSendViaGateway={openRecipientSelector}
                 lockedGis={giList}
+                editingId={editingRecord?.type === 'jurnal_gangguan' ? editingRecord.id : undefined}
+                editingData={editingRecord?.type === 'jurnal_gangguan' ? editingRecord.data as JurnalGangguanFormData : undefined}
+                onEditComplete={handleEditComplete}
               />
             )}
             {currentPage === 'laporan_beban' && (
@@ -550,6 +577,9 @@ export default function App() {
                 gatewayConfigured={isConfigured}
                 onSendViaGateway={openRecipientSelector}
                 lockedGis={giList}
+                editingId={editingRecord?.type === 'laporan_beban' ? editingRecord.id : undefined}
+                editingData={editingRecord?.type === 'laporan_beban' ? editingRecord.data as JurnalBebanFormData : undefined}
+                onEditComplete={handleEditComplete}
               />
             )}
 
@@ -561,6 +591,9 @@ export default function App() {
                 onSendViaGateway={openRecipientSelector}
                 lockedGis={giList}
                 showBidang={!isAdminGi}
+                editingId={editingRecord?.type === 'laporan_pekerjaan' ? editingRecord.id : undefined}
+                editingData={editingRecord?.type === 'laporan_pekerjaan' ? editingRecord.data as LaporanPekerjaanFormData : undefined}
+                onEditComplete={handleEditComplete}
               />
             )}
 

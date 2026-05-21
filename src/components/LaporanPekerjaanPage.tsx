@@ -1,15 +1,15 @@
-import { useState, useMemo, useCallback, useRef } from 'react'
+import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { format } from 'date-fns'
 import { id as idLocale } from 'date-fns/locale'
 import {
-  ClipboardList, Plus, Trash2, Upload, Image, Save, CheckCircle2, Loader2, LayoutGrid,
+  ClipboardList, Plus, Trash2, Upload, Image, Save, CheckCircle2, Loader2, LayoutGrid, Pencil,
 } from 'lucide-react'
 import type {
   DataMaster, LaporanPekerjaanFormData, PekerjaanItem,
 } from '../types'
 import { BIDANG_LIST } from '../types'
 import { generateLaporanPekerjaan } from '../lib/templates'
-import { saveRecord } from '../lib/gangguan-api'
+import { saveRecord, updateRecord } from '../lib/gangguan-api'
 import { uploadWithProgress } from '../lib/upload'
 import { WhatsAppPreview } from './WhatsAppPreview'
 import { PhotoGridModal } from './PhotoGridModal'
@@ -21,6 +21,9 @@ interface LaporanPekerjaanPageProps {
   onSendViaGateway: (message: string, imageUrl?: string) => void
   lockedGis?: string[]
   showBidang?: boolean
+  editingId?: number
+  editingData?: LaporanPekerjaanFormData
+  onEditComplete?: () => void
 }
 
 function makeItem(): PekerjaanItem {
@@ -40,11 +43,14 @@ export function LaporanPekerjaanPage({
   onSendViaGateway,
   lockedGis,
   showBidang = false,
+  editingId,
+  editingData,
+  onEditComplete,
 }: LaporanPekerjaanPageProps) {
   const singleGi = lockedGis?.length === 1 ? lockedGis[0] : undefined
-  const [form, setForm] = useState<LaporanPekerjaanFormData>(() => ({
+  const [form, setForm] = useState<LaporanPekerjaanFormData>(() => editingData ?? {
     tipe: 'harian',
-    uptUltg: showBidang ? (dataMaster.uptUltg[0] ?? '') : '',
+    uptUltg: '',
     bidangLaporan: '',
     timestamp: nowTimestamp(),
     lokasi: lockedGis?.[0] ?? '',
@@ -54,7 +60,11 @@ export function LaporanPekerjaanPage({
     photoUrls: [],
     photoGridUrl: '',
     keterangan: '',
-  }))
+  })
+
+  useEffect(() => {
+    if (editingData) { setForm(editingData); setSaveStatus('idle') }
+  }, [editingData])
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [uploading, setUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState<{ index: number; total: number; percent: number } | null>(null)
@@ -117,23 +127,38 @@ export function LaporanPekerjaanPage({
   const preview = useMemo(() => generateLaporanPekerjaan(form), [form])
   const gridUrl = form.photoGridUrl || undefined
 
+  const buildParams = (f: LaporanPekerjaanFormData) => ({
+    type: 'laporan_pekerjaan' as const,
+    data: f,
+    meta: {
+      label: `Laporan Pekerjaan ${f.tipe === 'kritikal' ? 'Kritikal' : 'Harian'}`,
+      tanggal: format(new Date(), 'yyyy-MM-dd'),
+      waktu: format(new Date(), 'HH:mm'),
+      lokasi: showBidang ? f.bidangLaporan : f.lokasi,
+      summary: `${f.items.filter(i => i.pekerjaan.trim()).length} pekerjaan`,
+    },
+  })
+
   const handleSave = useCallback(async () => {
-    const canSave = showBidang ? (!!form.uptUltg && !!form.bidangLaporan) : !!form.lokasi
+    const canSave = showBidang ? !!form.bidangLaporan : !!form.lokasi
     if (!canSave) return
     setSaveStatus('saving')
-    const result = await saveRecord({
-      type: 'laporan_pekerjaan',
-      data: form,
-      meta: {
-        label: `Laporan Pekerjaan ${form.tipe === 'kritikal' ? 'Kritikal' : 'Harian'}`,
-        tanggal: format(new Date(), 'yyyy-MM-dd'),
-        waktu: format(new Date(), 'HH:mm'),
-        lokasi: showBidang ? (form.bidangLaporan || form.uptUltg) : form.lokasi,
-        summary: `${form.items.filter(i => i.pekerjaan.trim()).length} pekerjaan`,
-      },
-    })
+    const result = editingId
+      ? await updateRecord(editingId, buildParams(form))
+      : await saveRecord(buildParams(form))
     setSaveStatus(result ? 'saved' : 'error')
-  }, [form, showBidang])
+    if (result && editingId) onEditComplete?.()
+  }, [form, showBidang, editingId, onEditComplete])
+
+  const handleSendViaGateway = useCallback(async (message: string, imageUrl?: string) => {
+    if (saveStatus !== 'saved') {
+      const result = editingId
+        ? await updateRecord(editingId, buildParams(form))
+        : await saveRecord(buildParams(form))
+      if (result) { setSaveStatus('saved'); if (editingId) onEditComplete?.() }
+    }
+    onSendViaGateway(message, imageUrl)
+  }, [saveStatus, form, editingId, onSendViaGateway, onEditComplete])
 
   const inputCls = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors'
   const selectCls = inputCls + ' appearance-none'
@@ -143,6 +168,14 @@ export function LaporanPekerjaanPage({
 
       {/* ── Left: Form ─────────────────────────────────────────── */}
       <div className="space-y-3">
+
+        {editingId && (
+          <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 flex items-center gap-2 text-sm">
+            <Pencil className="h-4 w-4 text-amber-600 flex-shrink-0" />
+            <span className="text-amber-700 font-medium flex-1">Mode Edit — Catatan #{editingId}</span>
+            <button type="button" onClick={onEditComplete} className="text-amber-500 hover:text-amber-700 text-xs font-semibold">Batal</button>
+          </div>
+        )}
 
         {/* Header info */}
         <div className="card-section">
@@ -154,36 +187,21 @@ export function LaporanPekerjaanPage({
           </div>
           <div className="card-section-body">
 
-            {/* UPT / ULTG + Bidang — hanya untuk user ULTG */}
+            {/* Bidang — hanya untuk user ULTG */}
             {showBidang && (
-              <>
-                <div>
-                  <label className="field-label">UPT / ULTG</label>
-                  <select
-                    value={form.uptUltg}
-                    onChange={e => set({ uptUltg: e.target.value })}
-                    className={selectCls}
-                  >
-                    <option value="">Pilih UPT / ULTG...</option>
-                    {dataMaster.uptUltg.map(u => (
-                      <option key={u} value={u}>{u}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="field-label">Bidang</label>
-                  <select
-                    value={form.bidangLaporan}
-                    onChange={e => set({ bidangLaporan: e.target.value })}
-                    className={selectCls}
-                  >
-                    <option value="">Pilih bidang...</option>
-                    {BIDANG_LIST.map(b => (
-                      <option key={b} value={b}>{b}</option>
-                    ))}
-                  </select>
-                </div>
-              </>
+              <div>
+                <label className="field-label">Bidang</label>
+                <select
+                  value={form.bidangLaporan}
+                  onChange={e => set({ bidangLaporan: e.target.value })}
+                  className={selectCls}
+                >
+                  <option value="">Pilih bidang...</option>
+                  {BIDANG_LIST.map(b => (
+                    <option key={b} value={b}>{b}</option>
+                  ))}
+                </select>
+              </div>
             )}
 
             {/* Lokasi — hanya untuk admin GI */}
@@ -462,7 +480,7 @@ export function LaporanPekerjaanPage({
           <button
             type="button"
             onClick={handleSave}
-            disabled={(showBidang ? (!form.uptUltg || !form.bidangLaporan) : !form.lokasi) || saveStatus === 'saving'}
+            disabled={(showBidang ? !form.bidangLaporan : !form.lokasi) || saveStatus === 'saving'}
             className={[
               'w-full h-11 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-40',
               saveStatus === 'saved'
@@ -475,6 +493,7 @@ export function LaporanPekerjaanPage({
             {saveStatus === 'saving' ? <><Loader2 className="h-4 w-4 animate-spin" /> Menyimpan...</>
               : saveStatus === 'saved' ? <><CheckCircle2 className="h-4 w-4" /> Tersimpan</>
               : saveStatus === 'error' ? <><Save className="h-4 w-4" /> Gagal Simpan</>
+              : editingId ? <><Save className="h-4 w-4" /> Perbarui Catatan</>
               : <><Save className="h-4 w-4" /> Simpan ke Riwayat</>}
           </button>
           {saveStatus === 'error' && (
@@ -495,7 +514,7 @@ export function LaporanPekerjaanPage({
             title="Preview Laporan Pekerjaan"
             gatewayOnline={gatewayOnline}
             gatewayConfigured={gatewayConfigured}
-            onSendViaGateway={() => onSendViaGateway(preview, gridUrl)}
+            onSendViaGateway={() => handleSendViaGateway(preview, gridUrl)}
           />
         </div>
       </div>

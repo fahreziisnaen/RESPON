@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import {
   Plus, Trash2, RefreshCw, Save, CheckCircle2, FileText, ChevronDown, ChevronUp,
-  ClipboardList, Link2,
+  ClipboardList, Link2, Pencil,
 } from 'lucide-react'
 import { Input } from './ui/Input'
 import { Select } from './ui/Select'
@@ -12,7 +12,7 @@ import { Textarea } from './ui/Textarea'
 import { Button } from './ui/Button'
 import { WhatsAppPreview } from './WhatsAppPreview'
 import { generateLaporan, toRomawi, TWO_ENDPOINT_ASSETS } from '../lib/templates'
-import { listGangguan, getGangguan, saveRecord } from '../lib/gangguan-api'
+import { listGangguan, getGangguan, saveRecord, updateRecord } from '../lib/gangguan-api'
 import type {
   DataMaster, LaporanFormData, IndikasiSectionData, RelayItem,
   GangguanRecord, DeklarasiFormData, JurnalGangguanFormData,
@@ -105,10 +105,14 @@ interface LaporanFormProps {
   gatewayOnline: boolean | null
   gatewayConfigured: boolean
   onSendViaGateway: (message: string) => void
+  editingId?: number
+  editingData?: LaporanFormData
+  onEditComplete?: () => void
 }
 
 export const LaporanForm: React.FC<LaporanFormProps> = ({
   dataMaster, gatewayOnline, gatewayConfigured, onSendViaGateway,
+  editingId, editingData, onEditComplete,
 }) => {
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [collapsedSections, setCollapsedSections] = useState<Set<number>>(new Set())
@@ -139,6 +143,11 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
     control,
     name: 'sections',
   })
+
+  // Restore form when editing
+  useEffect(() => {
+    if (editingData) { reset(editingData); setSaveStatus('idle') }
+  }, [editingData, reset])
 
   // ─── Prefill from Deklarasi (global, section 0) ───────────────
 
@@ -302,21 +311,37 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
     return generateLaporan(formValues)
   }, [formValues])
 
+  const buildParams = (data: LaporanFormData) => ({
+    type: 'laporan' as const,
+    data,
+    meta: {
+      label: 'Laporan Gangguan',
+      tanggal: data.tanggal,
+      waktu: '',
+      lokasi: data.lokasi,
+      summary: `${data.sections.length} seksi`,
+    },
+  })
+
   const onSave = useCallback(async (data: LaporanFormData) => {
     setSaveStatus('saving')
-    const result = await saveRecord({
-      type: 'laporan',
-      data,
-      meta: {
-        label: 'Laporan Gangguan',
-        tanggal: data.tanggal,
-        waktu: '',
-        lokasi: data.lokasi,
-        summary: `${data.sections.length} seksi`,
-      },
-    })
+    const result = editingId
+      ? await updateRecord(editingId, buildParams(data))
+      : await saveRecord(buildParams(data))
     setSaveStatus(result ? 'saved' : 'error')
-  }, [])
+    if (result && editingId) onEditComplete?.()
+  }, [editingId, onEditComplete])
+
+  const handleSendViaGateway = useCallback(async (msg: string) => {
+    if (saveStatus !== 'saved') {
+      const data = watch() as LaporanFormData
+      const result = editingId
+        ? await updateRecord(editingId, buildParams(data))
+        : await saveRecord(buildParams(data))
+      if (result) { setSaveStatus('saved'); if (editingId) onEditComplete?.() }
+    }
+    onSendViaGateway(msg)
+  }, [saveStatus, watch, editingId, onSendViaGateway, onEditComplete])
 
   // ─── Render ───────────────────────────────────────────────────
 
@@ -326,6 +351,14 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
 
         {/* ─── LEFT: Form ─────────────────────────────────── */}
         <div className="space-y-5">
+
+          {editingId && (
+            <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 flex items-center gap-2 text-sm">
+              <Pencil className="h-4 w-4 text-amber-600 flex-shrink-0" />
+              <span className="text-amber-700 font-medium flex-1">Mode Edit — Catatan #{editingId}</span>
+              <button type="button" onClick={onEditComplete} className="text-amber-500 hover:text-amber-700 text-xs font-semibold">Batal</button>
+            </div>
+          )}
 
           {/* Prefill dari Deklarasi (global) */}
           <section className="card-section">
@@ -730,6 +763,7 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
             >
               {saveStatus === 'saving' ? 'Menyimpan...'
                 : saveStatus === 'saved' ? 'Tersimpan ✓'
+                : editingId ? 'Perbarui Laporan'
                 : 'Simpan Laporan'}
             </Button>
           </div>
@@ -746,7 +780,7 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
               title="Preview Laporan Gangguan"
               gatewayOnline={gatewayOnline}
               gatewayConfigured={gatewayConfigured}
-              onSendViaGateway={() => onSendViaGateway(preview)}
+              onSendViaGateway={() => handleSendViaGateway(preview)}
             />
           </div>
         </div>

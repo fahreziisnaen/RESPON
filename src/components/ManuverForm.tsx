@@ -1,9 +1,9 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { format } from 'date-fns'
-import { Zap, Users, Briefcase, FileText, Save, CheckCircle2, Plus, Loader2, Trash2 } from 'lucide-react'
+import { Zap, Users, Briefcase, FileText, Save, CheckCircle2, Plus, Loader2, Trash2, Pencil } from 'lucide-react'
 import type { DataMaster, ManuverFormData, ManuverJenis, ManualStep, ManuverAksi } from '../types'
 import { generateManuver } from '../lib/templates'
-import { saveRecord } from '../lib/gangguan-api'
+import { saveRecord, updateRecord } from '../lib/gangguan-api'
 import { WhatsAppPreview } from './WhatsAppPreview'
 
 interface ManuverFormProps {
@@ -12,6 +12,9 @@ interface ManuverFormProps {
   gatewayConfigured: boolean
   onSendViaGateway: (message: string) => void
   lockedGis?: string[]
+  editingId?: number
+  editingData?: ManuverFormData
+  onEditComplete?: () => void
 }
 
 const PENUTUP_PEMBEBASAN = 'Bismillah semoga pekerjaan berjalan lancar, personil serta peralatan aman.'
@@ -39,14 +42,24 @@ const DEFAULT_FORM: ManuverFormData = {
   manualSteps: [],
 }
 
-export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSendViaGateway, lockedGis }: ManuverFormProps) {
+export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSendViaGateway, lockedGis, editingId, editingData, onEditComplete }: ManuverFormProps) {
   const singleGi = lockedGis?.length === 1 ? lockedGis[0] : undefined
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
-  const [form, setForm] = useState<ManuverFormData>(() => ({
-    ...DEFAULT_FORM,
-    gi: lockedGis?.[0] ?? DEFAULT_FORM.gi,
-    manualSteps: [],
-  }))
+  const [form, setForm] = useState<ManuverFormData>(() =>
+    editingData ? { ...editingData, _message: undefined } as ManuverFormData
+    : { ...DEFAULT_FORM, gi: lockedGis?.[0] ?? DEFAULT_FORM.gi, manualSteps: [] }
+  )
+  const editApplied = useRef(false)
+
+  useEffect(() => {
+    if (editingData && !editApplied.current) {
+      editApplied.current = true
+      const { _message: _, ...rest } = editingData as ManuverFormData & { _message?: unknown }
+      setForm(rest as ManuverFormData)
+      setSaveStatus('idle')
+    }
+    if (!editingData) editApplied.current = false
+  }, [editingData])
   const [stepWaktu, setStepWaktu] = useState<string[]>([])
   const [stepPmsVariant, setStepPmsVariant] = useState<string[]>([])
 
@@ -108,28 +121,51 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
   const updateStepWaktu = (idx: number, val: string) =>
     setStepWaktu(prev => { const n = [...prev]; n[idx] = val; return n })
 
+  const buildParams = (f: ManuverFormData, msg: string) => ({
+    type: 'manuver' as const,
+    data: { ...f, _message: msg },
+    meta: {
+      label: 'Jurnal Manuver',
+      tanggal: f.tanggal,
+      waktu: '',
+      lokasi: f.gi,
+      summary: f.jenis === 'penormalan' ? 'Penormalan' : 'Pembebasan',
+    },
+  })
+
   const handleSave = useCallback(async () => {
     if (!selectedTemplate || !preview) return
     setSaveStatus('saving')
-    const result = await saveRecord({
-      type: 'manuver',
-      data: { ...form, _message: preview },
-      meta: {
-        label: 'Jurnal Manuver',
-        tanggal: form.tanggal,
-        waktu: '',
-        lokasi: form.gi,
-        summary: form.jenis === 'penormalan' ? 'Penormalan' : 'Pembebasan',
-      },
-    })
+    const result = editingId
+      ? await updateRecord(editingId, buildParams(form, preview))
+      : await saveRecord(buildParams(form, preview))
     setSaveStatus(result ? 'saved' : 'error')
-  }, [selectedTemplate, preview, form])
+    if (result && editingId) onEditComplete?.()
+  }, [selectedTemplate, preview, form, editingId, onEditComplete])
+
+  const handleSendViaGateway = useCallback(async () => {
+    if (saveStatus !== 'saved') {
+      const result = editingId
+        ? await updateRecord(editingId, buildParams(form, preview))
+        : await saveRecord(buildParams(form, preview))
+      if (result) { setSaveStatus('saved'); if (editingId) onEditComplete?.() }
+    }
+    onSendViaGateway(preview)
+  }, [saveStatus, form, preview, editingId, onSendViaGateway, onEditComplete])
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
 
       {/* ── Left: Form ─────────────────────────────────────────── */}
       <div className="space-y-3">
+
+        {editingId && (
+          <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 flex items-center gap-2 text-sm">
+            <Pencil className="h-4 w-4 text-amber-600 flex-shrink-0" />
+            <span className="text-amber-700 font-medium flex-1">Mode Edit — Catatan #{editingId}</span>
+            <button type="button" onClick={onEditComplete} className="text-amber-500 hover:text-amber-700 text-xs font-semibold">Batal</button>
+          </div>
+        )}
 
         {/* Informasi Manuver */}
         <div className="card-section">
@@ -444,6 +480,7 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
             {saveStatus === 'saving' ? <><Loader2 className="h-4 w-4 animate-spin" /> Menyimpan...</>
               : saveStatus === 'saved' ? <><CheckCircle2 className="h-4 w-4" /> Tersimpan</>
               : saveStatus === 'error' ? <><Save className="h-4 w-4" /> Gagal Simpan</>
+              : editingId ? <><Save className="h-4 w-4" /> Perbarui Catatan</>
               : <><Save className="h-4 w-4" /> Simpan ke Riwayat</>}
           </button>
           {saveStatus === 'error' && (
@@ -463,7 +500,7 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
             title="Preview Jurnal Manuver"
             gatewayOnline={gatewayOnline}
             gatewayConfigured={gatewayConfigured}
-            onSendViaGateway={() => onSendViaGateway(preview)}
+            onSendViaGateway={handleSendViaGateway}
           />
         </div>
       </div>

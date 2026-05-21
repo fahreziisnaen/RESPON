@@ -11,6 +11,7 @@ import type {
 
 interface RiwayatPageProps {
   onEditDeklarasi: (id: number, data: DeklarasiFormData) => void
+  onEditRecord: (id: number, type: HistoryType, data: unknown) => void
 }
 
 // ── Type meta ─────────────────────────────────────────────
@@ -138,7 +139,7 @@ function ActionBtn({ children, title, onClick, disabled, className }: {
 
 // ── Main Component ────────────────────────────────────────
 
-export const RiwayatPage: React.FC<RiwayatPageProps> = ({ onEditDeklarasi }) => {
+export const RiwayatPage: React.FC<RiwayatPageProps> = ({ onEditDeklarasi, onEditRecord }) => {
   const [list, setList] = useState<GangguanRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [filterType, setFilterType] = useState<HistoryType | 'all'>('all')
@@ -164,9 +165,14 @@ export const RiwayatPage: React.FC<RiwayatPageProps> = ({ onEditDeklarasi }) => 
     if (record) setViewRecord(record)
   }
 
-  const handleEdit = async (id: number) => {
-    const record = await getGangguan(id)
-    if (record?.data) onEditDeklarasi(id, record.data as DeklarasiFormData)
+  const handleEdit = async (g: GangguanRecord) => {
+    const record = await getGangguan(g.id)
+    if (!record?.data) return
+    if (g.type === 'deklarasi') {
+      onEditDeklarasi(g.id, record.data as DeklarasiFormData)
+    } else {
+      onEditRecord(g.id, g.type, record.data)
+    }
   }
 
   const handleDelete = async (id: number) => {
@@ -331,12 +337,10 @@ export const RiwayatPage: React.FC<RiwayatPageProps> = ({ onEditDeklarasi }) => 
                           ? <RefreshCw className="h-3.5 w-3.5 animate-spin" />
                           : <Eye className="h-3.5 w-3.5" />}
                       </ActionBtn>
-                      {g.type === 'deklarasi' && (
-                        <ActionBtn title="Edit" onClick={() => handleEdit(g.id)}
-                          className="hover:bg-amber-50 hover:text-amber-600">
-                          <Pencil className="h-3.5 w-3.5" />
-                        </ActionBtn>
-                      )}
+                      <ActionBtn title="Edit" onClick={() => handleEdit(g)}
+                        className="hover:bg-amber-50 hover:text-amber-600">
+                        <Pencil className="h-3.5 w-3.5" />
+                      </ActionBtn>
                       <ActionBtn title="Hapus" onClick={() => setDeleteConfirmId(g.id)}
                         className="hover:bg-red-50 hover:text-red-500">
                         <Trash2 className="h-3.5 w-3.5" />
