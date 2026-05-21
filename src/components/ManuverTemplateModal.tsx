@@ -3,7 +3,7 @@ import {
   X, Plus, Trash2, ChevronDown, ChevronUp, ArrowUp, ArrowDown,
   Save, Zap, MapPin, Filter, Loader2,
 } from 'lucide-react'
-import type { DataMaster, ManuverTemplate, ManuverStep } from '../types'
+import type { DataMaster, ManuverTemplate, ManuverStep, ArusNominalNomor } from '../types'
 
 interface ManuverTemplateModalProps {
   open: boolean
@@ -12,12 +12,18 @@ interface ManuverTemplateModalProps {
   onSave: (data: DataMaster) => void | Promise<void>
 }
 
+const isBayTemplate = (nama: string) => /\b(TL|TR)\s*Bay\b/i.test(nama)
+
 function makeStep(): ManuverStep {
   return { id: crypto.randomUUID(), namaAlat: '', aksi: 'Lepas' }
 }
 
 function makeTemplate(gi: string): ManuverTemplate {
   return { id: crypto.randomUUID(), nama: '', gi, steps: [] }
+}
+
+function makeNomor(): ArusNominalNomor {
+  return { nomor: '', nilai: '' }
 }
 
 export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
@@ -101,6 +107,22 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
     if (target < 0 || target >= steps.length) return
     ;[steps[idx], steps[target]] = [steps[target], steps[idx]]
     updateTemplate(tId, { steps })
+  }
+
+  const addNomor = (tId: string) => {
+    const t = templates.find(t => t.id === tId)!
+    updateTemplate(tId, { arusNominals: [...(t.arusNominals ?? []), makeNomor()] })
+  }
+
+  const updateNomor = (tId: string, idx: number, patch: Partial<ArusNominalNomor>) => {
+    const t = templates.find(t => t.id === tId)!
+    const next = (t.arusNominals ?? []).map((n, i) => i === idx ? { ...n, ...patch } : n)
+    updateTemplate(tId, { arusNominals: next })
+  }
+
+  const deleteNomor = (tId: string, idx: number) => {
+    const t = templates.find(t => t.id === tId)!
+    updateTemplate(tId, { arusNominals: (t.arusNominals ?? []).filter((_, i) => i !== idx) })
   }
 
   return (
@@ -332,6 +354,53 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
                       className="w-full h-8 rounded-xl border border-dashed border-pln-border text-xs text-gray-400 hover:border-pln-blue hover:text-pln-blue transition-colors flex items-center justify-center gap-1.5 mt-1">
                       <Plus className="h-3.5 w-3.5" /> Tambah Step
                     </button>
+                  </div>
+                )}
+
+                {/* Arus Nominal — hanya untuk TL Bay / TR Bay */}
+                {isOpen && isBayTemplate(t.nama) && (
+                  <div className="px-4 pb-4 pt-0 space-y-2 border-t border-pln-border/60 mt-0">
+                    <div className="flex items-center justify-between pt-3">
+                      <p className="text-xs font-semibold text-amber-700">
+                        ⚡ Arus Nominal per Nomor
+                      </p>
+                      <button type="button" onClick={() => addNomor(t.id)}
+                        className="flex items-center gap-1 h-6 px-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold hover:bg-amber-100 transition-colors">
+                        <Plus className="h-3 w-3" /> Tambah
+                      </button>
+                    </div>
+
+                    {(t.arusNominals ?? []).length === 0 && (
+                      <p className="text-xs text-gray-400 text-center py-1.5">
+                        Belum ada data. Klik <span className="font-semibold">+ Tambah</span> untuk isi arus nominal per nomor.
+                      </p>
+                    )}
+
+                    {(t.arusNominals ?? []).map((an, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <span className="text-xs text-gray-400 flex-shrink-0 w-5 text-right">{idx + 1}.</span>
+                        <input
+                          value={an.nomor}
+                          onChange={e => updateNomor(t.id, idx, { nomor: e.target.value })}
+                          placeholder="No. (mis. 1)"
+                          className="w-20 h-8 rounded-xl border border-pln-border bg-white px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400/30 focus:border-amber-400 transition-colors flex-shrink-0"
+                        />
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.1"
+                          value={an.nilai}
+                          onChange={e => updateNomor(t.id, idx, { nilai: e.target.value })}
+                          placeholder="Arus Nominal (A)"
+                          className="flex-1 h-8 rounded-xl border border-pln-border bg-white px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400/30 focus:border-amber-400 transition-colors"
+                        />
+                        <span className="text-xs text-gray-400 flex-shrink-0">A</span>
+                        <button type="button" onClick={() => deleteNomor(t.id, idx)}
+                          className="h-7 w-7 flex items-center justify-center rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors flex-shrink-0">
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>

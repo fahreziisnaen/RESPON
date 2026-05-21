@@ -250,21 +250,32 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
               )}
             </div>
 
-            {selectedTemplate && (
-              <div>
-                <label className="field-label">Nomor</label>
-                <select
-                  value={form.nomorUrut}
-                  onChange={e => set({ nomorUrut: e.target.value })}
-                  className="field-select"
-                >
-                  <option value="">Tanpa nomor</option>
-                  {Array.from({ length: 10 }, (_, i) => i + 1).map(n => (
-                    <option key={n} value={String(n)}>{n}</option>
-                  ))}
-                </select>
-              </div>
-            )}
+            {selectedTemplate && (() => {
+              const nomorOptions = (selectedTemplate.arusNominals ?? []).filter(an => an.nomor.trim())
+              const hasBayNomors = nomorOptions.length > 0
+              return (
+                <div>
+                  <label className="field-label">Nomor</label>
+                  <select
+                    value={form.nomorUrut}
+                    onChange={e => set({ nomorUrut: e.target.value })}
+                    className="field-select"
+                  >
+                    <option value="">Tanpa nomor</option>
+                    {hasBayNomors
+                      ? nomorOptions.map(an => (
+                          <option key={an.nomor} value={an.nomor}>
+                            {an.nomor}{an.nilai ? ` — ${an.nilai} A` : ''}
+                          </option>
+                        ))
+                      : Array.from({ length: 10 }, (_, i) => i + 1).map(n => (
+                          <option key={n} value={String(n)}>{n}</option>
+                        ))
+                    }
+                  </select>
+                </div>
+              )
+            })()}
 
             {selectedTemplate && selectedTemplate.steps.length > 0 && (() => {
               const isPenormalan = form.jenis === 'penormalan'

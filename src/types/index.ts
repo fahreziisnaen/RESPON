@@ -121,11 +121,17 @@ export interface ManuverStep {
   aksi: ManuverAksi
 }
 
+export interface ArusNominalNomor {
+  nomor: string
+  nilai: string
+}
+
 export interface ManuverTemplate {
   id: string
   nama: string
   gi: string
   steps: ManuverStep[]
+  arusNominals?: ArusNominalNomor[]
   // jenis removed: steps = pembebasan order; penormalan = reversed + aksi flipped
 }
 

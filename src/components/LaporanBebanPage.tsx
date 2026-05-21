@@ -98,12 +98,12 @@ export function LaporanBebanPage({
       penghantar: form.penghantar.map(p => {
         if (p.id !== id) return p
         const next = { ...p, ...patch }
-        // auto-calc persen when arus or nama changes
-        const arusNominalEntry = (dataMaster.arusNominalPenghantar ?? []).find(
-          an => an.gi === form.lokasi && an.nama === next.nama,
-        )
-        if (arusNominalEntry && (patch.arus !== undefined || patch.nama !== undefined)) {
-          next.persen = calcPersen(next.arus, arusNominalEntry.arusNominal)
+        if (patch.arus !== undefined || patch.nama !== undefined) {
+          // Priority: template arusNominals → legacy arusNominalPenghantar
+          const fromTemplate = tlBayOptions.find(o => o.nama === next.nama)
+          const arusNominal = fromTemplate?.arusNominal
+            || (dataMaster.arusNominalPenghantar ?? []).find(an => an.gi === form.lokasi && an.nama === next.nama)?.arusNominal
+          if (arusNominal) next.persen = calcPersen(next.arus, arusNominal)
         }
         return next
       }),
@@ -116,11 +116,55 @@ export function LaporanBebanPage({
     [dataMaster.arusNominalPenghantar, form.lokasi],
   )
 
+  // BayOption: satu entry per nomor jika template punya arusNominals, otherwise satu entry per template
+  interface BayOption { label: string; nama: string; arusNominal: string }
+
+  const tlBayOptions = useMemo<BayOption[]>(
+    () => (dataMaster.manuverTemplates ?? [])
+      .filter(t => (t.gi ?? '') === form.lokasi && /TL\s*Bay/i.test(t.nama))
+      .flatMap(t => {
+        const nomors = (t.arusNominals ?? []).filter(an => an.nomor.trim())
+        if (nomors.length === 0) return [{ label: t.nama, nama: t.nama, arusNominal: '' }]
+        return nomors.map(an => ({
+          label: `${t.nama} No.${an.nomor}${an.nilai ? ` (${an.nilai} A)` : ''}`,
+          nama: `${t.nama} No.${an.nomor}`,
+          arusNominal: an.nilai,
+        }))
+      }),
+    [dataMaster.manuverTemplates, form.lokasi],
+  )
+
+  const trBayOptions = useMemo<BayOption[]>(
+    () => (dataMaster.manuverTemplates ?? [])
+      .filter(t => (t.gi ?? '') === form.lokasi && /TR\s*Bay/i.test(t.nama))
+      .flatMap(t => {
+        const nomors = (t.arusNominals ?? []).filter(an => an.nomor.trim())
+        if (nomors.length === 0) return [{ label: t.nama, nama: t.nama, arusNominal: '' }]
+        return nomors.map(an => ({
+          label: `${t.nama} No.${an.nomor}${an.nilai ? ` (${an.nilai} A)` : ''}`,
+          nama: `${t.nama} No.${an.nomor}`,
+          arusNominal: an.nilai,
+        }))
+      }),
+    [dataMaster.manuverTemplates, form.lokasi],
+  )
+
   // ── Trafo Beban ──────────────────────────────────────────────
   const addTrafo = () => set({ trafo: [...form.trafo, makeTrafo()] })
   const removeTrafo = (id: string) => set({ trafo: form.trafo.filter(t => t.id !== id) })
-  const updateTrafo = (id: string, patch: Partial<TrafoBebanItem>) =>
-    set({ trafo: form.trafo.map(t => t.id === id ? { ...t, ...patch } : t) })
+  const updateTrafo = (id: string, patch: Partial<TrafoBebanItem>) => {
+    set({
+      trafo: form.trafo.map(t => {
+        if (t.id !== id) return t
+        const next = { ...t, ...patch }
+        const opt = trBayOptions.find(o => o.nama === next.nama)
+        if (opt?.arusNominal && (patch.arus !== undefined || patch.nama !== undefined)) {
+          next.persen = calcPersen(next.arus, opt.arusNominal)
+        }
+        return next
+      }),
+    })
+  }
 
   // ── Suhu Trafo ───────────────────────────────────────────────
   const addSuhu = () => set({ suhuTrafo: [...form.suhuTrafo, makeSuhu()] })
@@ -170,7 +214,11 @@ export function LaporanBebanPage({
                 </div>
               ) : (
                 <select className={inputCls} value={form.lokasi}
-                  onChange={e => set({ lokasi: e.target.value })}>
+                  onChange={e => set({
+                    lokasi: e.target.value,
+                    penghantar: form.penghantar.map(p => ({ ...p, nama: '' })),
+                    trafo: form.trafo.map(t => ({ ...t, nama: '' })),
+                  })}>
                   {(lockedGis ?? dataMaster.lokasi).map(l => <option key={l}>{l}</option>)}
                 </select>
               )}
@@ -261,17 +309,30 @@ export function LaporanBebanPage({
           </div>
           <div className="space-y-2">
             {form.penghantar.map((p, idx) => {
-              const nominalEntry = arusNominalForGi.find(an => an.nama === p.nama)
+              const fromTemplate = tlBayOptions.find(o => o.nama === p.nama)
+              const legacyEntry = arusNominalForGi.find(an => an.nama === p.nama)
+              const arusNominal = fromTemplate?.arusNominal || legacyEntry?.arusNominal || ''
               return (
                 <div key={p.id} className="border border-pln-border rounded-xl p-2.5 bg-gray-50/60">
                   <div className="flex gap-2 mb-2">
-                    <input
-                      className={inputCls + ' flex-1'}
-                      list={arusNominalListId}
-                      placeholder={`Nama Penghantar ${idx + 1} (mis. PHT 150KV BANYUWANGI#1)`}
-                      value={p.nama}
-                      onChange={e => updatePenghantar(p.id, { nama: e.target.value })}
-                    />
+                    {tlBayOptions.length > 0 ? (
+                      <select
+                        className={inputCls + ' flex-1'}
+                        value={p.nama}
+                        onChange={e => updatePenghantar(p.id, { nama: e.target.value })}
+                      >
+                        <option value="">Pilih Penghantar...</option>
+                        {tlBayOptions.map(o => <option key={o.nama} value={o.nama}>{o.label}</option>)}
+                      </select>
+                    ) : (
+                      <input
+                        className={inputCls + ' flex-1'}
+                        list={arusNominalListId}
+                        placeholder={`Nama Penghantar ${idx + 1}`}
+                        value={p.nama}
+                        onChange={e => updatePenghantar(p.id, { nama: e.target.value })}
+                      />
+                    )}
                     <button type="button" onClick={() => removePenghantar(p.id)}
                       className="flex-shrink-0 h-9 w-9 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 flex items-center justify-center transition-colors">
                       <Trash2 className="h-3.5 w-3.5" />
@@ -296,18 +357,16 @@ export function LaporanBebanPage({
                     <div>
                       <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">
                         Beban (%)
-                        {nominalEntry && (
-                          <span className="ml-1 text-pln-blue font-normal">
-                            In={nominalEntry.arusNominal}A
-                          </span>
+                        {arusNominal && (
+                          <span className="ml-1 text-pln-blue font-normal">In={arusNominal}A</span>
                         )}
                       </label>
                       <input type="number" step="0.01"
-                        className={inputCls + (nominalEntry ? ' bg-gray-50 cursor-not-allowed text-pln-blue font-medium' : '')}
+                        className={inputCls + (arusNominal ? ' bg-gray-50 cursor-not-allowed text-pln-blue font-medium' : '')}
                         placeholder="0.00"
                         value={p.persen}
-                        readOnly={!!nominalEntry}
-                        onChange={e => !nominalEntry && updatePenghantar(p.id, { persen: e.target.value })} />
+                        readOnly={!!arusNominal}
+                        onChange={e => !arusNominal && updatePenghantar(p.id, { persen: e.target.value })} />
                     </div>
                   </div>
                 </div>
@@ -326,11 +385,25 @@ export function LaporanBebanPage({
             </button>
           </div>
           <div className="space-y-2">
-            {form.trafo.map((t, idx) => (
+            {form.trafo.map((t, idx) => {
+              const trafoOpt = trBayOptions.find(o => o.nama === t.nama)
+              const trafoArusNominal = trafoOpt?.arusNominal || ''
+              return (
               <div key={t.id} className="border border-pln-border rounded-xl p-2.5 bg-gray-50/60">
                 <div className="flex gap-2 mb-2">
-                  <input className={inputCls + ' flex-1'} placeholder={`Nama Trafo ${idx + 1} (mis. TRF#1 150/20KV)`}
-                    value={t.nama} onChange={e => updateTrafo(t.id, { nama: e.target.value })} />
+                  {trBayOptions.length > 0 ? (
+                    <select
+                      className={inputCls + ' flex-1'}
+                      value={t.nama}
+                      onChange={e => updateTrafo(t.id, { nama: e.target.value })}
+                    >
+                      <option value="">Pilih Trafo...</option>
+                      {trBayOptions.map(o => <option key={o.nama} value={o.nama}>{o.label}</option>)}
+                    </select>
+                  ) : (
+                    <input className={inputCls + ' flex-1'} placeholder={`Nama Trafo ${idx + 1}`}
+                      value={t.nama} onChange={e => updateTrafo(t.id, { nama: e.target.value })} />
+                  )}
                   <button type="button" onClick={() => removeTrafo(t.id)}
                     className="flex-shrink-0 h-9 w-9 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 flex items-center justify-center transition-colors">
                     <Trash2 className="h-3.5 w-3.5" />
@@ -353,9 +426,18 @@ export function LaporanBebanPage({
                       value={t.mvar} onChange={e => updateTrafo(t.id, { mvar: e.target.value })} />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Beban (%)</label>
-                    <input type="number" step="0.01" className={inputCls} placeholder="0.00"
-                      value={t.persen} onChange={e => updateTrafo(t.id, { persen: e.target.value })} />
+                    <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">
+                      Beban (%)
+                      {trafoArusNominal && (
+                        <span className="ml-1 text-pln-blue font-normal">In={trafoArusNominal}A</span>
+                      )}
+                    </label>
+                    <input type="number" step="0.01"
+                      className={inputCls + (trafoArusNominal ? ' bg-gray-50 cursor-not-allowed text-pln-blue font-medium' : '')}
+                      placeholder="0.00"
+                      value={t.persen}
+                      readOnly={!!trafoArusNominal}
+                      onChange={e => !trafoArusNominal && updateTrafo(t.id, { persen: e.target.value })} />
                   </div>
                   <div className="col-span-2 sm:col-span-2">
                     <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Teg. Sekunder (kV)</label>
@@ -364,7 +446,7 @@ export function LaporanBebanPage({
                   </div>
                 </div>
               </div>
-            ))}
+            )})}
           </div>
         </div>
 
