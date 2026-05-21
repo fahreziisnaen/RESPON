@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react'
 
-export type UserRole = 'admin' | 'user' | 'admin_gi'
+export type UserRole = 'admin' | 'admin_ultg' | 'admin_gi'
 
 export interface AuthSession {
   token: string

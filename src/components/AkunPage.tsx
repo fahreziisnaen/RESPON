@@ -141,7 +141,7 @@ export const AkunPage: React.FC<AkunPageProps> = ({
             'mt-2 px-3 py-1 rounded-full text-xs font-bold',
             isAdmin ? 'bg-pln-yellow text-pln-navy' : isAdminGi ? 'bg-amber-400 text-white' : 'bg-white/20 text-white',
           ].join(' ')}>
-            {isAdmin ? 'Administrator' : isAdminGi ? `Admin GI · ${session.gi || '—'}` : 'Operator'}
+            {isAdmin ? 'Administrator' : isAdminGi ? `Admin GI · ${session.gi || '—'}` : 'Admin ULTG'}
           </span>
         </div>
 

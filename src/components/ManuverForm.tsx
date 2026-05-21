@@ -48,6 +48,7 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
     manualSteps: BLANK_MANUAL_STEPS(),
   }))
   const [stepWaktu, setStepWaktu] = useState<string[]>([])
+  const [stepPmsVariant, setStepPmsVariant] = useState<string[]>([])
   const [manualWaktu, setManualWaktu] = useState<string[]>(Array(5).fill(''))
 
   const set = (patch: Partial<ManuverFormData>) => setForm(prev => ({ ...prev, ...patch }))
@@ -72,19 +73,38 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
     [filteredTemplates, form.templateId],
   )
 
-  // Reset step waktu when template changes or jenis changes (step count may differ for penormalan)
+  // Reset step waktu & PMS variants when template changes or jenis changes
   useEffect(() => {
     if (selectedTemplate) {
       setStepWaktu(selectedTemplate.steps.map(() => ''))
+      setStepPmsVariant(selectedTemplate.steps.map(() => ''))
     } else {
       setStepWaktu([])
+      setStepPmsVariant([])
     }
   }, [form.templateId, form.jenis, selectedTemplate?.steps.length])
 
+  const isPmsBusStep = (namaAlat: string) => /\bPMS\s*BUS\b/i.test(namaAlat)
+
+  const stepNameOverrides = useMemo(() => {
+    if (!selectedTemplate) return []
+    const isPenormalan = form.jenis === 'penormalan'
+    const displaySteps = isPenormalan
+      ? [...selectedTemplate.steps].reverse()
+      : selectedTemplate.steps
+    return displaySteps.map((step, i) => {
+      const variant = stepPmsVariant[i] || ''
+      if (variant && isPmsBusStep(step.namaAlat)) {
+        return step.namaAlat.replace(/\bPMS\s*BUS(?:\s+[AB])?\b/i, variant)
+      }
+      return null
+    })
+  }, [selectedTemplate, form.jenis, stepPmsVariant])
+
   const preview = useMemo(() => {
     if (!selectedTemplate) return ''
-    return generateManuver(form, selectedTemplate, stepWaktu, manualWaktu)
-  }, [form, selectedTemplate, stepWaktu, manualWaktu])
+    return generateManuver(form, selectedTemplate, stepWaktu, manualWaktu, stepNameOverrides)
+  }, [form, selectedTemplate, stepWaktu, manualWaktu, stepNameOverrides])
 
   const updateStepWaktu = (idx: number, val: string) =>
     setStepWaktu(prev => { const n = [...prev]; n[idx] = val; return n })
@@ -250,32 +270,50 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
             {selectedTemplate && selectedTemplate.steps.length > 0 && (() => {
               const isPenormalan = form.jenis === 'penormalan'
               const displaySteps = isPenormalan
-                ? [...selectedTemplate.steps].reverse().map(s => ({
-                    ...s,
-                    aksi: (s.aksi === 'Masuk' ? 'Lepas' : 'Masuk') as typeof s.aksi,
-                  }))
+                ? [...selectedTemplate.steps].reverse()
                 : selectedTemplate.steps
+              const aksiLabel = isPenormalan ? 'Masuk' : 'Lepas'
+              const aksiEmoji = isPenormalan ? '🔴' : '🟢'
               return (
                 <div className="space-y-2.5">
                   <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Waktu per langkah</p>
-                  {displaySteps.map((step, idx) => (
-                    <div key={step.id} className="flex items-center gap-2 rounded-xl bg-pln-surface border border-pln-border px-3 py-2">
-                      <span className="text-sm flex-shrink-0">{step.aksi === 'Masuk' ? '🔴' : '🟢'}</span>
-                      <input
-                        type="time"
-                        value={stepWaktu[idx] ?? ''}
-                        onChange={e => updateStepWaktu(idx, e.target.value)}
-                        className="w-24 h-8 rounded-lg border border-pln-border bg-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue flex-shrink-0"
-                      />
-                      <span className="text-xs text-gray-700 truncate flex-1 min-w-0">{step.namaAlat}</span>
-                      <span className={[
-                        'badge flex-shrink-0',
-                        step.aksi === 'Masuk' ? 'badge-red' : 'badge-green',
-                      ].join(' ')}>
-                        {step.aksi}
-                      </span>
-                    </div>
-                  ))}
+                  {displaySteps.map((step, idx) => {
+                    const hasPms = isPmsBusStep(step.namaAlat)
+                    const pmsMatch = hasPms ? step.namaAlat.match(/^(.*?)\bPMS\s*BUS(?:\s+[AB])?\b(.*?)$/i) : null
+                    const pmsBefore = pmsMatch?.[1] ?? ''
+                    const pmsAfter  = pmsMatch?.[2] ?? ''
+                    return (
+                      <div key={step.id} className="flex items-center gap-2 rounded-xl bg-pln-surface border border-pln-border px-3 py-2">
+                        <span className="text-sm flex-shrink-0">{aksiEmoji}</span>
+                        <input
+                          type="time"
+                          value={stepWaktu[idx] ?? ''}
+                          onChange={e => updateStepWaktu(idx, e.target.value)}
+                          className="w-24 h-8 rounded-lg border border-pln-border bg-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue flex-shrink-0"
+                        />
+                        {hasPms ? (
+                          <div className="flex items-center gap-1 flex-1 min-w-0 text-xs text-gray-700">
+                            {pmsBefore && <span className="flex-shrink-0">{pmsBefore}</span>}
+                            <select
+                              value={stepPmsVariant[idx] || ''}
+                              onChange={e => setStepPmsVariant(prev => { const n = [...prev]; n[idx] = e.target.value; return n })}
+                              className="h-7 rounded-lg border border-pln-blue bg-blue-50 px-1.5 text-xs text-pln-blue font-medium focus:outline-none focus:ring-2 focus:ring-pln-blue/30 flex-shrink-0"
+                            >
+                              <option value="">PMS BUS</option>
+                              <option value="PMS BUS A">PMS BUS A</option>
+                              <option value="PMS BUS B">PMS BUS B</option>
+                            </select>
+                            {pmsAfter && <span className="truncate">{pmsAfter}</span>}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-gray-700 truncate flex-1 min-w-0">{step.namaAlat}</span>
+                        )}
+                        <span className={['badge flex-shrink-0', isPenormalan ? 'badge-red' : 'badge-green'].join(' ')}>
+                          {aksiLabel}
+                        </span>
+                      </div>
+                    )
+                  })}
                 </div>
               )
             })()}

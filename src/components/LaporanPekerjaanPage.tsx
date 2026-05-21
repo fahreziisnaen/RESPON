@@ -117,7 +117,8 @@ export function LaporanPekerjaanPage({
   const gridUrl = form.photoGridUrl || undefined
 
   const handleSave = useCallback(async () => {
-    if (!form.lokasi) return
+    const canSave = showBidang ? (!!form.uptUltg && !!form.bidangLaporan) : !!form.lokasi
+    if (!canSave) return
     setSaveStatus('saving')
     const result = await saveRecord({
       type: 'laporan_pekerjaan',
@@ -126,12 +127,12 @@ export function LaporanPekerjaanPage({
         label: `Laporan Pekerjaan ${form.tipe === 'kritikal' ? 'Kritikal' : 'Harian'}`,
         tanggal: format(new Date(), 'yyyy-MM-dd'),
         waktu: format(new Date(), 'HH:mm'),
-        lokasi: form.lokasi,
+        lokasi: showBidang ? (form.bidangLaporan || form.uptUltg) : form.lokasi,
         summary: `${form.items.filter(i => i.pekerjaan.trim()).length} pekerjaan`,
       },
     })
     setSaveStatus(result ? 'saved' : 'error')
-  }, [form])
+  }, [form, showBidang])
 
   const inputCls = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors'
   const selectCls = inputCls + ' appearance-none'
@@ -176,38 +177,31 @@ export function LaporanPekerjaanPage({
                     className={selectCls}
                   >
                     <option value="">Pilih bidang...</option>
-                    <optgroup label="Bidang">
-                      {BIDANG_LIST.map(b => (
-                        <option key={b} value={b}>{b}</option>
-                      ))}
-                    </optgroup>
-                    {dataMaster.lokasi.length > 0 && (
-                      <optgroup label="GI">
-                        {dataMaster.lokasi.map(gi => (
-                          <option key={gi} value={gi}>{gi}</option>
-                        ))}
-                      </optgroup>
-                    )}
+                    {BIDANG_LIST.map(b => (
+                      <option key={b} value={b}>{b}</option>
+                    ))}
                   </select>
                 </div>
               </>
             )}
 
-            {/* Lokasi */}
-            <div>
-              <label className="field-label">Lokasi / GI</label>
-              <select
-                value={form.lokasi}
-                onChange={e => set({ lokasi: e.target.value })}
-                disabled={!!lockedGi}
-                className={selectCls + (lockedGi ? ' opacity-70 cursor-not-allowed' : '')}
-              >
-                <option value="">Pilih lokasi...</option>
-                {dataMaster.lokasi.map(l => (
-                  <option key={l} value={l}>{l}</option>
-                ))}
-              </select>
-            </div>
+            {/* Lokasi — hanya untuk admin GI */}
+            {!showBidang && (
+              <div>
+                <label className="field-label">Lokasi / GI</label>
+                <select
+                  value={form.lokasi}
+                  onChange={e => set({ lokasi: e.target.value })}
+                  disabled={!!lockedGi}
+                  className={selectCls + (lockedGi ? ' opacity-70 cursor-not-allowed' : '')}
+                >
+                  <option value="">Pilih lokasi...</option>
+                  {dataMaster.lokasi.map(l => (
+                    <option key={l} value={l}>{l}</option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             {/* Tanggal */}
             <div>
@@ -313,6 +307,31 @@ export function LaporanPekerjaanPage({
                 </div>
               ))}
             </div>
+            {/* Total progress summary */}
+            {(() => {
+              const validItems = form.items.filter(i => i.pekerjaan.trim())
+              if (validItems.length === 0) return null
+              const total = Math.round(
+                validItems.reduce((s, i) => s + Number(i.persentase || 0), 0) / validItems.length,
+              )
+              return (
+                <div className="rounded-xl border border-pln-border bg-blue-50 px-3 py-2.5 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-gray-600">Total Progress</span>
+                    <span className={['font-bold tabular-nums', total === 100 ? 'text-green-600' : 'text-pln-blue'].join(' ')}>
+                      {total}%
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-white border border-pln-border overflow-hidden">
+                    <div
+                      className={['h-full rounded-full transition-all duration-300', total === 100 ? 'bg-green-500' : 'bg-pln-blue'].join(' ')}
+                      style={{ width: `${total}%` }}
+                    />
+                  </div>
+                </div>
+              )
+            })()}
+
             <button
               type="button"
               onClick={addItem}
@@ -442,7 +461,7 @@ export function LaporanPekerjaanPage({
           <button
             type="button"
             onClick={handleSave}
-            disabled={!form.lokasi || saveStatus === 'saving'}
+            disabled={(showBidang ? (!form.uptUltg || !form.bidangLaporan) : !form.lokasi) || saveStatus === 'saving'}
             className={[
               'w-full h-11 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-40',
               saveStatus === 'saved'

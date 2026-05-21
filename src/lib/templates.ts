@@ -211,6 +211,7 @@ export const generateManuver = (
   template: ManuverTemplate,
   stepWaktu: string[],
   manualWaktu: string[] = [],
+  stepNameOverrides?: (string | null)[],
 ): string => {
   const isPenormalan = data.jenis === 'penormalan'
   const jenisLabel = isPenormalan ? 'Penormalan Tegangan' : 'Pembebasan Tegangan'
@@ -219,16 +220,16 @@ export const generateManuver = (
     : '—'
 
   const effectiveSteps = isPenormalan
-    ? [...template.steps].reverse().map(s => ({
-        ...s,
-        aksi: (s.aksi === 'Masuk' ? 'Lepas' : 'Masuk') as typeof s.aksi,
-      }))
+    ? [...template.steps].reverse()
     : template.steps
+
+  const aksiLabel = isPenormalan ? 'Masuk' : 'Lepas'
+  const emoji     = isPenormalan ? '🔴'    : '🟢'
 
   const stepsText = effectiveSteps.map((step, i) => {
     const waktu = stepWaktu[i]?.trim() || '--:--'
-    const emoji = step.aksi === 'Masuk' ? '🔴' : '🟢'
-    return `${emoji} ${waktu}  ${step.namaAlat} ${step.aksi}`
+    const namaAlat = stepNameOverrides?.[i] ?? step.namaAlat
+    return `${emoji} ${waktu}  ${namaAlat} ${aksiLabel}`
   }).join('\n')
 
   const activeManual = (data.manualSteps ?? []).filter(s => s.enabled && s.namaAlat.trim())
@@ -375,13 +376,18 @@ export function generateLaporanPekerjaan(d: LaporanPekerjaanFormData): string {
     header = d.lokasi ? `GI ${d.lokasi.toUpperCase()}` : '—'
   }
 
-  const progressLines = d.items
-    .filter(item => item.pekerjaan.trim())
+  const validItems = d.items.filter(item => item.pekerjaan.trim())
+  const progressLines = validItems
     .map((item, idx) => {
       const persen = String(item.persentase).trim()
       const suffix = persen === '100' ? ' ✅' : persen ? ` *${persen}%*` : ''
       return `${idx + 1}. ${item.pekerjaan}${suffix}`
     }).join('\n')
+
+  const totalPersen = validItems.length > 0
+    ? Math.round(validItems.reduce((s, i) => s + Number(i.persentase || 0), 0) / validItems.length)
+    : 0
+  const totalLine = validItems.length > 0 ? `\nTotal Progress : *${totalPersen}%*` : ''
 
   return `${header}
 ${d.timestamp || '—'}
@@ -389,7 +395,7 @@ ${d.timestamp || '—'}
 Pekerjaan : ${d.namaPekerjaan.trim() || '—'}
 
 Progress :
-${progressLines || '—'}
+${progressLines || '—'}${totalLine}
 
 Note : ${d.keterangan.trim() ? '\n' + d.keterangan.trim() : ''}
 

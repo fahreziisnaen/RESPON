@@ -94,7 +94,7 @@ async function initDB() {
         id            INT AUTO_INCREMENT PRIMARY KEY,
         username      VARCHAR(100) UNIQUE NOT NULL,
         password_hash VARCHAR(64)  NOT NULL,
-        role          VARCHAR(20)  NOT NULL DEFAULT 'user',
+        role          VARCHAR(20)  NOT NULL DEFAULT 'admin_ultg',
         full_name     VARCHAR(255) NOT NULL DEFAULT '',
         jabatan       VARCHAR(255) NOT NULL DEFAULT '',
         no_induk      VARCHAR(50)  NOT NULL DEFAULT '',
@@ -116,7 +116,7 @@ async function initDB() {
 
     // ── Column migrations (idempotent) ────────────────────────
     const colMigrations = [
-      "ALTER TABLE users ADD COLUMN IF NOT EXISTS role       VARCHAR(20)  NOT NULL DEFAULT 'user'",
+      "ALTER TABLE users ADD COLUMN IF NOT EXISTS role       VARCHAR(20)  NOT NULL DEFAULT 'admin_ultg'",
       "ALTER TABLE users ADD COLUMN IF NOT EXISTS full_name  VARCHAR(255) NOT NULL DEFAULT ''",
       "ALTER TABLE users ADD COLUMN IF NOT EXISTS jabatan    VARCHAR(255) NOT NULL DEFAULT ''",
       "ALTER TABLE users ADD COLUMN IF NOT EXISTS no_induk   VARCHAR(50)  NOT NULL DEFAULT ''",
@@ -124,7 +124,7 @@ async function initDB() {
       "ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar     MEDIUMTEXT",
       "ALTER TABLE users ADD COLUMN IF NOT EXISTS gi         VARCHAR(100) NOT NULL DEFAULT ''",
       "ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at DATETIME DEFAULT NOW()",
-      "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS role    VARCHAR(20) NOT NULL DEFAULT 'user'",
+      "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS role    VARCHAR(20) NOT NULL DEFAULT 'admin_ultg'",
     ]
     for (const sql of colMigrations) {
       await conn.query(sql).catch(err => {
@@ -132,6 +132,12 @@ async function initDB() {
           console.warn('[migration] Unexpected error:', err.message, '|', sql)
       })
     }
+
+    // ── Rename role 'user' → 'admin_ultg' (idempotent) ──────────
+    await conn.query("UPDATE users    SET role = 'admin_ultg' WHERE role = 'user'")
+    await conn.query("UPDATE sessions SET role = 'admin_ultg' WHERE role = 'user'")
+    // Ensure column DEFAULT is updated on existing tables
+    await conn.query("ALTER TABLE users MODIFY COLUMN role VARCHAR(20) NOT NULL DEFAULT 'admin_ultg'")
 
     // ── Migrate old settings.data_master JSON → master_data table ──
     // Runs once: if master_data is empty but old JSON blob exists, import it.
@@ -548,7 +554,7 @@ app.post('/api/users', requireAdmin, h(async (req, res) => {
     full_name = '', jabatan = '', no_induk = '', no_hp = '', avatar = '', gi = '',
   } = req.body ?? {}
 
-  if (!username?.trim() || !password || !['admin', 'user', 'admin_gi'].includes(role)) {
+  if (!username?.trim() || !password || !['admin', 'admin_ultg', 'admin_gi'].includes(role)) {
     return res.status(400).json({ error: 'username, password, dan role wajib diisi' })
   }
   try {
@@ -575,7 +581,7 @@ app.put('/api/users/:id', requireAdmin, h(async (req, res) => {
   if (!user) return res.status(404).json({ error: 'User tidak ditemukan' })
 
   const { username, role, password, full_name, jabatan, no_induk, no_hp, avatar, gi } = req.body ?? {}
-  if (role !== undefined && !['admin', 'user', 'admin_gi'].includes(role)) {
+  if (role !== undefined && !['admin', 'admin_ultg', 'admin_gi'].includes(role)) {
     return res.status(400).json({ error: 'Role tidak valid' })
   }
   try {

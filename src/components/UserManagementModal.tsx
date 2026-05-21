@@ -28,21 +28,21 @@ interface UserManagementModalProps {
 }
 
 const ROLE_BADGE: Record<UserRole, string> = {
-  admin:    'bg-purple-100 text-purple-700 border-purple-200',
-  user:     'bg-pln-blue-50 text-pln-blue border-pln-blue-100',
-  admin_gi: 'bg-amber-100 text-amber-700 border-amber-200',
+  admin:      'bg-purple-100 text-purple-700 border-purple-200',
+  admin_ultg: 'bg-pln-blue-50 text-pln-blue border-pln-blue-100',
+  admin_gi:   'bg-amber-100 text-amber-700 border-amber-200',
 }
 
 const ROLE_ICON: Record<UserRole, React.ReactNode> = {
-  admin:    <ShieldCheck className="h-3 w-3" />,
-  user:     <User className="h-3 w-3" />,
-  admin_gi: <Briefcase className="h-3 w-3" />,
+  admin:      <ShieldCheck className="h-3 w-3" />,
+  admin_ultg: <User className="h-3 w-3" />,
+  admin_gi:   <Briefcase className="h-3 w-3" />,
 }
 
 const ROLE_LABEL: Record<UserRole, string> = {
-  admin:    'Admin',
-  user:     'User',
-  admin_gi: 'Admin GI',
+  admin:      'Admin',
+  admin_ultg: 'Admin ULTG',
+  admin_gi:   'Admin GI',
 }
 
 function RoleBadge({ role }: { role: UserRole }) {
@@ -72,7 +72,7 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
   // Add form
   const [addUsername, setAddUsername] = useState('')
   const [addPassword, setAddPassword] = useState('')
-  const [addRole, setAddRole]         = useState<UserRole>('user')
+  const [addRole, setAddRole]         = useState<UserRole>('admin_ultg')
   const [addGi, setAddGi]             = useState('')
   const [addFullName, setAddFullName] = useState('')
   const [addJabatan, setAddJabatan]   = useState('')
@@ -83,7 +83,7 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
 
   // Edit form
   const [editUsername, setEditUsername] = useState('')
-  const [editRole, setEditRole]         = useState<UserRole>('user')
+  const [editRole, setEditRole]         = useState<UserRole>('admin_ultg')
   const [editGi, setEditGi]             = useState('')
   const [editPassword, setEditPassword] = useState('')
   const [editFullName, setEditFullName] = useState('')
@@ -105,7 +105,7 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
   }, [open, refresh])
 
   const resetAddForm = () => {
-    setAddUsername(''); setAddPassword(''); setAddRole('user'); setAddGi('')
+    setAddUsername(''); setAddPassword(''); setAddRole('admin_ultg'); setAddGi('')
     setAddFullName(''); setAddJabatan(''); setAddNoInduk(''); setAddNoHp(''); setAddAvatar('')
     setShowAddPw(false); setFormError('')
   }
@@ -237,7 +237,7 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
               <div className="flex-1 space-y-3">
                 <input placeholder="Username *" value={addUsername} onChange={e => setAddUsername(e.target.value)} className={inputCls} />
                 <select value={addRole} onChange={e => { setAddRole(e.target.value as UserRole); setAddGi('') }} className={selectCls}>
-                  <option value="user">User</option>
+                  <option value="admin_ultg">Admin ULTG</option>
                   <option value="admin">Admin</option>
                   <option value="admin_gi">Admin GI</option>
                 </select>
