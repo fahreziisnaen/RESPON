@@ -12,7 +12,7 @@ interface JurnalGangguanPageProps {
   gatewayOnline: boolean | null
   gatewayConfigured: boolean
   onSendViaGateway: (message: string) => void
-  lockedGi?: string
+  lockedGis?: string[]
 }
 
 const DEFAULT_FORM: JurnalGangguanFormData = {
@@ -91,12 +91,13 @@ export function JurnalGangguanPage({
   gatewayOnline,
   gatewayConfigured,
   onSendViaGateway,
-  lockedGi,
+  lockedGis,
 }: JurnalGangguanPageProps) {
+  const singleGi = lockedGis?.length === 1 ? lockedGis[0] : undefined
   const [form, setForm] = useState<JurnalGangguanFormData>(() => ({
     ...DEFAULT_FORM,
-    gi: lockedGi ?? '',
-    faultLocatorGi: lockedGi ?? '',
+    gi: lockedGis?.[0] ?? '',
+    faultLocatorGi: lockedGis?.[0] ?? '',
   }))
 
   const set = (patch: Partial<JurnalGangguanFormData>) =>
@@ -163,11 +164,11 @@ export function JurnalGangguanPage({
               <select
                 value={form.gi}
                 onChange={e => set({ gi: e.target.value, faultLocatorGi: e.target.value })}
-                disabled={!!lockedGi}
-                className={selectCls + (lockedGi ? ' opacity-70 cursor-not-allowed' : '')}
+                disabled={!!singleGi}
+                className={selectCls + (singleGi ? ' opacity-70 cursor-not-allowed' : '')}
               >
                 <option value="">Pilih GI...</option>
-                {dataMaster.lokasi.map(l => (
+                {(lockedGis ?? dataMaster.lokasi).map(l => (
                   <option key={l} value={l}>{l}</option>
                 ))}
               </select>

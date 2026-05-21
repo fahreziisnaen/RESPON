@@ -54,6 +54,7 @@ type RecentItem = { id: number; jenis_deklarasi: string; tanggal: string; waktu:
 export default function App() {
   const { isAuthenticated, isAdmin, isAdminGi, session, error: authError, loading: authLoading, login, logout, setError: setAuthError, patchSession } = useAuth()
   const { gatewayConfig, recipients, dataMaster, syncError, clearSyncError, updateGatewayConfig, updateRecipients, updateDataMaster } = useSettings(session?.token)
+  const giList = isAdminGi && session?.gi ? session.gi.split(',').map(s => s.trim()).filter(Boolean) : undefined
 
   const [currentPage, setCurrentPage]     = useState<PageType>('dashboard')
   const [editingId, setEditingId]         = useState<number | null>(null)
@@ -227,7 +228,7 @@ export default function App() {
           {isAdminGi && (
             <div className="pt-3 px-3 pb-1">
               <p className="text-white/40 text-[10px] font-semibold uppercase tracking-widest">
-                GI: {session?.gi || '—'}
+                GI: {session?.gi ? session.gi.split(',').map(s => s.trim()).filter(Boolean).join(' · ') : '—'}
               </p>
             </div>
           )}
@@ -262,7 +263,7 @@ export default function App() {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-white text-xs font-semibold truncate">{session?.full_name || session?.username}</p>
-              <p className="text-white/50 text-[10px] truncate">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi || '—'}` : 'Admin ULTG')}</p>
+              <p className="text-white/50 text-[10px] truncate">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi ? session.gi.split(',').map((s:string) => s.trim()).filter(Boolean).join(' · ') : '—'}` : 'Admin ULTG')}</p>
             </div>
             <button type="button" onClick={logout} title="Logout"
               className="h-7 w-7 flex items-center justify-center rounded-lg text-white/50 hover:bg-red-500/20 hover:text-red-300 transition-colors">
@@ -346,7 +347,7 @@ export default function App() {
               </div>
               <div className="text-left">
                 <p className="text-xs font-semibold text-gray-800 leading-none">{session?.full_name || session?.username}</p>
-                <p className="text-[10px] text-gray-400 leading-none mt-0.5">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi || '—'}` : 'Admin ULTG')}</p>
+                <p className="text-[10px] text-gray-400 leading-none mt-0.5">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi ? session.gi.split(',').map((s:string) => s.trim()).filter(Boolean).join(' · ') : '—'}` : 'Admin ULTG')}</p>
               </div>
               <ChevronDown className={['h-3.5 w-3.5 text-gray-400 transition-transform duration-200', userMenuOpen ? 'rotate-180' : ''].join(' ')} />
             </button>
@@ -357,7 +358,7 @@ export default function App() {
                 <div className="absolute top-full right-0 mt-1.5 w-52 bg-white rounded-xl border border-pln-border shadow-card-md overflow-hidden animate-scale-in z-50">
                   <div className="px-4 py-3 border-b border-pln-border">
                     <p className="text-sm font-semibold text-gray-900">{session?.full_name || session?.username}</p>
-                    <p className="text-xs text-gray-400 mt-0.5">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi || '—'}` : 'Admin ULTG')}</p>
+                    <p className="text-xs text-gray-400 mt-0.5">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi ? session.gi.split(',').map((s:string) => s.trim()).filter(Boolean).join(' · ') : '—'}` : 'Admin ULTG')}</p>
                   </div>
                   <button type="button" onClick={() => { logout(); setUserMenuOpen(false) }}
                     className="w-full flex items-center gap-2.5 px-4 py-3 text-sm text-red-600 hover:bg-red-50 transition-colors">
@@ -527,7 +528,7 @@ export default function App() {
             {currentPage === 'manuver' && (
               <ManuverForm dataMaster={dataMaster} gatewayOnline={gatewayOnline}
                 gatewayConfigured={isConfigured} onSendViaGateway={openRecipientSelector}
-                lockedGi={isAdminGi ? (session?.gi || undefined) : undefined} />
+                lockedGis={giList} />
             )}
             {currentPage === 'riwayat' && (
               <RiwayatPage onEditDeklarasi={handleEditGangguan} />
@@ -539,7 +540,7 @@ export default function App() {
                 gatewayOnline={gatewayOnline}
                 gatewayConfigured={isConfigured}
                 onSendViaGateway={openRecipientSelector}
-                lockedGi={isAdminGi ? (session?.gi || undefined) : undefined}
+                lockedGis={giList}
               />
             )}
             {currentPage === 'laporan_beban' && (
@@ -549,7 +550,7 @@ export default function App() {
                 gatewayConfigured={isConfigured}
                 onSendViaGateway={openRecipientSelector}
                 onUpdateDataMaster={updateDataMaster}
-                lockedGi={isAdminGi ? (session?.gi || undefined) : undefined}
+                lockedGis={giList}
               />
             )}
 
@@ -559,7 +560,7 @@ export default function App() {
                 gatewayOnline={gatewayOnline}
                 gatewayConfigured={isConfigured}
                 onSendViaGateway={openRecipientSelector}
-                lockedGi={isAdminGi ? (session?.gi || undefined) : undefined}
+                lockedGis={giList}
                 showBidang={!isAdminGi}
               />
             )}

@@ -19,7 +19,7 @@ interface LaporanPekerjaanPageProps {
   gatewayOnline: boolean | null
   gatewayConfigured: boolean
   onSendViaGateway: (message: string, imageUrl?: string) => void
-  lockedGi?: string
+  lockedGis?: string[]
   showBidang?: boolean
 }
 
@@ -38,15 +38,16 @@ export function LaporanPekerjaanPage({
   gatewayOnline,
   gatewayConfigured,
   onSendViaGateway,
-  lockedGi,
+  lockedGis,
   showBidang = false,
 }: LaporanPekerjaanPageProps) {
+  const singleGi = lockedGis?.length === 1 ? lockedGis[0] : undefined
   const [form, setForm] = useState<LaporanPekerjaanFormData>(() => ({
     tipe: 'harian',
     uptUltg: showBidang ? (dataMaster.uptUltg[0] ?? '') : '',
     bidangLaporan: '',
     timestamp: nowTimestamp(),
-    lokasi: lockedGi ?? '',
+    lokasi: lockedGis?.[0] ?? '',
     namaPekerjaan: '',
     items: [makeItem()],
     cuaca: '',
@@ -192,11 +193,11 @@ export function LaporanPekerjaanPage({
                 <select
                   value={form.lokasi}
                   onChange={e => set({ lokasi: e.target.value })}
-                  disabled={!!lockedGi}
-                  className={selectCls + (lockedGi ? ' opacity-70 cursor-not-allowed' : '')}
+                  disabled={!!singleGi}
+                  className={selectCls + (singleGi ? ' opacity-70 cursor-not-allowed' : '')}
                 >
                   <option value="">Pilih lokasi...</option>
-                  {dataMaster.lokasi.map(l => (
+                  {(lockedGis ?? dataMaster.lokasi).map(l => (
                     <option key={l} value={l}>{l}</option>
                   ))}
                 </select>

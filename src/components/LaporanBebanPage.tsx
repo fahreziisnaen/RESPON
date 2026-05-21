@@ -16,7 +16,7 @@ interface LaporanBebanPageProps {
   gatewayConfigured: boolean
   onSendViaGateway: (message: string) => void
   onUpdateDataMaster?: (data: DataMaster) => void
-  lockedGi?: string
+  lockedGis?: string[]
 }
 
 const TEGANGAN_OPTIONS = ['150KV', '70KV', '150/70KV']
@@ -37,9 +37,9 @@ function makeSuhu(): SuhuTrafoItem {
   return { id: crypto.randomUUID(), nama: '', suhu1: '', suhu2: '', suhu3: '' }
 }
 
-function initForm(dataMaster: DataMaster, lockedGi?: string): JurnalBebanFormData {
+function initForm(dataMaster: DataMaster, lockedGis?: string[]): JurnalBebanFormData {
   return {
-    lokasi: lockedGi ?? (dataMaster.lokasi[0] ?? ''),
+    lokasi: lockedGis?.[0] ?? (dataMaster.lokasi[0] ?? ''),
     tegangan: '150KV',
     tanggal: todayStr(),
     jam: nowTimeStr(),
@@ -73,9 +73,10 @@ export function LaporanBebanPage({
   gatewayConfigured,
   onSendViaGateway,
   onUpdateDataMaster,
-  lockedGi,
+  lockedGis,
 }: LaporanBebanPageProps) {
-  const [form, setForm] = useState<JurnalBebanFormData>(() => initForm(dataMaster, lockedGi))
+  const singleGi = lockedGis?.length === 1 ? lockedGis[0] : undefined
+  const [form, setForm] = useState<JurnalBebanFormData>(() => initForm(dataMaster, lockedGis))
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [showArusNominal, setShowArusNominal] = useState(false)
 
@@ -147,7 +148,7 @@ export function LaporanBebanPage({
 
   // ── Reset ────────────────────────────────────────────────────
   const handleReset = () => {
-    setForm(initForm(dataMaster, lockedGi))
+    setForm(initForm(dataMaster, lockedGis))
     setSaveStatus('idle')
   }
 
@@ -163,14 +164,14 @@ export function LaporanBebanPage({
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2 sm:col-span-1">
               <label className={labelCls}>Lokasi GI</label>
-              {lockedGi ? (
+              {singleGi ? (
                 <div className="w-full border border-pln-border rounded-lg px-2.5 py-1.5 text-sm bg-gray-50 text-gray-700">
-                  {lockedGi}
+                  {singleGi}
                 </div>
               ) : (
                 <select className={inputCls} value={form.lokasi}
                   onChange={e => set({ lokasi: e.target.value })}>
-                  {dataMaster.lokasi.map(l => <option key={l}>{l}</option>)}
+                  {(lockedGis ?? dataMaster.lokasi).map(l => <option key={l}>{l}</option>)}
                 </select>
               )}
             </div>

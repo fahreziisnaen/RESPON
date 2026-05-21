@@ -79,7 +79,7 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
   const [addUsername, setAddUsername] = useState('')
   const [addPassword, setAddPassword] = useState('')
   const [addRole, setAddRole]         = useState<UserRole>('admin_ultg')
-  const [addGi, setAddGi]             = useState('')
+  const [addGis, setAddGis]           = useState<string[]>([])
   const [addFullName, setAddFullName] = useState('')
   const [addJabatan, setAddJabatan]   = useState('')
   const [addNoInduk, setAddNoInduk]   = useState('')
@@ -90,7 +90,7 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
   // Edit form
   const [editUsername, setEditUsername] = useState('')
   const [editRole, setEditRole]         = useState<UserRole>('admin_ultg')
-  const [editGi, setEditGi]             = useState('')
+  const [editGis, setEditGis]           = useState<string[]>([])
   const [editPassword, setEditPassword] = useState('')
   const [editFullName, setEditFullName] = useState('')
   const [editJabatan, setEditJabatan]   = useState('')
@@ -109,20 +109,20 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
   useEffect(() => { refresh() }, [refresh])
 
   const resetAddForm = () => {
-    setAddUsername(''); setAddPassword(''); setAddRole('admin_ultg'); setAddGi('')
+    setAddUsername(''); setAddPassword(''); setAddRole('admin_ultg'); setAddGis([])
     setAddFullName(''); setAddJabatan(''); setAddNoInduk(''); setAddNoHp(''); setAddAvatar('')
     setShowAddPw(false); setFormError('')
   }
 
   const handleAdd = async () => {
     if (!addUsername.trim() || !addPassword) { setFormError('Username dan password wajib diisi'); return }
-    if (addRole === 'admin_gi' && !addGi)    { setFormError('Pilih GI untuk role Admin GI'); return }
+    if (addRole === 'admin_gi' && addGis.length === 0) { setFormError('Pilih minimal 1 GI untuk role Admin GI'); return }
     setSubmitting(true); setFormError('')
     const result = await createUser(token, {
       username: addUsername.trim(), password: addPassword, role: addRole,
       full_name: addFullName.trim(), jabatan: addJabatan.trim(),
       no_induk: addNoInduk.trim(), no_hp: addNoHp.trim(), avatar: addAvatar,
-      gi: addRole === 'admin_gi' ? addGi : '',
+      gi: addRole === 'admin_gi' ? addGis.join(',') : '',
     })
     setSubmitting(false)
     if ('error' in result) { setFormError(result.error); return }
@@ -133,7 +133,7 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
     setEditingId(u.id)
     setEditUsername(u.username)
     setEditRole(normalizeRole(u.role as string))
-    setEditGi(u.gi ?? '')
+    setEditGis(u.gi ? u.gi.split(',').map(s => s.trim()).filter(Boolean) : [])
     setEditPassword('')
     setEditFullName(u.full_name ?? '')
     setEditJabatan(u.jabatan ?? '')
@@ -145,13 +145,13 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
 
   const handleEdit = async () => {
     if (!editUsername.trim()) { setFormError('Username wajib diisi'); return }
-    if (editRole === 'admin_gi' && !editGi) { setFormError('Pilih GI untuk role Admin GI'); return }
+    if (editRole === 'admin_gi' && editGis.length === 0) { setFormError('Pilih minimal 1 GI untuk role Admin GI'); return }
     setSubmitting(true); setFormError('')
     const payload: Parameters<typeof updateUser>[2] = {
       username: editUsername.trim(), role: editRole,
       full_name: editFullName.trim(), jabatan: editJabatan.trim(),
       no_induk: editNoInduk.trim(), no_hp: editNoHp.trim(), avatar: editAvatar,
-      gi: editRole === 'admin_gi' ? editGi : '',
+      gi: editRole === 'admin_gi' ? editGis.join(',') : '',
     }
     if (editPassword) payload.password = editPassword
     const result = await updateUser(token, editingId!, payload)
@@ -236,17 +236,24 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                 <input placeholder="Username *" value={addUsername}
                   onChange={e => setAddUsername(e.target.value)} className={inputCls} />
                 <select value={addRole}
-                  onChange={e => { setAddRole(e.target.value as UserRole); setAddGi('') }}
+                  onChange={e => { setAddRole(e.target.value as UserRole); setAddGis([]) }}
                   className={selectCls}>
                   <option value="admin_ultg">Admin ULTG</option>
                   <option value="admin_gi">Admin GI</option>
                   <option value="superadmin">Superadmin</option>
                 </select>
                 {addRole === 'admin_gi' && (
-                  <select value={addGi} onChange={e => setAddGi(e.target.value)} className={selectCls}>
-                    <option value="">Pilih GI... *</option>
-                    {lokasiList.map(l => <option key={l} value={l}>{l}</option>)}
-                  </select>
+                  <div className="rounded-xl border border-pln-border bg-pln-surface p-2 max-h-44 overflow-y-auto space-y-1">
+                    <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1 pb-1">Pilih GI (bisa lebih dari 1) *</p>
+                    {lokasiList.map(l => (
+                      <label key={l} className="flex items-center gap-2 px-2 py-1 rounded-lg hover:bg-white cursor-pointer text-sm text-gray-700">
+                        <input type="checkbox" className="accent-pln-blue rounded"
+                          checked={addGis.includes(l)}
+                          onChange={e => setAddGis(prev => e.target.checked ? [...prev, l] : prev.filter(g => g !== l))} />
+                        {l}
+                      </label>
+                    ))}
+                  </div>
                 )}
               </div>
             </div>
@@ -341,8 +348,9 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                         </span>
                       )}
                       {u.role === 'admin_gi' && u.gi && (
-                        <span className="flex items-center gap-1 text-[11px] text-amber-600 font-medium">
-                          <Briefcase className="h-3 w-3" />{u.gi}
+                        <span className="flex items-start gap-1 text-[11px] text-amber-600 font-medium">
+                          <Briefcase className="h-3 w-3 mt-0.5 flex-shrink-0" />
+                          <span>{u.gi.split(',').map(s => s.trim()).filter(Boolean).join(' · ')}</span>
                         </span>
                       )}
                       {!u.jabatan && !u.no_hp && !u.no_induk && !(u.role === 'admin_gi' && u.gi) && (
@@ -403,17 +411,24 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                         <input placeholder="Username" value={editUsername}
                           onChange={e => setEditUsername(e.target.value)} className={inputCls} />
                         <select value={editRole}
-                          onChange={e => { setEditRole(e.target.value as UserRole); setEditGi('') }}
+                          onChange={e => { setEditRole(e.target.value as UserRole); setEditGis([]) }}
                           className={selectCls}>
                           <option value="admin_ultg">Admin ULTG</option>
                           <option value="admin_gi">Admin GI</option>
                           <option value="superadmin">Superadmin</option>
                         </select>
                         {editRole === 'admin_gi' && (
-                          <select value={editGi} onChange={e => setEditGi(e.target.value)} className={selectCls}>
-                            <option value="">Pilih GI... *</option>
-                            {lokasiList.map(l => <option key={l} value={l}>{l}</option>)}
-                          </select>
+                          <div className="rounded-xl border border-pln-border bg-pln-surface p-2 max-h-44 overflow-y-auto space-y-1">
+                            <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1 pb-1">Pilih GI (bisa lebih dari 1) *</p>
+                            {lokasiList.map(l => (
+                              <label key={l} className="flex items-center gap-2 px-2 py-1 rounded-lg hover:bg-white cursor-pointer text-sm text-gray-700">
+                                <input type="checkbox" className="accent-pln-blue rounded"
+                                  checked={editGis.includes(l)}
+                                  onChange={e => setEditGis(prev => e.target.checked ? [...prev, l] : prev.filter(g => g !== l))} />
+                                {l}
+                              </label>
+                            ))}
+                          </div>
                         )}
                       </div>
                     </div>

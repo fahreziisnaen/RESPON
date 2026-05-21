@@ -11,7 +11,7 @@ interface ManuverFormProps {
   gatewayOnline: boolean | null
   gatewayConfigured: boolean
   onSendViaGateway: (message: string) => void
-  lockedGi?: string
+  lockedGis?: string[]
 }
 
 const PENUTUP_PEMBEBASAN = 'Bismillah semoga pekerjaan berjalan lancar, personil serta peralatan aman.'
@@ -40,11 +40,12 @@ const DEFAULT_FORM: ManuverFormData = {
   manualSteps: BLANK_MANUAL_STEPS(),
 }
 
-export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSendViaGateway, lockedGi }: ManuverFormProps) {
+export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSendViaGateway, lockedGis }: ManuverFormProps) {
+  const singleGi = lockedGis?.length === 1 ? lockedGis[0] : undefined
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [form, setForm] = useState<ManuverFormData>(() => ({
     ...DEFAULT_FORM,
-    gi: lockedGi ?? DEFAULT_FORM.gi,
+    gi: lockedGis?.[0] ?? DEFAULT_FORM.gi,
     manualSteps: BLANK_MANUAL_STEPS(),
   }))
   const [stepWaktu, setStepWaktu] = useState<string[]>([])
@@ -159,11 +160,11 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
                 <select
                   value={form.gi}
                   onChange={e => set({ gi: e.target.value, templateId: '', nomorUrut: '' })}
-                  disabled={!!lockedGi}
+                  disabled={!!singleGi}
                   className="field-select disabled:opacity-70 disabled:cursor-not-allowed"
                 >
                   <option value="">Pilih GI...</option>
-                  {dataMaster.lokasi.map(l => (
+                  {(lockedGis ?? dataMaster.lokasi).map(l => (
                     <option key={l} value={l}>{l}</option>
                   ))}
                 </select>

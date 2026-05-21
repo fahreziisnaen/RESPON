@@ -122,7 +122,7 @@ async function initDB() {
       "ALTER TABLE users ADD COLUMN IF NOT EXISTS no_induk   VARCHAR(50)  NOT NULL DEFAULT ''",
       "ALTER TABLE users ADD COLUMN IF NOT EXISTS no_hp      VARCHAR(20)  NOT NULL DEFAULT ''",
       "ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar     MEDIUMTEXT",
-      "ALTER TABLE users ADD COLUMN IF NOT EXISTS gi         VARCHAR(100) NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN IF NOT EXISTS gi         VARCHAR(500) NOT NULL DEFAULT ''",
       "ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at DATETIME DEFAULT NOW()",
       "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS role    VARCHAR(20) NOT NULL DEFAULT 'admin_ultg'",
     ]
@@ -140,6 +140,7 @@ async function initDB() {
     await conn.query("UPDATE sessions SET role = 'superadmin'  WHERE role = 'admin'")
     // Ensure column DEFAULT is updated on existing tables
     await conn.query("ALTER TABLE users MODIFY COLUMN role VARCHAR(20) NOT NULL DEFAULT 'admin_ultg'")
+    await conn.query("ALTER TABLE users MODIFY COLUMN gi   VARCHAR(500) NOT NULL DEFAULT ''")
 
     // ── Migrate old settings.data_master JSON → master_data table ──
     // Runs once: if master_data is empty but old JSON blob exists, import it.

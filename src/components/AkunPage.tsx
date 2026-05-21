@@ -141,7 +141,7 @@ export const AkunPage: React.FC<AkunPageProps> = ({
             'mt-2 px-3 py-1 rounded-full text-xs font-bold',
             isAdmin ? 'bg-pln-yellow text-pln-navy' : isAdminGi ? 'bg-amber-400 text-white' : 'bg-white/20 text-white',
           ].join(' ')}>
-            {isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session.gi || '—'}` : 'Admin ULTG'}
+            {isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session.gi ? session.gi.split(',').map((s: string) => s.trim()).filter(Boolean).join(' · ') : '—'}` : 'Admin ULTG'}
           </span>
         </div>
 
@@ -209,7 +209,7 @@ export const AkunPage: React.FC<AkunPageProps> = ({
                 { label: 'Nama Lengkap',    value: session.full_name || '—' },
                 { label: 'NIP / No. Induk', value: session.no_induk  || '—' },
                 { label: 'No. HP',          value: session.no_hp     || '—' },
-                ...(isAdminGi ? [{ label: 'GI Assigned', value: session.gi || '—' }] : []),
+                ...(isAdminGi ? [{ label: 'GI Assigned', value: session.gi ? session.gi.split(',').map((s: string) => s.trim()).filter(Boolean).join(', ') : '—' }] : []),
               ].map(row => (
                 <div key={row.label} className="flex items-center justify-between px-4 py-3.5">
                   <p className="text-xs text-gray-400">{row.label}</p>
