@@ -23,10 +23,14 @@ export const PhotoGridModal: React.FC<PhotoGridModalProps> = ({
   const [uploadState, setUploadState] = useState<{ index: number; total: number; percent: number } | null>(null)
   const [confirming, setConfirming] = useState(false)
 
-  // Drag state
+  // Drag state (mouse)
   const dragFromRef = useRef<number | null>(null)
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null)
   const [draggingIdx, setDraggingIdx] = useState<number | null>(null)
+
+  // Touch drag state
+  const touchFromRef = useRef<number | null>(null)
+  const touchToRef = useRef<number | null>(null)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -112,6 +116,53 @@ export const PhotoGridModal: React.FC<PhotoGridModalProps> = ({
     setDraggingIdx(null)
   }
 
+  // ── Touch drag handlers ──────────────────────────────────────
+
+  const handleTouchStart = (idx: number) => {
+    touchFromRef.current = idx
+    touchToRef.current = null
+    setDraggingIdx(idx)
+    setDragOverIdx(null)
+
+    const onTouchMove = (e: TouchEvent) => {
+      e.preventDefault() // prevent scroll while dragging
+      const touch = e.touches[0]
+      const el = document.elementFromPoint(touch.clientX, touch.clientY)
+      const thumb = el?.closest('[data-photo-idx]') as HTMLElement | null
+      if (thumb) {
+        const toIdx = parseInt(thumb.dataset.photoIdx ?? '-1')
+        if (toIdx >= 0 && toIdx !== touchFromRef.current) {
+          touchToRef.current = toIdx
+          setDragOverIdx(toIdx)
+        }
+      }
+    }
+
+    const onEnd = () => {
+      document.removeEventListener('touchmove', onTouchMove)
+      document.removeEventListener('touchend', onEnd)
+      document.removeEventListener('touchcancel', onEnd)
+      const fromIdx = touchFromRef.current
+      const toIdx = touchToRef.current
+      touchFromRef.current = null
+      touchToRef.current = null
+      setDraggingIdx(null)
+      setDragOverIdx(null)
+      if (fromIdx !== null && toIdx !== null && fromIdx !== toIdx) {
+        setPhotos(prev => {
+          const next = [...prev]
+          const [moved] = next.splice(fromIdx, 1)
+          next.splice(toIdx, 0, moved)
+          return next
+        })
+      }
+    }
+
+    document.addEventListener('touchmove', onTouchMove, { passive: false })
+    document.addEventListener('touchend', onEnd)
+    document.addEventListener('touchcancel', onEnd)
+  }
+
   // ── File upload ──────────────────────────────────────────────
 
   const handleAddFiles = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -190,9 +241,9 @@ export const PhotoGridModal: React.FC<PhotoGridModalProps> = ({
           <div>
             <p className="text-[10px] text-gray-400 mb-1.5 flex items-center gap-1">
               <GripVertical className="h-3 w-3" />
-              Drag foto untuk mengubah urutan
+              Tekan &amp; tahan lalu geser foto untuk mengubah urutan
             </p>
-            <div className="grid grid-cols-5 gap-1.5">
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
               {photos.map((url, idx) => {
                 const isDragging  = draggingIdx === idx
                 const isDropTarget = dragOverIdx === idx && draggingIdx !== idx
@@ -200,11 +251,13 @@ export const PhotoGridModal: React.FC<PhotoGridModalProps> = ({
                 return (
                   <div
                     key={url}
+                    data-photo-idx={idx}
                     draggable
                     onDragStart={e => handleDragStart(e, idx)}
                     onDragOver={e => handleDragOver(e, idx)}
                     onDrop={e => handleDrop(e, idx)}
                     onDragEnd={handleDragEnd}
+                    onTouchStart={() => handleTouchStart(idx)}
                     className={[
                       'relative group rounded-lg overflow-hidden border aspect-square bg-gray-100',
                       'cursor-grab active:cursor-grabbing select-none transition-all duration-150',
@@ -219,11 +272,11 @@ export const PhotoGridModal: React.FC<PhotoGridModalProps> = ({
                       draggable={false}
                     />
 
-                    {/* Remove button */}
+                    {/* Remove button — always visible on mobile, hover-only on desktop */}
                     <button
                       type="button"
                       onClick={() => removePhoto(url)}
-                      className="absolute top-0.5 right-0.5 h-5 w-5 flex items-center justify-center rounded-full bg-red-600 text-white opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                      className="absolute top-0.5 right-0.5 h-5 w-5 flex items-center justify-center rounded-full bg-red-600 text-white opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity z-10"
                       title="Hapus foto"
                     >
                       <X className="h-2.5 w-2.5" />

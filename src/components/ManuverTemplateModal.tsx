@@ -382,7 +382,7 @@ export const ManuverTemplateModal: React.FC<ManuverTemplateModalProps> = ({
                         <input
                           value={an.nomor}
                           onChange={e => updateNomor(t.id, idx, { nomor: e.target.value })}
-                          placeholder="No. (mis. 1)"
+                          placeholder="mis. 1"
                           className="w-20 h-8 rounded-xl border border-pln-border bg-white px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400/30 focus:border-amber-400 transition-colors flex-shrink-0"
                         />
                         <input

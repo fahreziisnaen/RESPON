@@ -408,7 +408,7 @@ export default function App() {
                     <div className={['h-12 w-12 rounded-2xl flex items-center justify-center flex-shrink-0', card.iBg].join(' ')}>
                       <card.icon className={['h-6 w-6', card.iColor].join(' ')} />
                     </div>
-                    <p className="text-xs font-bold text-gray-800 leading-snug">{card.title}</p>
+                    <p className="text-xs font-bold text-gray-800 leading-snug line-clamp-2">{card.title}</p>
                   </button>
                 ))}
               </div>
@@ -504,9 +504,9 @@ export default function App() {
             </div>
             {/* Mobile page title row */}
             <div className="lg:hidden flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 min-w-0">
                 <pageMeta.icon className={['h-4 w-4 flex-shrink-0', pageMeta.color].join(' ')} />
-                <span className="text-sm font-bold text-gray-900">{pageMeta.title}</span>
+                <span className="text-sm font-bold text-gray-900 truncate">{pageMeta.title}</span>
               </div>
               {isAdmin && currentPage === 'manuver' && (
                 <button type="button" onClick={() => setManuverTemplateOpen(true)}

@@ -1,6 +1,9 @@
 import { useState, useMemo } from 'react'
 import { format } from 'date-fns'
-import { Plus, Trash2, Save, CheckCircle2, Loader2, RefreshCw } from 'lucide-react'
+import {
+  Plus, Trash2, Save, CheckCircle2, Loader2, RefreshCw,
+  MapPin, Zap, Activity, Gauge, Thermometer, CloudRain, UserCheck, ClipboardList,
+} from 'lucide-react'
 import type {
   DataMaster, JurnalBebanFormData,
   BusbarItem, PengantarItem, TrafoBebanItem, SuhuTrafoItem,
@@ -18,6 +21,11 @@ interface LaporanBebanPageProps {
 }
 
 const TEGANGAN_OPTIONS = ['150KV', '70KV', '150/70KV']
+
+const CUACA_OPTIONS = [
+  'Cerah', 'Berawan', 'Hujan Ringan', 'Hujan Sedang', 'Hujan Lebat',
+  'Petir', 'Berkabut', 'Berangin',
+]
 
 function todayStr() { return format(new Date(), 'yyyy-MM-dd') }
 function nowTimeStr() { return format(new Date(), 'HH:mm') }
@@ -54,8 +62,8 @@ function initForm(dataMaster: DataMaster, lockedGis?: string[]): JurnalBebanForm
   }
 }
 
-const inputCls = 'w-full border border-pln-border rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue bg-white'
-const labelCls = 'block text-xs font-semibold text-gray-500 mb-1'
+const inputCls = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors'
+const selectCls = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors appearance-none'
 
 function calcPersen(arus: string, arusNominal: string): string {
   const a = parseFloat(arus)
@@ -95,7 +103,6 @@ export function LaporanBebanPage({
         if (p.id !== id) return p
         const next = { ...p, ...patch }
         if (patch.arus !== undefined || patch.nama !== undefined) {
-          // Priority: template arusNominals → legacy arusNominalPenghantar
           const fromTemplate = tlBayOptions.find(o => o.nama === next.nama)
           const arusNominal = fromTemplate?.arusNominal
             || (dataMaster.arusNominalPenghantar ?? []).find(an => an.gi === form.lokasi && an.nama === next.nama)?.arusNominal
@@ -112,7 +119,6 @@ export function LaporanBebanPage({
     [dataMaster.arusNominalPenghantar, form.lokasi],
   )
 
-  // BayOption: satu entry per nomor jika template punya arusNominals, otherwise satu entry per template
   interface BayOption { label: string; nama: string; arusNominal: string }
 
   const tlBayOptions = useMemo<BayOption[]>(
@@ -193,90 +199,102 @@ export function LaporanBebanPage({
   }
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+    <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
 
       {/* ── Left: Form ─────────────────────────────────────── */}
-      <div className="space-y-4">
+      <div className="space-y-3">
 
-        {/* Info Dasar */}
-        <div className="bg-white rounded-2xl border border-pln-border p-4 shadow-card">
-          <h3 className="text-sm font-bold text-gray-800 mb-3">Informasi Dasar</h3>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="col-span-2 sm:col-span-1">
-              <label className={labelCls}>Lokasi GI</label>
-              {singleGi ? (
-                <div className="w-full border border-pln-border rounded-lg px-2.5 py-1.5 text-sm bg-gray-50 text-gray-700">
-                  {singleGi}
-                </div>
-              ) : (
-                <select className={inputCls} value={form.lokasi}
-                  onChange={e => set({
-                    lokasi: e.target.value,
-                    penghantar: form.penghantar.map(p => ({ ...p, nama: '' })),
-                    trafo: form.trafo.map(t => ({ ...t, nama: '' })),
-                  })}>
-                  {(lockedGis ?? dataMaster.lokasi).map(l => <option key={l}>{l}</option>)}
+        {/* Informasi Dasar */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-blue-50">
+              <MapPin className="h-3.5 w-3.5 text-pln-blue" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Informasi Dasar</span>
+          </div>
+          <div className="card-section-body">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="col-span-2 sm:col-span-1">
+                <label className="field-label">Lokasi GI</label>
+                {singleGi ? (
+                  <div className="h-9 flex items-center border border-pln-border rounded-xl px-3 text-sm bg-gray-50 text-gray-700">
+                    {singleGi}
+                  </div>
+                ) : (
+                  <select className={selectCls} value={form.lokasi}
+                    onChange={e => set({
+                      lokasi: e.target.value,
+                      penghantar: form.penghantar.map(p => ({ ...p, nama: '' })),
+                      trafo: form.trafo.map(t => ({ ...t, nama: '' })),
+                    })}>
+                    {(lockedGis ?? dataMaster.lokasi).map(l => <option key={l}>{l}</option>)}
+                  </select>
+                )}
+              </div>
+              <div className="col-span-2 sm:col-span-1">
+                <label className="field-label">Tegangan</label>
+                <select className={selectCls} value={form.tegangan}
+                  onChange={e => set({ tegangan: e.target.value })}>
+                  {TEGANGAN_OPTIONS.map(t => <option key={t}>{t}</option>)}
                 </select>
-              )}
-            </div>
-            <div className="col-span-2 sm:col-span-1">
-              <label className={labelCls}>Tegangan</label>
-              <select className={inputCls} value={form.tegangan}
-                onChange={e => set({ tegangan: e.target.value })}>
-                {TEGANGAN_OPTIONS.map(t => <option key={t}>{t}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className={labelCls}>Tanggal</label>
-              <input type="date" className={inputCls} value={form.tanggal}
-                onChange={e => set({ tanggal: e.target.value })} />
-            </div>
-            <div>
-              <label className={labelCls}>Jam</label>
-              <div className="flex gap-1.5">
-                <input type="time" className={inputCls} value={form.jam}
-                  onChange={e => set({ jam: e.target.value })} />
-                <button type="button" title="Waktu sekarang"
-                  onClick={() => set({ jam: nowTimeStr() })}
-                  className="flex-shrink-0 h-9 w-9 rounded-lg border border-pln-border bg-white flex items-center justify-center text-gray-500 hover:text-pln-blue hover:border-pln-blue transition-colors">
-                  <RefreshCw className="h-3.5 w-3.5" />
-                </button>
+              </div>
+              <div>
+                <label className="field-label">Tanggal</label>
+                <input type="date" className={inputCls} value={form.tanggal}
+                  onChange={e => set({ tanggal: e.target.value })} />
+              </div>
+              <div>
+                <label className="field-label">Jam</label>
+                <div className="flex gap-1.5">
+                  <input type="time" className={inputCls} value={form.jam}
+                    onChange={e => set({ jam: e.target.value })} />
+                  <button type="button" title="Waktu sekarang"
+                    onClick={() => set({ jam: nowTimeStr() })}
+                    className="flex-shrink-0 h-9 w-9 rounded-xl border border-pln-border bg-white flex items-center justify-center text-gray-500 hover:text-pln-blue hover:border-pln-blue transition-colors">
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
             </div>
           </div>
         </div>
 
         {/* Tegangan Busbar */}
-        <div className="bg-white rounded-2xl border border-pln-border p-4 shadow-card">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-bold text-gray-800">Tegangan Busbar</h3>
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-amber-50">
+              <Zap className="h-3.5 w-3.5 text-amber-500" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Tegangan Busbar</span>
             <button type="button" onClick={addBusbar}
-              className="flex items-center gap-1 text-xs font-semibold text-pln-blue hover:text-pln-blue-dark">
+              className="ml-auto flex items-center gap-1 text-xs font-semibold text-pln-blue hover:text-pln-blue-dark">
               <Plus className="h-3.5 w-3.5" /> Tambah
             </button>
           </div>
-          <div className="space-y-2">
-            {form.busbar.map((b, idx) => (
-              <div key={b.id} className="border border-pln-border rounded-xl p-2.5 bg-gray-50/60">
-                <div className="flex gap-2 mb-2">
-                  <input className={inputCls + ' flex-1'} placeholder={`Nama Busbar ${idx + 1} (mis. BUSBAR A 150KV)`}
-                    value={b.nama} onChange={e => updateBusbar(b.id, { nama: e.target.value })} />
-                  <button type="button" onClick={() => removeBusbar(b.id)}
-                    className="flex-shrink-0 h-9 w-9 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 flex items-center justify-center transition-colors">
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+          <div className="card-section-body">
+            <div className="space-y-2">
+              {form.busbar.map((b, idx) => (
+                <div key={b.id} className="border border-pln-border rounded-xl p-2.5 bg-gray-50/60">
+                  <div className="flex gap-2 mb-2">
+                    <input className={inputCls + ' flex-1'} placeholder={`Nama Busbar ${idx + 1} (mis. BUSBAR A 150KV)`}
+                      value={b.nama} onChange={e => updateBusbar(b.id, { nama: e.target.value })} />
+                    <button type="button" onClick={() => removeBusbar(b.id)}
+                      className="flex-shrink-0 h-9 w-9 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 flex items-center justify-center transition-colors">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(['v1', 'v2', 'v3'] as const).map((k, vi) => (
+                      <div key={k}>
+                        <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">V{vi + 1} (kV)</label>
+                        <input type="number" step="0.01" className={inputCls} placeholder="0.00"
+                          value={b[k]} onChange={e => updateBusbar(b.id, { [k]: e.target.value })} />
+                      </div>
+                    ))}
+                  </div>
                 </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {(['v1', 'v2', 'v3'] as const).map((k, vi) => (
-                    <div key={k}>
-                      <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">V{vi + 1} (kV)</label>
-                      <input type="number" step="0.01" className={inputCls} placeholder="0.00"
-                        value={b[k]} onChange={e => updateBusbar(b.id, { [k]: e.target.value })} />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
 
@@ -286,226 +304,300 @@ export function LaporanBebanPage({
         </datalist>
 
         {/* Beban Penghantar & SC */}
-        <div className="bg-white rounded-2xl border border-pln-border p-4 shadow-card">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-bold text-gray-800">Beban Penghantar & SC</h3>
-            <div className="flex items-center gap-2">
-              <button type="button" onClick={addPenghantar}
-                className="flex items-center gap-1 text-xs font-semibold text-pln-blue hover:text-pln-blue-dark">
-                <Plus className="h-3.5 w-3.5" /> Tambah
-              </button>
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-orange-50">
+              <Activity className="h-3.5 w-3.5 text-orange-500" />
             </div>
+            <span className="text-sm font-semibold text-gray-700">Beban Penghantar & SC</span>
+            <button type="button" onClick={addPenghantar}
+              className="ml-auto flex items-center gap-1 text-xs font-semibold text-pln-blue hover:text-pln-blue-dark">
+              <Plus className="h-3.5 w-3.5" /> Tambah
+            </button>
           </div>
-          <div className="space-y-2">
-            {form.penghantar.map((p, idx) => {
-              const fromTemplate = tlBayOptions.find(o => o.nama === p.nama)
-              const legacyEntry = arusNominalForGi.find(an => an.nama === p.nama)
-              const arusNominal = fromTemplate?.arusNominal || legacyEntry?.arusNominal || ''
-              return (
-                <div key={p.id} className="border border-pln-border rounded-xl p-2.5 bg-gray-50/60">
-                  <div className="flex gap-2 mb-2">
-                    {tlBayOptions.length > 0 ? (
-                      <select
-                        className={inputCls + ' flex-1'}
-                        value={p.nama}
-                        onChange={e => updatePenghantar(p.id, { nama: e.target.value })}
-                      >
-                        <option value="">Pilih Penghantar...</option>
-                        {tlBayOptions.map(o => <option key={o.nama} value={o.nama}>{o.label}</option>)}
-                      </select>
-                    ) : (
-                      <input
-                        className={inputCls + ' flex-1'}
-                        list={arusNominalListId}
-                        placeholder={`Nama Penghantar ${idx + 1}`}
-                        value={p.nama}
-                        onChange={e => updatePenghantar(p.id, { nama: e.target.value })}
-                      />
-                    )}
-                    <button type="button" onClick={() => removePenghantar(p.id)}
-                      className="flex-shrink-0 h-9 w-9 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 flex items-center justify-center transition-colors">
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+          <div className="card-section-body">
+            <div className="space-y-2">
+              {form.penghantar.map((p, idx) => {
+                const fromTemplate = tlBayOptions.find(o => o.nama === p.nama)
+                const legacyEntry = arusNominalForGi.find(an => an.nama === p.nama)
+                const arusNominal = fromTemplate?.arusNominal || legacyEntry?.arusNominal || ''
+                return (
+                  <div key={p.id} className="border border-pln-border rounded-xl p-2.5 bg-gray-50/60">
+                    <div className="flex gap-2 mb-2">
+                      {tlBayOptions.length > 0 ? (
+                        <select
+                          className={selectCls + ' flex-1'}
+                          value={p.nama}
+                          onChange={e => updatePenghantar(p.id, { nama: e.target.value })}
+                        >
+                          <option value="">Pilih Penghantar...</option>
+                          {tlBayOptions.map(o => <option key={o.nama} value={o.nama}>{o.label}</option>)}
+                        </select>
+                      ) : (
+                        <input
+                          className={inputCls + ' flex-1'}
+                          list={arusNominalListId}
+                          placeholder={`Nama Penghantar ${idx + 1}`}
+                          value={p.nama}
+                          onChange={e => updatePenghantar(p.id, { nama: e.target.value })}
+                        />
+                      )}
+                      <button type="button" onClick={() => removePenghantar(p.id)}
+                        className="flex-shrink-0 h-9 w-9 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 flex items-center justify-center transition-colors">
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                      <div>
+                        <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Arus (A)</label>
+                        <input type="number" step="0.01" className={inputCls} placeholder="0.00"
+                          value={p.arus} onChange={e => updatePenghantar(p.id, { arus: e.target.value })} />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Daya (MW)</label>
+                        <input type="number" step="0.01" className={inputCls} placeholder="0.00"
+                          value={p.daya} onChange={e => updatePenghantar(p.id, { daya: e.target.value })} />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">MVAR</label>
+                        <input type="number" step="0.01" className={inputCls} placeholder="0.00"
+                          value={p.mvar} onChange={e => updatePenghantar(p.id, { mvar: e.target.value })} />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">
+                          Beban (%)
+                          {arusNominal && (
+                            <span className="ml-1 text-pln-blue font-normal">In={arusNominal}A</span>
+                          )}
+                        </label>
+                        <input type="number" step="0.01"
+                          className={inputCls + (arusNominal ? ' bg-gray-50 cursor-not-allowed text-pln-blue font-medium' : '')}
+                          placeholder="0.00"
+                          value={p.persen}
+                          readOnly={!!arusNominal}
+                          onChange={e => !arusNominal && updatePenghantar(p.id, { persen: e.target.value })} />
+                      </div>
+                    </div>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                    <div>
-                      <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Arus (A)</label>
-                      <input type="number" step="0.01" className={inputCls} placeholder="0.00"
-                        value={p.arus} onChange={e => updatePenghantar(p.id, { arus: e.target.value })} />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Daya (MW)</label>
-                      <input type="number" step="0.01" className={inputCls} placeholder="0.00"
-                        value={p.daya} onChange={e => updatePenghantar(p.id, { daya: e.target.value })} />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">MVAR</label>
-                      <input type="number" step="0.01" className={inputCls} placeholder="0.00"
-                        value={p.mvar} onChange={e => updatePenghantar(p.id, { mvar: e.target.value })} />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">
-                        Beban (%)
-                        {arusNominal && (
-                          <span className="ml-1 text-pln-blue font-normal">In={arusNominal}A</span>
-                        )}
-                      </label>
-                      <input type="number" step="0.01"
-                        className={inputCls + (arusNominal ? ' bg-gray-50 cursor-not-allowed text-pln-blue font-medium' : '')}
-                        placeholder="0.00"
-                        value={p.persen}
-                        readOnly={!!arusNominal}
-                        onChange={e => !arusNominal && updatePenghantar(p.id, { persen: e.target.value })} />
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
           </div>
         </div>
 
         {/* Beban Trafo */}
-        <div className="bg-white rounded-2xl border border-pln-border p-4 shadow-card">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-bold text-gray-800">Beban Trafo</h3>
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-purple-50">
+              <Gauge className="h-3.5 w-3.5 text-purple-600" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Beban Trafo</span>
             <button type="button" onClick={addTrafo}
-              className="flex items-center gap-1 text-xs font-semibold text-pln-blue hover:text-pln-blue-dark">
+              className="ml-auto flex items-center gap-1 text-xs font-semibold text-pln-blue hover:text-pln-blue-dark">
               <Plus className="h-3.5 w-3.5" /> Tambah
             </button>
           </div>
-          <div className="space-y-2">
-            {form.trafo.map((t, idx) => {
-              const trafoOpt = trBayOptions.find(o => o.nama === t.nama)
-              const trafoArusNominal = trafoOpt?.arusNominal || ''
-              return (
-              <div key={t.id} className="border border-pln-border rounded-xl p-2.5 bg-gray-50/60">
-                <div className="flex gap-2 mb-2">
-                  {trBayOptions.length > 0 ? (
-                    <select
-                      className={inputCls + ' flex-1'}
-                      value={t.nama}
-                      onChange={e => updateTrafo(t.id, { nama: e.target.value })}
-                    >
-                      <option value="">Pilih Trafo...</option>
-                      {trBayOptions.map(o => <option key={o.nama} value={o.nama}>{o.label}</option>)}
-                    </select>
-                  ) : (
-                    <input className={inputCls + ' flex-1'} placeholder={`Nama Trafo ${idx + 1}`}
-                      value={t.nama} onChange={e => updateTrafo(t.id, { nama: e.target.value })} />
-                  )}
-                  <button type="button" onClick={() => removeTrafo(t.id)}
-                    className="flex-shrink-0 h-9 w-9 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 flex items-center justify-center transition-colors">
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                  <div>
-                    <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Arus (A)</label>
-                    <input type="number" step="0.01" className={inputCls} placeholder="0.00"
-                      value={t.arus} onChange={e => updateTrafo(t.id, { arus: e.target.value })} />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Daya (MW)</label>
-                    <input type="number" step="0.01" className={inputCls} placeholder="0.00"
-                      value={t.daya} onChange={e => updateTrafo(t.id, { daya: e.target.value })} />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">MVAR</label>
-                    <input type="number" step="0.01" className={inputCls} placeholder="0.00"
-                      value={t.mvar} onChange={e => updateTrafo(t.id, { mvar: e.target.value })} />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">
-                      Beban (%)
-                      {trafoArusNominal && (
-                        <span className="ml-1 text-pln-blue font-normal">In={trafoArusNominal}A</span>
+          <div className="card-section-body">
+            <div className="space-y-2">
+              {form.trafo.map((t, idx) => {
+                const trafoOpt = trBayOptions.find(o => o.nama === t.nama)
+                const trafoArusNominal = trafoOpt?.arusNominal || ''
+                return (
+                  <div key={t.id} className="border border-pln-border rounded-xl p-2.5 bg-gray-50/60">
+                    <div className="flex gap-2 mb-2">
+                      {trBayOptions.length > 0 ? (
+                        <select
+                          className={selectCls + ' flex-1'}
+                          value={t.nama}
+                          onChange={e => updateTrafo(t.id, { nama: e.target.value })}
+                        >
+                          <option value="">Pilih Trafo...</option>
+                          {trBayOptions.map(o => <option key={o.nama} value={o.nama}>{o.label}</option>)}
+                        </select>
+                      ) : (
+                        <input className={inputCls + ' flex-1'} placeholder={`Nama Trafo ${idx + 1}`}
+                          value={t.nama} onChange={e => updateTrafo(t.id, { nama: e.target.value })} />
                       )}
-                    </label>
-                    <input type="number" step="0.01"
-                      className={inputCls + (trafoArusNominal ? ' bg-gray-50 cursor-not-allowed text-pln-blue font-medium' : '')}
-                      placeholder="0.00"
-                      value={t.persen}
-                      readOnly={!!trafoArusNominal}
-                      onChange={e => !trafoArusNominal && updateTrafo(t.id, { persen: e.target.value })} />
+                      <button type="button" onClick={() => removeTrafo(t.id)}
+                        className="flex-shrink-0 h-9 w-9 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 flex items-center justify-center transition-colors">
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                      <div>
+                        <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Arus (A)</label>
+                        <input type="number" step="0.01" className={inputCls} placeholder="0.00"
+                          value={t.arus} onChange={e => updateTrafo(t.id, { arus: e.target.value })} />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Daya (MW)</label>
+                        <input type="number" step="0.01" className={inputCls} placeholder="0.00"
+                          value={t.daya} onChange={e => updateTrafo(t.id, { daya: e.target.value })} />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">MVAR</label>
+                        <input type="number" step="0.01" className={inputCls} placeholder="0.00"
+                          value={t.mvar} onChange={e => updateTrafo(t.id, { mvar: e.target.value })} />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">
+                          Beban (%)
+                          {trafoArusNominal && (
+                            <span className="ml-1 text-pln-blue font-normal">In={trafoArusNominal}A</span>
+                          )}
+                        </label>
+                        <input type="number" step="0.01"
+                          className={inputCls + (trafoArusNominal ? ' bg-gray-50 cursor-not-allowed text-pln-blue font-medium' : '')}
+                          placeholder="0.00"
+                          value={t.persen}
+                          readOnly={!!trafoArusNominal}
+                          onChange={e => !trafoArusNominal && updateTrafo(t.id, { persen: e.target.value })} />
+                      </div>
+                      <div className="col-span-2 sm:col-span-2">
+                        <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Teg. Sekunder (kV)</label>
+                        <input type="number" step="0.01" className={inputCls} placeholder="0.00"
+                          value={t.tegSekunder} onChange={e => updateTrafo(t.id, { tegSekunder: e.target.value })} />
+                      </div>
+                    </div>
                   </div>
-                  <div className="col-span-2 sm:col-span-2">
-                    <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Teg. Sekunder (kV)</label>
-                    <input type="number" step="0.01" className={inputCls} placeholder="0.00"
-                      value={t.tegSekunder} onChange={e => updateTrafo(t.id, { tegSekunder: e.target.value })} />
-                  </div>
-                </div>
-              </div>
-            )})}
+                )
+              })}
+            </div>
           </div>
         </div>
 
         {/* Suhu Trafo */}
-        <div className="bg-white rounded-2xl border border-pln-border p-4 shadow-card">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-bold text-gray-800">Suhu Trafo</h3>
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-red-50">
+              <Thermometer className="h-3.5 w-3.5 text-red-500" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Suhu Trafo</span>
             <button type="button" onClick={addSuhu}
-              className="flex items-center gap-1 text-xs font-semibold text-pln-blue hover:text-pln-blue-dark">
+              className="ml-auto flex items-center gap-1 text-xs font-semibold text-pln-blue hover:text-pln-blue-dark">
               <Plus className="h-3.5 w-3.5" /> Tambah
             </button>
           </div>
-          <div className="space-y-2">
-            {form.suhuTrafo.map((s, idx) => (
-              <div key={s.id} className="border border-pln-border rounded-xl p-2.5 bg-gray-50/60">
-                <div className="flex gap-2 mb-2">
-                  <input className={inputCls + ' flex-1'} placeholder={`Nama Trafo ${idx + 1} (mis. TRF#1 150/20KV)`}
-                    value={s.nama} onChange={e => updateSuhu(s.id, { nama: e.target.value })} />
-                  <button type="button" onClick={() => removeSuhu(s.id)}
-                    className="flex-shrink-0 h-9 w-9 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 flex items-center justify-center transition-colors">
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+          <div className="card-section-body">
+            <div className="space-y-2">
+              {form.suhuTrafo.map((s, idx) => (
+                <div key={s.id} className="border border-pln-border rounded-xl p-2.5 bg-gray-50/60">
+                  <div className="flex gap-2 mb-2">
+                    {trBayOptions.length > 0 ? (
+                      <select
+                        className={selectCls + ' flex-1'}
+                        value={s.nama}
+                        onChange={e => updateSuhu(s.id, { nama: e.target.value })}
+                      >
+                        <option value="">Pilih Trafo...</option>
+                        {trBayOptions.map(o => <option key={o.nama} value={o.nama}>{o.label}</option>)}
+                      </select>
+                    ) : (
+                      <input className={inputCls + ' flex-1'} placeholder={`Nama Trafo ${idx + 1} (mis. TRF#1 150/20KV)`}
+                        value={s.nama} onChange={e => updateSuhu(s.id, { nama: e.target.value })} />
+                    )}
+                    <button type="button" onClick={() => removeSuhu(s.id)}
+                      className="flex-shrink-0 h-9 w-9 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 flex items-center justify-center transition-colors">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(['suhu1', 'suhu2', 'suhu3'] as const).map((k, si) => (
+                      <div key={k}>
+                        <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Suhu {si + 1} (°C)</label>
+                        <input type="number" step="1" className={inputCls} placeholder="0"
+                          value={s[k]} onChange={e => updateSuhu(s.id, { [k]: e.target.value })} />
+                      </div>
+                    ))}
+                  </div>
                 </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {(['suhu1', 'suhu2', 'suhu3'] as const).map((k, si) => (
-                    <div key={k}>
-                      <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Suhu {si + 1} (°C)</label>
-                      <input type="number" step="1" className={inputCls} placeholder="0"
-                        value={s[k]} onChange={e => updateSuhu(s.id, { [k]: e.target.value })} />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
 
-        {/* Keterangan */}
-        <div className="bg-white rounded-2xl border border-pln-border p-4 shadow-card">
-          <h3 className="text-sm font-bold text-gray-800 mb-3">Keterangan</h3>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className={labelCls}>Cuaca</label>
-              <input className={inputCls} placeholder="Cerah / Berawan / Hujan"
-                value={form.cuaca} onChange={e => set({ cuaca: e.target.value })} />
+        {/* Kondisi Cuaca */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-sky-50">
+              <CloudRain className="h-3.5 w-3.5 text-sky-500" />
             </div>
-            <div>
-              <label className={labelCls}>Instalasi</label>
+            <span className="text-sm font-semibold text-gray-700">Kondisi Cuaca</span>
+          </div>
+          <div className="card-section-body">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {CUACA_OPTIONS.map(c => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => set({ cuaca: form.cuaca === c ? '' : c })}
+                  className={[
+                    'h-9 rounded-xl border text-xs font-semibold transition-all duration-150',
+                    form.cuaca === c
+                      ? 'bg-pln-blue border-pln-blue text-white shadow-sm'
+                      : 'bg-white border-pln-border text-gray-600 hover:border-pln-blue hover:text-pln-blue',
+                  ].join(' ')}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+            <input
+              value={form.cuaca}
+              onChange={e => set({ cuaca: e.target.value })}
+              placeholder="Atau ketik kondisi cuaca..."
+              className={inputCls + ' mt-2'}
+            />
+            <div className="mt-3">
+              <label className="field-label">Kondisi Instalasi</label>
               <input className={inputCls} placeholder="Aman"
                 value={form.instalasi} onChange={e => set({ instalasi: e.target.value })} />
             </div>
-            <div className="col-span-2">
-              <label className={labelCls}>Pekerjaan Hari Ini</label>
+          </div>
+        </div>
+
+        {/* Keterangan Pekerjaan */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-green-50">
+              <ClipboardList className="h-3.5 w-3.5 text-green-600" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Keterangan Pekerjaan</span>
+          </div>
+          <div className="card-section-body">
+            <div>
+              <label className="field-label">Pekerjaan Hari Ini</label>
               <input className={inputCls} placeholder="Tidak Ada"
                 value={form.pekHariIni} onChange={e => set({ pekHariIni: e.target.value })} />
             </div>
-            <div className="col-span-2">
-              <label className={labelCls}>Pekerjaan Besok</label>
+            <div>
+              <label className="field-label">Pekerjaan Besok</label>
               <input className={inputCls} placeholder="Tidak Ada"
                 value={form.pekBesok} onChange={e => set({ pekBesok: e.target.value })} />
             </div>
-            <div>
-              <label className={labelCls}>Piket GI</label>
-              <input className={inputCls} placeholder="Nama petugas"
-                value={form.piketGi} onChange={e => set({ piketGi: e.target.value })} />
+          </div>
+        </div>
+
+        {/* Petugas Piket */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-indigo-50">
+              <UserCheck className="h-3.5 w-3.5 text-indigo-600" />
             </div>
-            <div>
-              <label className={labelCls}>No HP</label>
-              <input className={inputCls} placeholder="08xxxxxxxxxx"
-                value={form.noHp} onChange={e => set({ noHp: e.target.value })} />
+            <span className="text-sm font-semibold text-gray-700">Petugas Piket</span>
+          </div>
+          <div className="card-section-body">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="field-label">Nama Petugas</label>
+                <input className={inputCls} placeholder="Nama petugas piket"
+                  value={form.piketGi} onChange={e => set({ piketGi: e.target.value })} />
+              </div>
+              <div>
+                <label className="field-label">Nomor HP</label>
+                <input type="tel" className={inputCls} placeholder="08xxxxxxxxxx"
+                  value={form.noHp} onChange={e => set({ noHp: e.target.value })} />
+              </div>
             </div>
           </div>
         </div>
@@ -532,29 +624,30 @@ export function LaporanBebanPage({
               {saveStatus === 'saving' ? 'Menyimpan...'
                 : saveStatus === 'saved' ? 'Tersimpan'
                 : saveStatus === 'error' ? 'Gagal Simpan'
-                : 'Simpan'}
+                : 'Simpan ke Riwayat'}
             </button>
           </div>
           {saveStatus === 'error' && (
-            <p className="text-xs text-red-500">Gagal menyimpan ke database. Periksa koneksi dan coba lagi.</p>
+            <p className="text-xs text-red-500 text-center">Gagal menyimpan ke database. Periksa koneksi dan coba lagi.</p>
           )}
           {saveStatus === 'saved' && (
-            <p className="text-xs text-green-600">Data berhasil disimpan.</p>
+            <p className="text-xs text-green-600 text-center">Data berhasil disimpan ke riwayat.</p>
           )}
         </div>
       </div>
 
       {/* ── Right: Preview ──────────────────────────────────── */}
-      <div className="space-y-4">
-        <WhatsAppPreview
-          message={preview}
-          title="Preview Jurnal Beban"
-          gatewayOnline={gatewayOnline}
-          gatewayConfigured={gatewayConfigured}
-          onSendViaGateway={() => onSendViaGateway(preview)}
-        />
+      <div className="xl:sticky xl:top-6 xl:self-start">
+        <div className="card-section">
+          <WhatsAppPreview
+            message={preview}
+            title="Preview Jurnal Beban"
+            gatewayOnline={gatewayOnline}
+            gatewayConfigured={gatewayConfigured}
+            onSendViaGateway={() => onSendViaGateway(preview)}
+          />
+        </div>
       </div>
-
 
     </div>
   )

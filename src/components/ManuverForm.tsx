@@ -293,13 +293,13 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
                     const pmsBefore = pmsMatch?.[1] ?? ''
                     const pmsAfter  = pmsMatch?.[2] ?? ''
                     return (
-                      <div key={step.id} className="flex items-center gap-2 rounded-xl bg-pln-surface border border-pln-border px-3 py-2">
+                      <div key={step.id} className="flex items-center gap-2 rounded-xl bg-pln-surface border border-pln-border px-2.5 py-2">
                         <span className="text-sm flex-shrink-0">{aksiEmoji}</span>
                         <input
                           type="time"
                           value={stepWaktu[idx] ?? ''}
                           onChange={e => updateStepWaktu(idx, e.target.value)}
-                          className="w-24 h-8 rounded-lg border border-pln-border bg-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue flex-shrink-0"
+                          className="w-[5.5rem] h-8 rounded-lg border border-pln-border bg-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue flex-shrink-0"
                         />
                         {hasPms ? (
                           <div className="flex items-center gap-1 flex-1 min-w-0 text-xs text-gray-700">
@@ -358,29 +358,38 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
             ) : (
               <div className="space-y-2">
                 {form.manualSteps.map((step, idx) => (
-                  <div key={step.id} className="flex items-center gap-2 rounded-xl border border-pln-blue bg-blue-50/40 px-3 py-2">
-                    <select
-                      value={step.aksi}
-                      onChange={e => {
-                        const updated = [...form.manualSteps]
-                        updated[idx] = { ...step, aksi: e.target.value as ManuverAksi }
-                        set({ manualSteps: updated })
-                      }}
-                      className="h-7 w-20 rounded-lg border border-pln-border bg-white px-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-pln-blue/30 flex-shrink-0"
-                    >
-                      <option value="Lepas">🟢 Lepas</option>
-                      <option value="Masuk">🔴 Masuk</option>
-                    </select>
-                    <input
-                      type="time"
-                      value={step.waktu}
-                      onChange={e => {
-                        const updated = [...form.manualSteps]
-                        updated[idx] = { ...step, waktu: e.target.value }
-                        set({ manualSteps: updated })
-                      }}
-                      className="w-24 h-7 rounded-lg border border-pln-border bg-white px-2 text-xs focus:outline-none focus:ring-2 focus:ring-pln-blue/30 flex-shrink-0"
-                    />
+                  <div key={step.id} className="rounded-xl border border-pln-blue bg-blue-50/40 px-3 py-2 space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={step.aksi}
+                        onChange={e => {
+                          const updated = [...form.manualSteps]
+                          updated[idx] = { ...step, aksi: e.target.value as ManuverAksi }
+                          set({ manualSteps: updated })
+                        }}
+                        className="h-7 w-20 rounded-lg border border-pln-border bg-white px-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-pln-blue/30 flex-shrink-0"
+                      >
+                        <option value="Lepas">🟢 Lepas</option>
+                        <option value="Masuk">🔴 Masuk</option>
+                      </select>
+                      <input
+                        type="time"
+                        value={step.waktu}
+                        onChange={e => {
+                          const updated = [...form.manualSteps]
+                          updated[idx] = { ...step, waktu: e.target.value }
+                          set({ manualSteps: updated })
+                        }}
+                        className="w-24 h-7 rounded-lg border border-pln-border bg-white px-2 text-xs focus:outline-none focus:ring-2 focus:ring-pln-blue/30 flex-shrink-0"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => set({ manualSteps: form.manualSteps.filter((_, i) => i !== idx) })}
+                        className="ml-auto h-7 w-7 flex items-center justify-center rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors flex-shrink-0"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                     <input
                       value={step.namaAlat}
                       onChange={e => {
@@ -388,16 +397,9 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
                         updated[idx] = { ...step, namaAlat: e.target.value }
                         set({ manualSteps: updated })
                       }}
-                      placeholder={`Langkah ${idx + 1}...`}
-                      className="flex-1 h-7 rounded-lg border border-pln-border bg-white px-2 text-xs focus:outline-none focus:ring-2 focus:ring-pln-blue/30"
+                      placeholder={`Nama alat / langkah ${idx + 1}...`}
+                      className="w-full h-7 rounded-lg border border-pln-border bg-white px-2 text-xs focus:outline-none focus:ring-2 focus:ring-pln-blue/30"
                     />
-                    <button
-                      type="button"
-                      onClick={() => set({ manualSteps: form.manualSteps.filter((_, i) => i !== idx) })}
-                      className="h-7 w-7 flex items-center justify-center rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors flex-shrink-0"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
                   </div>
                 ))}
               </div>
