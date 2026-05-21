@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { format } from 'date-fns'
 import { Zap, Users, Briefcase, FileText, Save, CheckCircle2, Plus, Loader2, Trash2, Pencil } from 'lucide-react'
 import type { DataMaster, ManuverFormData, ManuverJenis, ManualStep, ManuverAksi } from '../types'

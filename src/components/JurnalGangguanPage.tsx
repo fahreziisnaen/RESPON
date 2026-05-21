@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useEffect } from 'react'
 import { format } from 'date-fns'
-import { Zap, MapPin, Radio, Shield, Gauge, CloudRain, Activity, Save, CheckCircle2, UserCheck, Loader2, Pencil, X } from 'lucide-react'
+import { Zap, MapPin, Radio, Shield, Gauge, CloudRain, Activity, Save, CheckCircle2, UserCheck, Loader2, Pencil } from 'lucide-react'
 import type { DataMaster, JurnalGangguanFormData, JenisPeralatanJurnal } from '../types'
 import { JENIS_PERALATAN_JURNAL } from '../types'
 import { generateJurnalGangguan } from '../lib/templates'
