@@ -63,22 +63,22 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
         <div className="relative">
           {/* Logo mark */}
           <div className="flex items-center gap-3 mb-12">
-            <div className="h-12 w-12 rounded-xl bg-white flex items-center justify-center flex-shrink-0 shadow-card p-1">
-              <img src="/logo-harpro.png" className="h-full w-full object-contain" alt="logo" />
+            <div className="h-12 w-12 rounded-xl bg-white flex items-center justify-center flex-shrink-0 shadow-card overflow-hidden">
+              <img src="/RESPON.jpg" className="h-full w-full object-cover" alt="logo" />
             </div>
             <div>
-              <p className="text-white font-extrabold text-base leading-none tracking-wide">Report ULTG SBS</p>
-              <p className="text-pln-yellow font-bold text-xs leading-none mt-0.5 tracking-widest">UPT SURABAYA</p>
+              <p className="text-white font-extrabold text-base leading-none tracking-wide">RESPON</p>
+              <p className="text-pln-yellow font-bold text-xs leading-none mt-0.5 tracking-widest">REKAP EVALUASI SISTEM & PELAPORAN OPERASIONAL</p>
             </div>
           </div>
 
           <h1 className="text-white text-4xl font-extrabold leading-tight tracking-tight">
             Sistem<br />
-            <span className="text-pln-yellow">Operasional</span><br />
-            <span className="text-white/80 text-3xl">ULTG SBS</span>
+            <span className="text-pln-yellow">Pelaporan</span><br />
+            <span className="text-white/80 text-3xl">Operasional</span>
           </h1>
           <p className="text-white/40 text-sm mt-5 leading-relaxed max-w-xs">
-            Platform pelaporan gangguan dan manuver operasional ULTG Surabaya Selatan.
+            Terintegrasi untuk Operasi yang Andal — Platform rekap evaluasi dan pelaporan operasional terpadu.
           </p>
         </div>
 
@@ -96,7 +96,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
             </div>
           ))}
           <p className="text-white/20 text-[11px] pt-4 uppercase tracking-widest">
-            Akses Terbatas — Personil PLN ULTG SBS
+            Akses Terbatas — Personil PLN Authorized
           </p>
         </div>
       </div>
@@ -107,11 +107,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
 
           {/* Mobile brand */}
           <div className="lg:hidden text-center mb-8">
-            <div className="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-white mb-4 shadow-card-md p-2 border border-pln-border">
-              <img src="/logo-harpro.png" className="h-full w-full object-contain" alt="logo" />
+            <div className="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-white mb-4 shadow-card-md border border-pln-border overflow-hidden">
+              <img src="/RESPON.jpg" className="h-full w-full object-cover" alt="logo" />
             </div>
-            <p className="text-pln-navy font-extrabold text-xl leading-none tracking-wide">Report ULTG SBS</p>
-            <p className="text-pln-blue font-bold text-sm leading-none mt-0.5 tracking-widest uppercase">UPT Surabaya</p>
+            <p className="text-pln-navy font-extrabold text-xl leading-none tracking-wide">RESPON</p>
+            <p className="text-pln-blue font-bold text-sm leading-none mt-0.5 tracking-widest uppercase">Terintegrasi untuk Operasi yang Andal</p>
           </div>
 
           {/* Form card */}
@@ -200,7 +200,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
           </div>
 
           <p className="text-center text-gray-400 text-xs mt-6 uppercase tracking-widest">
-            Sistem Internal PLN &mdash; Akses Terbatas
+            RESPON &mdash; Akses Terbatas
           </p>
         </div>
       </div>

@@ -28,11 +28,11 @@ import type { GatewayRecipient, SendOutcome, DeklarasiFormData, HistoryType,
 type PageType = 'dashboard' | 'deklarasi' | 'laporan' | 'manuver' | 'riwayat' | 'akun' | 'jurnal_gangguan' | 'laporan_beban' | 'laporan_pekerjaan' | 'user_management'
 
 const PAGE_META: Record<PageType, { title: string; subtitle: string; icon: React.ElementType; color: string }> = {
-  dashboard:          { title: 'Dashboard',             subtitle: 'Selamat datang di ULTG Report System',    icon: LayoutGrid,    color: 'text-pln-blue'    },
+  dashboard:          { title: 'Dashboard',             subtitle: 'Selamat datang di RESPON',                icon: LayoutGrid,    color: 'text-pln-blue'    },
   deklarasi:          { title: 'Deklarasi Gangguan ULTG',              subtitle: 'Buat laporan deklarasi gangguan baru',        icon: AlertTriangle, color: 'text-red-500'     },
   laporan:            { title: 'Laporan Gangguan ULTG',               subtitle: 'Generate laporan gangguan lengkap',           icon: FileText,      color: 'text-pln-blue'    },
   manuver:            { title: 'Jurnal Manuver GI',                   subtitle: 'Catat jurnal pembebasan / penormalan',        icon: Zap,           color: 'text-amber-500'   },
-  riwayat:            { title: 'Riwayat Report ULTG & GI',            subtitle: 'Kelola riwayat semua laporan yang tersimpan', icon: Database,      color: 'text-purple-600'  },
+  riwayat:            { title: 'Riwayat ULTG & GI',            subtitle: 'Kelola riwayat semua laporan yang tersimpan', icon: Database,      color: 'text-purple-600'  },
   akun:               { title: 'Akun Saya',                           subtitle: 'Profil dan pengaturan akun',                  icon: User,          color: 'text-pln-blue'    },
   jurnal_gangguan:    { title: 'Jurnal Gangguan GI',                  subtitle: 'Catatan jurnal kejadian gangguan GI',         icon: History,       color: 'text-red-600'     },
   laporan_beban:      { title: 'Jurnal Beban GI',                     subtitle: 'Jurnal beban gardu induk',                    icon: Database,      color: 'text-emerald-600' },
@@ -201,12 +201,12 @@ export default function App() {
         {/* Logo */}
         <div className="flex items-center justify-between px-5 h-20 border-b border-white/10 flex-shrink-0">
           <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-xl bg-white flex items-center justify-center flex-shrink-0 shadow-card p-1">
-              <img src="/logo-harpro.png" className="h-full w-full object-contain" alt="logo" />
+            <div className="h-11 w-11 rounded-xl bg-white flex items-center justify-center flex-shrink-0 shadow-card p-0.5 overflow-hidden">
+              <img src="/RESPON.jpg" className="h-full w-full object-cover rounded-lg" alt="logo" />
             </div>
             <div>
-              <p className="text-white font-extrabold text-sm leading-none tracking-wide">Report ULTG SBS</p>
-              <p className="text-pln-yellow font-bold text-[10px] leading-none mt-0.5 tracking-widest">UPT SURABAYA</p>
+              <p className="text-white font-extrabold text-sm leading-none tracking-wide">RESPON</p>
+              <p className="text-pln-yellow font-bold text-[10px] leading-none mt-0.5 tracking-widest">Rekap Evaluasi Sistem & Pelaporan Operasional</p>
             </div>
           </div>
           <button type="button" onClick={() => setSidebarOpen(false)}
@@ -303,12 +303,12 @@ export default function App() {
                 <Menu className="h-4 w-4" />
               </button>
               <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                <div className="h-8 w-8 rounded-lg bg-white flex items-center justify-center flex-shrink-0 p-0.5">
-                  <img src="/logo-harpro.png" className="h-full w-full object-contain" alt="logo" />
+                <div className="h-8 w-8 rounded-lg bg-white flex items-center justify-center flex-shrink-0 overflow-hidden">
+                  <img src="/RESPON.jpg" className="h-full w-full object-cover" alt="logo" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-white font-extrabold text-sm leading-none">Report ULTG SBS</p>
-                  <p className="text-pln-yellow text-[9px] uppercase tracking-widest mt-0.5">UPT Surabaya</p>
+                  <p className="text-white font-extrabold text-sm leading-none">RESPON</p>
+                  <p className="text-pln-yellow text-[9px] uppercase tracking-widest mt-0.5">Terintegrasi untuk Operasi yang Andal</p>
                 </div>
               </div>
             </>
@@ -478,7 +478,7 @@ export default function App() {
           {/* Desktop dashboard */}
           <div className="hidden lg:block p-8">
             <div className="mb-6">
-              <p className="text-[11px] text-gray-400 uppercase tracking-widest mb-0.5">PLN · UPT Surabaya · ULTG SBS</p>
+              <p className="text-[11px] text-gray-400 uppercase tracking-widest mb-0.5">RESPON · Rekap Evaluasi Sistem & Pelaporan Operasional</p>
               <h2 className="text-xl font-bold text-gray-900">
                 Selamat datang, <span className="text-pln-blue">{session?.full_name || session?.username}</span>
               </h2>
@@ -639,7 +639,7 @@ export default function App() {
         {/* Desktop footer */}
         <footer className="mt-auto hidden lg:flex items-center justify-center px-8 py-3 border-t border-pln-border bg-white flex-shrink-0">
           <p className="text-[11px] text-gray-300 tracking-wide">
-            PLN &middot; UPT Surabaya &middot; ULTG Surabaya Selatan &nbsp;&mdash;&nbsp; &copy; {new Date().getFullYear()}
+            RESPON &nbsp;&mdash;&nbsp; Terintegrasi untuk Operasi yang Andal &nbsp;&mdash;&nbsp; &copy; {new Date().getFullYear()}
           </p>
         </footer>
       </div>

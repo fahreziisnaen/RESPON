@@ -1,7 +1,7 @@
 {
-  "name": "Report ULTG SBS",
-  "short_name": "Report ULTG",
-  "description": "Generator Pesan WhatsApp Deklarasi & Laporan Gangguan ULTG SBS",
+  "name": "RESPON",
+  "short_name": "RESPON",
+  "description": "Rekap Evaluasi Sistem & Pelaporan Operasional — Terintegrasi untuk Operasi yang Andal",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0066CC",

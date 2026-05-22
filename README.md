@@ -1,6 +1,8 @@
-# PLN Report System — ULTG Surabaya Selatan
+# RESPON — Rekap Evaluasi Sistem & Pelaporan Operasional
 
-Aplikasi web PWA untuk operasional pelaporan gangguan, manuver, beban, dan pekerjaan ULTG & GI Surabaya Selatan. Mendukung generate pesan WhatsApp berformat baku, pengiriman bulk via [WA Gateway](https://github.com/fahreziisnaen/ULTG-SBS-WA), dan manajemen riwayat laporan.
+> **Terintegrasi untuk Operasi yang Andal**
+
+Aplikasi web PWA untuk operasional pelaporan gangguan, manuver, beban, dan pekerjaan ULTG & GI Surabaya Selatan. Mendukung generate pesan WhatsApp berformat baku, pengiriman bulk via WA Gateway, dan manajemen riwayat laporan.
 
 ---
 
@@ -49,20 +51,20 @@ Aplikasi web PWA untuk operasional pelaporan gangguan, manuver, beban, dan peker
 Browser
   │
   ├─ GET /           → nginx → dist/ (SPA React)
-  ├─ POST /api/*     → nginx → api:3001 (Express)
+  ├─ POST /api/*     → nginx → api:8080 (Express)
   ├─ GET /api/uploads/* → nginx → volume file statis
   └─ GET /health     → nginx → 200 OK
 
 Docker Compose (4 service)
-  ├─ app     (nginx Alpine, port host: 8081)
-  ├─ api     (node:20-alpine, internal 3001)
-  │    └─ volume: pln_uploads:/app/uploads
-  ├─ mysql   (mysql:8.0, internal)
+  ├─ respon-app     (nginx Alpine, port host: 8081)
+  ├─ respon-api     (node:20-alpine, internal 8080)
+  │    └─ volume: respon_uploads:/app/uploads
+  ├─ respon-mysql   (mysql:8.0, internal)
   │    └─ volume: mysql_data:/var/lib/mysql
-  └─ adminer (port host: 8082) — DB admin GUI
+  └─ respon-adminer (port host: 8082) — DB admin GUI
 ```
 
-Semua data disimpan di MySQL dan persisten di Docker volume `mysql_data`. File upload (avatar, foto) tersimpan di volume `pln_uploads`.
+Semua data disimpan di MySQL dan persisten di Docker volume `mysql_data`. File upload (avatar, foto) tersimpan di volume `respon_uploads`.
 
 ---
 
@@ -125,10 +127,11 @@ Admin GI hanya dapat mengakses dan melihat riwayat data dari GI yang ditugaskan 
 │   ├── package.json
 │   └── Dockerfile                     # Multi-stage: Node 20 builder → Node 20 Alpine
 ├── public/
-│   ├── logo-harpro.png
+│   ├── RESPON.jpg                     # Logo aplikasi
+│   ├── icons/                         # Icon PNG per modul dashboard (256×256)
 │   ├── favicon.svg
 │   └── manifest.json
-├── nginx.conf                         # SPA + reverse proxy ke api:3001
+├── nginx.conf                         # SPA + reverse proxy ke api:8080
 ├── Dockerfile                         # Multi-stage: Node builder → nginx
 ├── docker-compose.yml
 └── .env.example
@@ -159,7 +162,7 @@ cp .env.example .env
 ```env
 # MySQL
 MYSQL_ROOT_PASSWORD=your_root_password
-MYSQL_DATABASE=pln_alerting
+MYSQL_DATABASE=pln_db
 MYSQL_USER=pln_user
 MYSQL_PASSWORD=your_db_password
 
@@ -201,7 +204,7 @@ git pull origin main
 docker compose up -d --build
 ```
 
-Data tetap aman di Docker volume `mysql_data` dan `pln_uploads`.
+Data tetap aman di Docker volume `mysql_data` dan `respon_uploads`.
 
 ---
 
@@ -250,7 +253,7 @@ Di halaman **Jurnal Manuver** → tombol **Template** → buat template langkah-
 npm install
 
 # Jalankan MySQL (gunakan Docker Compose atau MySQL lokal)
-docker compose up -d mysql
+docker compose up -d respon-mysql
 
 # Jalankan API backend (terminal 1)
 cd api
@@ -287,16 +290,16 @@ npm run build
 ### Backup
 
 ```bash
-docker compose exec mysql mysqldump \
+docker compose exec respon-mysql mysqldump \
   -u pln_user -p your_db_password \
-  pln_alerting > backup_$(date +%Y%m%d).sql
+  pln_db > backup_$(date +%Y%m%d).sql
 ```
 
 Backup file upload:
 
 ```bash
 docker run --rm \
-  -v pln_uploads:/data \
+  -v respon_uploads:/data \
   -v $(pwd):/backup \
   alpine tar czf /backup/uploads_$(date +%Y%m%d).tar.gz -C /data .
 ```
@@ -305,14 +308,14 @@ docker run --rm \
 
 ```bash
 # Restore database
-docker compose exec -T mysql mysql \
+docker compose exec -T respon-mysql mysql \
   -u pln_user -p your_db_password \
-  pln_alerting < backup_YYYYMMDD.sql
+  pln_db < backup_YYYYMMDD.sql
 
 # Restore file upload
 docker compose down
 docker run --rm \
-  -v pln_uploads:/data \
+  -v respon_uploads:/data \
   -v $(pwd):/backup \
   alpine tar xzf /backup/uploads_YYYYMMDD.tar.gz -C /data
 docker compose up -d
@@ -322,13 +325,13 @@ docker compose up -d
 
 ## Troubleshooting
 
-**Container `app` tidak bisa akses API**
+**Container `respon-app` tidak bisa akses API**
 
-Cek apakah container `api` dan `mysql` sudah healthy:
+Cek apakah container `respon-api` dan `respon-mysql` sudah healthy:
 ```bash
 docker compose ps
-docker compose logs api
-docker compose logs mysql
+docker compose logs respon-api
+docker compose logs respon-mysql
 ```
 
 **Gateway tidak bisa konek**
@@ -348,10 +351,9 @@ docker compose down -v   # HAPUS semua volume — hanya untuk reset total
 **Reset password admin darurat**
 
 ```bash
-# Ganti password admin menjadi 'admin123'
 HASH=$(echo -n "admin123" | sha256sum | cut -d' ' -f1)
-docker compose exec mysql mysql \
-  -u pln_user -pyour_db_password pln_alerting \
+docker compose exec respon-mysql mysql \
+  -u pln_user -pyour_db_password pln_db \
   -e "UPDATE users SET password_hash='$HASH' WHERE username='admin';"
 ```
 

@@ -9,9 +9,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'icon-192.png', 'icon-512.png'],
       manifest: {
-        name: 'Report ULTG SBS',
-        short_name: 'Report ULTG',
-        description: 'Generator Pesan WhatsApp Deklarasi & Laporan Gangguan ULTG SBS',
+        name: 'RESPON',
+        short_name: 'RESPON',
+        description: 'Rekap Evaluasi Sistem & Pelaporan Operasional — Terintegrasi untuk Operasi yang Andal',
         theme_color: '#0066CC',
         background_color: '#0066CC',
         display: 'standalone',

@@ -1,5 +1,5 @@
 {
-  "name": "pln-alerting-api",
+  "name": "respon-api",
   "version": "1.0.0",
   "type": "module",
   "main": "server.mjs",
