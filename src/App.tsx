@@ -433,12 +433,7 @@ export default function App() {
                 })).map((card, i) => (
                   <button key={i} type="button" onClick={card.onClick}
                     className="bg-white rounded-2xl border border-pln-border shadow-card p-4 flex items-center gap-3 text-left active:scale-[0.97] transition-all duration-150">
-                    {'id' in card
-                      ? <img src={`/icons/${card.id}.png`} alt="" className="h-12 w-12 rounded-2xl object-cover object-top flex-shrink-0" />
-                      : <div className={['h-12 w-12 rounded-2xl flex items-center justify-center flex-shrink-0', card.iBg].join(' ')}>
-                          <card.icon className={['h-6 w-6', card.iColor].join(' ')} />
-                        </div>
-                    }
+                    <img src={`/icons/${card.id}.png`} alt="" className="h-12 w-12 rounded-2xl object-cover object-top flex-shrink-0" />
                     <p className="text-xs font-bold text-gray-800 leading-snug line-clamp-2">{card.title}</p>
                   </button>
                 ))}
