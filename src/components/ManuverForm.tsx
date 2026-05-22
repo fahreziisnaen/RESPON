@@ -335,7 +335,7 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
                           type="time"
                           value={stepWaktu[idx] ?? ''}
                           onChange={e => updateStepWaktu(idx, e.target.value)}
-                          className="w-[5.5rem] h-8 rounded-lg border border-pln-border bg-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue flex-shrink-0"
+                          className="w-[5.5rem] min-w-0 h-8 rounded-lg border border-pln-border bg-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue flex-shrink-0"
                         />
                         {hasPms ? (
                           <div className="flex items-center gap-1 flex-1 min-w-0 text-xs text-gray-700">
@@ -416,7 +416,7 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
                           updated[idx] = { ...step, waktu: e.target.value }
                           set({ manualSteps: updated })
                         }}
-                        className="w-24 h-7 rounded-lg border border-pln-border bg-white px-2 text-xs focus:outline-none focus:ring-2 focus:ring-pln-blue/30 flex-shrink-0"
+                        className="w-24 min-w-0 h-7 rounded-lg border border-pln-border bg-white px-2 text-xs focus:outline-none focus:ring-2 focus:ring-pln-blue/30 flex-shrink-0"
                       />
                       <button
                         type="button"

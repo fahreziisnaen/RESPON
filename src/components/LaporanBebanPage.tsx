@@ -65,7 +65,7 @@ function initForm(dataMaster: DataMaster, lockedGis?: string[]): JurnalBebanForm
   }
 }
 
-const inputCls = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors'
+const inputCls = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full min-w-0 transition-colors'
 const selectCls = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors appearance-none'
 
 function calcPersen(arus: string, arusNominal: string): string {
@@ -278,8 +278,8 @@ export function LaporanBebanPage({
               </div>
               <div className="col-span-2 sm:col-span-1">
                 <label className="field-label">Jam</label>
-                <div className="flex gap-1.5">
-                  <input type="time" className={inputCls} value={form.jam}
+                <div className="flex gap-1.5 min-w-0">
+                  <input type="time" className={inputCls + ' flex-1'} value={form.jam}
                     onChange={e => set({ jam: e.target.value })} />
                   <button type="button" title="Waktu sekarang"
                     onClick={() => set({ jam: nowTimeStr() })}
