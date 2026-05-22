@@ -433,9 +433,12 @@ export default function App() {
                 })).map((card, i) => (
                   <button key={i} type="button" onClick={card.onClick}
                     className="bg-white rounded-2xl border border-pln-border shadow-card p-4 flex items-center gap-3 text-left active:scale-[0.97] transition-all duration-150">
-                    <div className={['h-12 w-12 rounded-2xl flex items-center justify-center flex-shrink-0', card.iBg].join(' ')}>
-                      <card.icon className={['h-6 w-6', card.iColor].join(' ')} />
-                    </div>
+                    {'id' in card
+                      ? <img src={`/icons/${card.id}.png`} alt="" className="h-12 w-12 rounded-2xl object-cover object-top flex-shrink-0" />
+                      : <div className={['h-12 w-12 rounded-2xl flex items-center justify-center flex-shrink-0', card.iBg].join(' ')}>
+                          <card.icon className={['h-6 w-6', card.iColor].join(' ')} />
+                        </div>
+                    }
                     <p className="text-xs font-bold text-gray-800 leading-snug line-clamp-2">{card.title}</p>
                   </button>
                 ))}
@@ -498,13 +501,15 @@ export default function App() {
                 return true
               }), ...adminCards]).map((card, i) => (
                 <div key={i} className="card-hover p-6 flex flex-col items-center text-center group">
-                  {/* Concentric circle: outer halo + inner solid */}
-                  <div className="relative flex items-center justify-center h-20 w-20 mb-5 flex-shrink-0">
-                    <div className={['absolute inset-0 rounded-full opacity-25', card.iBg].join(' ')} />
-                    <div className={['h-14 w-14 rounded-full flex items-center justify-center', card.iBg].join(' ')}>
-                      <card.icon className={['h-7 w-7', card.iColor].join(' ')} />
-                    </div>
-                  </div>
+                  {'id' in card
+                    ? <img src={`/icons/${card.id}.png`} alt="" className="h-20 w-20 rounded-3xl object-cover object-top mb-5 flex-shrink-0" />
+                    : <div className="relative flex items-center justify-center h-20 w-20 mb-5 flex-shrink-0">
+                        <div className={['absolute inset-0 rounded-full opacity-25', card.iBg].join(' ')} />
+                        <div className={['h-14 w-14 rounded-full flex items-center justify-center', card.iBg].join(' ')}>
+                          <card.icon className={['h-7 w-7', card.iColor].join(' ')} />
+                        </div>
+                      </div>
+                  }
                   <h3 className="text-sm font-bold text-gray-900 mb-2">{card.title}</h3>
                   <p className="text-xs text-gray-400 leading-relaxed flex-1 mb-4">{card.desc}</p>
                   <button type="button" onClick={card.onClick}
