@@ -428,7 +428,7 @@ export default function App() {
                   <button key={i} type="button" onClick={card.onClick}
                     className="bg-white rounded-2xl border border-pln-border shadow-card p-4 flex items-center gap-3 text-left active:scale-[0.97] transition-all duration-150">
                     <div className="flex-shrink-0 p-[2.5px] rounded-2xl" style={{background:'linear-gradient(145deg,rgba(255,255,255,0.45) 0%,rgba(0,0,0,0.3) 100%)',boxShadow:'0 4px 10px rgba(0,0,0,0.28),0 1px 3px rgba(0,0,0,0.18),inset 0 1px 0 rgba(255,255,255,0.12)'}}>
-                      <img src={`/icons/${card.id}.png`} alt="" className="h-12 w-12 rounded-[13px] object-cover object-top block" />
+                      <img src={`/icons/${card.id}.png?v=2`} alt="" className="h-12 w-12 rounded-[13px] object-cover object-top block" />
                     </div>
                     <p className="text-xs font-bold text-gray-800 leading-snug line-clamp-2">{card.title}</p>
                   </button>
@@ -493,7 +493,7 @@ export default function App() {
               })).map((card, i) => (
                 <div key={i} className="card-hover p-6 flex flex-col items-center text-center group">
                   <div className="flex-shrink-0 p-[3px] rounded-3xl mb-5" style={{background:'linear-gradient(145deg,rgba(255,255,255,0.45) 0%,rgba(0,0,0,0.3) 100%)',boxShadow:'0 6px 16px rgba(0,0,0,0.28),0 2px 5px rgba(0,0,0,0.18),inset 0 1px 0 rgba(255,255,255,0.12)'}}>
-                    <img src={`/icons/${card.id}.png`} alt="" className="h-20 w-20 rounded-[calc(1.5rem-3px)] object-cover object-top block" />
+                    <img src={`/icons/${card.id}.png?v=2`} alt="" className="h-20 w-20 rounded-[calc(1.5rem-3px)] object-cover object-top block" />
                   </div>
                   <h3 className="text-sm font-bold text-gray-900 mb-2">{card.title}</h3>
                   <p className="text-xs text-gray-400 leading-relaxed flex-1 mb-4">{card.desc}</p>
