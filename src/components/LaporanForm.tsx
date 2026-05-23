@@ -458,14 +458,14 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
               <div className="flex rounded-xl border border-pln-border overflow-hidden text-xs font-semibold">
                 <button
                   type="button"
-                  onClick={() => { setPrefillMode('deklarasi'); setSelectedJurnalGlobalId('') }}
+                  onClick={() => setPrefillMode('deklarasi')}
                   className={`flex-1 py-2 transition-colors ${prefillMode === 'deklarasi' ? 'bg-pln-blue text-white' : 'bg-white text-gray-500 hover:bg-pln-surface'}`}
                 >
                   Dari Deklarasi ULTG
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setPrefillMode('jurnal'); setSelectedDeklId('') }}
+                  onClick={() => setPrefillMode('jurnal')}
                   className={`flex-1 py-2 transition-colors border-l border-pln-border ${prefillMode === 'jurnal' ? 'bg-pln-blue text-white' : 'bg-white text-gray-500 hover:bg-pln-surface'}`}
                 >
                   Dari Jurnal Gangguan GI
