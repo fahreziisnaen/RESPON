@@ -120,7 +120,7 @@ export const WhatsAppPreview: React.FC<WhatsAppPreviewProps> = ({
 
       {/* Chat Bubble Area */}
       <div
-        className="flex-1 rounded-xl overflow-hidden border border-pln-border shadow-inner"
+        className="flex-1 rounded-xl overflow-hidden shadow-md"
         style={{ background: '#ECE5DD', minHeight: '280px' }}
       >
         {/* WA Header */}

@@ -66,9 +66,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
             <div className="h-12 w-12 rounded-xl bg-white flex items-center justify-center flex-shrink-0 shadow-card overflow-hidden ring-2 ring-white/30 ring-offset-2 ring-offset-transparent">
               <img src="/RESPON.jpg" className="h-full w-full object-cover" alt="logo" />
             </div>
-            <div>
-              <p className="text-white font-extrabold text-2xl leading-none tracking-widest">RESPON</p>
-            </div>
+            <p className="text-white font-extrabold text-2xl leading-none tracking-widest">RESPON</p>
           </div>
 
           <h1 className="text-white text-4xl font-extrabold leading-tight tracking-tight">
@@ -112,7 +110,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
               <img src="/RESPON.jpg" className="h-full w-full object-cover" alt="logo" />
             </div>
             <p className="text-pln-navy font-extrabold text-xl leading-none tracking-wide">RESPON</p>
-            <p className="text-pln-blue font-bold text-sm leading-none mt-0.5 tracking-widest uppercase">Terintegrasi untuk Operasi yang Andal</p>
+            <p className="text-pln-blue font-bold text-xs leading-snug mt-1 tracking-wider uppercase">Rekap Evaluasi Sistem &amp; Pelaporan Operasional</p>
           </div>
 
           {/* Form card */}
