@@ -5,6 +5,7 @@ import type { DataMaster, ManuverFormData, ManuverJenis, ManualStep, ManuverAksi
 import { generateManuver } from '../lib/templates'
 import { saveRecord, updateRecord } from '../lib/gangguan-api'
 import { WhatsAppPreview } from './WhatsAppPreview'
+import { SearchableSelect } from './ui/SearchableSelect'
 
 interface ManuverFormProps {
   dataMaster: DataMaster
@@ -191,17 +192,13 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="field-label">GI</label>
-                <select
+                <SearchableSelect
                   value={form.gi}
-                  onChange={e => set({ gi: e.target.value, templateId: '', nomorUrut: '' })}
+                  onChange={v => set({ gi: v, templateId: '', nomorUrut: '' })}
+                  options={lockedGis ?? dataMaster.lokasi}
+                  placeholder="Pilih GI..."
                   disabled={!!singleGi}
-                  className="field-select disabled:opacity-70 disabled:cursor-not-allowed"
-                >
-                  <option value="">Pilih GI...</option>
-                  {(lockedGis ?? dataMaster.lokasi).map(l => (
-                    <option key={l} value={l}>{l}</option>
-                  ))}
-                </select>
+                />
               </div>
               <div>
                 <label className="field-label">Tanggal</label>
@@ -273,16 +270,12 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
                     : `Belum ada template untuk ${form.gi}. Tambahkan melalui "Template Manuver".`}
                 </div>
               ) : (
-                <select
+                <SearchableSelect
                   value={form.templateId}
-                  onChange={e => set({ templateId: e.target.value })}
-                  className="field-select"
-                >
-                  <option value="">Pilih template...</option>
-                  {filteredTemplates.map(t => (
-                    <option key={t.id} value={t.id}>{t.nama}</option>
-                  ))}
-                </select>
+                  onChange={v => set({ templateId: v })}
+                  options={filteredTemplates.map(t => ({ value: t.id, label: t.nama }))}
+                  placeholder="Pilih template..."
+                />
               )}
             </div>
 
@@ -292,23 +285,17 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
               return (
                 <div>
                   <label className="field-label">Nomor</label>
-                  <select
+                  <SearchableSelect
                     value={form.nomorUrut}
-                    onChange={e => set({ nomorUrut: e.target.value })}
-                    className="field-select"
-                  >
-                    <option value="">Tanpa nomor</option>
-                    {hasBayNomors
-                      ? nomorOptions.map(an => (
-                          <option key={an.nomor} value={an.nomor}>
-                            {an.nomor}{an.nilai ? ` — ${an.nilai} A` : ''}
-                          </option>
-                        ))
-                      : Array.from({ length: 10 }, (_, i) => i + 1).map(n => (
-                          <option key={n} value={String(n)}>{n}</option>
-                        ))
-                    }
-                  </select>
+                    onChange={v => set({ nomorUrut: v })}
+                    options={[
+                      { value: '', label: 'Tanpa nomor' },
+                      ...(hasBayNomors
+                        ? nomorOptions.map(an => ({ value: an.nomor, label: `${an.nomor}${an.nilai ? ` — ${an.nilai} A` : ''}` }))
+                        : Array.from({ length: 10 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))
+                      ),
+                    ]}
+                  />
                 </div>
               )
             })()}

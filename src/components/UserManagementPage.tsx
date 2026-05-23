@@ -21,6 +21,7 @@ function resizeImage(file: File, maxSize = 200): Promise<string> {
 }
 
 import { listUsers, createUser, updateUser, deleteUser } from '../lib/users-api'
+import { SearchableSelect } from './ui/SearchableSelect'
 import type { UserRecord, UserRole } from '../types'
 import { useSettings } from '../hooks/useSettings'
 
@@ -169,7 +170,6 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
   }
 
   const inputCls  = 'h-10 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors w-full'
-  const selectCls = inputCls + ' appearance-none'
 
   return (
     <div className="max-w-4xl mx-auto space-y-4">
@@ -236,13 +236,16 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <input placeholder="Username *" value={addUsername}
                     onChange={e => setAddUsername(e.target.value)} className={inputCls} />
-                  <select value={addRole}
-                    onChange={e => { setAddRole(e.target.value as UserRole); setAddGis([]) }}
-                    className={selectCls}>
-                    <option value="admin_ultg">Admin ULTG</option>
-                    <option value="admin_gi">Admin GI</option>
-                    <option value="superadmin">Superadmin</option>
-                  </select>
+                  <SearchableSelect
+                    value={addRole}
+                    onChange={v => { setAddRole(v as UserRole); setAddGis([]) }}
+                    options={[
+                      { value: 'admin_ultg', label: 'Admin ULTG' },
+                      { value: 'admin_gi', label: 'Admin GI' },
+                      { value: 'superadmin', label: 'Superadmin' },
+                    ]}
+                    className="!h-10"
+                  />
                 </div>
                 {addRole === 'admin_gi' && (
                   <div className="rounded-xl border border-pln-border bg-pln-surface p-2 max-h-44 overflow-y-auto space-y-1">
@@ -417,13 +420,16 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <input placeholder="Username" value={editUsername}
                             onChange={e => setEditUsername(e.target.value)} className={inputCls} />
-                          <select value={editRole}
-                            onChange={e => { setEditRole(e.target.value as UserRole); setEditGis([]) }}
-                            className={selectCls}>
-                            <option value="admin_ultg">Admin ULTG</option>
-                            <option value="admin_gi">Admin GI</option>
-                            <option value="superadmin">Superadmin</option>
-                          </select>
+                          <SearchableSelect
+                            value={editRole}
+                            onChange={v => { setEditRole(v as UserRole); setEditGis([]) }}
+                            options={[
+                              { value: 'admin_ultg', label: 'Admin ULTG' },
+                              { value: 'admin_gi', label: 'Admin GI' },
+                              { value: 'superadmin', label: 'Superadmin' },
+                            ]}
+                            className="!h-10"
+                          />
                         </div>
                         {editRole === 'admin_gi' && (
                           <div className="rounded-xl border border-pln-border bg-pln-surface p-2 max-h-44 overflow-y-auto space-y-1">

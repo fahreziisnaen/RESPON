@@ -3,6 +3,7 @@ import {
   Plus, Trash2, ChevronDown, ChevronUp, ArrowUp, ArrowDown,
   Save, MapPin, Filter, Loader2, CheckCircle2,
 } from 'lucide-react'
+import { SearchableSelect } from './ui/SearchableSelect'
 import type { DataMaster, ManuverTemplate, ManuverStep, ArusNominalNomor } from '../types'
 
 interface ManuverTemplatePageProps {
@@ -176,16 +177,12 @@ export const ManuverTemplatePage: React.FC<ManuverTemplatePageProps> = ({ data, 
           <p className="field-label">Template Baru</p>
           <div>
             <label className="text-xs text-gray-500 mb-1 block">GI / Lokasi</label>
-            <select
+            <SearchableSelect
               value={newGi || filterGi}
-              onChange={e => setNewGi(e.target.value)}
-              className="field-select !h-10"
-            >
-              <option value="">Pilih GI...</option>
-              {lokasi.map(l => (
-                <option key={l} value={l}>{l}</option>
-              ))}
-            </select>
+              onChange={v => setNewGi(v)}
+              options={lokasi}
+              placeholder="Pilih GI..."
+            />
           </div>
           <p className="text-xs text-gray-400">
             Satu GI bisa punya banyak template. Isi nama template setelah dibuat.

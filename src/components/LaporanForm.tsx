@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { Input } from './ui/Input'
 import { Select } from './ui/Select'
+import { SearchableSelect } from './ui/SearchableSelect'
 import { Textarea } from './ui/Textarea'
 import { Button } from './ui/Button'
 import { WhatsAppPreview } from './WhatsAppPreview'
@@ -474,19 +475,15 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
               {/* Picker Deklarasi */}
               {prefillMode === 'deklarasi' && (
                 <>
-                  <select
-                    className="field-select disabled:opacity-50"
+                  <SearchableSelect
                     value={selectedDeklId}
-                    onChange={e => handleDeklarasiChange(e.target.value)}
+                    onChange={v => handleDeklarasiChange(v)}
+                    options={[
+                      { value: '', label: '— Pilih deklarasi tersimpan —' },
+                      ...deklarasiList.map(g => ({ value: String(g.id), label: `${g.tanggal} ${g.waktu} — ${g.jenis_deklarasi} (${g.lokasi || g.jenis_gangguan})` })),
+                    ]}
                     disabled={isPrefilling}
-                  >
-                    <option value="">— Pilih deklarasi tersimpan —</option>
-                    {deklarasiList.map(g => (
-                      <option key={g.id} value={String(g.id)}>
-                        {g.tanggal} {g.waktu} — {g.jenis_deklarasi} ({g.lokasi || g.jenis_gangguan})
-                      </option>
-                    ))}
-                  </select>
+                  />
                   {deklarasiList.length === 0 && (
                     <p className="text-xs text-gray-400">Belum ada deklarasi tersimpan.</p>
                   )}
@@ -496,19 +493,15 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
               {/* Picker Jurnal Gangguan GI */}
               {prefillMode === 'jurnal' && (
                 <>
-                  <select
-                    className="field-select disabled:opacity-50"
+                  <SearchableSelect
                     value={selectedJurnalGlobalId}
-                    onChange={e => handleJurnalGlobalChange(e.target.value)}
+                    onChange={v => handleJurnalGlobalChange(v)}
+                    options={[
+                      { value: '', label: '— Pilih jurnal gangguan GI tersimpan —' },
+                      ...jurnalList.map(g => ({ value: String(g.id), label: `${g.tanggal} ${g.waktu} — ${g.lokasi}` })),
+                    ]}
                     disabled={isPrefilling}
-                  >
-                    <option value="">— Pilih jurnal gangguan GI tersimpan —</option>
-                    {jurnalList.map(g => (
-                      <option key={g.id} value={String(g.id)}>
-                        {g.tanggal} {g.waktu} — {g.lokasi}
-                      </option>
-                    ))}
-                  </select>
+                  />
                   {jurnalList.length === 0 && (
                     <p className="text-xs text-gray-400">Belum ada jurnal gangguan GI tersimpan.</p>
                   )}
@@ -661,20 +654,17 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
                       </p>
                       {/* Link dari Jurnal GI */}
                       {jurnalList.length > 0 && (
-                        <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-xl px-3 py-2">
+                        <div className="flex items-center gap-2">
                           <Link2 className="h-3.5 w-3.5 text-pln-blue flex-shrink-0" />
-                          <select
-                            className="flex-1 text-xs bg-transparent outline-none text-gray-700"
+                          <SearchableSelect
                             value={selectedJurnalIds[secIdx] ?? ''}
-                            onChange={e => handleJurnalChange(e.target.value, secIdx)}
-                          >
-                            <option value="">— Link dari Jurnal Gangguan GI —</option>
-                            {jurnalList.map(j => (
-                              <option key={j.id} value={String(j.id)}>
-                                {j.tanggal} {j.waktu} — {j.lokasi} {j.jenis_gangguan}
-                              </option>
-                            ))}
-                          </select>
+                            onChange={v => handleJurnalChange(v, secIdx)}
+                            options={[
+                              { value: '', label: '— Link dari Jurnal Gangguan GI —' },
+                              ...jurnalList.map(j => ({ value: String(j.id), label: `${j.tanggal} ${j.waktu} — ${j.lokasi} ${j.jenis_gangguan}` })),
+                            ]}
+                            className="!h-8 !text-xs flex-1"
+                          />
                         </div>
                       )}
                       <Textarea

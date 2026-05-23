@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { X, Plus, Trash2, Download, Save, Loader2 } from 'lucide-react'
 import type { DataMaster, ArusNominalItem } from '../types'
+import { SearchableSelect } from './ui/SearchableSelect'
 
 interface Props {
   data: DataMaster
@@ -72,14 +73,12 @@ export function ArusNominalModal({ data, onSave, onClose }: Props) {
 
         {/* Toolbar */}
         <div className="px-5 py-3 border-b border-pln-border flex flex-wrap items-center gap-2">
-          <select
-            className="border border-pln-border rounded-lg px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30"
+          <SearchableSelect
             value={filterGi}
-            onChange={e => setFilterGi(e.target.value)}
-          >
-            <option value="">Semua GI</option>
-            {giOptions.map(gi => <option key={gi} value={gi}>{gi}</option>)}
-          </select>
+            onChange={v => setFilterGi(v)}
+            options={[{ value: '', label: 'Semua GI' }, ...giOptions.map(g => ({ value: g, label: g }))]}
+            className="!h-9"
+          />
 
           <button
             type="button"
@@ -126,11 +125,13 @@ export function ArusNominalModal({ data, onSave, onClose }: Props) {
                         <td className="py-1.5 pr-2 text-xs text-gray-400">{idx + 1}</td>
                         {!filterGi && (
                           <td className="py-1.5 pr-2">
-                            <select className={inputCls} value={it.gi}
-                              onChange={e => updateItem(it.id, { gi: e.target.value })}>
-                              <option value="">-- GI --</option>
-                              {giOptions.map(gi => <option key={gi} value={gi}>{gi}</option>)}
-                            </select>
+                            <SearchableSelect
+                              value={it.gi}
+                              onChange={v => updateItem(it.id, { gi: v })}
+                              options={giOptions}
+                              placeholder="-- GI --"
+                              className="!h-9"
+                            />
                           </td>
                         )}
                         <td className="py-1.5 pr-2">
@@ -167,11 +168,13 @@ export function ArusNominalModal({ data, onSave, onClose }: Props) {
                     {!filterGi && (
                       <div className="mb-2">
                         <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">GI</label>
-                        <select className={inputCls} value={it.gi}
-                          onChange={e => updateItem(it.id, { gi: e.target.value })}>
-                          <option value="">-- GI --</option>
-                          {giOptions.map(gi => <option key={gi} value={gi}>{gi}</option>)}
-                        </select>
+                        <SearchableSelect
+                          value={it.gi}
+                          onChange={v => updateItem(it.id, { gi: v })}
+                          options={giOptions}
+                          placeholder="-- GI --"
+                          className="!h-9"
+                        />
                       </div>
                     )}
                     <div className="mb-2">

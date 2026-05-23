@@ -11,6 +11,7 @@ import type {
 import { generateJurnalBeban } from '../lib/templates'
 import { saveRecord, updateRecord } from '../lib/gangguan-api'
 import { WhatsAppPreview } from './WhatsAppPreview'
+import { SearchableSelect } from './ui/SearchableSelect'
 
 interface LaporanBebanPageProps {
   dataMaster: DataMaster
@@ -64,7 +65,6 @@ function initForm(dataMaster: DataMaster, lockedGis?: string[]): JurnalBebanForm
 }
 
 const inputCls = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full min-w-0 transition-colors'
-const selectCls = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors appearance-none'
 
 function calcPersen(arus: string, arusNominal: string): string {
   const a = parseFloat(arus)
@@ -252,14 +252,17 @@ export function LaporanBebanPage({
                     {singleGi}
                   </div>
                 ) : (
-                  <select className={selectCls} value={form.lokasi}
-                    onChange={e => set({
-                      lokasi: e.target.value,
+                  <SearchableSelect
+                    value={form.lokasi}
+                    onChange={v => set({
+                      lokasi: v,
                       penghantar: form.penghantar.map(p => ({ ...p, nama: '' })),
                       trafo: form.trafo.map(t => ({ ...t, nama: '' })),
-                    })}>
-                    {(lockedGis ?? dataMaster.lokasi).map(l => <option key={l}>{l}</option>)}
-                  </select>
+                    })}
+                    options={lockedGis ?? dataMaster.lokasi}
+                    placeholder="Pilih GI..."
+                    className="!h-9"
+                  />
                 )}
               </div>
               <div className="col-span-2 sm:col-span-1">
@@ -349,14 +352,13 @@ export function LaporanBebanPage({
                   <div key={p.id} className="border border-pln-border rounded-xl p-2.5 bg-gray-50/60">
                     <div className="flex gap-2 mb-2">
                       {tlBayOptions.length > 0 ? (
-                        <select
-                          className={selectCls + ' flex-1'}
+                        <SearchableSelect
                           value={p.nama}
-                          onChange={e => updatePenghantar(p.id, { nama: e.target.value })}
-                        >
-                          <option value="">Pilih Penghantar...</option>
-                          {tlBayOptions.map(o => <option key={o.nama} value={o.nama}>{o.label}</option>)}
-                        </select>
+                          onChange={v => updatePenghantar(p.id, { nama: v })}
+                          options={tlBayOptions.map(o => ({ value: o.nama, label: o.label }))}
+                          placeholder="Pilih Penghantar..."
+                          className="!h-9 flex-1"
+                        />
                       ) : (
                         <input
                           className={inputCls + ' flex-1'}
@@ -430,14 +432,13 @@ export function LaporanBebanPage({
                   <div key={t.id} className="border border-pln-border rounded-xl p-2.5 bg-gray-50/60">
                     <div className="flex gap-2 mb-2">
                       {trBayOptions.length > 0 ? (
-                        <select
-                          className={selectCls + ' flex-1'}
+                        <SearchableSelect
                           value={t.nama}
-                          onChange={e => updateTrafo(t.id, { nama: e.target.value })}
-                        >
-                          <option value="">Pilih Trafo...</option>
-                          {trBayOptions.map(o => <option key={o.nama} value={o.nama}>{o.label}</option>)}
-                        </select>
+                          onChange={v => updateTrafo(t.id, { nama: v })}
+                          options={trBayOptions.map(o => ({ value: o.nama, label: o.label }))}
+                          placeholder="Pilih Trafo..."
+                          className="!h-9 flex-1"
+                        />
                       ) : (
                         <input className={inputCls + ' flex-1'} placeholder={`Nama Trafo ${idx + 1}`}
                           value={t.nama} onChange={e => updateTrafo(t.id, { nama: e.target.value })} />
@@ -508,14 +509,13 @@ export function LaporanBebanPage({
                 <div key={s.id} className="border border-pln-border rounded-xl p-2.5 bg-gray-50/60">
                   <div className="flex gap-2 mb-2">
                     {trBayOptions.length > 0 ? (
-                      <select
-                        className={selectCls + ' flex-1'}
+                      <SearchableSelect
                         value={s.nama}
-                        onChange={e => updateSuhu(s.id, { nama: e.target.value })}
-                      >
-                        <option value="">Pilih Trafo...</option>
-                        {trBayOptions.map(o => <option key={o.nama} value={o.nama}>{o.label}</option>)}
-                      </select>
+                        onChange={v => updateSuhu(s.id, { nama: v })}
+                        options={trBayOptions.map(o => ({ value: o.nama, label: o.label }))}
+                        placeholder="Pilih Trafo..."
+                        className="!h-9 flex-1"
+                      />
                     ) : (
                       <input className={inputCls + ' flex-1'} placeholder={`Nama Trafo ${idx + 1} (mis. TRF#1 150/20KV)`}
                         value={s.nama} onChange={e => updateSuhu(s.id, { nama: e.target.value })} />

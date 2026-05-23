@@ -4,6 +4,7 @@ import {
   FileText, Zap, History, ClipboardList, Database, CopyPlus,
 } from 'lucide-react'
 import { listGangguan, getGangguan, deleteGangguan } from '../lib/gangguan-api'
+import { SearchableSelect } from './ui/SearchableSelect'
 import { generateDeklarasi, generateLaporan, generateJurnalGangguan, generateLaporanPekerjaan, generateJurnalBeban } from '../lib/templates'
 import type {
   GangguanRecord, HistoryType, DeklarasiFormData, LaporanFormData, JurnalGangguanFormData, LaporanPekerjaanFormData, JurnalBebanFormData,
@@ -274,14 +275,12 @@ export const RiwayatPage: React.FC<RiwayatPageProps> = ({ onEditDeklarasi, onEdi
 
           {/* Lokasi + Refresh row */}
           <div className="flex items-center gap-2">
-            <select
+            <SearchableSelect
               value={filterLokasi}
-              onChange={e => setFilterLokasi(e.target.value)}
-              className="field-select !h-8 !text-xs flex-1"
-            >
-              <option value="">— Semua lokasi —</option>
-              {lokasiOptions.map(l => <option key={l} value={l}>{l}</option>)}
-            </select>
+              onChange={v => setFilterLokasi(v)}
+              options={[{ value: '', label: '— Semua lokasi —' }, ...lokasiOptions.map(l => ({ value: l, label: l }))]}
+              className="!h-8 !text-xs flex-1"
+            />
             <button type="button" onClick={refresh}
               className="flex items-center gap-1.5 h-8 px-3 rounded-xl border border-pln-border bg-white text-xs text-gray-600 hover:bg-pln-surface transition-colors flex-shrink-0">
               <RefreshCw className="h-3.5 w-3.5" /> Refresh

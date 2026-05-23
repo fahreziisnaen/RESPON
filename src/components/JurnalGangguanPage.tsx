@@ -6,6 +6,7 @@ import { JENIS_PERALATAN_JURNAL } from '../types'
 import { generateJurnalGangguan } from '../lib/templates'
 import { saveRecord, updateRecord } from '../lib/gangguan-api'
 import { WhatsAppPreview } from './WhatsAppPreview'
+import { SearchableSelect } from './ui/SearchableSelect'
 
 interface JurnalGangguanPageProps {
   dataMaster: DataMaster
@@ -141,7 +142,6 @@ export function JurnalGangguanPage({
   }, [saveStatus, form, editingId, preview, onSendViaGateway, onEditComplete])
 
   const inputCls   = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full min-w-0 transition-colors'
-  const selectCls  = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors appearance-none'
   const textareaCls = 'rounded-xl border border-pln-border px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors resize-none'
 
   return (
@@ -172,31 +172,25 @@ export function JurnalGangguanPage({
             {/* Jenis */}
             <div>
               <label className="field-label">Jenis Peralatan</label>
-              <select
+              <SearchableSelect
                 value={form.jenis}
-                onChange={e => set({ jenis: e.target.value as JenisPeralatanJurnal })}
-                className={selectCls}
-              >
-                {JENIS_PERALATAN_JURNAL.map(j => (
-                  <option key={j} value={j}>{j}</option>
-                ))}
-              </select>
+                onChange={v => set({ jenis: v as JenisPeralatanJurnal })}
+                options={JENIS_PERALATAN_JURNAL}
+                className="!h-9"
+              />
             </div>
 
             {/* GI */}
             <div>
               <label className="field-label">GI</label>
-              <select
+              <SearchableSelect
                 value={form.gi}
-                onChange={e => set({ gi: e.target.value, faultLocatorGi: e.target.value })}
+                onChange={v => set({ gi: v, faultLocatorGi: v })}
+                options={lockedGis ?? dataMaster.lokasi}
+                placeholder="Pilih GI..."
                 disabled={!!singleGi}
-                className={selectCls + (singleGi ? ' opacity-70 cursor-not-allowed' : '')}
-              >
-                <option value="">Pilih GI...</option>
-                {(lockedGis ?? dataMaster.lokasi).map(l => (
-                  <option key={l} value={l}>{l}</option>
-                ))}
-              </select>
+                className="!h-9"
+              />
             </div>
 
             {/* Tanggal + Waktu */}

@@ -8,6 +8,7 @@ import type {
   DataMaster, LaporanPekerjaanFormData, PekerjaanItem,
 } from '../types'
 import { BIDANG_LIST } from '../types'
+import { SearchableSelect } from './ui/SearchableSelect'
 import { generateLaporanPekerjaan } from '../lib/templates'
 import { saveRecord, updateRecord } from '../lib/gangguan-api'
 import { uploadWithProgress } from '../lib/upload'
@@ -161,7 +162,6 @@ export function LaporanPekerjaanPage({
   }, [saveStatus, form, editingId, onSendViaGateway, onEditComplete])
 
   const inputCls = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors'
-  const selectCls = inputCls + ' appearance-none'
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -192,29 +192,23 @@ export function LaporanPekerjaanPage({
               <>
                 <div>
                   <label className="field-label">UPT / ULTG</label>
-                  <select
+                  <SearchableSelect
                     value={form.uptUltg}
-                    onChange={e => set({ uptUltg: e.target.value })}
-                    className={selectCls}
-                  >
-                    <option value="">Pilih UPT / ULTG...</option>
-                    {dataMaster.uptUltg.map(u => (
-                      <option key={u} value={u}>{u}</option>
-                    ))}
-                  </select>
+                    onChange={v => set({ uptUltg: v })}
+                    options={dataMaster.uptUltg}
+                    placeholder="Pilih UPT / ULTG..."
+                    className="!h-9"
+                  />
                 </div>
                 <div>
                   <label className="field-label">Bidang</label>
-                  <select
+                  <SearchableSelect
                     value={form.bidangLaporan}
-                    onChange={e => set({ bidangLaporan: e.target.value })}
-                    className={selectCls}
-                  >
-                    <option value="">Pilih bidang...</option>
-                    {BIDANG_LIST.map(b => (
-                      <option key={b} value={b}>{b}</option>
-                    ))}
-                  </select>
+                    onChange={v => set({ bidangLaporan: v })}
+                    options={BIDANG_LIST}
+                    placeholder="Pilih bidang..."
+                    className="!h-9"
+                  />
                 </div>
               </>
             )}
@@ -224,30 +218,24 @@ export function LaporanPekerjaanPage({
               <>
                 <div>
                   <label className="field-label">UPT / ULTG</label>
-                  <select
+                  <SearchableSelect
                     value={form.uptUltg}
-                    onChange={e => set({ uptUltg: e.target.value })}
-                    className={selectCls}
-                  >
-                    <option value="">Pilih UPT / ULTG...</option>
-                    {dataMaster.uptUltg.map(u => (
-                      <option key={u} value={u}>{u}</option>
-                    ))}
-                  </select>
+                    onChange={v => set({ uptUltg: v })}
+                    options={dataMaster.uptUltg}
+                    placeholder="Pilih UPT / ULTG..."
+                    className="!h-9"
+                  />
                 </div>
                 <div>
                   <label className="field-label">Lokasi / GI</label>
-                  <select
+                  <SearchableSelect
                     value={form.lokasi}
-                    onChange={e => set({ lokasi: e.target.value })}
+                    onChange={v => set({ lokasi: v })}
+                    options={lockedGis ?? dataMaster.lokasi}
+                    placeholder="Pilih lokasi..."
                     disabled={!!singleGi}
-                    className={selectCls + (singleGi ? ' opacity-70 cursor-not-allowed' : '')}
-                  >
-                    <option value="">Pilih lokasi...</option>
-                    {(lockedGis ?? dataMaster.lokasi).map(l => (
-                      <option key={l} value={l}>{l}</option>
-                    ))}
-                  </select>
+                    className="!h-9"
+                  />
                 </div>
               </>
             )}
