@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import {
   Eye, Pencil, Trash2, RefreshCw, X, Copy, Check, AlertTriangle, Clock,
-  FileText, Zap, History, ClipboardList, Database,
+  FileText, Zap, History, ClipboardList, Database, CopyPlus,
 } from 'lucide-react'
 import { listGangguan, getGangguan, deleteGangguan } from '../lib/gangguan-api'
 import { generateDeklarasi, generateLaporan, generateJurnalGangguan, generateLaporanPekerjaan, generateJurnalBeban } from '../lib/templates'
@@ -148,6 +148,7 @@ export const RiwayatPage: React.FC<RiwayatPageProps> = ({ onEditDeklarasi, onEdi
   const [filterLokasi, setFilterLokasi] = useState('')
   const [viewRecord, setViewRecord] = useState<(GangguanRecord & { data: unknown }) | null>(null)
   const [loadingViewId, setLoadingViewId] = useState<number | null>(null)
+  const [loadingDupId, setLoadingDupId] = useState<number | null>(null)
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null)
   const [deleting, setDeleting] = useState(false)
 
@@ -174,6 +175,18 @@ export const RiwayatPage: React.FC<RiwayatPageProps> = ({ onEditDeklarasi, onEdi
       onEditDeklarasi(g.id, record.data as DeklarasiFormData)
     } else {
       onEditRecord(g.id, g.type, record.data)
+    }
+  }
+
+  const handleDuplicate = async (g: GangguanRecord) => {
+    setLoadingDupId(g.id)
+    const record = await getGangguan(g.id)
+    setLoadingDupId(null)
+    if (!record?.data) return
+    if (g.type === 'deklarasi') {
+      onEditDeklarasi(0, record.data as DeklarasiFormData)
+    } else {
+      onEditRecord(0, g.type, record.data)
     }
   }
 
@@ -353,6 +366,13 @@ export const RiwayatPage: React.FC<RiwayatPageProps> = ({ onEditDeklarasi, onEdi
                       <ActionBtn title="Edit" onClick={() => handleEdit(g)}
                         className="hover:bg-amber-50 hover:text-amber-600">
                         <Pencil className="h-3.5 w-3.5" />
+                      </ActionBtn>
+                      <ActionBtn title="Duplikat sebagai baru" onClick={() => handleDuplicate(g)}
+                        disabled={loadingDupId === g.id}
+                        className="hover:bg-emerald-50 hover:text-emerald-600">
+                        {loadingDupId === g.id
+                          ? <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                          : <CopyPlus className="h-3.5 w-3.5" />}
                       </ActionBtn>
                       <ActionBtn title="Hapus" onClick={() => setDeleteConfirmId(g.id)}
                         className="hover:bg-red-50 hover:text-red-500">

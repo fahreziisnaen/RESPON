@@ -8,8 +8,8 @@ import { DeklarasiForm } from './components/DeklarasiForm'
 import { LaporanForm } from './components/LaporanForm'
 import { RiwayatPage } from './components/RiwayatPage'
 import { ManuverForm } from './components/ManuverForm'
-import { ManuverTemplateModal } from './components/ManuverTemplateModal'
-import { DataMasterModal } from './components/DataMasterModal'
+import { ManuverTemplatePage } from './components/ManuverTemplatePage'
+import { DataMasterPage } from './components/DataMasterPage'
 import { GatewaySettingsModal } from './components/GatewaySettingsModal'
 import { UserManagementPage } from './components/UserManagementPage'
 import { RecipientSelector } from './components/RecipientSelector'
@@ -25,7 +25,7 @@ import type { GatewayRecipient, SendOutcome, DeklarasiFormData, HistoryType,
   JurnalGangguanFormData, LaporanPekerjaanFormData, JurnalBebanFormData, ManuverFormData, LaporanFormData,
 } from './types'
 
-type PageType = 'dashboard' | 'deklarasi' | 'laporan' | 'manuver' | 'riwayat' | 'akun' | 'jurnal_gangguan' | 'laporan_beban' | 'laporan_pekerjaan' | 'user_management'
+type PageType = 'dashboard' | 'deklarasi' | 'laporan' | 'manuver' | 'riwayat' | 'akun' | 'jurnal_gangguan' | 'laporan_beban' | 'laporan_pekerjaan' | 'user_management' | 'data_master' | 'manuver_template'
 
 const PAGE_META: Record<PageType, { title: string; subtitle: string; icon: React.ElementType; color: string }> = {
   dashboard:          { title: 'Dashboard',             subtitle: 'Selamat datang di RESPON',                icon: LayoutGrid,    color: 'text-pln-blue'    },
@@ -38,6 +38,8 @@ const PAGE_META: Record<PageType, { title: string; subtitle: string; icon: React
   laporan_beban:      { title: 'Jurnal Beban GI',                     subtitle: 'Jurnal beban gardu induk',                    icon: Database,      color: 'text-emerald-600' },
   laporan_pekerjaan:  { title: 'Laporan Progress Pekerjaan ULTG & GI', subtitle: 'Laporan proses pekerjaan harian/kritikal',  icon: FileText,      color: 'text-indigo-600'  },
   user_management:    { title: 'Manajemen User',                        subtitle: 'Kelola akun pengguna sistem',               icon: Users,         color: 'text-purple-600'  },
+  data_master:        { title: 'Data Master',                           subtitle: 'Kelola pilihan dropdown seluruh form',      icon: Database,      color: 'text-pln-blue'    },
+  manuver_template:   { title: 'Template Manuver',                      subtitle: 'Kelola template langkah manuver GI',       icon: Zap,           color: 'text-amber-500'   },
 }
 
 const NAV_ITEMS: { id: PageType; label: string; icon: React.ElementType }[] = [
@@ -70,10 +72,8 @@ export default function App() {
   const [pendingMessage, setPendingMessage]   = useState('')
   const [pendingImageUrl, setPendingImageUrl] = useState<string | undefined>(undefined)
 
-  const [dmOpen, setDmOpen]                           = useState(false)
-  const [gwSettingsOpen, setGwSettingsOpen]           = useState(false)
-  const [manuverTemplateOpen, setManuverTemplateOpen] = useState(false)
-  const [recipientOpen, setRecipientOpen]             = useState(false)
+  const [gwSettingsOpen, setGwSettingsOpen] = useState(false)
+  const [recipientOpen, setRecipientOpen]   = useState(false)
 
   const {
     config, gatewayOnline, checking, isConfigured,
@@ -256,8 +256,8 @@ export default function App() {
               <p className="text-white/40 text-[10px] font-semibold uppercase tracking-widest px-3">Administrasi</p>
             </div>
             {[
-              { label: 'Data Master',      icon: Database,  onClick: () => { setDmOpen(true);             setSidebarOpen(false) } },
-              { label: 'Template Manuver', icon: Zap,       onClick: () => { setManuverTemplateOpen(true); setSidebarOpen(false) } },
+              { label: 'Data Master',      icon: Database,  onClick: () => navigate('data_master')      },
+              { label: 'Template Manuver', icon: Zap,       onClick: () => navigate('manuver_template') },
               { label: 'WA Gateway',       icon: Settings2, onClick: () => { setGwSettingsOpen(true);      setSidebarOpen(false) }, dot: gwDot },
               { label: 'Manajemen User',   icon: Users,     onClick: () => navigate('user_management') },
             ].map(item => (
@@ -518,7 +518,7 @@ export default function App() {
               <ChevronRight className="h-3 w-3 text-gray-300 flex-shrink-0" />
               <span className="text-xs text-gray-600 font-medium">{pageMeta.title}</span>
               {isAdmin && currentPage === 'manuver' && (
-                <button type="button" onClick={() => setManuverTemplateOpen(true)}
+                <button type="button" onClick={() => navigate('manuver_template')}
                   className="ml-auto flex items-center gap-1.5 h-8 px-3 rounded-xl border border-pln-border bg-white text-xs font-semibold text-gray-600 hover:bg-pln-surface hover:border-pln-blue hover:text-pln-blue transition-colors shadow-card">
                   <Zap className="h-3.5 w-3.5" /> Template
                 </button>
@@ -531,7 +531,7 @@ export default function App() {
                 <span className="text-sm font-bold text-gray-900 truncate">{pageMeta.title}</span>
               </div>
               {isAdmin && currentPage === 'manuver' && (
-                <button type="button" onClick={() => setManuverTemplateOpen(true)}
+                <button type="button" onClick={() => navigate('manuver_template')}
                   className="flex items-center gap-1.5 h-8 px-3 rounded-xl border border-pln-border bg-white text-xs font-semibold text-gray-600">
                   <Zap className="h-3.5 w-3.5" /> Template
                 </button>
@@ -619,6 +619,14 @@ export default function App() {
               />
             )}
 
+            {currentPage === 'data_master' && (
+              <DataMasterPage data={dataMaster} onSave={updateDataMaster} />
+            )}
+
+            {currentPage === 'manuver_template' && (
+              <ManuverTemplatePage data={dataMaster} onSave={updateDataMaster} />
+            )}
+
             {currentPage === 'akun' && session && (
               <AkunPage
                 session={session}
@@ -627,9 +635,9 @@ export default function App() {
                 gwDot={gwDot}
                 onLogout={logout}
                 onPatchSession={patchSession}
-                onOpenDm={() => setDmOpen(true)}
+                onOpenDm={() => navigate('data_master')}
                 onOpenUserMgmt={() => navigate('user_management')}
-                onOpenManuverTemplate={() => setManuverTemplateOpen(true)}
+                onOpenManuverTemplate={() => navigate('manuver_template')}
                 onOpenGwSettings={() => setGwSettingsOpen(true)}
               />
             )}
@@ -742,10 +750,6 @@ export default function App() {
       )}
 
       {/* ── Modals ───────────────────────────────────────────────── */}
-      <ManuverTemplateModal open={manuverTemplateOpen} onClose={() => setManuverTemplateOpen(false)}
-        data={dataMaster} onSave={updateDataMaster} />
-      <DataMasterModal open={dmOpen} onClose={() => setDmOpen(false)}
-        data={dataMaster} onSave={updateDataMaster} />
       <GatewaySettingsModal open={gwSettingsOpen} onClose={() => setGwSettingsOpen(false)}
         config={config} recipients={recipients} gatewayOnline={gatewayOnline} checking={checking}
         onSaveConfig={updateConfig} onSaveRecipients={updateGwRecipients} />

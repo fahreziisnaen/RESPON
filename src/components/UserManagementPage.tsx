@@ -172,7 +172,7 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
   const selectCls = inputCls + ' appearance-none'
 
   return (
-    <div className="max-w-2xl mx-auto space-y-4">
+    <div className="max-w-4xl mx-auto space-y-4">
 
       {/* Header row */}
       <div className="flex items-center justify-between">
@@ -232,27 +232,31 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                   onChange={async e => { const f = e.target.files?.[0]; if (f) setAddAvatar(await resizeImage(f)) }} />
               </label>
 
-              <div className="flex-1 space-y-3">
-                <input placeholder="Username *" value={addUsername}
-                  onChange={e => setAddUsername(e.target.value)} className={inputCls} />
-                <select value={addRole}
-                  onChange={e => { setAddRole(e.target.value as UserRole); setAddGis([]) }}
-                  className={selectCls}>
-                  <option value="admin_ultg">Admin ULTG</option>
-                  <option value="admin_gi">Admin GI</option>
-                  <option value="superadmin">Superadmin</option>
-                </select>
+              <div className="flex-1 min-w-0 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input placeholder="Username *" value={addUsername}
+                    onChange={e => setAddUsername(e.target.value)} className={inputCls} />
+                  <select value={addRole}
+                    onChange={e => { setAddRole(e.target.value as UserRole); setAddGis([]) }}
+                    className={selectCls}>
+                    <option value="admin_ultg">Admin ULTG</option>
+                    <option value="admin_gi">Admin GI</option>
+                    <option value="superadmin">Superadmin</option>
+                  </select>
+                </div>
                 {addRole === 'admin_gi' && (
                   <div className="rounded-xl border border-pln-border bg-pln-surface p-2 max-h-44 overflow-y-auto space-y-1">
                     <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1 pb-1">Pilih GI (bisa lebih dari 1) *</p>
-                    {lokasiList.map(l => (
-                      <label key={l} className="flex items-center gap-2 px-2 py-1 rounded-lg hover:bg-white cursor-pointer text-sm text-gray-700">
-                        <input type="checkbox" className="accent-pln-blue rounded"
-                          checked={addGis.includes(l)}
-                          onChange={e => setAddGis(prev => e.target.checked ? [...prev, l] : prev.filter(g => g !== l))} />
-                        {l}
-                      </label>
-                    ))}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-0.5">
+                      {lokasiList.map(l => (
+                        <label key={l} className="flex items-center gap-2 px-2 py-1 rounded-lg hover:bg-white cursor-pointer text-sm text-gray-700">
+                          <input type="checkbox" className="accent-pln-blue rounded"
+                            checked={addGis.includes(l)}
+                            onChange={e => setAddGis(prev => e.target.checked ? [...prev, l] : prev.filter(g => g !== l))} />
+                          {l}
+                        </label>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
@@ -270,16 +274,18 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
 
             <div className="border-t border-pln-border/60 pt-3 space-y-3">
               <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Informasi Profil (opsional)</p>
-              <input placeholder="Nama Lengkap" value={addFullName}
-                onChange={e => setAddFullName(e.target.value)} className={inputCls} />
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input placeholder="Nama Lengkap" value={addFullName}
+                  onChange={e => setAddFullName(e.target.value)} className={inputCls} />
+                <input placeholder="No. HP" value={addNoHp}
+                  onChange={e => setAddNoHp(e.target.value)} className={inputCls} />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <input placeholder="Jabatan" value={addJabatan}
                   onChange={e => setAddJabatan(e.target.value)} className={inputCls} />
                 <input placeholder="No. Induk / NIP" value={addNoInduk}
                   onChange={e => setAddNoInduk(e.target.value)} className={inputCls} />
               </div>
-              <input placeholder="No. HP" value={addNoHp}
-                onChange={e => setAddNoHp(e.target.value)} className={inputCls} />
             </div>
 
             <div className="flex gap-2 justify-end pt-1">
@@ -407,27 +413,31 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                           onChange={async e => { const f = e.target.files?.[0]; if (f) setEditAvatar(await resizeImage(f)) }} />
                       </label>
 
-                      <div className="flex-1 space-y-3">
-                        <input placeholder="Username" value={editUsername}
-                          onChange={e => setEditUsername(e.target.value)} className={inputCls} />
-                        <select value={editRole}
-                          onChange={e => { setEditRole(e.target.value as UserRole); setEditGis([]) }}
-                          className={selectCls}>
-                          <option value="admin_ultg">Admin ULTG</option>
-                          <option value="admin_gi">Admin GI</option>
-                          <option value="superadmin">Superadmin</option>
-                        </select>
+                      <div className="flex-1 min-w-0 space-y-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <input placeholder="Username" value={editUsername}
+                            onChange={e => setEditUsername(e.target.value)} className={inputCls} />
+                          <select value={editRole}
+                            onChange={e => { setEditRole(e.target.value as UserRole); setEditGis([]) }}
+                            className={selectCls}>
+                            <option value="admin_ultg">Admin ULTG</option>
+                            <option value="admin_gi">Admin GI</option>
+                            <option value="superadmin">Superadmin</option>
+                          </select>
+                        </div>
                         {editRole === 'admin_gi' && (
                           <div className="rounded-xl border border-pln-border bg-pln-surface p-2 max-h-44 overflow-y-auto space-y-1">
                             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1 pb-1">Pilih GI (bisa lebih dari 1) *</p>
-                            {lokasiList.map(l => (
-                              <label key={l} className="flex items-center gap-2 px-2 py-1 rounded-lg hover:bg-white cursor-pointer text-sm text-gray-700">
-                                <input type="checkbox" className="accent-pln-blue rounded"
-                                  checked={editGis.includes(l)}
-                                  onChange={e => setEditGis(prev => e.target.checked ? [...prev, l] : prev.filter(g => g !== l))} />
-                                {l}
-                              </label>
-                            ))}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-0.5">
+                              {lokasiList.map(l => (
+                                <label key={l} className="flex items-center gap-2 px-2 py-1 rounded-lg hover:bg-white cursor-pointer text-sm text-gray-700">
+                                  <input type="checkbox" className="accent-pln-blue rounded"
+                                    checked={editGis.includes(l)}
+                                    onChange={e => setEditGis(prev => e.target.checked ? [...prev, l] : prev.filter(g => g !== l))} />
+                                  {l}
+                                </label>
+                              ))}
+                            </div>
                           </div>
                         )}
                       </div>
@@ -446,16 +456,18 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
 
                     <div className="border-t border-amber-100 pt-3 space-y-3">
                       <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Informasi Profil</p>
-                      <input placeholder="Nama Lengkap" value={editFullName}
-                        onChange={e => setEditFullName(e.target.value)} className={inputCls} />
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <input placeholder="Nama Lengkap" value={editFullName}
+                          onChange={e => setEditFullName(e.target.value)} className={inputCls} />
+                        <input placeholder="No. HP" value={editNoHp}
+                          onChange={e => setEditNoHp(e.target.value)} className={inputCls} />
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <input placeholder="Jabatan" value={editJabatan}
                           onChange={e => setEditJabatan(e.target.value)} className={inputCls} />
                         <input placeholder="No. Induk / NIP" value={editNoInduk}
                           onChange={e => setEditNoInduk(e.target.value)} className={inputCls} />
                       </div>
-                      <input placeholder="No. HP" value={editNoHp}
-                        onChange={e => setEditNoHp(e.target.value)} className={inputCls} />
                     </div>
 
                     <div className="flex gap-2 justify-end pt-1">

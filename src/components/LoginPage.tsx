@@ -67,8 +67,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
               <img src="/RESPON.jpg" className="h-full w-full object-cover" alt="logo" />
             </div>
             <div>
-              <p className="text-white font-extrabold text-base leading-none tracking-wide">RESPON</p>
-              <p className="text-pln-yellow font-bold text-xs leading-none mt-0.5 tracking-widest">REKAP EVALUASI SISTEM & PELAPORAN OPERASIONAL</p>
+              <p className="text-white font-extrabold text-2xl leading-none tracking-widest">RESPON</p>
             </div>
           </div>
 
@@ -85,7 +84,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
         {/* Feature list */}
         <div className="relative space-y-3">
           {[
-            'Deklarasi Gangguan ULTG via WhatsApp',
+            'Deklarasi Gangguan ULTG',
             'Laporan Gangguan ULTG Terstruktur',
             'Jurnal Manuver GI — Pembebasan & Penormalan',
             'Jurnal Gangguan & Beban Gardu Induk',
