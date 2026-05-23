@@ -27,15 +27,26 @@ export interface RelayItem {
   value: string
 }
 
+export interface FasaCounter {
+  sebelum: string
+  sesudah: string
+}
+
+export interface CounterData {
+  r: FasaCounter
+  s: FasaCounter
+  t: FasaCounter
+}
+
 export interface IndikasiSectionData {
   id: string
   gi: string
   bay: string
-  status?: string       // "Trip PMT 20kV ..."
-  indikasiList: string  // Annunciator items, one per line
+  status?: string
+  indikasiList: string
   relayList: RelayItem[]
-  counterPmt?: string   // "490 → 491 (+1)" or per-phase
-  counterLa?: string    // "R:62-63 S:42 T:92" (penghantar only)
+  counterPmt?: CounterData
+  counterLa?: CounterData
   fl: string
 }
 
@@ -258,7 +269,6 @@ export interface SuhuTrafoItem {
 
 export interface JurnalBebanFormData {
   lokasi: string
-  tegangan: string
   tanggal: string
   jam: string
   busbar: BusbarItem[]

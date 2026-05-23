@@ -63,7 +63,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
         <div className="relative">
           {/* Logo mark */}
           <div className="flex items-center gap-3 mb-12">
-            <div className="h-12 w-12 rounded-xl bg-white flex items-center justify-center flex-shrink-0 shadow-card overflow-hidden">
+            <div className="h-12 w-12 rounded-xl bg-white flex items-center justify-center flex-shrink-0 shadow-card overflow-hidden ring-2 ring-white/30 ring-offset-2 ring-offset-transparent">
               <img src="/RESPON.jpg" className="h-full w-full object-cover" alt="logo" />
             </div>
             <div>
@@ -73,9 +73,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
           </div>
 
           <h1 className="text-white text-4xl font-extrabold leading-tight tracking-tight">
-            Sistem<br />
-            <span className="text-pln-yellow">Pelaporan</span><br />
-            <span className="text-white/80 text-3xl">Operasional</span>
+            REKAP EVALUASI<br />
+            <span className="text-pln-yellow">SISTEM &amp;</span><br />
+            <span className="text-white/80 text-3xl">PELAPORAN OPERASIONAL</span>
           </h1>
           <p className="text-white/40 text-sm mt-5 leading-relaxed max-w-xs">
             Terintegrasi untuk Operasi yang Andal — Platform rekap evaluasi dan pelaporan operasional terpadu.
@@ -85,10 +85,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
         {/* Feature list */}
         <div className="relative space-y-3">
           {[
-            'Deklarasi Gangguan via WhatsApp',
-            'Laporan Gangguan Terstruktur',
-            'Jurnal Manuver Pembebasan / Penormalan',
-            'Riwayat & Arsip Deklarasi',
+            'Deklarasi Gangguan ULTG via WhatsApp',
+            'Laporan Gangguan ULTG Terstruktur',
+            'Jurnal Manuver GI — Pembebasan & Penormalan',
+            'Jurnal Gangguan & Beban Gardu Induk',
+            'Laporan Progress Pekerjaan ULTG & GI',
+            'Riwayat & Arsip Semua Laporan',
           ].map(f => (
             <div key={f} className="flex items-center gap-3 text-white/60 text-sm">
               <div className="h-1.5 w-1.5 rounded-full bg-pln-yellow flex-shrink-0" />
@@ -107,7 +109,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
 
           {/* Mobile brand */}
           <div className="lg:hidden text-center mb-8">
-            <div className="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-white mb-4 shadow-card-md border border-pln-border overflow-hidden">
+            <div className="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-white mb-4 shadow-card-md overflow-hidden ring-2 ring-pln-blue/25 ring-offset-2 ring-offset-pln-surface">
               <img src="/RESPON.jpg" className="h-full w-full object-cover" alt="logo" />
             </div>
             <p className="text-pln-navy font-extrabold text-xl leading-none tracking-wide">RESPON</p>

@@ -23,7 +23,6 @@ interface LaporanBebanPageProps {
   onEditComplete?: () => void
 }
 
-const TEGANGAN_OPTIONS = ['150KV', '70KV', '150/70KV']
 
 const CUACA_OPTIONS = [
   'Cerah', 'Berawan', 'Hujan Ringan', 'Hujan Sedang', 'Hujan Lebat',
@@ -49,7 +48,6 @@ function makeSuhu(): SuhuTrafoItem {
 function initForm(dataMaster: DataMaster, lockedGis?: string[]): JurnalBebanFormData {
   return {
     lokasi: lockedGis?.[0] ?? (dataMaster.lokasi[0] ?? ''),
-    tegangan: '150KV',
     tanggal: todayStr(),
     jam: nowTimeStr(),
     busbar: [makeBusbar()],
@@ -189,11 +187,11 @@ export function LaporanBebanPage({
     type: 'laporan_beban' as const,
     data: f,
     meta: {
-      label: `Jurnal Beban GI ${f.tegangan} ${f.lokasi}`,
+      label: `Jurnal Beban GI ${f.lokasi}`,
       tanggal: f.tanggal,
       waktu: f.jam,
       lokasi: f.lokasi,
-      summary: `${f.tegangan} — ${f.tanggal}`,
+      summary: f.tanggal,
     },
   })
 
@@ -263,13 +261,6 @@ export function LaporanBebanPage({
                     {(lockedGis ?? dataMaster.lokasi).map(l => <option key={l}>{l}</option>)}
                   </select>
                 )}
-              </div>
-              <div className="col-span-2 sm:col-span-1">
-                <label className="field-label">Tegangan</label>
-                <select className={selectCls} value={form.tegangan}
-                  onChange={e => set({ tegangan: e.target.value })}>
-                  {TEGANGAN_OPTIONS.map(t => <option key={t}>{t}</option>)}
-                </select>
               </div>
               <div className="col-span-2 sm:col-span-1">
                 <label className="field-label">Tanggal</label>

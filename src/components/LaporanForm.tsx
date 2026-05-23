@@ -16,6 +16,7 @@ import { listGangguan, getGangguan, saveRecord, updateRecord } from '../lib/gang
 import type {
   DataMaster, LaporanFormData, IndikasiSectionData, RelayItem,
   GangguanRecord, DeklarasiFormData, JurnalGangguanFormData,
+  FasaCounter, CounterData,
 } from '../types'
 
 // ─── Zod schema ───────────────────────────────────────────────
@@ -26,6 +27,9 @@ const relaySchema = z.object({
   value: z.string(),
 })
 
+const fasaCounterSchema = z.object({ sebelum: z.string(), sesudah: z.string() })
+const counterDataSchema = z.object({ r: fasaCounterSchema, s: fasaCounterSchema, t: fasaCounterSchema })
+
 const indikasiSecSchema = z.object({
   id: z.string(),
   gi: z.string(),
@@ -33,8 +37,8 @@ const indikasiSecSchema = z.object({
   status: z.string().optional(),
   indikasiList: z.string(),
   relayList: z.array(relaySchema),
-  counterPmt: z.string().optional(),
-  counterLa: z.string().optional(),
+  counterPmt: counterDataSchema.optional(),
+  counterLa: counterDataSchema.optional(),
   fl: z.string(),
 })
 
@@ -62,6 +66,9 @@ const schema = z.object({
 
 // ─── Defaults ─────────────────────────────────────────────────
 
+const emptyFasa = (): FasaCounter => ({ sebelum: '', sesudah: '' })
+const emptyCounter = (): CounterData => ({ r: emptyFasa(), s: emptyFasa(), t: emptyFasa() })
+
 export const makeIndikasiSection = (): IndikasiSectionData => ({
   id: crypto.randomUUID(),
   gi: '',
@@ -69,8 +76,8 @@ export const makeIndikasiSection = (): IndikasiSectionData => ({
   status: '',
   indikasiList: '',
   relayList: [{ id: crypto.randomUUID(), name: '', value: '' }],
-  counterPmt: '',
-  counterLa: '',
+  counterPmt: emptyCounter(),
+  counterLa: emptyCounter(),
   fl: '',
 })
 
@@ -98,6 +105,43 @@ const defaultValues: LaporanFormData = {
   lainLain: '',
 }
 
+// ─── Counter helpers ──────────────────────────────────────────
+
+function CounterRow({ label, value, onChange }: {
+  label: string
+  value: FasaCounter
+  onChange: (v: FasaCounter) => void
+}) {
+  const before = parseInt(value.sebelum || '0', 10)
+  const after  = parseInt(value.sesudah  || '0', 10)
+  const diff   = after - before
+  const diffStr   = isNaN(diff) ? '' : diff > 0 ? `+${diff}` : diff < 0 ? `${diff}` : '±0'
+  const diffColor = diff > 0 ? 'text-red-500' : diff < 0 ? 'text-blue-500' : 'text-gray-400'
+  const cls = 'w-0 flex-1 min-w-0 h-8 rounded-lg border border-pln-border px-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue'
+  return (
+    <div className="flex items-center gap-2">
+      <span className="text-xs font-semibold text-gray-500 w-14 flex-shrink-0">{label}</span>
+      <input type="number" min="0" value={value.sebelum} onChange={e => onChange({ ...value, sebelum: e.target.value })} placeholder="Sebelum" className={cls} />
+      <span className="text-gray-300 text-sm flex-shrink-0">→</span>
+      <input type="number" min="0" value={value.sesudah} onChange={e => onChange({ ...value, sesudah: e.target.value })} placeholder="Sesudah" className={cls} />
+      {(value.sebelum || value.sesudah) && (
+        <span className={`text-xs font-bold flex-shrink-0 w-8 text-right tabular-nums ${diffColor}`}>{diffStr}</span>
+      )}
+    </div>
+  )
+}
+
+function CounterInput({ value, onChange }: { value?: CounterData; onChange: (v: CounterData) => void }) {
+  const safe = value ?? emptyCounter()
+  return (
+    <div className="space-y-2">
+      <CounterRow label="Fasa R" value={safe.r} onChange={r => onChange({ ...safe, r })} />
+      <CounterRow label="Fasa S" value={safe.s} onChange={s => onChange({ ...safe, s })} />
+      <CounterRow label="Fasa T" value={safe.t} onChange={t => onChange({ ...safe, t })} />
+    </div>
+  )
+}
+
 // ─── Component ────────────────────────────────────────────────
 
 interface LaporanFormProps {
@@ -117,13 +161,17 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [collapsedSections, setCollapsedSections] = useState<Set<number>>(new Set())
 
+  // Global prefill mode toggle
+  const [prefillMode, setPrefillMode] = useState<'deklarasi' | 'jurnal'>('deklarasi')
+
   // Deklarasi picker (global prefill)
   const [deklarasiList, setDeklarasiList] = useState<GangguanRecord[]>([])
   const [selectedDeklId, setSelectedDeklId] = useState('')
   const [isPrefilling, setIsPrefilling] = useState(false)
 
-  // Jurnal gangguan picker (per-section link)
+  // Jurnal gangguan picker (global prefill + per-section link)
   const [jurnalList, setJurnalList] = useState<GangguanRecord[]>([])
+  const [selectedJurnalGlobalId, setSelectedJurnalGlobalId] = useState('')
   const [selectedJurnalIds, setSelectedJurnalIds] = useState<Record<number, string>>({})
 
   useEffect(() => {
@@ -166,7 +214,7 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
         id: crypto.randomUUID(),
         gi: d.dari, bay: `${d.ke}#${d.nomorCircuit}`,
         status: '', indikasiList: d.indikasiDari,
-        relayList: toRelayList(d.relayDari), counterPmt: '', counterLa: '',
+        relayList: toRelayList(d.relayDari), counterPmt: emptyCounter(), counterLa: emptyCounter(),
         fl: d.flDari,
       },
       {
@@ -174,7 +222,7 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
         gi: d.ke, bay: `${d.dari}#${d.nomorCircuit}`,
         status: '', indikasiList: d.sameIndikasi ? d.indikasiDari : d.indikasiKe,
         relayList: toRelayList(d.sameIndikasi ? d.relayDari : d.relayKe),
-        counterPmt: '', counterLa: '',
+        counterPmt: emptyCounter(), counterLa: emptyCounter(),
         fl: d.sameIndikasi ? d.flDari : d.flKe,
       },
     ] : [
@@ -182,7 +230,7 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
         id: crypto.randomUUID(),
         gi: d.lokasiGI, bay: d.namaAset,
         status: '', indikasiList: d.indikasiAset,
-        relayList: toRelayList(d.relayAset), counterPmt: '', counterLa: '',
+        relayList: toRelayList(d.relayAset), counterPmt: emptyCounter(), counterLa: emptyCounter(),
         fl: d.flAset,
       },
     ]
@@ -207,29 +255,10 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
     if (record?.data) prefillFromDeklarasi(record.data as DeklarasiFormData)
   }, [prefillFromDeklarasi])
 
-  // ─── Prefill from Jurnal Gangguan (per section) ──────────────
+  // ─── Prefill from Jurnal Gangguan (global — reset whole form) ──
 
-  const prefillFromJurnal = useCallback((jurnal: JurnalGangguanFormData, secIdx: number) => {
+  const prefillFromJurnalGlobal = useCallback((jurnal: JurnalGangguanFormData) => {
     const isPenghantar = ['Penghantar', 'Kabel'].includes(jurnal.jenis)
-
-    const fmtCounter = (fasa: { sebelum: string; sesudah: string }, label: string): string => {
-      if (!fasa.sebelum && !fasa.sesudah) return ''
-      const diff = parseInt(fasa.sesudah || '0') - parseInt(fasa.sebelum || '0')
-      const diffStr = diff > 0 ? `+${diff}` : `${diff}`
-      return `${label}: ${fasa.sebelum} → ${fasa.sesudah} (${diffStr})`
-    }
-
-    const pmtLines = [
-      fmtCounter(jurnal.pmtR, 'R'),
-      fmtCounter(jurnal.pmtS, 'S'),
-      fmtCounter(jurnal.pmtT, 'T'),
-    ].filter(Boolean)
-
-    const laLines = [
-      fmtCounter(jurnal.laR, 'R'),
-      fmtCounter(jurnal.laS, 'S'),
-      fmtCounter(jurnal.laT, 'T'),
-    ].filter(Boolean)
 
     const relayList: RelayItem[] = jurnal.relayProteksi.trim()
       ? [{ id: crypto.randomUUID(), name: 'Proteksi', value: jurnal.relayProteksi }]
@@ -242,8 +271,63 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
       status: jurnal.statusPmt,
       indikasiList: jurnal.annunciator,
       relayList,
-      counterPmt: pmtLines.join(' / '),
-      counterLa: isPenghantar ? laLines.join(' / ') : '',
+      counterPmt: { r: jurnal.pmtR, s: jurnal.pmtS, t: jurnal.pmtT },
+      counterLa: isPenghantar ? { r: jurnal.laR, s: jurnal.laS, t: jurnal.laT } : emptyCounter(),
+      fl: jurnal.faultLocatorKm,
+    }
+
+    const indikasiSections = isPenghantar
+      ? [indikasiSection, makeIndikasiSection()]
+      : [indikasiSection]
+
+    reset({
+      lokasi: jurnal.gi,
+      tanggal: jurnal.tanggal,
+      sections: [{
+        id: crypto.randomUUID(),
+        jenis: isPenghantar ? 'penghantar' : 'trafo',
+        jenisGangguan: '',
+        detailAset: jurnal.bay ? `${jurnal.bay} GI ${jurnal.gi}` : '',
+        uptUltg: '',
+        waktu: jurnal.waktu.slice(0, 5),
+        kronologi: `${jurnal.statusPmt} ${jurnal.bay} GI ${jurnal.gi}`.trim(),
+        indikasiSections,
+        penyebab: '',
+        dampak: '',
+        tindakLanjut: '',
+        penormalan: '',
+      }],
+      lainLain: '',
+    })
+  }, [reset])
+
+  const handleJurnalGlobalChange = useCallback(async (id: string) => {
+    setSelectedJurnalGlobalId(id)
+    if (!id) return
+    setIsPrefilling(true)
+    const record = await getGangguan(Number(id))
+    setIsPrefilling(false)
+    if (record?.data) prefillFromJurnalGlobal(record.data as JurnalGangguanFormData)
+  }, [prefillFromJurnalGlobal])
+
+  // ─── Prefill from Jurnal Gangguan (per section) ──────────────
+
+  const prefillFromJurnal = useCallback((jurnal: JurnalGangguanFormData, secIdx: number) => {
+    const isPenghantar = ['Penghantar', 'Kabel'].includes(jurnal.jenis)
+
+    const relayList: RelayItem[] = jurnal.relayProteksi.trim()
+      ? [{ id: crypto.randomUUID(), name: 'Proteksi', value: jurnal.relayProteksi }]
+      : [{ id: crypto.randomUUID(), name: '', value: '' }]
+
+    const indikasiSection: IndikasiSectionData = {
+      id: crypto.randomUUID(),
+      gi: jurnal.gi,
+      bay: jurnal.bay,
+      status: jurnal.statusPmt,
+      indikasiList: jurnal.annunciator,
+      relayList,
+      counterPmt: { r: jurnal.pmtR, s: jurnal.pmtS, t: jurnal.pmtT },
+      counterLa: isPenghantar ? { r: jurnal.laR, s: jurnal.laS, t: jurnal.laT } : emptyCounter(),
       fl: jurnal.faultLocatorKm,
     }
 
@@ -360,33 +444,79 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
             </div>
           )}
 
-          {/* Prefill dari Deklarasi (global) */}
+          {/* Prefill otomatis (toggle Deklarasi / Jurnal GI) */}
           <section className="card-section">
             <div className="card-section-header">
               <div className="section-dot bg-pln-blue-50">
                 <ClipboardList className="h-3.5 w-3.5 text-pln-blue" />
               </div>
-              <h3 className="text-sm font-semibold text-gray-800">Prefill dari Deklarasi</h3>
+              <h3 className="text-sm font-semibold text-gray-800">Prefill Otomatis</h3>
             </div>
-            <div className="card-section-body">
-              <select
-                className="field-select disabled:opacity-50"
-                value={selectedDeklId}
-                onChange={e => handleDeklarasiChange(e.target.value)}
-                disabled={isPrefilling}
-              >
-                <option value="">— Pilih deklarasi tersimpan (opsional) —</option>
-                {deklarasiList.map(g => (
-                  <option key={g.id} value={String(g.id)}>
-                    {g.tanggal} {g.waktu} — {g.jenis_deklarasi} ({g.lokasi || g.jenis_gangguan})
-                  </option>
-                ))}
-              </select>
-              {deklarasiList.length === 0 && (
-                <p className="text-xs text-gray-400 mt-2">Belum ada deklarasi tersimpan.</p>
+            <div className="card-section-body space-y-3">
+              {/* Toggle */}
+              <div className="flex rounded-xl border border-pln-border overflow-hidden text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => { setPrefillMode('deklarasi'); setSelectedJurnalGlobalId('') }}
+                  className={`flex-1 py-2 transition-colors ${prefillMode === 'deklarasi' ? 'bg-pln-blue text-white' : 'bg-white text-gray-500 hover:bg-pln-surface'}`}
+                >
+                  Dari Deklarasi ULTG
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setPrefillMode('jurnal'); setSelectedDeklId('') }}
+                  className={`flex-1 py-2 transition-colors border-l border-pln-border ${prefillMode === 'jurnal' ? 'bg-pln-blue text-white' : 'bg-white text-gray-500 hover:bg-pln-surface'}`}
+                >
+                  Dari Jurnal Gangguan GI
+                </button>
+              </div>
+
+              {/* Picker Deklarasi */}
+              {prefillMode === 'deklarasi' && (
+                <>
+                  <select
+                    className="field-select disabled:opacity-50"
+                    value={selectedDeklId}
+                    onChange={e => handleDeklarasiChange(e.target.value)}
+                    disabled={isPrefilling}
+                  >
+                    <option value="">— Pilih deklarasi tersimpan —</option>
+                    {deklarasiList.map(g => (
+                      <option key={g.id} value={String(g.id)}>
+                        {g.tanggal} {g.waktu} — {g.jenis_deklarasi} ({g.lokasi || g.jenis_gangguan})
+                      </option>
+                    ))}
+                  </select>
+                  {deklarasiList.length === 0 && (
+                    <p className="text-xs text-gray-400">Belum ada deklarasi tersimpan.</p>
+                  )}
+                </>
               )}
+
+              {/* Picker Jurnal Gangguan GI */}
+              {prefillMode === 'jurnal' && (
+                <>
+                  <select
+                    className="field-select disabled:opacity-50"
+                    value={selectedJurnalGlobalId}
+                    onChange={e => handleJurnalGlobalChange(e.target.value)}
+                    disabled={isPrefilling}
+                  >
+                    <option value="">— Pilih jurnal gangguan GI tersimpan —</option>
+                    {jurnalList.map(g => (
+                      <option key={g.id} value={String(g.id)}>
+                        {g.tanggal} {g.waktu} — {g.lokasi}
+                      </option>
+                    ))}
+                  </select>
+                  {jurnalList.length === 0 && (
+                    <p className="text-xs text-gray-400">Belum ada jurnal gangguan GI tersimpan.</p>
+                  )}
+                </>
+              )}
+
               {isPrefilling && (
-                <p className="text-xs text-pln-blue animate-pulse mt-2">Memuat data...</p>
+                <p className="text-xs text-pln-blue animate-pulse">Memuat data...</p>
               )}
             </div>
           </section>
@@ -673,19 +803,31 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
                               ))}
                             </div>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                              <Input
-                                label="Counter PMT"
-                                placeholder="490 → 491 (+1)"
-                                {...register(`sections.${secIdx}.indikasiSections.${indIdx}.counterPmt`)}
-                              />
-                              {isPenghantar && (
-                                <Input
-                                  label="Counter LA"
-                                  placeholder="R:62-63 S:42 T:92"
-                                  {...register(`sections.${secIdx}.indikasiSections.${indIdx}.counterLa`)}
-                                />
-                              )}
+                            <div className="space-y-3">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                  <p className="field-label mb-2">Counter PMT</p>
+                                  <Controller
+                                    control={control}
+                                    name={`sections.${secIdx}.indikasiSections.${indIdx}.counterPmt`}
+                                    render={({ field }) => (
+                                      <CounterInput value={field.value} onChange={field.onChange} />
+                                    )}
+                                  />
+                                </div>
+                                {isPenghantar && (
+                                  <div>
+                                    <p className="field-label mb-2">Counter LA</p>
+                                    <Controller
+                                      control={control}
+                                      name={`sections.${secIdx}.indikasiSections.${indIdx}.counterLa`}
+                                      render={({ field }) => (
+                                        <CounterInput value={field.value} onChange={field.onChange} />
+                                      )}
+                                    />
+                                  </div>
+                                )}
+                              </div>
                               <Input
                                 label="FL (km)"
                                 placeholder="35.00"

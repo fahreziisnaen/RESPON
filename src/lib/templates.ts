@@ -140,8 +140,21 @@ const renderIndikasiLaporan = (sec: IndikasiSectionData, isPenghantar: boolean):
     parts.push(`Indikasi Relay ${r.name} :${valText}`)
   }
 
-  if (sec.counterPmt) parts.push(`Counter PMT : ${sec.counterPmt}`)
-  if (sec.counterLa)  parts.push(`Counter LA : ${sec.counterLa}`)
+  const fmtCounter = (c: unknown): string => {
+    if (!c) return ''
+    if (typeof c === 'string') return c
+    const cd = c as { r?: { sebelum?: string; sesudah?: string }; s?: { sebelum?: string; sesudah?: string }; t?: { sebelum?: string; sesudah?: string } }
+    return (['r', 's', 't'] as const).flatMap(k => {
+      const f = cd[k]; if (!f?.sebelum && !f?.sesudah) return []
+      const diff = parseInt(f.sesudah || '0') - parseInt(f.sebelum || '0')
+      const sign = diff > 0 ? `+${diff}` : `${diff}`
+      return [`${k.toUpperCase()}: ${f.sebelum} → ${f.sesudah} (${sign})`]
+    }).join(' / ')
+  }
+  const pmtStr = fmtCounter(sec.counterPmt)
+  const laStr  = fmtCounter(sec.counterLa)
+  if (pmtStr) parts.push(`Counter PMT : ${pmtStr}`)
+  if (laStr)  parts.push(`Counter LA : ${laStr}`)
   if (sec.fl)         parts.push(`FL : ${sec.fl} km`)
 
   return parts.join('\n\n')
@@ -413,7 +426,7 @@ export function generateJurnalBeban(d: JurnalBebanFormData): string {
     catch { dateStr = d.tanggal }
   }
   const jamStr = d.jam || '--:--'
-  const header = `Jurnal Beban GI ${d.tegangan} ${(d.lokasi || '—').toUpperCase()}`
+  const header = `Jurnal Beban GI ${(d.lokasi || '—').toUpperCase()}`
 
   const busbarLines = d.busbar.filter(b => b.nama.trim())
     .map(b => `${b.nama} | ${b.v1} kV | ${b.v2} kV | ${b.v3} kV`).join('\n')
