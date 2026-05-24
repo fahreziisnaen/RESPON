@@ -298,7 +298,7 @@ export default function App() {
       <div className="lg:ml-64 flex flex-col min-h-screen">
 
         {/* Mobile top bar */}
-        <header className="lg:hidden sticky top-0 z-30 bg-pln-blue h-14 flex-shrink-0 flex items-center px-4 gap-3">
+        <header className="lg:hidden sticky top-0 z-30 bg-navy-gradient h-14 flex-shrink-0 flex items-center px-4 gap-3">
           {isDashboard ? (
             <>
               <button type="button" onClick={() => setSidebarOpen(true)}
@@ -306,12 +306,12 @@ export default function App() {
                 <Menu className="h-4 w-4" />
               </button>
               <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                <div className="h-8 w-8 rounded-lg bg-white flex items-center justify-center flex-shrink-0 overflow-hidden">
+                <div className="h-9 w-9 rounded-xl overflow-hidden flex-shrink-0 ring-1 ring-white/20 shadow-md">
                   <img src="/RESPON.jpg" className="h-full w-full object-cover" alt="logo" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-white font-extrabold text-sm leading-none">RESPON</p>
-                  <p className="text-pln-yellow text-[9px] uppercase tracking-widest mt-0.5">Terintegrasi untuk Operasi yang Andal</p>
+                  <p className="text-white font-extrabold text-sm leading-none tracking-widest">RESPON</p>
+                  <p className="text-pln-yellow text-[9px] uppercase tracking-widest mt-0.5 leading-none">Rekap Evaluasi Sistem & Pelaporan Op.</p>
                 </div>
               </div>
             </>
@@ -390,8 +390,8 @@ export default function App() {
           {/* Mobile dashboard */}
           <div className="lg:hidden">
 
-            {/* Hero — explicit bg-pln-blue, seamless with sticky top bar */}
-            <div className="bg-pln-blue px-4 pt-4 pb-12">
+            {/* Hero — bg-navy-gradient, seamless with sticky top bar */}
+            <div className="bg-navy-gradient px-4 pt-4 pb-12">
               <div className="flex items-start justify-between">
                 <div>
                   <p className="text-white/70 text-sm">Selamat datang,</p>
