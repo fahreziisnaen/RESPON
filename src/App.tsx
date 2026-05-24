@@ -373,6 +373,12 @@ export default function App() {
                     <p className="text-sm font-semibold text-gray-900">{session?.full_name || session?.username}</p>
                     <p className="text-xs text-gray-400 mt-0.5">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi ? session.gi.split(',').map((s:string) => s.trim()).filter(Boolean).join(' · ') : '—'}` : 'Admin ULTG')}</p>
                   </div>
+                  <button type="button" onClick={() => { navigate('akun'); setUserMenuOpen(false) }}
+                    className="w-full flex items-center gap-2.5 px-4 py-3 text-sm text-gray-700 hover:bg-pln-surface transition-colors">
+                    <User className="h-4 w-4" />
+                    Profil Akun
+                  </button>
+                  <div className="h-px bg-pln-border mx-4" />
                   <button type="button" onClick={() => { logout(); setUserMenuOpen(false) }}
                     className="w-full flex items-center gap-2.5 px-4 py-3 text-sm text-red-600 hover:bg-red-50 transition-colors">
                     <LogOut className="h-4 w-4" />
@@ -388,7 +394,7 @@ export default function App() {
         {isDashboard && (<>
 
           {/* Mobile dashboard */}
-          <div className="lg:hidden">
+          <div className="lg:hidden bg-navy-gradient">
 
             {/* Hero — bg-navy-gradient, seamless with sticky top bar */}
             <div className="bg-navy-gradient px-4 pt-4 pb-12">
