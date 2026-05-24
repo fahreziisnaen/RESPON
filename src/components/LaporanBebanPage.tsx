@@ -131,7 +131,7 @@ export function LaporanBebanPage({
 
   const tlBayOptions = useMemo<BayOption[]>(
     () => (dataMaster.manuverTemplates ?? [])
-      .filter(t => (t.gi ?? '') === form.lokasi && /TL\s*Bay/i.test(t.nama))
+      .filter(t => (t.gi ?? '') === form.lokasi && /TL\s*Bay|Bay\s*Kapasitor/i.test(t.nama))
       .flatMap(t => {
         const nomors = (t.arusNominals ?? []).filter(an => an.nomor.trim())
         if (nomors.length === 0) return [{ label: t.nama, nama: t.nama, arusNominal: '' }]
@@ -330,13 +330,13 @@ export function LaporanBebanPage({
           {arusNominalForGi.map(an => <option key={an.id} value={an.nama} />)}
         </datalist>
 
-        {/* Beban Penghantar & SC */}
+        {/* Beban Penghantar & Another Bay */}
         <div className="card-section">
           <div className="card-section-header">
             <div className="section-dot bg-orange-50">
               <Activity className="h-3.5 w-3.5 text-orange-500" />
             </div>
-            <span className="text-sm font-semibold text-gray-700">Beban Penghantar & SC</span>
+            <span className="text-sm font-semibold text-gray-700">Beban Penghantar & Another Bay</span>
             <button type="button" onClick={addPenghantar}
               className="ml-auto flex items-center gap-1 text-xs font-semibold text-pln-blue hover:text-pln-blue-dark">
               <Plus className="h-3.5 w-3.5" /> Tambah

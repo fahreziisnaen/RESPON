@@ -447,7 +447,7 @@ export function generateJurnalBeban(d: JurnalBebanFormData): string {
     'Tegangan Busbar',
     busbarLines || '—',
     '',
-    'Beban Penghantar & SC',
+    'Beban Penghantar & Another Bay',
     pengantarLines || '—',
     '',
     'Beban Trafo',
