@@ -11,7 +11,9 @@ interface ManuverTemplatePageProps {
   onSave: (data: DataMaster) => void | Promise<void>
 }
 
-const isBayTemplate = (nama: string) => /\b(TL|TR)\s*Bay\b|\bBay\s*Kapasitor\b/i.test(nama)
+const isBayTemplate = (nama: string) =>
+  /\b(TL|TR)\s*Bay\b/i.test(nama) ||
+  (/\bBay\b/i.test(nama) && /\bKapasitor\b/i.test(nama))
 
 function makeStep(): ManuverStep {
   return { id: crypto.randomUUID(), namaAlat: '', aksi: 'Lepas' }

@@ -131,7 +131,10 @@ export function LaporanBebanPage({
 
   const tlBayOptions = useMemo<BayOption[]>(
     () => (dataMaster.manuverTemplates ?? [])
-      .filter(t => (t.gi ?? '') === form.lokasi && /TL\s*Bay|Bay\s*Kapasitor/i.test(t.nama))
+      .filter(t => (t.gi ?? '') === form.lokasi && (
+        /TL\s*Bay/i.test(t.nama) ||
+        (/\bBay\b/i.test(t.nama) && /\bKapasitor\b/i.test(t.nama))
+      ))
       .flatMap(t => {
         const nomors = (t.arusNominals ?? []).filter(an => an.nomor.trim())
         if (nomors.length === 0) return [{ label: t.nama, nama: t.nama, arusNominal: '' }]
