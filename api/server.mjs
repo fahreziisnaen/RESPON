@@ -543,6 +543,52 @@ app.delete('/api/gangguan/:id', requireAnyAuth, h(async (req, res) => {
   res.json({ ok: true })
 }))
 
+// ── Trending ──────────────────────────────────────────────────
+app.get('/api/trending/activity', h(async (req, res) => {
+  const days = Math.min(parseInt(req.query.range) || 7, 90)
+  const from = new Date()
+  from.setDate(from.getDate() - (days - 1))
+  const fromStr = from.toISOString().split('T')[0]
+
+  let sql = 'SELECT type, tanggal, COUNT(*) as count FROM gangguan WHERE tanggal >= ?'
+  const params = [fromStr]
+  if (req.query.gi) { sql += ' AND lokasi = ?'; params.push(req.query.gi) }
+  sql += ' GROUP BY type, tanggal ORDER BY tanggal ASC'
+
+  const [rows] = await pool.execute(sql, params)
+  res.json(rows)
+}))
+
+app.get('/api/trending/beban', h(async (req, res) => {
+  const days = Math.min(parseInt(req.query.range) || 7, 90)
+  const from = new Date()
+  from.setDate(from.getDate() - (days - 1))
+  const fromStr = from.toISOString().split('T')[0]
+
+  let sql = "SELECT id, tanggal, waktu, data_json FROM gangguan WHERE type = 'laporan_beban' AND tanggal >= ?"
+  const params = [fromStr]
+  if (req.query.gi) { sql += ' AND lokasi = ?'; params.push(req.query.gi) }
+  sql += ' ORDER BY tanggal ASC, waktu ASC'
+
+  const [rows] = await pool.execute(sql, params)
+  const result = rows.map(r => {
+    const d = JSON.parse(r.data_json)
+    const hour = r.waktu ? parseInt(String(r.waktu).split(':')[0]) : -1
+    const sesi = hour >= 5 && hour < 13 ? 'pagi' : hour >= 13 && hour < 23 ? 'malam' : null
+    return {
+      id:         r.id,
+      tanggal:    r.tanggal,
+      waktu:      r.waktu,
+      sesi,
+      busbar:     (d.busbar     ?? []).map(b => ({ nama: b.nama, v1: parseFloat(b.v1)||0, v2: parseFloat(b.v2)||0, v3: parseFloat(b.v3)||0 })),
+      penghantar: (d.penghantar ?? []).map(p => ({ nama: p.nama, persen: parseFloat(p.persen)||0 })),
+      trafo:      (d.trafo      ?? []).map(t => ({ nama: t.nama, persen: parseFloat(t.persen)||0 })),
+      suhuTrafo:  (d.suhuTrafo  ?? []).map(s => ({ nama: s.nama, suhu1: parseFloat(s.suhu1)||0, suhu2: parseFloat(s.suhu2)||0, suhu3: parseFloat(s.suhu3)||0 })),
+    }
+  })
+  res.json(result)
+}))
+
 // ── User Management (admin only) ──────────────────────────────
 app.get('/api/users', requireAdmin, h(async (_req, res) => {
   const [rows] = await pool.execute(
