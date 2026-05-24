@@ -397,7 +397,7 @@ export default function App() {
           <div className="lg:hidden bg-navy-gradient">
 
             {/* Hero — bg-navy-gradient, seamless with sticky top bar */}
-            <div className="bg-navy-gradient px-4 pt-4 pb-12">
+            <div className="bg-navy-gradient px-4 pt-4 pb-5">
               <div className="flex items-start justify-between">
                 <div>
                   <p className="text-white/70 text-sm">Selamat datang,</p>
@@ -419,7 +419,7 @@ export default function App() {
             </div>
 
             {/* Card panel — fills rest of screen, pb-24 clears tab bar */}
-            <div className="bg-pln-surface -mt-6 rounded-t-3xl px-4 pt-5 pb-24">
+            <div className="bg-pln-surface px-4 pt-5 pb-24">
               <div className="grid grid-cols-2 gap-3">
                 {(isAdminGi ? giCards : mainCards.filter(c => {
                   if (c.id === 'laporan_beban' && !isAdmin) return false
