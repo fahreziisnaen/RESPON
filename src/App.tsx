@@ -298,7 +298,7 @@ export default function App() {
       <div className="lg:ml-64 flex flex-col min-h-screen">
 
         {/* Mobile top bar */}
-        <header className="lg:hidden sticky top-0 z-30 bg-navy-gradient h-14 flex-shrink-0 flex items-center px-4 gap-3">
+        <header className="lg:hidden sticky top-0 z-30 bg-pln-navy h-14 flex-shrink-0 flex items-center px-4 gap-3">
           {isDashboard ? (
             <>
               <button type="button" onClick={() => setSidebarOpen(true)}
@@ -394,10 +394,10 @@ export default function App() {
         {isDashboard && (<>
 
           {/* Mobile dashboard */}
-          <div className="lg:hidden bg-navy-gradient">
+          <div className="lg:hidden bg-pln-navy">
 
-            {/* Hero — bg-navy-gradient, seamless with sticky top bar */}
-            <div className="bg-navy-gradient px-4 pt-4 pb-5">
+            {/* Hero — solid navy, seamless with sticky top bar */}
+            <div className="bg-pln-navy px-4 pt-4 pb-12">
               <div className="flex items-start justify-between">
                 <div>
                   <p className="text-white/70 text-sm">Selamat datang,</p>
@@ -419,7 +419,7 @@ export default function App() {
             </div>
 
             {/* Card panel — fills rest of screen, pb-24 clears tab bar */}
-            <div className="bg-pln-surface px-4 pt-5 pb-24">
+            <div className="bg-pln-surface -mt-6 rounded-t-3xl px-4 pt-5 pb-24">
               <div className="grid grid-cols-2 gap-3">
                 {(isAdminGi ? giCards : mainCards.filter(c => {
                   if (c.id === 'laporan_beban' && !isAdmin) return false
