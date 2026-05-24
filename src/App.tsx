@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect } from 'react'
 import {
   AlertTriangle, FileText, Database, Settings2, LogOut,
   History, Users, Zap, ChevronRight, ChevronLeft, Menu, X,
-  LayoutGrid, Bell, ChevronDown, Plus, Clock, CheckCircle2, WifiOff, User, TrendingUp,
+  LayoutGrid, ChevronDown, Clock, CheckCircle2, WifiOff, User, TrendingUp,
 } from 'lucide-react'
 import { DeklarasiForm } from './components/DeklarasiForm'
 import { LaporanForm } from './components/LaporanForm'
@@ -69,7 +69,6 @@ export default function App() {
   const [editingRecord, setEditingRecord] = useState<{ id: number; type: HistoryType; data: unknown } | null>(null)
   const [sidebarOpen, setSidebarOpen]     = useState(false)
   const [userMenuOpen, setUserMenuOpen]   = useState(false)
-  const [fabOpen, setFabOpen]             = useState(false)
   const [clockStr, setClockStr]           = useState('')
   const [recentList, setRecentList]       = useState<RecentItem[]>([])
   const [pendingMessage, setPendingMessage]   = useState('')
@@ -108,7 +107,6 @@ export default function App() {
     setCurrentPage(page)
     setSidebarOpen(false)
     setUserMenuOpen(false)
-    setFabOpen(false)
     window.scrollTo({ top: 0 })
   }, [])
 
@@ -326,9 +324,6 @@ export default function App() {
               <p className="flex-1 text-white font-semibold text-sm truncate">{pageMeta.title}</p>
             </>
           )}
-          <button type="button" className="h-8 w-8 flex items-center justify-center rounded-xl bg-white/10 text-white/70 flex-shrink-0">
-            <Bell className="h-4 w-4" />
-          </button>
         </header>
 
         {/* Desktop top header */}
@@ -351,11 +346,6 @@ export default function App() {
             <Clock className="h-3.5 w-3.5" />
             <span className="font-mono tabular-nums">{clockStr}</span>
           </div>
-
-          {/* Bell */}
-          <button type="button" className="h-8 w-8 flex items-center justify-center rounded-xl text-gray-400 hover:bg-pln-surface hover:text-gray-600 transition-colors flex-shrink-0">
-            <Bell className="h-4 w-4" />
-          </button>
 
           <div className="h-4 w-px bg-pln-border flex-shrink-0" />
 
@@ -661,82 +651,28 @@ export default function App() {
         </footer>
       </div>
 
-      {/* ── FAB backdrop + popup ─────────────────────────────────── */}
-      {fabOpen && (
-        <div className="lg:hidden fixed inset-0 z-40 bg-black/50" onClick={() => setFabOpen(false)} />
-      )}
-      {fabOpen && (
-        <div className="lg:hidden fixed bottom-20 inset-x-0 z-50 px-4 animate-slide-up">
-          <div className="bg-white rounded-2xl border border-pln-border shadow-card-lg overflow-hidden">
-            <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-4 py-3 border-b border-pln-border">
-              Buat Baru
-            </p>
-            {(isAdminGi ? [
-              { label: 'Jurnal Manuver GI',                    desc: 'Catat pembebasan / penormalan',        icon: Zap,      bg: 'bg-amber-100',   color: 'text-amber-600',   page: 'manuver'           as PageType },
-              { label: 'Jurnal Beban GI',                      desc: 'Jurnal beban tegangan & trafo GI',     icon: Database, bg: 'bg-emerald-100', color: 'text-emerald-600', page: 'laporan_beban'     as PageType },
-              { label: 'Jurnal Gangguan GI',                   desc: 'Catat kejadian gangguan di GI',        icon: History,  bg: 'bg-red-100',     color: 'text-red-600',     page: 'jurnal_gangguan'   as PageType },
-              { label: 'Laporan Progress Pekerjaan ULTG & GI', desc: 'Laporan pekerjaan harian/kritikal GI', icon: FileText, bg: 'bg-indigo-100',  color: 'text-indigo-600',  page: 'laporan_pekerjaan' as PageType },
-            ] : [
-              { label: 'Deklarasi Gangguan ULTG',              desc: 'Laporkan gangguan baru via WhatsApp',       icon: AlertTriangle, bg: 'bg-pln-blue-100', color: 'text-pln-blue',    page: 'deklarasi'          as PageType },
-              { label: 'Laporan Gangguan ULTG',                desc: 'Generate laporan multi-seksi lengkap',    icon: FileText,      bg: 'bg-emerald-100',  color: 'text-emerald-600', page: 'laporan'            as PageType },
-              { label: 'Jurnal Manuver GI',                    desc: 'Catat pembebasan / penormalan',           icon: Zap,           bg: 'bg-amber-100',    color: 'text-amber-600',   page: 'manuver'            as PageType },
-              { label: 'Jurnal Gangguan GI',                   desc: 'Catat kejadian gangguan di gardu induk',  icon: History,       bg: 'bg-red-100',      color: 'text-red-600',     page: 'jurnal_gangguan'    as PageType },
-              { label: 'Laporan Progress Pekerjaan ULTG & GI', desc: 'Laporan proses pekerjaan harian/kritikal', icon: FileText,    bg: 'bg-indigo-100',   color: 'text-indigo-600',  page: 'laporan_pekerjaan'  as PageType },
-            ].filter(item => isAdmin || (item.page !== 'manuver' && item.page !== 'jurnal_gangguan'))
-            ).map(item => (
-              <button key={item.label} type="button" onClick={() => navigate(item.page)}
-                className="w-full flex items-center gap-4 px-4 py-3.5 border-b border-pln-border last:border-0 hover:bg-pln-surface active:bg-pln-surface transition-colors">
-                <div className={['h-11 w-11 rounded-2xl flex items-center justify-center flex-shrink-0', item.bg].join(' ')}>
-                  <item.icon className={['h-5 w-5', item.color].join(' ')} />
-                </div>
-                <div className="flex-1 text-left min-w-0">
-                  <p className="text-sm font-bold text-gray-800">{item.label}</p>
-                  <p className="text-xs text-gray-400 mt-0.5">{item.desc}</p>
-                </div>
-                <ChevronRight className="h-4 w-4 text-gray-300 flex-shrink-0" />
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* ── Mobile bottom tab bar ────────────────────────────────── */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-pln-border shadow-nav pb-safe">
-        <div className="flex items-center h-16">
-
-          {/* Beranda */}
-          <button type="button" onClick={() => navigate('dashboard')}
-            className="flex-1 flex flex-col items-center justify-center h-full gap-0.5 relative">
-            {currentPage === 'dashboard' && <span className="absolute top-0 inset-x-0 h-0.5 bg-pln-blue rounded-b-full" />}
-            <LayoutGrid className={['h-5 w-5 transition-colors', currentPage === 'dashboard' ? 'text-pln-blue' : 'text-gray-400'].join(' ')} />
-            <span className={['text-[10px] font-semibold transition-colors', currentPage === 'dashboard' ? 'text-pln-blue' : 'text-gray-400'].join(' ')}>
-              Beranda
-            </span>
-          </button>
-
-          {/* FAB */}
-          <div className="flex-none flex items-center justify-center px-6 -mt-5">
-            <button type="button" onClick={() => setFabOpen(v => !v)}
-              className={[
-                'h-14 w-14 rounded-full flex items-center justify-center shadow-yellow transition-all duration-200 active:scale-95',
-                fabOpen ? 'bg-gray-800' : 'bg-pln-yellow',
-              ].join(' ')}>
-              <Plus className={[
-                'h-7 w-7 transition-all duration-200',
-                fabOpen ? 'text-white rotate-45' : 'text-pln-navy rotate-0',
-              ].join(' ')} />
-            </button>
-          </div>
-
-          {/* Akun */}
-          <button type="button" onClick={() => navigate('akun')}
-            className="flex-1 flex flex-col items-center justify-center h-full gap-0.5 relative">
-            {currentPage === 'akun' && <span className="absolute top-0 inset-x-0 h-0.5 bg-pln-blue rounded-b-full" />}
-            <User className={['h-5 w-5 transition-colors', currentPage === 'akun' ? 'text-pln-blue' : 'text-gray-400'].join(' ')} />
-            <span className={['text-[10px] font-semibold transition-colors', currentPage === 'akun' ? 'text-pln-blue' : 'text-gray-400'].join(' ')}>
-              Akun
-            </span>
-          </button>
+        <div className="flex items-stretch h-16">
+          {([
+            { page: 'dashboard' as PageType, label: 'Beranda',  icon: LayoutGrid  },
+            { page: 'riwayat'   as PageType, label: 'Riwayat',  icon: Database    },
+            { page: 'trending'  as PageType, label: 'Trending',  icon: TrendingUp  },
+            { page: 'akun'      as PageType, label: 'Akun',      icon: User        },
+          ]).map(tab => {
+            const active = currentPage === tab.page
+            const Icon = tab.icon
+            return (
+              <button key={tab.page} type="button" onClick={() => navigate(tab.page)}
+                className="flex-1 flex flex-col items-center justify-center gap-0.5 relative transition-colors active:bg-pln-surface">
+                {active && <span className="absolute top-0 inset-x-0 h-0.5 bg-pln-blue rounded-b-full" />}
+                <Icon className={['h-5 w-5 transition-colors', active ? 'text-pln-blue' : 'text-gray-400'].join(' ')} />
+                <span className={['text-[10px] font-semibold transition-colors', active ? 'text-pln-blue' : 'text-gray-400'].join(' ')}>
+                  {tab.label}
+                </span>
+              </button>
+            )
+          })}
         </div>
       </nav>
 
