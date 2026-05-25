@@ -2,7 +2,7 @@
 
 > **Terintegrasi untuk Operasi yang Andal**
 
-Aplikasi web PWA untuk operasional pelaporan gangguan, manuver, beban, dan pekerjaan ULTG & GI Surabaya Selatan. Mendukung generate pesan WhatsApp berformat baku, pengiriman bulk via WA Gateway, dan manajemen riwayat laporan.
+Aplikasi web PWA untuk operasional pelaporan gangguan, manuver, beban, dan pekerjaan ULTG & GI. Mendukung generate pesan WhatsApp berformat baku, pengiriman bulk via WA Gateway, manajemen riwayat laporan, dan visualisasi tren aktivitas & beban GI.
 
 ---
 
@@ -20,9 +20,10 @@ Aplikasi web PWA untuk operasional pelaporan gangguan, manuver, beban, dan peker
 | **Kirim via Gateway** | Pilih penerima (alias / grup / kontak) dan kirim pesan + foto bulk dengan progress real-time |
 | **Data Master** | Kelola daftar dropdown: jenis gangguan, lokasi GI, dispatcher, relay, TTD, CC, UPT/ULTG, dll. |
 | **Template Manuver** | Buat dan kelola template langkah manuver + arus nominal per GI |
-| **Manajemen User** | Admin: tambah, edit, hapus user beserta foto profil, role, dan data profil |
-| **Konfigurasi Gateway** | Simpan URL, API key, instance WA Gateway; tersimpan di server |
-| **PWA** | Dapat di-install sebagai aplikasi di HP / desktop, auto-update |
+| **Trending** | Visualisasi tren aktivitas laporan dan tren beban GI (busbar, penghantar, trafo, suhu) dengan filter rentang tanggal custom |
+| **Manajemen User** | Admin: tambah, edit, hapus user beserta foto profil, role, dan penugasan GI |
+| **Konfigurasi Gateway** | Simpan URL, API key, instance WA Gateway; tersimpan di server (bukan di `.env`) |
+| **PWA** | Dapat di-install sebagai aplikasi di HP / desktop, auto-update via Workbox |
 | **Responsif** | Sidebar layout desktop, mobile-first dashboard dengan bottom tab bar dan FAB |
 
 ---
@@ -70,13 +71,20 @@ Semua data disimpan di MySQL dan persisten di Docker volume `mysql_data`. File u
 
 ## Role Pengguna
 
-| Role | Akses |
-|---|---|
-| **superadmin** | Akses penuh: semua modul + Data Master + Template Manuver + WA Gateway + Manajemen User |
-| **admin_ultg** | Deklarasi Gangguan, Laporan Gangguan, Laporan Progress Pekerjaan, Riwayat (tipe ULTG) |
-| **admin_gi** | Jurnal Manuver, Jurnal Beban, Jurnal Gangguan, Laporan Progress Pekerjaan, Riwayat (GI sendiri) |
+| Role | Modul | Batasan |
+|---|---|---|
+| **superadmin** | Akses penuh: semua modul + Data Master + Template Manuver + WA Gateway + Manajemen User | Tidak ada |
+| **admin_ultg** | Deklarasi Gangguan, Laporan Gangguan, Laporan Progress Pekerjaan, Riwayat (tipe ULTG), Trending | Tidak ada batasan lokasi — dapat akses semua GI |
+| **admin_gi** | Jurnal Manuver, Jurnal Beban, Jurnal Gangguan, Laporan Progress Pekerjaan, Riwayat GI, Trending | **GI-scoped**: hanya dapat membuat, melihat, dan mengedit data dari GI yang ditugaskan |
 
-Admin GI hanya dapat mengakses dan melihat riwayat data dari GI yang ditugaskan kepadanya.
+### Pembatasan admin_gi (RBAC)
+
+Admin GI hanya dapat mengakses record milik GI-nya. Pembatasan ini diterapkan di dua layer:
+
+- **Server-side**: setiap query `SELECT` otomatis difilter berdasarkan `session.gi`; `INSERT`/`UPDATE`/`DELETE` divalidasi kepemilikan sebelum diproses — jika lokasi record bukan milik GI user, server mengembalikan `403 Forbidden`
+- **Frontend**: sidebar, dashboard card, dan filter riwayat hanya menampilkan data GI yang ditugaskan
+
+Satu user admin_gi dapat ditugaskan ke lebih dari satu GI (dipisah koma di field `gi`, contoh: `GI BABADAN,GI MASPION`).
 
 ---
 
@@ -276,12 +284,11 @@ npm run build
 ## Sistem Autentikasi
 
 - **Multi-user** dengan tiga role: `superadmin`, `admin_ultg`, `admin_gi`
-- **Superadmin**: akses penuh termasuk Data Master, Manajemen User, Template Manuver, WA Gateway
-- **Admin ULTG**: akses modul Deklarasi, Laporan Gangguan, Laporan Pekerjaan, Riwayat (tipe ULTG)
-- **Admin GI**: akses modul GI (Manuver, Beban, Jurnal Gangguan, Laporan Pekerjaan, Riwayat GI sendiri)
-- **Session**: 8 jam (sessionStorage) atau 30 hari (remember me, localStorage)
+- **Session**: disimpan di tabel MySQL `sessions`; token Bearer dikirim di setiap request API
+- **Remember me**: 30 hari (token di `localStorage`); tanpa remember me: 8 jam (`sessionStorage`)
 - **Brute-force protection**: 5 percobaan gagal → lock 30 detik
-- Password disimpan sebagai SHA-256 hash
+- **Password**: disimpan sebagai SHA-256 hash di kolom `password_hash`
+- **Semua endpoint API** memerlukan Bearer token (`Authorization: Bearer <token>`), kecuali `/api/auth/login` dan `/api/health`
 
 ---
 
@@ -336,9 +343,15 @@ docker compose logs respon-mysql
 
 **Gateway tidak bisa konek**
 
-- Jangan gunakan `localhost` sebagai URL gateway — gunakan IP server atau hostname
-- Dari dalam container, host machine diakses via `host.docker.internal`
-- Klik **Test Koneksi** untuk melihat detail error
+- Jangan gunakan `localhost` sebagai URL gateway — server Docker tidak dapat menjangkau `localhost` host machine
+- Jika WA Gateway berjalan di host yang sama dengan Docker, gunakan `http://host.docker.internal:<port>` (sudah dikonfigurasi di `docker-compose.yml` via `extra_hosts`)
+- Gunakan IP jaringan jika gateway di mesin lain: `http://192.168.x.x:<port>`
+- URL harus berupa **base URL saja** — tanpa `/send-message` di akhir
+- Klik **Test Koneksi** di modal WA Gateway untuk memverifikasi koneksi dari server
+
+**Data WA Gateway / penerima hilang setelah update**
+
+Pastikan semua request API menyertakan header `Authorization: Bearer <token>`. Sejak versi ini, seluruh endpoint termasuk `/api/settings/:key` memerlukan autentikasi. Hard-refresh browser (Ctrl+Shift+R) atau buka di tab incognito jika mengalami masalah cache.
 
 **Data hilang setelah `docker compose down`**
 
@@ -366,6 +379,24 @@ docker compose up -d
 
 ---
 
+## Endpoint API (Ringkasan)
+
+Semua endpoint memerlukan `Authorization: Bearer <token>`, kecuali yang disebutkan.
+
+| Grup | Endpoint | Auth |
+|---|---|---|
+| **Auth** | `POST /api/auth/login`, `POST /api/auth/logout` | Login: tidak perlu |
+| **Health** | `GET /api/health` | Tidak perlu |
+| **Upload** | `POST /api/upload`, `DELETE /api/uploads/:filename` | Required |
+| **Laporan** | `GET/POST /api/gangguan`, `GET/PUT/DELETE /api/gangguan/:id` | Required + GI filter |
+| **Settings** | `GET /api/settings/:key`, `PUT /api/settings/:key` | Required (PUT: superadmin) |
+| **Data Master** | `GET/PUT /api/settings/data_master` | Required (PUT: superadmin) |
+| **User** | `GET/POST /api/users`, `PUT/DELETE /api/users/:id` | Superadmin only |
+| **Trending** | `GET /api/trending/activity`, `GET /api/trending/beban` | Required + GI filter |
+| **WA Proxy** | `POST /api/proxy/test`, `/proxy/send`, `/proxy/send-image` | Required |
+
+---
+
 ## Lisensi
 
-Internal use — PLN UPT Surabaya · ULTG Surabaya Selatan.
+Internal use — PLN UP2 Surabaya.
