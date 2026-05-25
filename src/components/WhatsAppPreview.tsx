@@ -100,8 +100,8 @@ export const WhatsAppPreview: React.FC<WhatsAppPreviewProps> = ({
 
   return (
     <div className="flex flex-col h-full">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-3">
+      {/* Header — matches card-section-header */}
+      <div className="flex items-center justify-between px-4 py-3 border-b border-pln-border bg-pln-surface/60 rounded-t-2xl">
         <div className="flex items-center gap-2">
           <MessageSquare className="h-4 w-4 text-wa-dark" />
           <span className="text-sm font-semibold text-gray-700">{title}</span>
@@ -119,8 +119,9 @@ export const WhatsAppPreview: React.FC<WhatsAppPreviewProps> = ({
       </div>
 
       {/* Chat Bubble Area */}
+      <div className="p-4 flex flex-col gap-3">
       <div
-        className="flex-1 rounded-xl overflow-hidden shadow-md"
+        className="rounded-xl overflow-hidden shadow-md"
         style={{ background: '#ECE5DD', minHeight: '280px' }}
       >
         {/* WA Header */}
@@ -185,7 +186,7 @@ export const WhatsAppPreview: React.FC<WhatsAppPreviewProps> = ({
 
       {/* Action Buttons */}
       {!isEmpty && (
-        <div className="mt-3 space-y-2">
+        <div className="space-y-2">
           {/* Row 1: Copy + Open WA App */}
           <div className="flex gap-2">
             <Button
@@ -223,6 +224,7 @@ export const WhatsAppPreview: React.FC<WhatsAppPreviewProps> = ({
           </Button>
         </div>
       )}
+      </div>
     </div>
   )
 }
