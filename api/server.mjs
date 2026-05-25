@@ -406,7 +406,7 @@ app.post('/api/auth/logout', h(async (req, res) => {
 // ── Settings ──────────────────────────────────────────────────
 
 // GET data_master: baca dari tabel master_data (relasional)
-app.get('/api/settings/data_master', h(async (_req, res) => {
+app.get('/api/settings/data_master', requireAnyAuth, h(async (_req, res) => {
   const [rows] = await pool.execute(
     'SELECT category, value FROM master_data ORDER BY category, sort_order, id',
   )
@@ -449,7 +449,7 @@ app.put('/api/settings/data_master', requireAdmin, h(async (req, res) => {
   res.json({ ok: true })
 }))
 
-app.get('/api/settings/:key', h(async (req, res) => {
+app.get('/api/settings/:key', requireAnyAuth, h(async (req, res) => {
   const [[row]] = await pool.execute(
     'SELECT value FROM settings WHERE `key` = ?',
     [req.params.key],
@@ -466,18 +466,34 @@ app.put('/api/settings/:key', requireAdmin, h(async (req, res) => {
 }))
 
 // ── Gangguan CRUD ─────────────────────────────────────────────
-app.get('/api/gangguan', h(async (req, res) => {
-  const { type } = req.query
-  const sql = type
-    ? 'SELECT id, created_at, type, jenis_deklarasi, tanggal, waktu, lokasi, jenis_gangguan FROM gangguan WHERE type = ? ORDER BY id DESC'
-    : 'SELECT id, created_at, type, jenis_deklarasi, tanggal, waktu, lokasi, jenis_gangguan FROM gangguan ORDER BY id DESC'
-  const [rows] = await pool.execute(sql, type ? [type] : [])
+app.get('/api/gangguan', requireAnyAuth, h(async (req, res) => {
+  const { type, lokasi } = req.query
+  const session = req.authSession
+  // admin_gi: paksa filter ke GI miliknya
+  const giFilter = session.role === 'admin_gi' && session.gi
+    ? session.gi.split(',').map(s => s.trim()).filter(Boolean)
+    : lokasi ? [lokasi] : null
+
+  const conditions = []
+  const params = []
+  if (type)     { conditions.push('type = ?');   params.push(type) }
+  if (giFilter) { conditions.push(`lokasi IN (${giFilter.map(() => '?').join(',')})`); params.push(...giFilter) }
+
+  const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
+  const sql = `SELECT id, created_at, type, jenis_deklarasi, tanggal, waktu, lokasi, jenis_gangguan FROM gangguan ${where} ORDER BY id DESC`
+  const [rows] = await pool.execute(sql, params)
   res.json(rows)
 }))
 
-app.get('/api/gangguan/:id', h(async (req, res) => {
+app.get('/api/gangguan/:id', requireAnyAuth, h(async (req, res) => {
   const [[row]] = await pool.execute('SELECT * FROM gangguan WHERE id = ?', [req.params.id])
   if (!row) return res.status(404).json({ error: 'Tidak ditemukan' })
+  // admin_gi: hanya boleh akses record milik GI-nya
+  const session = req.authSession
+  if (session.role === 'admin_gi' && session.gi) {
+    const giList = session.gi.split(',').map(s => s.trim()).filter(Boolean)
+    if (!giList.includes(row.lokasi)) return res.status(403).json({ error: 'Forbidden' })
+  }
   res.json({ ...row, data: JSON.parse(row.data_json) })
 }))
 
@@ -508,12 +524,25 @@ function buildGangguanParams(type, body) {
   }
 }
 
+// Helper: cek apakah session admin_gi boleh akses lokasi ini
+function checkGiOwnership(session, lokasi) {
+  if (session.role !== 'admin_gi') return true
+  if (!session.gi) return false
+  const giList = session.gi.split(',').map(s => s.trim()).filter(Boolean)
+  return giList.includes(lokasi)
+}
+
 app.post('/api/gangguan', requireAnyAuth, h(async (req, res) => {
   const body = req.body
   const type = body.type ?? (body.jenisDeklarasi ? 'deklarasi' : null)
   if (!type) return res.status(400).json({ error: 'Data gangguan tidak valid' })
 
   const p = buildGangguanParams(type, body)
+
+  if (!checkGiOwnership(req.authSession, p.lokasi)) {
+    return res.status(403).json({ error: 'Forbidden: lokasi bukan milik GI Anda' })
+  }
+
   const [result] = await pool.execute(
     'INSERT INTO gangguan (type, jenis_deklarasi, tanggal, waktu, lokasi, jenis_gangguan, data_json) VALUES (?, ?, ?, ?, ?, ?, ?)',
     [p.type, p.jenis_deklarasi, p.tanggal, p.waktu, p.lokasi, p.jenis_gangguan, p.data_json],
@@ -525,6 +554,10 @@ app.post('/api/gangguan', requireAnyAuth, h(async (req, res) => {
 app.put('/api/gangguan/:id', requireAnyAuth, h(async (req, res) => {
   const [[existing]] = await pool.execute('SELECT * FROM gangguan WHERE id = ?', [req.params.id])
   if (!existing) return res.status(404).json({ error: 'Tidak ditemukan' })
+
+  if (!checkGiOwnership(req.authSession, existing.lokasi)) {
+    return res.status(403).json({ error: 'Forbidden: lokasi bukan milik GI Anda' })
+  }
 
   const body = req.body
   const type = body.type ?? existing.type ?? 'deklarasi'
@@ -539,12 +572,17 @@ app.put('/api/gangguan/:id', requireAnyAuth, h(async (req, res) => {
 }))
 
 app.delete('/api/gangguan/:id', requireAnyAuth, h(async (req, res) => {
+  const [[existing]] = await pool.execute('SELECT id, lokasi FROM gangguan WHERE id = ?', [req.params.id])
+  if (!existing) return res.status(404).json({ error: 'Tidak ditemukan' })
+  if (!checkGiOwnership(req.authSession, existing.lokasi)) {
+    return res.status(403).json({ error: 'Forbidden: lokasi bukan milik GI Anda' })
+  }
   await pool.execute('DELETE FROM gangguan WHERE id = ?', [req.params.id])
   res.json({ ok: true })
 }))
 
 // ── Trending ──────────────────────────────────────────────────
-app.get('/api/trending/activity', h(async (req, res) => {
+app.get('/api/trending/activity', requireAnyAuth, h(async (req, res) => {
   const todayStr = new Date().toISOString().split('T')[0]
   const fromStr = req.query.from || todayStr
   const toStr   = req.query.to   || todayStr
@@ -558,7 +596,7 @@ app.get('/api/trending/activity', h(async (req, res) => {
   res.json(rows)
 }))
 
-app.get('/api/trending/beban', h(async (req, res) => {
+app.get('/api/trending/beban', requireAnyAuth, h(async (req, res) => {
   const todayStr = new Date().toISOString().split('T')[0]
   const fromStr = req.query.from || todayStr
   const toStr   = req.query.to   || todayStr
@@ -679,7 +717,7 @@ app.delete('/api/users/:id', requireAdmin, h(async (req, res) => {
 }))
 
 // ── WhatsApp Gateway Proxy ────────────────────────────────────
-app.post('/api/proxy/test', h(async (req, res) => {
+app.post('/api/proxy/test', requireAnyAuth, h(async (req, res) => {
   const { url, apiKey } = req.body ?? {}
   if (!url) return res.status(400).json({ ok: false, error: 'url wajib diisi' })
 
@@ -695,7 +733,7 @@ app.post('/api/proxy/test', h(async (req, res) => {
   res.json({ ok: false, error: 'Tidak dapat terhubung ke gateway' })
 }))
 
-app.post('/api/proxy/send', h(async (req, res) => {
+app.post('/api/proxy/send', requireAnyAuth, h(async (req, res) => {
   const { url, apiKey, from, destination, message } = req.body ?? {}
   if (!url || !destination || !message) {
     return res.status(400).json({ success: false, error: 'url, destination, dan message wajib diisi' })
@@ -723,7 +761,7 @@ app.post('/api/proxy/send', h(async (req, res) => {
   }
 }))
 
-app.post('/api/proxy/send-image', h(async (req, res) => {
+app.post('/api/proxy/send-image', requireAnyAuth, h(async (req, res) => {
   const { url, apiKey, from, destination, imageUrl, caption } = req.body ?? {}
   if (!url || !destination || !imageUrl) {
     return res.status(400).json({ success: false, error: 'url, destination, dan imageUrl wajib diisi' })

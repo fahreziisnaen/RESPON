@@ -12,9 +12,13 @@ function authHeaders(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
-export async function listGangguan(type?: HistoryType): Promise<GangguanRecord[]> {
+export async function listGangguan(type?: HistoryType, _lokasi?: string[]): Promise<GangguanRecord[]> {
   try {
-    const url = type ? `/api/gangguan?type=${type}` : '/api/gangguan'
+    const qs = new URLSearchParams()
+    if (type) qs.set('type', type)
+    // lokasi filter: server handles admin_gi automatically, but pass for explicit filtering
+    // Note: server-side auto-filters admin_gi by session, so this param is for superadmin/ultg explicit filter
+    const url = `/api/gangguan${qs.toString() ? `?${qs}` : ''}`
     const res = await fetch(url, { headers: authHeaders() })
     if (!res.ok) return []
     return res.json()

@@ -115,7 +115,17 @@ export default function App() {
   }, [])
 
   const handleEditRecord = useCallback((id: number, type: HistoryType, data: unknown) => {
-    setEditingRecord({ id, type, data })
+    // Normalize laporan_beban: pekHariIni/pekBesok may be string (old data) or string[]
+    let normalizedData = data
+    if (type === 'laporan_beban' && data && typeof data === 'object') {
+      const d = data as Record<string, unknown>
+      normalizedData = {
+        ...d,
+        pekHariIni: Array.isArray(d.pekHariIni) ? d.pekHariIni : [String(d.pekHariIni ?? '')],
+        pekBesok:   Array.isArray(d.pekBesok)   ? d.pekBesok   : [String(d.pekBesok   ?? '')],
+      }
+    }
+    setEditingRecord({ id, type, data: normalizedData })
     const pageMap: Partial<Record<HistoryType, PageType>> = {
       jurnal_gangguan:   'jurnal_gangguan',
       laporan:           'laporan',
@@ -222,11 +232,13 @@ export default function App() {
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-0.5">
           <p className="text-white/40 text-[10px] font-semibold uppercase tracking-widest px-3 pb-2">Menu Utama</p>
           {(isAdminGi ? [
-            { id: 'manuver'            as PageType, label: 'Jurnal Manuver GI',                    icon: Zap      },
-            { id: 'laporan_beban'      as PageType, label: 'Jurnal Beban GI',                      icon: Database },
-            { id: 'jurnal_gangguan'    as PageType, label: 'Jurnal Gangguan GI',                   icon: History  },
-            { id: 'laporan_pekerjaan'  as PageType, label: 'Laporan Progress Pekerjaan ULTG & GI', icon: FileText },
-            { id: 'riwayat'            as PageType, label: 'Riwayat GI',                           icon: Database },
+            { id: 'dashboard'          as PageType, label: 'Dashboard',                             icon: LayoutGrid  },
+            { id: 'manuver'            as PageType, label: 'Jurnal Manuver GI',                    icon: Zap         },
+            { id: 'laporan_beban'      as PageType, label: 'Jurnal Beban GI',                      icon: Database    },
+            { id: 'jurnal_gangguan'    as PageType, label: 'Jurnal Gangguan GI',                   icon: History     },
+            { id: 'laporan_pekerjaan'  as PageType, label: 'Laporan Progress Pekerjaan ULTG & GI', icon: FileText    },
+            { id: 'riwayat'            as PageType, label: 'Riwayat GI',                           icon: Database    },
+            { id: 'trending'           as PageType, label: 'Trending',                              icon: TrendingUp  },
           ] : NAV_ITEMS.filter(item => {
             if (item.id === 'laporan_beban' && !isAdmin) return false
             if ((item.id === 'manuver' || item.id === 'jurnal_gangguan') && !isAdmin) return false
