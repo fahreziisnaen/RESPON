@@ -545,13 +545,12 @@ app.delete('/api/gangguan/:id', requireAnyAuth, h(async (req, res) => {
 
 // ── Trending ──────────────────────────────────────────────────
 app.get('/api/trending/activity', h(async (req, res) => {
-  const days = Math.min(parseInt(req.query.range) || 7, 90)
-  const from = new Date()
-  from.setDate(from.getDate() - (days - 1))
-  const fromStr = from.toISOString().split('T')[0]
+  const todayStr = new Date().toISOString().split('T')[0]
+  const fromStr = req.query.from || todayStr
+  const toStr   = req.query.to   || todayStr
 
-  let sql = 'SELECT type, tanggal, COUNT(*) as count FROM gangguan WHERE tanggal >= ?'
-  const params = [fromStr]
+  let sql = 'SELECT type, tanggal, COUNT(*) as count FROM gangguan WHERE tanggal BETWEEN ? AND ?'
+  const params = [fromStr, toStr]
   if (req.query.gi) { sql += ' AND lokasi = ?'; params.push(req.query.gi) }
   sql += ' GROUP BY type, tanggal ORDER BY tanggal ASC'
 
@@ -560,13 +559,12 @@ app.get('/api/trending/activity', h(async (req, res) => {
 }))
 
 app.get('/api/trending/beban', h(async (req, res) => {
-  const days = Math.min(parseInt(req.query.range) || 7, 90)
-  const from = new Date()
-  from.setDate(from.getDate() - (days - 1))
-  const fromStr = from.toISOString().split('T')[0]
+  const todayStr = new Date().toISOString().split('T')[0]
+  const fromStr = req.query.from || todayStr
+  const toStr   = req.query.to   || todayStr
 
-  let sql = "SELECT id, tanggal, waktu, data_json FROM gangguan WHERE type = 'laporan_beban' AND tanggal >= ?"
-  const params = [fromStr]
+  let sql = "SELECT id, tanggal, waktu, data_json FROM gangguan WHERE type = 'laporan_beban' AND tanggal BETWEEN ? AND ?"
+  const params = [fromStr, toStr]
   if (req.query.gi) { sql += ' AND lokasi = ?'; params.push(req.query.gi) }
   sql += ' ORDER BY tanggal ASC, waktu ASC'
 

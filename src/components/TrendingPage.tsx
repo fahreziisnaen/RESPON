@@ -3,7 +3,7 @@ import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, Legend, ResponsiveContainer,
 } from 'recharts'
-import { format, parseISO, eachDayOfInterval, subDays } from 'date-fns'
+import { format, parseISO, eachDayOfInterval, subDays, differenceInDays } from 'date-fns'
 import { id as idLocale } from 'date-fns/locale'
 import {
   TrendingUp, Activity, Zap, Thermometer, Gauge,
@@ -48,16 +48,19 @@ const BEBAN_TABS: { id: BebanTab; label: string; labelShort: string; icon: React
   { id: 'suhu',       label: 'Suhu Trafo',       labelShort: 'Suhu',     icon: Thermometer, unit: '°C',  color: '#EF4444' },
 ]
 
-const RANGE_OPTIONS = [
-  { value: '7',  label: '1 Minggu' },
-  { value: '30', label: '1 Bulan'  },
+const RANGE_PRESETS = [
+  { days: 7,  label: '1 Minggu' },
+  { days: 30, label: '1 Bulan'  },
 ]
 
+function todayIso() { return format(new Date(), 'yyyy-MM-dd') }
+function fromIso(days: number) { return format(subDays(new Date(), days - 1), 'yyyy-MM-dd') }
+
 // ── Helpers ──────────────────────────────────────────────────
-function fmtDate(iso: string, range: string) {
+function fmtDate(iso: string, dayCount: number) {
   try {
     const d = parseISO(iso)
-    return range === '30'
+    return dayCount > 14
       ? format(d, 'd MMM', { locale: idLocale })
       : format(d, 'EEE d/M', { locale: idLocale })
   } catch { return iso }
@@ -70,11 +73,11 @@ function avgV(b: { v1: number; v2: number; v3: number }) {
 
 function safeNum(n: number) { return n > 0 ? n : null }
 
-function allDates(range: string) {
-  const days = parseInt(range)
-  const end  = new Date(); end.setHours(0,0,0,0)
-  const start = subDays(end, days - 1)
-  return eachDayOfInterval({ start, end }).map(d => format(d, 'yyyy-MM-dd'))
+function allDates(from: string, to: string) {
+  try {
+    return eachDayOfInterval({ start: parseISO(from), end: parseISO(to) })
+      .map(d => format(d, 'yyyy-MM-dd'))
+  } catch { return [] }
 }
 
 // ── Custom Tooltip ────────────────────────────────────────────
@@ -168,13 +171,19 @@ interface TrendingPageProps {
 }
 
 export function TrendingPage({ dataMaster, lockedGis }: TrendingPageProps) {
-  const [range, setRange]     = useState<'7' | '30'>('7')
-  const [mainTab, setMainTab] = useState<MainTab>('aktivitas')
+  const [dateFrom, setDateFrom] = useState(() => fromIso(7))
+  const [dateTo,   setDateTo]   = useState(() => todayIso())
+  const [mainTab, setMainTab]   = useState<MainTab>('aktivitas')
   const [bebanTab, setBebanTab] = useState<BebanTab>('busbar')
 
   // GI: locked (admin_gi) or selectable
   const giOptions = lockedGis ?? dataMaster.lokasi
   const [selectedGi, setSelectedGi] = useState<string>(giOptions[0] ?? '')
+
+  const dayCount = useMemo(() => {
+    try { return differenceInDays(parseISO(dateTo), parseISO(dateFrom)) + 1 }
+    catch { return 7 }
+  }, [dateFrom, dateTo])
 
   // ── Fetch: Activity ──
   const [activityRows, setActivityRows] = useState<ActivityRow[]>([])
@@ -182,14 +191,14 @@ export function TrendingPage({ dataMaster, lockedGis }: TrendingPageProps) {
 
   useEffect(() => {
     setActivityLoading(true)
-    const qs = new URLSearchParams({ range })
+    const qs = new URLSearchParams({ from: dateFrom, to: dateTo })
     if (selectedGi) qs.set('gi', selectedGi)
     fetch(`/api/trending/activity?${qs}`)
       .then(r => r.ok ? r.json() : [])
       .then((d: ActivityRow[]) => setActivityRows(d))
       .catch(() => setActivityRows([]))
       .finally(() => setActivityLoading(false))
-  }, [range, selectedGi])
+  }, [dateFrom, dateTo, selectedGi])
 
   // ── Fetch: Beban ──
   const [bebanRecords, setBebanRecords] = useState<BebanEntry[]>([])
@@ -198,16 +207,16 @@ export function TrendingPage({ dataMaster, lockedGis }: TrendingPageProps) {
   useEffect(() => {
     if (!selectedGi) return
     setBebanLoading(true)
-    const qs = new URLSearchParams({ range, gi: selectedGi })
+    const qs = new URLSearchParams({ from: dateFrom, to: dateTo, gi: selectedGi })
     fetch(`/api/trending/beban?${qs}`)
       .then(r => r.ok ? r.json() : [])
       .then((d: BebanEntry[]) => setBebanRecords(d))
       .catch(() => setBebanRecords([]))
       .finally(() => setBebanLoading(false))
-  }, [range, selectedGi])
+  }, [dateFrom, dateTo, selectedGi])
 
   // ── Chart data: Activity ──
-  const dates = useMemo(() => allDates(range), [range])
+  const dates = useMemo(() => allDates(dateFrom, dateTo), [dateFrom, dateTo])
 
   const activityChartData = useMemo(() => {
     const countMap: Record<string, Record<string, number>> = {}
@@ -216,13 +225,13 @@ export function TrendingPage({ dataMaster, lockedGis }: TrendingPageProps) {
       countMap[row.tanggal][row.type] = Number(row.count)
     }
     return dates.map(d => {
-      const entry: Record<string, string | number> = { date: fmtDate(d, range) }
+      const entry: Record<string, string | number> = { date: fmtDate(d, dayCount) }
       for (const type of Object.keys(TYPE_META)) {
         entry[TYPE_META[type].label] = countMap[d]?.[type] ?? 0
       }
       return entry
     })
-  }, [activityRows, dates, range])
+  }, [activityRows, dates, dayCount])
 
   const activityTotals = useMemo(() => {
     const totals: Record<string, number> = {}
@@ -248,7 +257,7 @@ export function TrendingPage({ dataMaster, lockedGis }: TrendingPageProps) {
         data: dates.map(d => {
           const p = getRecord(pagiRecords, d)
           const m = getRecord(malamRecords, d)
-          const entry: Record<string, string | number | null> = { date: fmtDate(d, range) }
+          const entry: Record<string, string | number | null> = { date: fmtDate(d, dayCount) }
           for (const n of names) {
             entry[`${n} (Pagi)`]  = p ? avgV(p.busbar.find(b => b.nama === n) ?? { v1:0,v2:0,v3:0 }) : null
             entry[`${n} (Malam)`] = m ? avgV(m.busbar.find(b => b.nama === n) ?? { v1:0,v2:0,v3:0 }) : null
@@ -265,7 +274,7 @@ export function TrendingPage({ dataMaster, lockedGis }: TrendingPageProps) {
         data: dates.map(d => {
           const p = getRecord(pagiRecords, d)
           const m = getRecord(malamRecords, d)
-          const entry: Record<string, string | number | null> = { date: fmtDate(d, range) }
+          const entry: Record<string, string | number | null> = { date: fmtDate(d, dayCount) }
           for (const n of names) {
             entry[`${n} (Pagi)`]  = p ? safeNum(p.penghantar.find(x => x.nama === n)?.persen ?? 0) : null
             entry[`${n} (Malam)`] = m ? safeNum(m.penghantar.find(x => x.nama === n)?.persen ?? 0) : null
@@ -282,7 +291,7 @@ export function TrendingPage({ dataMaster, lockedGis }: TrendingPageProps) {
         data: dates.map(d => {
           const p = getRecord(pagiRecords, d)
           const m = getRecord(malamRecords, d)
-          const entry: Record<string, string | number | null> = { date: fmtDate(d, range) }
+          const entry: Record<string, string | number | null> = { date: fmtDate(d, dayCount) }
           for (const n of names) {
             entry[`${n} (Pagi)`]  = p ? safeNum(p.trafo.find(x => x.nama === n)?.persen ?? 0) : null
             entry[`${n} (Malam)`] = m ? safeNum(m.trafo.find(x => x.nama === n)?.persen ?? 0) : null
@@ -300,7 +309,7 @@ export function TrendingPage({ dataMaster, lockedGis }: TrendingPageProps) {
       data: dates.map(d => {
         const p = getRecord(pagiRecords, d)
         const m = getRecord(malamRecords, d)
-        const entry: Record<string, string | number | null> = { date: fmtDate(d, range) }
+        const entry: Record<string, string | number | null> = { date: fmtDate(d, dayCount) }
         for (const n of names) {
           const pi = p?.suhuTrafo.find(x => x.nama === n)
           const mi = m?.suhuTrafo.find(x => x.nama === n)
@@ -316,7 +325,7 @@ export function TrendingPage({ dataMaster, lockedGis }: TrendingPageProps) {
       }),
       keys: names.flatMap(n => suhuKeys.flatMap(k => [`${n} ${k} (P)`, `${n} ${k} (M)`])),
     }
-  }, [bebanRecords, bebanTab, dates, range])
+  }, [bebanRecords, bebanTab, dates, dayCount])
 
   const currentBebanTab = BEBAN_TABS.find(t => t.id === bebanTab)!
 
@@ -334,7 +343,7 @@ export function TrendingPage({ dataMaster, lockedGis }: TrendingPageProps) {
 
       {/* ── Header Controls ─────────────────────────────────── */}
       <div className="space-y-2">
-        {/* Row 1: tabs + range */}
+        {/* Row 1: tabs + range presets */}
         <div className="flex flex-wrap items-center gap-2">
           {/* Main tabs */}
           <div className="flex bg-white border border-pln-border rounded-xl p-1 gap-1">
@@ -352,24 +361,40 @@ export function TrendingPage({ dataMaster, lockedGis }: TrendingPageProps) {
             ))}
           </div>
 
-          {/* Range */}
+          {/* Range presets */}
           <div className="flex bg-white border border-pln-border rounded-xl p-1 gap-1">
-            {RANGE_OPTIONS.map(o => (
-              <button key={o.value} type="button"
-                onClick={() => setRange(o.value as '7' | '30')}
-                className={[
-                  'flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-150',
-                  range === o.value
-                    ? 'bg-pln-navy text-white shadow-sm'
-                    : 'text-gray-500 hover:text-gray-800',
-                ].join(' ')}>
-                <CalendarDays className="h-3.5 w-3.5" />{o.label}
-              </button>
-            ))}
+            {RANGE_PRESETS.map(p => {
+              const isActive = dateFrom === fromIso(p.days) && dateTo === todayIso()
+              return (
+                <button key={p.days} type="button"
+                  onClick={() => { setDateFrom(fromIso(p.days)); setDateTo(todayIso()) }}
+                  className={[
+                    'flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-150',
+                    isActive ? 'bg-pln-navy text-white shadow-sm' : 'text-gray-500 hover:text-gray-800',
+                  ].join(' ')}>
+                  <CalendarDays className="h-3.5 w-3.5" />{p.label}
+                </button>
+              )
+            })}
           </div>
         </div>
 
-        {/* Row 2: GI filter — full width on mobile */}
+        {/* Row 2: date range pickers */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-xs text-gray-500 font-medium flex-shrink-0">Periode :</span>
+          <div className="flex items-center gap-1.5">
+            <input type="date" value={dateFrom} max={dateTo}
+              onChange={e => setDateFrom(e.target.value)}
+              className="h-8 rounded-xl border border-pln-border px-2.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors" />
+            <span className="text-xs text-gray-400">—</span>
+            <input type="date" value={dateTo} min={dateFrom} max={todayIso()}
+              onChange={e => setDateTo(e.target.value)}
+              className="h-8 rounded-xl border border-pln-border px-2.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors" />
+          </div>
+          <span className="text-xs text-gray-400">({dayCount} hari)</span>
+        </div>
+
+        {/* Row 3: GI filter — full width on mobile */}
         <div className="flex items-center gap-2">
           <MapPin className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
           {lockedGis?.length === 1 ? (
@@ -414,7 +439,7 @@ export function TrendingPage({ dataMaster, lockedGis }: TrendingPageProps) {
           <div className="flex items-center gap-2">
             <div className="inline-flex items-start gap-2 bg-pln-navy text-white rounded-xl px-4 py-2 text-xs sm:text-sm font-bold">
               <TrendingUp className="h-4 w-4 flex-shrink-0 mt-0.5" />
-              <span>Total {totalAll} aktivitas dalam {range === '7' ? '1 minggu' : '1 bulan'} terakhir</span>
+              <span>Total {totalAll} aktivitas dalam {dayCount} hari terakhir</span>
             </div>
           </div>
 
@@ -470,7 +495,7 @@ export function TrendingPage({ dataMaster, lockedGis }: TrendingPageProps) {
                       const row = typeRows.find(r => r.tanggal === d)
                       const h = row ? Math.max((Number(row.count) / maxCount) * 100, 8) : 0
                       return (
-                        <div key={d} className="flex-1 flex items-end" title={`${fmtDate(d, range)}: ${row?.count ?? 0}`}>
+                        <div key={d} className="flex-1 flex items-end" title={`${fmtDate(d, dayCount)}: ${row?.count ?? 0}`}>
                           <div className="w-full rounded-sm transition-all duration-300"
                             style={{ height: `${h}%`, background: h > 0 ? meta.color : '#F3F4F6', opacity: h > 0 ? 0.85 : 1 }} />
                         </div>
