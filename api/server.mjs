@@ -314,7 +314,9 @@ async function authenticate(req, res) {
   if (!token) { res.status(401).json({ error: 'Unauthorized' }); return null }
 
   const [[session]] = await pool.execute(
-    'SELECT user_id, role FROM sessions WHERE token = ? AND expires_at > ?',
+    `SELECT s.user_id, s.role, u.gi
+     FROM sessions s JOIN users u ON u.id = s.user_id
+     WHERE s.token = ? AND s.expires_at > ?`,
     [token, Date.now()],
   )
   if (!session) { res.status(401).json({ error: 'Session expired atau tidak valid' }); return null }
@@ -563,6 +565,10 @@ app.put('/api/gangguan/:id', requireAnyAuth, h(async (req, res) => {
   const type = body.type ?? existing.type ?? 'deklarasi'
   const p    = buildGangguanParams(type, body)
 
+  if (!checkGiOwnership(req.authSession, p.lokasi)) {
+    return res.status(403).json({ error: 'Forbidden: lokasi baru bukan milik GI Anda' })
+  }
+
   await pool.execute(
     'UPDATE gangguan SET type=?, jenis_deklarasi=?, tanggal=?, waktu=?, lokasi=?, jenis_gangguan=?, data_json=? WHERE id=?',
     [p.type, p.jenis_deklarasi, p.tanggal, p.waktu, p.lokasi, p.jenis_gangguan, p.data_json, req.params.id],
@@ -587,9 +593,18 @@ app.get('/api/trending/activity', requireAnyAuth, h(async (req, res) => {
   const fromStr = req.query.from || todayStr
   const toStr   = req.query.to   || todayStr
 
+  // admin_gi: paksa gi ke miliknya; validasi jika gi param dikirim user lain
+  const session = req.authSession
+  let giParam = req.query.gi || null
+  if (session.role === 'admin_gi') {
+    const giList = session.gi ? session.gi.split(',').map(s => s.trim()).filter(Boolean) : []
+    if (giParam && !giList.includes(giParam)) return res.status(403).json({ error: 'Forbidden' })
+    if (!giParam && giList.length === 1) giParam = giList[0]
+  }
+
   let sql = 'SELECT type, tanggal, COUNT(*) as count FROM gangguan WHERE tanggal BETWEEN ? AND ?'
   const params = [fromStr, toStr]
-  if (req.query.gi) { sql += ' AND lokasi = ?'; params.push(req.query.gi) }
+  if (giParam) { sql += ' AND lokasi = ?'; params.push(giParam) }
   sql += ' GROUP BY type, tanggal ORDER BY tanggal ASC'
 
   const [rows] = await pool.execute(sql, params)
@@ -601,9 +616,18 @@ app.get('/api/trending/beban', requireAnyAuth, h(async (req, res) => {
   const fromStr = req.query.from || todayStr
   const toStr   = req.query.to   || todayStr
 
+  // admin_gi: paksa gi ke miliknya; validasi jika gi param dikirim user lain
+  const session = req.authSession
+  let giParam = req.query.gi || null
+  if (session.role === 'admin_gi') {
+    const giList = session.gi ? session.gi.split(',').map(s => s.trim()).filter(Boolean) : []
+    if (giParam && !giList.includes(giParam)) return res.status(403).json({ error: 'Forbidden' })
+    if (!giParam && giList.length === 1) giParam = giList[0]
+  }
+
   let sql = "SELECT id, tanggal, waktu, data_json FROM gangguan WHERE type = 'laporan_beban' AND tanggal BETWEEN ? AND ?"
   const params = [fromStr, toStr]
-  if (req.query.gi) { sql += ' AND lokasi = ?'; params.push(req.query.gi) }
+  if (giParam) { sql += ' AND lokasi = ?'; params.push(giParam) }
   sql += ' ORDER BY tanggal ASC, waktu ASC'
 
   const [rows] = await pool.execute(sql, params)
