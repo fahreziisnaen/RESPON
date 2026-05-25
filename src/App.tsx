@@ -22,38 +22,40 @@ import { TrendingPage } from './components/TrendingPage'
 import { useWaGateway } from './hooks/useWaGateway'
 import { useAuth } from './hooks/useAuth'
 import { useSettings } from './hooks/useSettings'
-import type { GatewayRecipient, SendOutcome, DeklarasiFormData, HistoryType,
+import { authHeaders } from './lib/gangguan-api'
+import type {
+  GatewayRecipient, SendOutcome, DeklarasiFormData, HistoryType,
   JurnalGangguanFormData, LaporanPekerjaanFormData, JurnalBebanFormData, ManuverFormData, LaporanFormData,
 } from './types'
 
 type PageType = 'dashboard' | 'deklarasi' | 'laporan' | 'manuver' | 'riwayat' | 'akun' | 'jurnal_gangguan' | 'laporan_beban' | 'laporan_pekerjaan' | 'user_management' | 'data_master' | 'manuver_template' | 'trending'
 
 const PAGE_META: Record<PageType, { title: string; subtitle: string; icon: React.ElementType; color: string }> = {
-  dashboard:          { title: 'Dashboard',             subtitle: 'Selamat datang di RESPON',                icon: LayoutGrid,    color: 'text-pln-blue'    },
-  deklarasi:          { title: 'Deklarasi Gangguan ULTG',              subtitle: 'Buat laporan deklarasi gangguan baru',        icon: AlertTriangle, color: 'text-red-500'     },
-  laporan:            { title: 'Laporan Gangguan ULTG',               subtitle: 'Generate laporan gangguan lengkap',           icon: FileText,      color: 'text-pln-blue'    },
-  manuver:            { title: 'Jurnal Manuver GI',                   subtitle: 'Catat jurnal pembebasan / penormalan',        icon: Zap,           color: 'text-amber-500'   },
-  riwayat:            { title: 'Riwayat ULTG & GI',            subtitle: 'Kelola riwayat semua laporan yang tersimpan', icon: Database,      color: 'text-purple-600'  },
-  akun:               { title: 'Akun Saya',                           subtitle: 'Profil dan pengaturan akun',                  icon: User,          color: 'text-pln-blue'    },
-  jurnal_gangguan:    { title: 'Jurnal Gangguan GI',                  subtitle: 'Catatan jurnal kejadian gangguan GI',         icon: History,       color: 'text-red-600'     },
-  laporan_beban:      { title: 'Jurnal Beban GI',                     subtitle: 'Jurnal beban gardu induk',                    icon: Database,      color: 'text-emerald-600' },
-  laporan_pekerjaan:  { title: 'Laporan Progress Pekerjaan ULTG & GI', subtitle: 'Laporan proses pekerjaan harian/kritikal',  icon: FileText,      color: 'text-indigo-600'  },
-  user_management:    { title: 'Manajemen User',                        subtitle: 'Kelola akun pengguna sistem',               icon: Users,         color: 'text-purple-600'  },
-  data_master:        { title: 'Data Master',                           subtitle: 'Kelola pilihan dropdown seluruh form',      icon: Database,      color: 'text-pln-blue'    },
-  manuver_template:   { title: 'Template Manuver',                      subtitle: 'Kelola template langkah manuver GI',       icon: Zap,           color: 'text-amber-500'   },
-  trending:           { title: 'Trending',                               subtitle: 'Tren aktivitas & beban gardu induk',         icon: TrendingUp,    color: 'text-emerald-600' },
+  dashboard: { title: 'Dashboard', subtitle: 'Selamat datang di RESPON', icon: LayoutGrid, color: 'text-pln-blue' },
+  deklarasi: { title: 'Deklarasi Gangguan ULTG', subtitle: 'Buat laporan deklarasi gangguan baru', icon: AlertTriangle, color: 'text-red-500' },
+  laporan: { title: 'Laporan Gangguan ULTG', subtitle: 'Generate laporan gangguan lengkap', icon: FileText, color: 'text-pln-blue' },
+  manuver: { title: 'Jurnal Manuver GI', subtitle: 'Catat jurnal pembebasan / penormalan', icon: Zap, color: 'text-amber-500' },
+  riwayat: { title: 'Riwayat ULTG & GI', subtitle: 'Kelola riwayat semua laporan yang tersimpan', icon: Database, color: 'text-purple-600' },
+  akun: { title: 'Akun Saya', subtitle: 'Profil dan pengaturan akun', icon: User, color: 'text-pln-blue' },
+  jurnal_gangguan: { title: 'Jurnal Gangguan GI', subtitle: 'Catatan jurnal kejadian gangguan GI', icon: History, color: 'text-red-600' },
+  laporan_beban: { title: 'Jurnal Beban GI', subtitle: 'Jurnal beban gardu induk', icon: Database, color: 'text-emerald-600' },
+  laporan_pekerjaan: { title: 'Laporan Progress Pekerjaan ULTG & GI', subtitle: 'Laporan proses pekerjaan harian/kritikal', icon: FileText, color: 'text-indigo-600' },
+  user_management: { title: 'Manajemen User', subtitle: 'Kelola akun pengguna sistem', icon: Users, color: 'text-purple-600' },
+  data_master: { title: 'Data Master', subtitle: 'Kelola pilihan dropdown seluruh form', icon: Database, color: 'text-pln-blue' },
+  manuver_template: { title: 'Template Manuver', subtitle: 'Kelola template langkah manuver GI', icon: Zap, color: 'text-amber-500' },
+  trending: { title: 'Trending', subtitle: 'Tren aktivitas & beban gardu induk', icon: TrendingUp, color: 'text-emerald-600' },
 }
 
 const NAV_ITEMS: { id: PageType; label: string; icon: React.ElementType }[] = [
-  { id: 'dashboard',          label: 'Dashboard',          icon: LayoutGrid    },
-  { id: 'deklarasi',          label: 'Deklarasi Gangguan ULTG',              icon: AlertTriangle },
-  { id: 'laporan',            label: 'Laporan Gangguan ULTG',               icon: FileText      },
-  { id: 'manuver',            label: 'Jurnal Manuver GI',                   icon: Zap           },
-  { id: 'jurnal_gangguan',    label: 'Jurnal Gangguan GI',                  icon: History       },
-  { id: 'laporan_pekerjaan',  label: 'Laporan Progress Pekerjaan ULTG & GI', icon: FileText    },
-  { id: 'laporan_beban',      label: 'Jurnal Beban GI',                     icon: Database      },
-  { id: 'riwayat',            label: 'Riwayat Report ULTG & GI',            icon: Database      },
-  { id: 'trending',           label: 'Trending',                             icon: TrendingUp    },
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutGrid },
+  { id: 'deklarasi', label: 'Deklarasi Gangguan ULTG', icon: AlertTriangle },
+  { id: 'laporan', label: 'Laporan Gangguan ULTG', icon: FileText },
+  { id: 'manuver', label: 'Jurnal Manuver GI', icon: Zap },
+  { id: 'jurnal_gangguan', label: 'Jurnal Gangguan GI', icon: History },
+  { id: 'laporan_pekerjaan', label: 'Laporan Progress Pekerjaan ULTG & GI', icon: FileText },
+  { id: 'laporan_beban', label: 'Jurnal Beban GI', icon: Database },
+  { id: 'riwayat', label: 'Riwayat Report ULTG & GI', icon: Database },
+  { id: 'trending', label: 'Trending', icon: TrendingUp },
 ]
 
 type RecentItem = { id: number; jenis_deklarasi: string; tanggal: string; waktu: string; lokasi: string; jenis_gangguan: string }
@@ -63,24 +65,32 @@ export default function App() {
   const { gatewayConfig, recipients, dataMaster, syncError, clearSyncError, updateGatewayConfig, updateRecipients, updateDataMaster } = useSettings(session?.token)
   const giList = isAdminGi && session?.gi ? session.gi.split(',').map(s => s.trim()).filter(Boolean) : undefined
 
-  const [currentPage, setCurrentPage]     = useState<PageType>('dashboard')
-  const [editingId, setEditingId]         = useState<number | null>(null)
-  const [editingData, setEditingData]     = useState<DeklarasiFormData | null>(null)
+  const [currentPage, setCurrentPage] = useState<PageType>('dashboard')
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [editingData, setEditingData] = useState<DeklarasiFormData | null>(null)
   const [editingRecord, setEditingRecord] = useState<{ id: number; type: HistoryType; data: unknown } | null>(null)
-  const [sidebarOpen, setSidebarOpen]     = useState(false)
-  const [userMenuOpen, setUserMenuOpen]   = useState(false)
-  const [clockStr, setClockStr]           = useState('')
-  const [recentList, setRecentList]       = useState<RecentItem[]>([])
-  const [pendingMessage, setPendingMessage]   = useState('')
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const [clockStr, setClockStr] = useState('')
+  const [recentList, setRecentList] = useState<RecentItem[]>([])
+  const [pendingMessage, setPendingMessage] = useState('')
   const [pendingImageUrl, setPendingImageUrl] = useState<string | undefined>(undefined)
 
   const [gwSettingsOpen, setGwSettingsOpen] = useState(false)
-  const [recipientOpen, setRecipientOpen]   = useState(false)
+  const [recipientOpen, setRecipientOpen] = useState(false)
 
   const {
     config, gatewayOnline, checking, isConfigured,
     updateConfig, updateRecipients: updateGwRecipients, sendBulk,
   } = useWaGateway(gatewayConfig, recipients, updateGatewayConfig, updateRecipients)
+
+  // Reset to dashboard + scroll top on every login
+  useEffect(() => {
+    if (isAuthenticated) {
+      setCurrentPage('dashboard')
+      window.scrollTo({ top: 0, behavior: 'instant' })
+    }
+  }, [isAuthenticated])
 
   // Real-time clock
   useEffect(() => {
@@ -97,10 +107,10 @@ export default function App() {
   // Fetch recent gangguan for mobile dashboard
   useEffect(() => {
     if (!isAuthenticated) return
-    fetch('/api/gangguan')
+    fetch('/api/gangguan', { headers: authHeaders() })
       .then(r => r.ok ? r.json() : [])
       .then(data => setRecentList(Array.isArray(data) ? data.slice(0, 3) : []))
-      .catch(() => {})
+      .catch(() => { })
   }, [isAuthenticated])
 
   const navigate = useCallback((page: PageType) => {
@@ -122,16 +132,16 @@ export default function App() {
       normalizedData = {
         ...d,
         pekHariIni: Array.isArray(d.pekHariIni) ? d.pekHariIni : [String(d.pekHariIni ?? '')],
-        pekBesok:   Array.isArray(d.pekBesok)   ? d.pekBesok   : [String(d.pekBesok   ?? '')],
+        pekBesok: Array.isArray(d.pekBesok) ? d.pekBesok : [String(d.pekBesok ?? '')],
       }
     }
     setEditingRecord({ id, type, data: normalizedData })
     const pageMap: Partial<Record<HistoryType, PageType>> = {
-      jurnal_gangguan:   'jurnal_gangguan',
-      laporan:           'laporan',
+      jurnal_gangguan: 'jurnal_gangguan',
+      laporan: 'laporan',
       laporan_pekerjaan: 'laporan_pekerjaan',
-      laporan_beban:     'laporan_beban',
-      manuver:           'manuver',
+      laporan_beban: 'laporan_beban',
+      manuver: 'manuver',
     }
     const page = pageMap[type]
     if (page) { setCurrentPage(page); window.scrollTo({ top: 0 }) }
@@ -159,15 +169,15 @@ export default function App() {
   }
 
   const isDashboard = currentPage === 'dashboard'
-  const pageMeta    = PAGE_META[currentPage]
+  const pageMeta = PAGE_META[currentPage]
 
   const systemStatus = !isConfigured
-    ? { label: 'Gateway Belum Dikonfigurasi', dot: 'bg-gray-400',          text: 'text-gray-500'    }
+    ? { label: 'Gateway Belum Dikonfigurasi', dot: 'bg-gray-400', text: 'text-gray-500' }
     : checking
-    ? { label: 'Memeriksa...',                dot: 'bg-amber-400 animate-pulse', text: 'text-amber-600' }
-    : gatewayOnline === true
-    ? { label: 'Sistem Normal',               dot: 'bg-emerald-400',       text: 'text-emerald-600' }
-    : { label: 'Gateway Offline',             dot: 'bg-red-400',           text: 'text-red-500'     }
+      ? { label: 'Memeriksa...', dot: 'bg-amber-400 animate-pulse', text: 'text-amber-600' }
+      : gatewayOnline === true
+        ? { label: 'Sistem Normal', dot: 'bg-emerald-400', text: 'text-emerald-600' }
+        : { label: 'Gateway Offline', dot: 'bg-red-400', text: 'text-red-500' }
 
   const nameStr = session?.full_name?.trim() || session?.username || ''
   const initials = nameStr.includes(' ')
@@ -178,23 +188,23 @@ export default function App() {
 
   // Dashboard card data
   const mainCards = [
-    { id: 'deklarasi'          as PageType, title: 'Deklarasi Gangguan ULTG',              desc: 'Buat deklarasi gangguan baru dan kirim notifikasi via WhatsApp.',          btn: 'Buat Deklarasi', sub: 'Form deklarasi cepat',     icon: AlertTriangle, iBg: 'bg-pln-blue-100', iColor: 'text-pln-blue',    bCls: 'bg-pln-blue hover:bg-pln-blue-dark text-white',   onClick: () => navigate('deklarasi')          },
-    { id: 'laporan'            as PageType, title: 'Laporan Gangguan ULTG',               desc: 'Generate laporan gangguan lengkap multi-seksi dengan kronologi.',          btn: 'Buat Laporan',   sub: 'Laporan multi-seksi',      icon: FileText,      iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white',  onClick: () => navigate('laporan')            },
-    { id: 'manuver'            as PageType, title: 'Jurnal Manuver GI',                   desc: 'Catat jurnal pembebasan dan penormalan tegangan peralatan.',               btn: 'Buat Jurnal',    sub: 'Pembebasan / penormalan',  icon: Zap,           iBg: 'bg-amber-100',  iColor: 'text-amber-600',   bCls: 'bg-amber-500 hover:bg-amber-600 text-white',      onClick: () => navigate('manuver')            },
-    { id: 'jurnal_gangguan'    as PageType, title: 'Jurnal Gangguan GI',                  desc: 'Catat jurnal kejadian gangguan di gardu induk lengkap dengan data relay.',  btn: 'Buat Jurnal',    sub: 'Counter PMT & relay',      icon: History,       iBg: 'bg-red-100',    iColor: 'text-red-600',     bCls: 'bg-red-600 hover:bg-red-700 text-white',          onClick: () => navigate('jurnal_gangguan')    },
-    { id: 'laporan_pekerjaan'  as PageType, title: 'Laporan Progress Pekerjaan ULTG & GI', desc: 'Laporan proses pekerjaan per bidang harian dan kritikal.',               btn: 'Buat Laporan',   sub: 'Harpro/Hargi/Harjar/K3',   icon: FileText,      iBg: 'bg-indigo-100',  iColor: 'text-indigo-600',  bCls: 'bg-indigo-600 hover:bg-indigo-700 text-white',   onClick: () => navigate('laporan_pekerjaan')  },
-    { id: 'laporan_beban'      as PageType, title: 'Jurnal Beban GI',                     desc: 'Jurnal beban tegangan busbar, penghantar, trafo, dan suhu trafo GI.',      btn: 'Buat Jurnal',    sub: 'Tegangan & beban GI',      icon: Database,      iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('laporan_beban')      },
-    { id: 'riwayat'            as PageType, title: 'Riwayat Report ULTG & GI',            desc: 'Lihat dan kelola riwayat semua laporan yang tersimpan.',                   btn: 'Lihat Riwayat',  sub: 'Arsip laporan',            icon: Database,      iBg: 'bg-purple-100',  iColor: 'text-purple-600',  bCls: 'bg-purple-600 hover:bg-purple-700 text-white',   onClick: () => navigate('riwayat')            },
-    { id: 'trending'           as PageType, title: 'Trending',                              desc: 'Tren aktivitas dan beban gardu induk — busbar, penghantar, trafo & suhu.',  btn: 'Lihat Trending', sub: 'Grafik mingguan & bulanan', icon: TrendingUp,    iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('trending')           },
+    { id: 'deklarasi' as PageType, title: 'Deklarasi Gangguan ULTG', desc: 'Buat deklarasi gangguan baru dan kirim notifikasi via WhatsApp.', btn: 'Buat Deklarasi', sub: 'Form deklarasi cepat', icon: AlertTriangle, iBg: 'bg-pln-blue-100', iColor: 'text-pln-blue', bCls: 'bg-pln-blue hover:bg-pln-blue-dark text-white', onClick: () => navigate('deklarasi') },
+    { id: 'laporan' as PageType, title: 'Laporan Gangguan ULTG', desc: 'Generate laporan gangguan lengkap multi-seksi dengan kronologi.', btn: 'Buat Laporan', sub: 'Laporan multi-seksi', icon: FileText, iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('laporan') },
+    { id: 'manuver' as PageType, title: 'Jurnal Manuver GI', desc: 'Catat jurnal pembebasan dan penormalan tegangan peralatan.', btn: 'Buat Jurnal', sub: 'Pembebasan / penormalan', icon: Zap, iBg: 'bg-amber-100', iColor: 'text-amber-600', bCls: 'bg-amber-500 hover:bg-amber-600 text-white', onClick: () => navigate('manuver') },
+    { id: 'jurnal_gangguan' as PageType, title: 'Jurnal Gangguan GI', desc: 'Catat jurnal kejadian gangguan di gardu induk lengkap dengan data relay.', btn: 'Buat Jurnal', sub: 'Counter PMT & relay', icon: History, iBg: 'bg-red-100', iColor: 'text-red-600', bCls: 'bg-red-600 hover:bg-red-700 text-white', onClick: () => navigate('jurnal_gangguan') },
+    { id: 'laporan_pekerjaan' as PageType, title: 'Laporan Progress Pekerjaan ULTG & GI', desc: 'Laporan proses pekerjaan per bidang harian dan kritikal.', btn: 'Buat Laporan', sub: 'Harpro/Hargi/Harjar/K3', icon: FileText, iBg: 'bg-indigo-100', iColor: 'text-indigo-600', bCls: 'bg-indigo-600 hover:bg-indigo-700 text-white', onClick: () => navigate('laporan_pekerjaan') },
+    { id: 'laporan_beban' as PageType, title: 'Jurnal Beban GI', desc: 'Jurnal beban tegangan busbar, penghantar, trafo, dan suhu trafo GI.', btn: 'Buat Jurnal', sub: 'Tegangan & beban GI', icon: Database, iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('laporan_beban') },
+    { id: 'riwayat' as PageType, title: 'Riwayat Report ULTG & GI', desc: 'Lihat dan kelola riwayat semua laporan yang tersimpan.', btn: 'Lihat Riwayat', sub: 'Arsip laporan', icon: Database, iBg: 'bg-purple-100', iColor: 'text-purple-600', bCls: 'bg-purple-600 hover:bg-purple-700 text-white', onClick: () => navigate('riwayat') },
+    { id: 'trending' as PageType, title: 'Trending', desc: 'Tren aktivitas dan beban gardu induk — busbar, penghantar, trafo & suhu.', btn: 'Lihat Trending', sub: 'Grafik mingguan & bulanan', icon: TrendingUp, iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('trending') },
   ]
 
   const giCards = isAdminGi ? [
-    { id: 'manuver'            as PageType, title: 'Jurnal Manuver GI',                    desc: 'Catat jurnal pembebasan dan penormalan tegangan.',            btn: 'Buat Jurnal',  sub: 'Pembebasan / penormalan',  icon: Zap,       iBg: 'bg-amber-100',   iColor: 'text-amber-600',   bCls: 'bg-amber-500 hover:bg-amber-600 text-white',     onClick: () => navigate('manuver')            },
-    { id: 'laporan_beban'      as PageType, title: 'Jurnal Beban GI',                      desc: 'Jurnal beban tegangan busbar, penghantar, trafo, dan suhu.', btn: 'Buat Jurnal',  sub: 'Tegangan & beban GI',      icon: Database,  iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('laporan_beban')      },
-    { id: 'jurnal_gangguan'    as PageType, title: 'Jurnal Gangguan GI',                   desc: 'Catat jurnal kejadian gangguan di gardu induk.',             btn: 'Buat Jurnal',  sub: 'Counter PMT & relay',      icon: History,   iBg: 'bg-red-100',     iColor: 'text-red-600',     bCls: 'bg-red-600 hover:bg-red-700 text-white',         onClick: () => navigate('jurnal_gangguan')    },
-    { id: 'laporan_pekerjaan'  as PageType, title: 'Laporan Progress Pekerjaan ULTG & GI', desc: 'Laporan proses pekerjaan harian dan kritikal GI.',           btn: 'Buat Laporan', sub: 'Harian / kritikal',        icon: FileText,  iBg: 'bg-indigo-100',  iColor: 'text-indigo-600',  bCls: 'bg-indigo-600 hover:bg-indigo-700 text-white',   onClick: () => navigate('laporan_pekerjaan')  },
-    { id: 'riwayat'            as PageType, title: 'Riwayat GI',                           desc: 'Lihat dan kelola riwayat catatan GI yang tersimpan.',        btn: 'Lihat Riwayat', sub: 'Arsip catatan GI',         icon: Database,  iBg: 'bg-purple-100',  iColor: 'text-purple-600',  bCls: 'bg-purple-600 hover:bg-purple-700 text-white',   onClick: () => navigate('riwayat')            },
-    { id: 'trending'           as PageType, title: 'Trending',                              desc: 'Tren beban GI — busbar, penghantar, trafo & suhu trafo.',    btn: 'Lihat Trending', sub: 'Grafik mingguan & bulanan', icon: TrendingUp, iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('trending')           },
+    { id: 'manuver' as PageType, title: 'Jurnal Manuver GI', desc: 'Catat jurnal pembebasan dan penormalan tegangan.', btn: 'Buat Jurnal', sub: 'Pembebasan / penormalan', icon: Zap, iBg: 'bg-amber-100', iColor: 'text-amber-600', bCls: 'bg-amber-500 hover:bg-amber-600 text-white', onClick: () => navigate('manuver') },
+    { id: 'laporan_beban' as PageType, title: 'Jurnal Beban GI', desc: 'Jurnal beban tegangan busbar, penghantar, trafo, dan suhu.', btn: 'Buat Jurnal', sub: 'Tegangan & beban GI', icon: Database, iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('laporan_beban') },
+    { id: 'jurnal_gangguan' as PageType, title: 'Jurnal Gangguan GI', desc: 'Catat jurnal kejadian gangguan di gardu induk.', btn: 'Buat Jurnal', sub: 'Counter PMT & relay', icon: History, iBg: 'bg-red-100', iColor: 'text-red-600', bCls: 'bg-red-600 hover:bg-red-700 text-white', onClick: () => navigate('jurnal_gangguan') },
+    { id: 'laporan_pekerjaan' as PageType, title: 'Laporan Progress Pekerjaan ULTG & GI', desc: 'Laporan proses pekerjaan harian dan kritikal GI.', btn: 'Buat Laporan', sub: 'Harian / kritikal', icon: FileText, iBg: 'bg-indigo-100', iColor: 'text-indigo-600', bCls: 'bg-indigo-600 hover:bg-indigo-700 text-white', onClick: () => navigate('laporan_pekerjaan') },
+    { id: 'riwayat' as PageType, title: 'Riwayat GI', desc: 'Lihat dan kelola riwayat catatan GI yang tersimpan.', btn: 'Lihat Riwayat', sub: 'Arsip catatan GI', icon: Database, iBg: 'bg-purple-100', iColor: 'text-purple-600', bCls: 'bg-purple-600 hover:bg-purple-700 text-white', onClick: () => navigate('riwayat') },
+    { id: 'trending' as PageType, title: 'Trending', desc: 'Tren beban GI — busbar, penghantar, trafo & suhu trafo.', btn: 'Lihat Trending', sub: 'Grafik mingguan & bulanan', icon: TrendingUp, iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('trending') },
   ] : []
 
 
@@ -232,13 +242,13 @@ export default function App() {
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-0.5">
           <p className="text-white/40 text-[10px] font-semibold uppercase tracking-widest px-3 pb-2">Menu Utama</p>
           {(isAdminGi ? [
-            { id: 'dashboard'          as PageType, label: 'Dashboard',                             icon: LayoutGrid  },
-            { id: 'manuver'            as PageType, label: 'Jurnal Manuver GI',                    icon: Zap         },
-            { id: 'laporan_beban'      as PageType, label: 'Jurnal Beban GI',                      icon: Database    },
-            { id: 'jurnal_gangguan'    as PageType, label: 'Jurnal Gangguan GI',                   icon: History     },
-            { id: 'laporan_pekerjaan'  as PageType, label: 'Laporan Progress Pekerjaan ULTG & GI', icon: FileText    },
-            { id: 'riwayat'            as PageType, label: 'Riwayat GI',                           icon: Database    },
-            { id: 'trending'           as PageType, label: 'Trending',                              icon: TrendingUp  },
+            { id: 'dashboard' as PageType, label: 'Dashboard', icon: LayoutGrid },
+            { id: 'manuver' as PageType, label: 'Jurnal Manuver GI', icon: Zap },
+            { id: 'laporan_beban' as PageType, label: 'Jurnal Beban GI', icon: Database },
+            { id: 'jurnal_gangguan' as PageType, label: 'Jurnal Gangguan GI', icon: History },
+            { id: 'laporan_pekerjaan' as PageType, label: 'Laporan Progress Pekerjaan ULTG & GI', icon: FileText },
+            { id: 'riwayat' as PageType, label: 'Riwayat GI', icon: Database },
+            { id: 'trending' as PageType, label: 'Trending', icon: TrendingUp },
           ] : NAV_ITEMS.filter(item => {
             if (item.id === 'laporan_beban' && !isAdmin) return false
             if ((item.id === 'manuver' || item.id === 'jurnal_gangguan') && !isAdmin) return false
@@ -271,10 +281,10 @@ export default function App() {
               <p className="text-white/40 text-[10px] font-semibold uppercase tracking-widest px-3">Administrasi</p>
             </div>
             {[
-              { label: 'Data Master',      icon: Database,  onClick: () => navigate('data_master')      },
-              { label: 'Template Manuver', icon: Zap,       onClick: () => navigate('manuver_template') },
-              { label: 'WA Gateway',       icon: Settings2, onClick: () => { setGwSettingsOpen(true);      setSidebarOpen(false) }, dot: gwDot },
-              { label: 'Manajemen User',   icon: Users,     onClick: () => navigate('user_management') },
+              { label: 'Data Master', icon: Database, onClick: () => navigate('data_master') },
+              { label: 'Template Manuver', icon: Zap, onClick: () => navigate('manuver_template') },
+              { label: 'WA Gateway', icon: Settings2, onClick: () => { setGwSettingsOpen(true); setSidebarOpen(false) }, dot: gwDot },
+              { label: 'Manajemen User', icon: Users, onClick: () => navigate('user_management') },
             ].map(item => (
               <button key={item.label} type="button" onClick={item.onClick}
                 className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-white/70 hover:bg-white/10 hover:text-white transition-all duration-150">
@@ -296,7 +306,7 @@ export default function App() {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-white text-xs font-semibold truncate">{session?.full_name || session?.username}</p>
-              <p className="text-white/50 text-[10px] truncate">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi ? session.gi.split(',').map((s:string) => s.trim()).filter(Boolean).join(' · ') : '—'}` : 'Admin ULTG')}</p>
+              <p className="text-white/50 text-[10px] truncate">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi ? session.gi.split(',').map((s: string) => s.trim()).filter(Boolean).join(' · ') : '—'}` : 'Admin ULTG')}</p>
             </div>
             <button type="button" onClick={logout} title="Logout"
               className="h-7 w-7 flex items-center justify-center rounded-lg text-white/50 hover:bg-red-500/20 hover:text-red-300 transition-colors">
@@ -323,7 +333,7 @@ export default function App() {
                 </div>
                 <div className="min-w-0">
                   <p className="text-white font-extrabold text-sm leading-none tracking-widest">RESPON</p>
-                  <p className="text-pln-yellow text-[9px] uppercase tracking-widest mt-0.5 leading-none">Rekap Evaluasi Sistem & Pelaporan Op.</p>
+                  <p className="text-pln-yellow text-[9px] uppercase tracking-widest mt-0.5 leading-none">Rekap Evaluasi Sistem & Pelaporan Operasional</p>
                 </div>
               </div>
             </>
@@ -372,7 +382,7 @@ export default function App() {
               </div>
               <div className="text-left">
                 <p className="text-xs font-semibold text-gray-800 leading-none">{session?.full_name || session?.username}</p>
-                <p className="text-[10px] text-gray-400 leading-none mt-0.5">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi ? session.gi.split(',').map((s:string) => s.trim()).filter(Boolean).join(' · ') : '—'}` : 'Admin ULTG')}</p>
+                <p className="text-[10px] text-gray-400 leading-none mt-0.5">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi ? session.gi.split(',').map((s: string) => s.trim()).filter(Boolean).join(' · ') : '—'}` : 'Admin ULTG')}</p>
               </div>
               <ChevronDown className={['h-3.5 w-3.5 text-gray-400 transition-transform duration-200', userMenuOpen ? 'rotate-180' : ''].join(' ')} />
             </button>
@@ -383,7 +393,7 @@ export default function App() {
                 <div className="absolute top-full right-0 mt-1.5 w-52 bg-white rounded-xl border border-pln-border shadow-card-md overflow-hidden animate-scale-in z-50">
                   <div className="px-4 py-3 border-b border-pln-border">
                     <p className="text-sm font-semibold text-gray-900">{session?.full_name || session?.username}</p>
-                    <p className="text-xs text-gray-400 mt-0.5">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi ? session.gi.split(',').map((s:string) => s.trim()).filter(Boolean).join(' · ') : '—'}` : 'Admin ULTG')}</p>
+                    <p className="text-xs text-gray-400 mt-0.5">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi ? session.gi.split(',').map((s: string) => s.trim()).filter(Boolean).join(' · ') : '—'}` : 'Admin ULTG')}</p>
                   </div>
                   <button type="button" onClick={() => { navigate('akun'); setUserMenuOpen(false) }}
                     className="w-full flex items-center gap-2.5 px-4 py-3 text-sm text-gray-700 hover:bg-pln-surface transition-colors">
@@ -440,7 +450,7 @@ export default function App() {
                 })).map((card, i) => (
                   <button key={i} type="button" onClick={card.onClick}
                     className="bg-white rounded-2xl border border-pln-border shadow-card p-4 flex items-center gap-3 text-left active:scale-[0.97] transition-all duration-150">
-                    <div className="flex-shrink-0 p-[2.5px] rounded-2xl" style={{background:'linear-gradient(145deg,rgba(255,255,255,0.45) 0%,rgba(0,0,0,0.3) 100%)',boxShadow:'0 4px 10px rgba(0,0,0,0.28),0 1px 3px rgba(0,0,0,0.18),inset 0 1px 0 rgba(255,255,255,0.12)'}}>
+                    <div className="flex-shrink-0 p-[2.5px] rounded-2xl" style={{ background: 'linear-gradient(145deg,rgba(255,255,255,0.45) 0%,rgba(0,0,0,0.3) 100%)', boxShadow: '0 4px 10px rgba(0,0,0,0.28),0 1px 3px rgba(0,0,0,0.18),inset 0 1px 0 rgba(255,255,255,0.12)' }}>
                       <img src={`/icons/${card.id}.png?v=2`} alt="" className="h-12 w-12 rounded-[13px] object-cover object-top block" />
                     </div>
                     <p className="text-xs font-bold text-gray-800 leading-snug line-clamp-2">{card.title}</p>
@@ -505,7 +515,7 @@ export default function App() {
                 return true
               })).map((card, i) => (
                 <div key={i} className="card-hover p-6 flex flex-col items-center text-center group">
-                  <div className="flex-shrink-0 p-[3px] rounded-3xl mb-5" style={{background:'linear-gradient(145deg,rgba(255,255,255,0.45) 0%,rgba(0,0,0,0.3) 100%)',boxShadow:'0 6px 16px rgba(0,0,0,0.28),0 2px 5px rgba(0,0,0,0.18),inset 0 1px 0 rgba(255,255,255,0.12)'}}>
+                  <div className="flex-shrink-0 p-[3px] rounded-3xl mb-5" style={{ background: 'linear-gradient(145deg,rgba(255,255,255,0.45) 0%,rgba(0,0,0,0.3) 100%)', boxShadow: '0 6px 16px rgba(0,0,0,0.28),0 2px 5px rgba(0,0,0,0.18),inset 0 1px 0 rgba(255,255,255,0.12)' }}>
                     <img src={`/icons/${card.id}.png?v=2`} alt="" className="h-20 w-20 rounded-[calc(1.5rem-3px)] object-cover object-top block" />
                   </div>
                   <h3 className="text-sm font-bold text-gray-900 mb-2">{card.title}</h3>
@@ -579,8 +589,8 @@ export default function App() {
                   isAdminGi
                     ? ['manuver', 'jurnal_gangguan', 'laporan_beban', 'laporan_pekerjaan']
                     : !isAdmin
-                    ? ['deklarasi', 'laporan', 'laporan_pekerjaan']
-                    : undefined
+                      ? ['deklarasi', 'laporan', 'laporan_pekerjaan']
+                      : undefined
                 }
                 allowedLokasi={isAdminGi ? giList : undefined}
               />
@@ -673,10 +683,10 @@ export default function App() {
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-pln-border shadow-nav pb-safe">
         <div className="flex items-stretch h-16">
           {([
-            { page: 'dashboard' as PageType, label: 'Beranda',  icon: LayoutGrid  },
-            { page: 'riwayat'   as PageType, label: 'Riwayat',  icon: Database    },
-            { page: 'trending'  as PageType, label: 'Trending',  icon: TrendingUp  },
-            { page: 'akun'      as PageType, label: 'Akun',      icon: User        },
+            { page: 'dashboard' as PageType, label: 'Beranda', icon: LayoutGrid },
+            { page: 'riwayat' as PageType, label: 'Riwayat', icon: Database },
+            { page: 'trending' as PageType, label: 'Trending', icon: TrendingUp },
+            { page: 'akun' as PageType, label: 'Akun', icon: User },
           ]).map(tab => {
             const active = currentPage === tab.page
             const Icon = tab.icon

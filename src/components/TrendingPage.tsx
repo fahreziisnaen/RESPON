@@ -10,6 +10,7 @@ import {
   BarChart2, CalendarDays, Loader2, AlertCircle, MapPin,
 } from 'lucide-react'
 import { SearchableSelect } from './ui/SearchableSelect'
+import { authHeaders } from '../lib/gangguan-api'
 import type { DataMaster } from '../types'
 
 // ── Types ────────────────────────────────────────────────────
@@ -193,7 +194,7 @@ export function TrendingPage({ dataMaster, lockedGis }: TrendingPageProps) {
     setActivityLoading(true)
     const qs = new URLSearchParams({ from: dateFrom, to: dateTo })
     if (selectedGi) qs.set('gi', selectedGi)
-    fetch(`/api/trending/activity?${qs}`)
+    fetch(`/api/trending/activity?${qs}`, { headers: authHeaders() })
       .then(r => r.ok ? r.json() : [])
       .then((d: ActivityRow[]) => setActivityRows(d))
       .catch(() => setActivityRows([]))
@@ -208,7 +209,7 @@ export function TrendingPage({ dataMaster, lockedGis }: TrendingPageProps) {
     if (!selectedGi) return
     setBebanLoading(true)
     const qs = new URLSearchParams({ from: dateFrom, to: dateTo, gi: selectedGi })
-    fetch(`/api/trending/beban?${qs}`)
+    fetch(`/api/trending/beban?${qs}`, { headers: authHeaders() })
       .then(r => r.ok ? r.json() : [])
       .then((d: BebanEntry[]) => setBebanRecords(d))
       .catch(() => setBebanRecords([]))

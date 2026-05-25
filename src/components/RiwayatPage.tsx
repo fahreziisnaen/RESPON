@@ -50,7 +50,12 @@ function resolveMessage(record: GangguanRecord & { data: unknown }): string {
     if (record.type === 'laporan')            return generateLaporan(data as unknown as LaporanFormData)
     if (record.type === 'jurnal_gangguan')    return generateJurnalGangguan(data as unknown as JurnalGangguanFormData)
     if (record.type === 'laporan_pekerjaan')  return generateLaporanPekerjaan(data as unknown as LaporanPekerjaanFormData)
-    if (record.type === 'laporan_beban')      return generateJurnalBeban(data as unknown as JurnalBebanFormData)
+    if (record.type === 'laporan_beban') {
+      const d = { ...data }
+      if (!Array.isArray(d.pekHariIni)) d.pekHariIni = d.pekHariIni ? [String(d.pekHariIni)] : ['']
+      if (!Array.isArray(d.pekBesok))   d.pekBesok   = d.pekBesok   ? [String(d.pekBesok)]   : ['']
+      return generateJurnalBeban(d as unknown as JurnalBebanFormData)
+    }
   } catch {
     return '(Tidak dapat memuat pesan)'
   }
