@@ -8,7 +8,7 @@ import { Modal } from './ui/Modal'
 import { Button } from './ui/Button'
 import { Input } from './ui/Input'
 import type { GatewayConfig, GatewayRecipient, RecipientType } from '../types'
-import { DEFAULT_RECIPIENTS, DEFAULT_GATEWAY_CONFIG } from '../lib/wa-gateway'
+import { DEFAULT_RECIPIENTS, DEFAULT_GATEWAY_CONFIG, testGatewayConnection } from '../lib/wa-gateway'
 
 interface GatewaySettingsModalProps {
   open: boolean
@@ -61,18 +61,8 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
   const handleTest = async () => {
     setTesting(true)
     setTestResult(null)
-    try {
-      const res = await fetch('/api/proxy/test', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: localCfg.url, apiKey: localCfg.apiKey }),
-        signal: AbortSignal.timeout(8000),
-      })
-      const data = await res.json() as { ok: boolean }
-      setTestResult(data.ok === true)
-    } catch {
-      setTestResult(false)
-    }
+    const ok = await testGatewayConnection(localCfg)
+    setTestResult(ok)
     setTesting(false)
   }
 
