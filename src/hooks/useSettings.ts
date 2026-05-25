@@ -27,9 +27,9 @@ export function useSettings(token?: string) {
     setSyncing(true)
 
     Promise.all([
-      fetchSetting<GatewayConfig>(GW_CONFIG_KEY),
-      fetchSetting<GatewayRecipient[]>(RECIPIENTS_KEY),
-      fetchSetting<DataMaster>(DATA_MASTER_KEY),
+      fetchSetting<GatewayConfig>(GW_CONFIG_KEY, token),
+      fetchSetting<GatewayRecipient[]>(RECIPIENTS_KEY, token),
+      fetchSetting<DataMaster>(DATA_MASTER_KEY, token),
     ]).then(([gwCfg, recs, dm]) => {
       if (cancelled) return
 

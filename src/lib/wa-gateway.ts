@@ -14,13 +14,21 @@ export const DEFAULT_RECIPIENTS: GatewayRecipient[] = []
 
 // ─── API calls (proxied via backend to avoid CORS) ────────────
 
+function authHeader(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem('pln_auth_v2') ?? sessionStorage.getItem('pln_auth_v2')
+    const token = raw ? (JSON.parse(raw) as { token?: string }).token : undefined
+    return token ? { Authorization: `Bearer ${token}` } : {}
+  } catch { return {} }
+}
+
 /** Test gateway connectivity — routed through /api/proxy/test (server-side) */
 export async function testGatewayConnection(cfg: GatewayConfig): Promise<boolean> {
   if (!cfg.url) return false
   try {
     const res = await fetch('/api/proxy/test', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeader() },
       body: JSON.stringify({ url: cfg.url, apiKey: cfg.apiKey }),
       signal: AbortSignal.timeout(8000),
     })
@@ -40,7 +48,7 @@ export async function sendMessage(
   try {
     const res = await fetch('/api/proxy/send', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeader() },
       body: JSON.stringify({
         url: cfg.url,
         apiKey: cfg.apiKey,
@@ -74,7 +82,7 @@ export async function sendImageMessage(
   try {
     const res = await fetch('/api/proxy/send-image', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeader() },
       body: JSON.stringify({
         url: cfg.url,
         apiKey: cfg.apiKey,
