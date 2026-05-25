@@ -277,8 +277,8 @@ export interface JurnalBebanFormData {
   suhuTrafo: SuhuTrafoItem[]
   cuaca: string
   instalasi: string
-  pekHariIni: string
-  pekBesok: string
+  pekHariIni: string[]
+  pekBesok: string[]
   piketGi: string
   noHp: string
 }

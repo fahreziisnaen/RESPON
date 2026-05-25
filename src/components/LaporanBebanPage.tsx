@@ -30,6 +30,13 @@ const CUACA_OPTIONS = [
   'Petir', 'Berkabut', 'Berangin',
 ]
 
+const BUSBAR_TYPES = ['Busbar', 'Busbar A', 'Busbar B']
+
+function extractKv(lokasi: string): string {
+  const m = lokasi.match(/(\d+)\s*kV/i)
+  return m ? `${m[1]} kV` : ''
+}
+
 function todayStr() { return format(new Date(), 'yyyy-MM-dd') }
 function nowTimeStr() { return format(new Date(), 'HH:mm') }
 
@@ -57,8 +64,8 @@ function initForm(dataMaster: DataMaster, lockedGis?: string[]): JurnalBebanForm
     suhuTrafo: [makeSuhu()],
     cuaca: '',
     instalasi: 'Aman',
-    pekHariIni: 'Tidak Ada',
-    pekBesok: 'Tidak Ada',
+    pekHariIni: [''],
+    pekBesok: [''],
     piketGi: '',
     noHp: '',
   }
@@ -274,15 +281,20 @@ export function LaporanBebanPage({
                   onChange={e => set({ tanggal: e.target.value })} />
               </div>
               <div className="col-span-2 sm:col-span-1">
-                <label className="field-label">Jam</label>
-                <div className="flex gap-1.5 min-w-0">
-                  <input type="time" className={inputCls + ' flex-1'} value={form.jam}
-                    onChange={e => set({ jam: e.target.value })} />
-                  <button type="button" title="Waktu sekarang"
-                    onClick={() => set({ jam: nowTimeStr() })}
-                    className="flex-shrink-0 h-9 w-9 rounded-xl border border-pln-border bg-white flex items-center justify-center text-gray-500 hover:text-pln-blue hover:border-pln-blue transition-colors">
-                    <RefreshCw className="h-3.5 w-3.5" />
-                  </button>
+                <label className="field-label">Sesi</label>
+                <div className="flex gap-1.5">
+                  {[{ label: 'Pagi — 10:00', value: '10:00' }, { label: 'Malam — 19:00', value: '19:00' }].map(opt => (
+                    <button key={opt.value} type="button"
+                      onClick={() => set({ jam: opt.value })}
+                      className={[
+                        'flex-1 h-9 rounded-xl border text-xs font-semibold transition-all',
+                        form.jam === opt.value
+                          ? 'bg-pln-blue border-pln-blue text-white shadow-sm'
+                          : 'bg-white border-pln-border text-gray-600 hover:border-pln-blue hover:text-pln-blue',
+                      ].join(' ')}>
+                      {opt.label}
+                    </button>
+                  ))}
                 </div>
               </div>
             </div>
@@ -303,11 +315,22 @@ export function LaporanBebanPage({
           </div>
           <div className="card-section-body">
             <div className="space-y-2">
-              {form.busbar.map((b, idx) => (
+              {form.busbar.map((b, idx) => {
+                const kv = extractKv(form.lokasi)
+                const busbarOptions = BUSBAR_TYPES.map(t => ({ value: kv ? `${t} ${kv}` : t, label: kv ? `${t} ${kv}` : t }))
+                return (
                 <div key={b.id} className="border border-pln-border rounded-xl p-2.5 bg-gray-50/60">
                   <div className="flex gap-2 mb-2">
-                    <input className={inputCls + ' flex-1'} placeholder={`Nama Busbar ${idx + 1} (mis. BUSBAR A 150KV)`}
-                      value={b.nama} onChange={e => updateBusbar(b.id, { nama: e.target.value })} />
+                    <select
+                      className={inputCls + ' flex-1'}
+                      value={b.nama}
+                      onChange={e => updateBusbar(b.id, { nama: e.target.value })}
+                    >
+                      <option value="">Pilih Busbar {idx + 1}...</option>
+                      {busbarOptions.map(o => (
+                        <option key={o.value} value={o.value}>{o.label}</option>
+                      ))}
+                    </select>
                     <button type="button" onClick={() => removeBusbar(b.id)}
                       className="flex-shrink-0 h-9 w-9 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 flex items-center justify-center transition-colors">
                       <Trash2 className="h-3.5 w-3.5" />
@@ -323,7 +346,8 @@ export function LaporanBebanPage({
                     ))}
                   </div>
                 </div>
-              ))}
+              )
+              })}
             </div>
           </div>
         </div>
@@ -594,16 +618,38 @@ export function LaporanBebanPage({
             <span className="text-sm font-semibold text-gray-700">Keterangan Pekerjaan</span>
           </div>
           <div className="card-section-body">
-            <div>
-              <label className="field-label">Pekerjaan Hari Ini</label>
-              <input className={inputCls} placeholder="Tidak Ada"
-                value={form.pekHariIni} onChange={e => set({ pekHariIni: e.target.value })} />
-            </div>
-            <div>
-              <label className="field-label">Pekerjaan Besok</label>
-              <input className={inputCls} placeholder="Tidak Ada"
-                value={form.pekBesok} onChange={e => set({ pekBesok: e.target.value })} />
-            </div>
+            {(['pekHariIni', 'pekBesok'] as const).map(field => (
+              <div key={field}>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="field-label !mb-0">{field === 'pekHariIni' ? 'Pekerjaan Hari Ini' : 'Pekerjaan Besok'}</label>
+                  <button type="button"
+                    onClick={() => set({ [field]: [...form[field], ''] } as any)}
+                    className="flex items-center gap-1 text-xs font-semibold text-pln-blue hover:text-pln-blue-dark">
+                    <Plus className="h-3.5 w-3.5" /> Tambah
+                  </button>
+                </div>
+                <div className="space-y-1.5">
+                  {form[field].map((item, idx) => (
+                    <div key={idx} className="flex gap-1.5">
+                      <input className={inputCls + ' flex-1'} placeholder="Ketik pekerjaan..."
+                        value={item}
+                        onChange={e => {
+                          const next = [...form[field]]
+                          next[idx] = e.target.value
+                          set({ [field]: next } as any)
+                        }} />
+                      {form[field].length > 1 && (
+                        <button type="button"
+                          onClick={() => set({ [field]: form[field].filter((_, i) => i !== idx) } as any)}
+                          className="flex-shrink-0 h-9 w-9 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 flex items-center justify-center transition-colors">
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
 

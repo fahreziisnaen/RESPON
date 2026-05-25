@@ -426,16 +426,16 @@ export function generateJurnalBeban(d: JurnalBebanFormData): string {
     catch { dateStr = d.tanggal }
   }
   const jamStr = d.jam || '--:--'
-  const header = `Jurnal Beban ${(d.lokasi || '—').toUpperCase()}`
+  const header = `*Jurnal Beban ${(d.lokasi || '—').toUpperCase()}*`
 
   const busbarLines = d.busbar.filter(b => b.nama.trim())
     .map(b => `${b.nama} | ${b.v1} kV | ${b.v2} kV | ${b.v3} kV`).join('\n')
 
   const pengantarLines = d.penghantar.filter(p => p.nama.trim())
-    .map(p => `${p.nama} | ${p.arus} A | ${p.daya} MW | ${p.mvar} MVAR | ${p.persen}%`).join('\n')
+    .map(p => `${p.nama} | ${p.arus} A | ${p.daya} MW | ${p.mvar} MVAR | *${p.persen}%*`).join('\n')
 
   const trafoLines = d.trafo.filter(t => t.nama.trim())
-    .map(t => `${t.nama} | ${t.arus} A | ${t.daya} MW | ${t.mvar} MVAR | ${t.persen}% | ${t.tegSekunder} kV`).join('\n')
+    .map(t => `${t.nama} | ${t.arus} A | ${t.daya} MW | ${t.mvar} MVAR | *${t.persen}%* | ${t.tegSekunder} kV`).join('\n')
 
   const suhuLines = d.suhuTrafo.filter(s => s.nama.trim())
     .map(s => `${s.nama} | OTI: ${s.suhu1}°C | WTI HV: ${s.suhu2}°C | WTI LV: ${s.suhu3}°C`).join('\n')
@@ -444,24 +444,30 @@ export function generateJurnalBeban(d: JurnalBebanFormData): string {
     header,
     `${dateStr} | Jam ${jamStr} WIB`,
     '',
-    'Tegangan Busbar',
+    '*Tegangan Busbar*',
     busbarLines || '—',
     '',
-    'Beban Penghantar & Another Bay',
+    '*Beban Penghantar & Another Bay*',
     pengantarLines || '—',
     '',
-    'Beban Trafo',
+    '*Beban Trafo*',
     trafoLines || '—',
     '',
-    'Suhu Trafo',
+    '*Suhu Trafo*',
     suhuLines || '—',
     '',
     `Cuaca : ${d.cuaca || '—'}`,
     `Instalasi : ${d.instalasi || '—'}`,
     '',
-    `Pek Hari ini : ${d.pekHariIni || 'Tidak Ada'}`,
-    `Pek Besok : ${d.pekBesok || 'Tidak Ada'}`,
-    `Piket GI : ${d.piketGi || '—'}`,
-    `No HP : ${d.noHp || '—'}`,
+    '*Pekerjaan Hari Ini :*',
+    ...(d.pekHariIni.filter(s => s.trim()).length > 0
+      ? d.pekHariIni.filter(s => s.trim()).map(s => `- ${s}`)
+      : ['- Tidak Ada']),
+    '*Pekerjaan Besok :*',
+    ...(d.pekBesok.filter(s => s.trim()).length > 0
+      ? d.pekBesok.filter(s => s.trim()).map(s => `- ${s}`)
+      : ['- Tidak Ada']),
+    `*Petugas Piket GI :*`,
+    `${d.piketGi || '—'} | ${d.noHp || '—'}`,
   ].join('\n')
 }
