@@ -378,15 +378,15 @@ export function generateLaporanPekerjaan(d: LaporanPekerjaanFormData): string {
   let header: string
   if (d.uptUltg) {
     const [uptPart = '', ultgPart = ''] = d.uptUltg.split(' - ')
-    const uptLine  = uptPart.trim().toUpperCase()
-    const ultgLine = ultgPart.trim().toUpperCase()
+    const uptLine  = `*${uptPart.trim().toUpperCase()}*`
+    const ultgLine = `*${ultgPart.trim().toUpperCase()}*`
     // admin_ultg: show bidang; admin_gi: show GI lokasi
     const thirdLine = d.bidangLaporan
-      ? `📌 BID. ${d.bidangLaporan.toUpperCase()}`
-      : d.lokasi ? `📍 ${d.lokasi.toUpperCase()}` : ''
+      ? `*BID. ${d.bidangLaporan.toUpperCase()}*`
+      : d.lokasi ? `*${d.lokasi.toUpperCase()}*` : ''
     header = [uptLine, ultgLine, thirdLine].filter(Boolean).join('\n')
   } else {
-    header = d.lokasi ? `📍 ${d.lokasi.toUpperCase()}` : '—'
+    header = d.lokasi ? `*${d.lokasi.toUpperCase()}*` : '—'
   }
 
   const validItems = d.items.filter(item => item.pekerjaan.trim())
@@ -408,7 +408,7 @@ export function generateLaporanPekerjaan(d: LaporanPekerjaanFormData): string {
     `   🏭 Piket GI: ${d.piketGi?.trim() || '—'}`,
   ].join('\n')
 
-  return `*${header}*
+  return `${header}
 ${d.timestamp || '—'}
 
 *🔧 Pekerjaan :* ${d.namaPekerjaan.trim() || '—'}
