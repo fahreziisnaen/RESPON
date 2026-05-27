@@ -246,7 +246,7 @@ export const generateManuver = (
 
   const activeManual = (data.manualSteps ?? []).filter(s => s.namaAlat.trim())
   const manualText = activeManual.length
-    ? '\n\n📝 Langkah Tambahan:\n' + activeManual.map(s => {
+    ? '\n\n*📝 Langkah Tambahan:*\n' + activeManual.map(s => {
         const emo = s.aksi === 'Masuk' ? '🔴' : '🟢'
         const wkt = s.waktu?.trim() || '--:--'
         return `${emo} ${wkt}  ${s.namaAlat} ${s.aksi}`
@@ -255,20 +255,20 @@ export const generateManuver = (
 
   const namaTemplate = [template.nama, data.nomorUrut].filter(Boolean).join(' ')
 
-  return `⚡ Jurnal Manuver ${jenisLabel} ${data.gi}
+  return `*⚡ Jurnal Manuver ${jenisLabel} ${data.gi}*
 📅 ${dateStr}
 ${'─'.repeat(30)}
 
-📋 Pekerjaan:
+*📋 Pekerjaan:*
 ${data.pekerjaan || '—'}
 
-👥 Personil:
+*👥 Personil:*
    🔧 P. Manuver: ${data.pManuver || '—'}
    📌 P. Pekerjaan: ${data.pPekerjaan || '—'}
    🦺 P. K3: ${data.pK3 || '—'}
    📡 Dispatcher: ${data.dispatcher || '—'}
 
-🔄 ${namaTemplate}:
+*🔄 ${namaTemplate}:*
 ${stepsText}${manualText}
 
 ${data.penutup || '—'}`
@@ -456,7 +456,7 @@ export function generateJurnalBeban(d: JurnalBebanFormData): string {
     '*🌡️ Suhu Trafo*',
     suhuLines || '—',
     '',
-    `*🌤️ Cuaca :* ${d.cuaca || '—'}`,
+    `*🌤️ Kondisi Cuaca :* ${d.cuaca || '—'}`,
     `*🏭 Instalasi :* ${d.instalasi || '—'}`,
     '',
     '*🔧 Pekerjaan Hari Ini :*',
