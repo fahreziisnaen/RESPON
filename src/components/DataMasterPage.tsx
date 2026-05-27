@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Plus, Trash2, RotateCcw, Save, ChevronDown, ChevronRight, Loader2, CheckCircle2 } from 'lucide-react'
+import { Plus, Trash2, RotateCcw, Save, ChevronDown, ChevronRight, Loader2, CheckCircle2, ExternalLink } from 'lucide-react'
 import { Button } from './ui/Button'
 import type { DataMaster } from '../types'
 import { DEFAULT_DATA_MASTER, resetDataMaster } from '../lib/data-master'
@@ -9,7 +9,7 @@ interface DataMasterPageProps {
   onSave: (data: DataMaster) => void | Promise<void>
 }
 
-type StringArrayKey = Exclude<keyof DataMaster, 'manuverTemplates' | 'arusNominalPenghantar'>
+type StringArrayKey = Exclude<keyof DataMaster, 'manuverTemplates' | 'arusNominalPenghantar' | 'infoBanner'>
 
 const FIELD_LABELS: Record<StringArrayKey, string> = {
   jenisGangguan: 'Jenis Gangguan',
@@ -158,6 +158,85 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave }) 
             )}
           </div>
         ))}
+      </div>
+
+      {/* Info Banner */}
+      <div className="border border-pln-border rounded-xl overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3 bg-pln-surface">
+          <span className="text-sm font-medium text-gray-800">Info Banner Dashboard</span>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <span className="text-xs text-gray-500">Tampilkan</span>
+            <div className="relative">
+              <input
+                type="checkbox"
+                className="sr-only"
+                checked={local.infoBanner?.aktif ?? false}
+                onChange={e => setLocal(prev => ({
+                  ...prev,
+                  infoBanner: { ...(prev.infoBanner ?? { judul: '', deskripsi: '', url: '' }), aktif: e.target.checked },
+                }))}
+              />
+              <div className={['w-9 h-5 rounded-full transition-colors', local.infoBanner?.aktif ? 'bg-pln-blue' : 'bg-gray-300'].join(' ')} />
+              <div className={['absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform', local.infoBanner?.aktif ? 'translate-x-4' : ''].join(' ')} />
+            </div>
+          </label>
+        </div>
+        <div className="px-4 pb-4 pt-3 space-y-3 bg-white">
+          <div>
+            <label className="text-xs font-medium text-gray-500 mb-1 block">Judul</label>
+            <input
+              type="text"
+              placeholder="cth: SIAGA RAFI 2026"
+              value={local.infoBanner?.judul ?? ''}
+              onChange={e => setLocal(prev => ({
+                ...prev,
+                infoBanner: { ...(prev.infoBanner ?? { deskripsi: '', url: '', aktif: false }), judul: e.target.value },
+              }))}
+              className="w-full h-9 rounded-lg border border-pln-border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-medium text-gray-500 mb-1 block">Deskripsi</label>
+            <input
+              type="text"
+              placeholder="cth: 12 Mar 2026 — 31 Mar 2026"
+              value={local.infoBanner?.deskripsi ?? ''}
+              onChange={e => setLocal(prev => ({
+                ...prev,
+                infoBanner: { ...(prev.infoBanner ?? { judul: '', url: '', aktif: false }), deskripsi: e.target.value },
+              }))}
+              className="w-full h-9 rounded-lg border border-pln-border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-medium text-gray-500 mb-1 block">URL (opsional)</label>
+            <input
+              type="url"
+              placeholder="https://..."
+              value={local.infoBanner?.url ?? ''}
+              onChange={e => setLocal(prev => ({
+                ...prev,
+                infoBanner: { ...(prev.infoBanner ?? { judul: '', deskripsi: '', aktif: false }), url: e.target.value },
+              }))}
+              className="w-full h-9 rounded-lg border border-pln-border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent"
+            />
+          </div>
+          {local.infoBanner?.judul && (
+            <div className="mt-1">
+              <p className="text-xs font-medium text-gray-500 mb-1.5">Preview:</p>
+              <div className="flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-3">
+                <div className="h-8 w-8 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0">
+                  <span className="text-base">⚠️</span>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-bold text-amber-900 truncate">{local.infoBanner.judul}</p>
+                  {local.infoBanner.deskripsi && <p className="text-xs text-amber-700 truncate">{local.infoBanner.deskripsi}</p>}
+                </div>
+                {local.infoBanner.url && <ExternalLink className="h-4 w-4 text-amber-500 flex-shrink-0" />}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Bottom save bar */}

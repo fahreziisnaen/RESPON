@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect } from 'react'
 import {
   AlertTriangle, FileText, Database, Settings2, LogOut,
   History, Users, Zap, ChevronRight, ChevronLeft, Menu, X,
-  LayoutGrid, ChevronDown, Clock, CheckCircle2, WifiOff, User, TrendingUp,
+  LayoutGrid, ChevronDown, Clock, CheckCircle2, WifiOff, User, TrendingUp, ExternalLink,
 } from 'lucide-react'
 import { DeklarasiForm } from './components/DeklarasiForm'
 import { LaporanForm } from './components/LaporanForm'
@@ -442,6 +442,27 @@ export default function App() {
 
             {/* Card panel — fills rest of screen, pb-24 clears tab bar */}
             <div className="bg-pln-surface -mt-6 rounded-t-3xl px-4 pt-5 pb-24">
+
+              {/* Info Banner */}
+              {dataMaster?.infoBanner?.aktif && dataMaster.infoBanner.judul && (() => {
+                const b = dataMaster.infoBanner
+                const inner = (
+                  <div className="flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-3 mb-4 active:scale-[0.98] transition-all duration-150">
+                    <div className="h-9 w-9 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0">
+                      <span className="text-lg">⚠️</span>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-bold text-amber-900 truncate">{b.judul}</p>
+                      {b.deskripsi && <p className="text-xs text-amber-700 truncate">{b.deskripsi}</p>}
+                    </div>
+                    {b.url && <ExternalLink className="h-4 w-4 text-amber-500 flex-shrink-0" />}
+                  </div>
+                )
+                return b.url
+                  ? <a href={b.url} target="_blank" rel="noopener noreferrer">{inner}</a>
+                  : <div>{inner}</div>
+              })()}
+
               <div className="grid grid-cols-2 gap-3">
                 {(isAdminGi ? giCards : mainCards.filter(c => {
                   if (c.id === 'laporan_beban' && !isAdmin) return false
@@ -506,6 +527,26 @@ export default function App() {
                 Selamat datang, <span className="text-pln-blue">{session?.full_name || session?.username}</span>
               </h2>
             </div>
+
+            {/* Info Banner desktop */}
+            {dataMaster?.infoBanner?.aktif && dataMaster.infoBanner.judul && (() => {
+              const b = dataMaster.infoBanner
+              const inner = (
+                <div className="flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 mb-6 hover:bg-amber-100 transition-colors">
+                  <div className="h-9 w-9 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0">
+                    <span className="text-lg">⚠️</span>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-bold text-amber-900">{b.judul}</p>
+                    {b.deskripsi && <p className="text-xs text-amber-700">{b.deskripsi}</p>}
+                  </div>
+                  {b.url && <ExternalLink className="h-4 w-4 text-amber-500 flex-shrink-0" />}
+                </div>
+              )
+              return b.url
+                ? <a href={b.url} target="_blank" rel="noopener noreferrer">{inner}</a>
+                : <div>{inner}</div>
+            })()}
 
             <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-4">Menu Operasional</p>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">

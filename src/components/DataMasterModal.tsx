@@ -12,7 +12,7 @@ interface DataMasterModalProps {
   onSave: (data: DataMaster) => void | Promise<void>
 }
 
-type StringArrayKey = Exclude<keyof DataMaster, 'manuverTemplates' | 'arusNominalPenghantar'>
+type StringArrayKey = Exclude<keyof DataMaster, 'manuverTemplates' | 'arusNominalPenghantar' | 'infoBanner'>
 
 const FIELD_LABELS: Record<StringArrayKey, string> = {
   jenisGangguan: 'Jenis Gangguan',

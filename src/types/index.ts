@@ -5,6 +5,13 @@ export interface ArusNominalItem {
   arusNominal: string  // dalam Ampere
 }
 
+export interface InfoBanner {
+  judul: string
+  deskripsi: string
+  url: string
+  aktif: boolean
+}
+
 export interface DataMaster {
   jenisGangguan: string[]
   tujuan: string[]
@@ -19,6 +26,7 @@ export interface DataMaster {
   cc: string[]
   manuverTemplates: ManuverTemplate[]
   arusNominalPenghantar: ArusNominalItem[]
+  infoBanner?: InfoBanner
 }
 
 export interface RelayItem {

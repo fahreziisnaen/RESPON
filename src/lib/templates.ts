@@ -31,9 +31,9 @@ const blockquoteFL = (fl: string): string => fl.trim() ? `> ${fl.trim()} km` : '
 export const TWO_ENDPOINT_ASSETS = ['Gangguan Penghantar', 'Gangguan Kabel']
 
 function generateFooter(ttd: string, cc: string): string {
-  const ttdLine = ttd.trim() ? `\n\nTTD\n${ttd.trim()}` : ''
+  const ttdLine = ttd.trim() ? `\n\n*TTD*\n${ttd.trim()}` : ''
   const ccLines = cc.split('\n').map(l => l.trim()).filter(Boolean)
-  const ccSection = ccLines.length ? `\n\nCC :\n${ccLines.join('\n')}` : ''
+  const ccSection = ccLines.length ? `\n\n*CC :*\n${ccLines.join('\n')}` : ''
   return `\n\nDemikian disampaikan, mohon maaf atas gangguan yang terjadi.${ttdLine}${ccSection}`
 }
 
@@ -61,35 +61,35 @@ function generateDeklarasiPenghantar(data: DeklarasiFormData): string {
   const effRelayKe = sameIndikasi ? relayDari : relayKe
   const effFlKe = sameIndikasi ? flDari : flKe
 
-  return `Deklarasi Gangguan ${asetType}
+  return `⚠️ *Deklarasi Gangguan ${asetType}*
 ${formatIndonesianDate(tanggal)}
 
-Deklarasi gangguan
+*Deklarasi gangguan*
 Yth. ${tujuan}
 ${dispatcher}
 
 Sehubungan dengan gangguan ${jenisGangguan} ${penghantar} pada pukul ${waktu} WIB,
-${dari} bay ${bayDari}:
+*📍 ${dari}* bay ${bayDari}:
 
-• Indikasi:
+*• Indikasi:*
 ${blockquoteText(indikasiDari)}
 
-• Relay:
+*• Relay:*
 ${blockquoteText(relayDari)}
 • FL
 ${blockquoteFL(flDari)}
 
-${ke} bay ${bayKe}:
+*📍 ${ke}* bay ${bayKe}:
 
-• Indikasi:
+*• Indikasi:*
 ${blockquoteText(effIndikasiKe)}
 
-• Relay:
+*• Relay:*
 ${blockquoteText(effRelayKe)}
 • FL
 ${blockquoteFL(effFlKe)}
 
-Analisa awal: ${keterangan || 'Proses Investigasi'}${generateFooter(data.ttd, data.cc)}`
+*🔍 Analisa awal:* ${keterangan || 'Proses Investigasi'}${generateFooter(data.ttd, data.cc)}`
 }
 
 function generateDeklarasiAset(data: DeklarasiFormData): string {
@@ -101,23 +101,23 @@ function generateDeklarasiAset(data: DeklarasiFormData): string {
   const asetType = jenisDeklarasi.replace(/^Gangguan\s+/i, '')
   const flLine = flAset.trim() ? `\n• FL\n${blockquoteFL(flAset)}` : ''
 
-  return `Deklarasi Gangguan ${asetType}
+  return `⚠️ *Deklarasi Gangguan ${asetType}*
 ${formatIndonesianDate(tanggal)}
 
-Deklarasi gangguan
+*Deklarasi gangguan*
 Yth. ${tujuan}
 ${dispatcher}
 
 Sehubungan dengan gangguan ${jenisGangguan} ${namaAset} pada pukul ${waktu} WIB,
-${lokasiGI}:
+*📍 ${lokasiGI}:*
 
-• Indikasi:
+*• Indikasi:*
 ${blockquoteText(indikasiAset)}
 
-• Relay:
+*• Relay:*
 ${blockquoteText(relayAset)}${flLine}
 
-Analisa awal: ${keterangan || 'Proses Investigasi'}${generateFooter(data.ttd, data.cc)}`
+*🔍 Analisa awal:* ${keterangan || 'Proses Investigasi'}${generateFooter(data.ttd, data.cc)}`
 }
 
 const renderIndikasiLaporan = (sec: IndikasiSectionData, isPenghantar: boolean): string => {
