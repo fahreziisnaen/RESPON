@@ -182,32 +182,32 @@ export const generateLaporan = (data: LaporanFormData): string => {
     const tindakLanjut = sec.tindakLanjut || sec.tindakan || '-'
     const penormalan = sec.penormalan || '-'
 
-    return `${toRomawi(idx + 1)}. Gangguan ${sec.jenisGangguan}
+    return `*⚡ ${toRomawi(idx + 1)}. Gangguan ${sec.jenisGangguan}*
 ${sec.detailAset}
 ${sec.uptUltg}
 
-1. Kronologi Gangguan
+*🕐 1. Kronologi Gangguan*
 ${kronologiText}
 
-2. Indikasi dan Relai
+*🔍 2. Indikasi dan Relai*
 ${indikasiText || '-'}
 
-3. Penyebab Gangguan
+*🔎 3. Penyebab Gangguan*
 ${penyebab}
 
-4. Dampak Gangguan
+*⚠️ 4. Dampak Gangguan*
 ${dampak}
 
-5. Tindak Lanjut Gangguan
+*🔧 5. Tindak Lanjut Gangguan*
 ${tindakLanjut}
 
-6. Penormalan
+*✅ 6. Penormalan*
 ${penormalan}`
   }).join('\n\n' + '─'.repeat(34) + '\n\n')
 
-  const lainLainText = `${toRomawi(sections.length + 1)}. Lain-Lain\n${lainLain || '* Nihil'}`
+  const lainLainText = `*📝 ${toRomawi(sections.length + 1)}. Lain-Lain*\n${lainLain || '* Nihil'}`
 
-  return `Laporan Gangguan ${lokasi}
+  return `*📋 Laporan Gangguan ${lokasi}*
 ${formatIndonesianDate(tanggal)}
 
 ${sectionsText}
@@ -323,22 +323,22 @@ export function generateJurnalGangguan(d: JurnalGangguanFormData): string {
     : ''
 
   const lines = [
-    `⚡ JURNAL GANGGUAN ${d.jenis.toUpperCase()} ⚡`,
+    `*⚡ JURNAL GANGGUAN ${d.jenis.toUpperCase()} ⚡*`,
     divider,
-    `🏭 ${d.gi || '—'}`,
+    `🏭 *${d.gi || '—'}*`,
     divider,
     '',
     `📅 Tanggal  : ${formatTanggalJurnal(d.tanggal)}`,
     `🕐 Waktu    : ${d.waktu || '—'}`,
     `📌 Bay      : ${d.bay || '—'}`,
     '',
-    `🔌 STATUS PERALATAN`,
+    `*🔌 Status Peralatan*`,
     `   • PMT 150 kV : ${d.statusPmt || '—'}`,
     '',
-    `🔔 INDIKASI ANNUNCIATOR`,
+    `*🔔 Indikasi Annunciator*`,
     annBlock,
     '',
-    `🛡️ INDIKASI RELAY PROTEKSI`,
+    `*🛡️ Indikasi Relay Proteksi*`,
     relayBlock,
   ]
 
@@ -348,23 +348,23 @@ export function generateJurnalGangguan(d: JurnalGangguanFormData): string {
 
   lines.push(
     '',
-    `🔢 COUNTER PMT`,
+    `*🔢 Counter PMT*`,
     counterLine('Fasa R', d.pmtR),
     counterLine('Fasa S', d.pmtS),
     counterLine('Fasa T', d.pmtT),
     '',
-    `⚡ COUNTER LA`,
+    `*⚡ Counter LA*`,
     counterLine('Fasa R', d.laR),
     counterLine('Fasa S', d.laS),
     counterLine('Fasa T', d.laT),
     '',
-    `🌤️ Kondisi Cuaca : ${d.cuaca || '—'}`,
+    `*🌤️ Kondisi Cuaca* : ${d.cuaca || '—'}`,
   )
 
   if (d.petugasPiket || d.nomorHp) {
     lines.push(
       '',
-      `👤 Petugas Piket : ${d.petugasPiket || '—'}`,
+      `*👤 Petugas Piket* : ${d.petugasPiket || '—'}`,
       `📱 No. HP        : ${d.nomorHp || '—'}`,
     )
   }
@@ -382,11 +382,11 @@ export function generateLaporanPekerjaan(d: LaporanPekerjaanFormData): string {
     const ultgLine = ultgPart.trim().toUpperCase()
     // admin_ultg: show bidang; admin_gi: show GI lokasi
     const thirdLine = d.bidangLaporan
-      ? `BID. ${d.bidangLaporan.toUpperCase()}`
-      : d.lokasi ? d.lokasi.toUpperCase() : ''
+      ? `📌 BID. ${d.bidangLaporan.toUpperCase()}`
+      : d.lokasi ? `📍 ${d.lokasi.toUpperCase()}` : ''
     header = [uptLine, ultgLine, thirdLine].filter(Boolean).join('\n')
   } else {
-    header = d.lokasi ? d.lokasi.toUpperCase() : '—'
+    header = d.lokasi ? `📍 ${d.lokasi.toUpperCase()}` : '—'
   }
 
   const validItems = d.items.filter(item => item.pekerjaan.trim())
@@ -402,17 +402,17 @@ export function generateLaporanPekerjaan(d: LaporanPekerjaanFormData): string {
     : 0
   const totalLine = validItems.length > 0 ? `\nTotal Progress : *${totalPersen}%*` : ''
 
-  return `${header}
+  return `*${header}*
 ${d.timestamp || '—'}
 
-Pekerjaan : ${d.namaPekerjaan.trim() || '—'}
+*🔧 Pekerjaan :* ${d.namaPekerjaan.trim() || '—'}
 
-Progress :
+*📊 Progress :*
 ${progressLines || '—'}${totalLine}
 
-Note : ${d.keterangan.trim() ? '\n' + d.keterangan.trim() : ''}
+*📝 Note :* ${d.keterangan.trim() ? '\n' + d.keterangan.trim() : '—'}
 
-Cuaca : ${d.cuaca.trim() || '—'}
+*🌤️ Cuaca :* ${d.cuaca.trim() || '—'}
 
 Alhamdulilah pekerjaan aman dan lancar. Semoga kondisi sistem dan peralatan senantiasa aman dan andal.`
 }
@@ -442,32 +442,32 @@ export function generateJurnalBeban(d: JurnalBebanFormData): string {
 
   return [
     header,
-    `${dateStr} | Jam ${jamStr} WIB`,
+    `📅 ${dateStr} | 🕐 Jam ${jamStr} WIB`,
     '',
-    '*Tegangan Busbar*',
+    '*⚡ Tegangan Busbar*',
     busbarLines || '—',
     '',
-    '*Beban Penghantar & Another Bay*',
+    '*🔌 Beban Penghantar & Another Bay*',
     pengantarLines || '—',
     '',
-    '*Beban Trafo*',
+    '*🔋 Beban Trafo*',
     trafoLines || '—',
     '',
-    '*Suhu Trafo*',
+    '*🌡️ Suhu Trafo*',
     suhuLines || '—',
     '',
-    `Cuaca : ${d.cuaca || '—'}`,
-    `Instalasi : ${d.instalasi || '—'}`,
+    `*🌤️ Cuaca :* ${d.cuaca || '—'}`,
+    `*🏭 Instalasi :* ${d.instalasi || '—'}`,
     '',
-    '*Pekerjaan Hari Ini :*',
+    '*🔧 Pekerjaan Hari Ini :*',
     ...(d.pekHariIni.filter(s => s.trim()).length > 0
       ? d.pekHariIni.filter(s => s.trim()).map(s => `- ${s}`)
       : ['- Tidak Ada']),
-    '*Pekerjaan Besok :*',
+    '*📋 Pekerjaan Besok :*',
     ...(d.pekBesok.filter(s => s.trim()).length > 0
       ? d.pekBesok.filter(s => s.trim()).map(s => `- ${s}`)
       : ['- Tidak Ada']),
-    `*Petugas Piket GI :*`,
+    `*👤 Petugas Piket GI :*`,
     `${d.piketGi || '—'} | ${d.noHp || '—'}`,
   ].join('\n')
 }

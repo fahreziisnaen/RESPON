@@ -420,6 +420,9 @@ app.get('/api/settings/data_master', requireAnyAuth, h(async (_req, res) => {
   // Ambil manuverTemplates dari settings
   const [[tmpl]] = await pool.execute("SELECT value FROM settings WHERE `key` = 'manuver_templates'")
   result.manuverTemplates = tmpl ? JSON.parse(tmpl.value) : []
+  // Ambil infoBanner dari settings
+  const [[banner]] = await pool.execute("SELECT value FROM settings WHERE `key` = 'info_banner'")
+  result.infoBanner = banner ? JSON.parse(banner.value) : null
   res.json({ value: result })
 }))
 
@@ -446,6 +449,12 @@ app.put('/api/settings/data_master', requireAdmin, h(async (req, res) => {
     await pool.execute(
       "INSERT INTO settings (`key`, value) VALUES ('manuver_templates', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)",
       [JSON.stringify(data.manuverTemplates)],
+    )
+  }
+  if (data.infoBanner !== undefined) {
+    await pool.execute(
+      "INSERT INTO settings (`key`, value) VALUES ('info_banner', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)",
+      [JSON.stringify(data.infoBanner)],
     )
   }
   res.json({ ok: true })

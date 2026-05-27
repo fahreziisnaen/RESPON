@@ -2,7 +2,7 @@ import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { format } from 'date-fns'
 import { id as idLocale } from 'date-fns/locale'
 import {
-  ClipboardList, Plus, Trash2, Upload, Image, Save, CheckCircle2, Loader2, LayoutGrid, Pencil,
+  ClipboardList, Plus, Trash2, Upload, Image, Save, CheckCircle2, Loader2, LayoutGrid, Pencil, CloudRain,
 } from 'lucide-react'
 import type {
   DataMaster, LaporanPekerjaanFormData, PekerjaanItem,
@@ -36,6 +36,11 @@ function nowTimestamp(): string {
 }
 
 const MAX_PHOTOS = 4
+
+const CUACA_OPTIONS = [
+  'Cerah', 'Berawan', 'Hujan Ringan', 'Hujan Sedang', 'Hujan Lebat',
+  'Petir', 'Berkabut', 'Berangin',
+]
 
 export function LaporanPekerjaanPage({
   dataMaster,
@@ -261,7 +266,7 @@ export function LaporanPekerjaanPage({
           </div>
         </div>
 
-        {/* Nama Pekerjaan + Cuaca */}
+        {/* Nama Pekerjaan */}
         <div className="card-section">
           <div className="card-section-header">
             <div className="section-dot bg-amber-50">
@@ -280,15 +285,41 @@ export function LaporanPekerjaanPage({
                 className="rounded-xl border border-pln-border px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors resize-none"
               />
             </div>
-            <div>
-              <label className="field-label">Cuaca</label>
-              <input
-                value={form.cuaca}
-                onChange={e => set({ cuaca: e.target.value })}
-                placeholder="Cerah / Berawan / Hujan..."
-                className={inputCls}
-              />
+          </div>
+        </div>
+
+        {/* Kondisi Cuaca */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-sky-50">
+              <CloudRain className="h-3.5 w-3.5 text-sky-500" />
             </div>
+            <span className="text-sm font-semibold text-gray-700">Kondisi Cuaca</span>
+          </div>
+          <div className="card-section-body">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {CUACA_OPTIONS.map(c => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => set({ cuaca: form.cuaca === c ? '' : c })}
+                  className={[
+                    'h-9 rounded-xl border text-xs font-semibold transition-all duration-150',
+                    form.cuaca === c
+                      ? 'bg-pln-blue border-pln-blue text-white shadow-sm'
+                      : 'bg-white border-pln-border text-gray-600 hover:border-pln-blue hover:text-pln-blue',
+                  ].join(' ')}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+            <input
+              value={form.cuaca}
+              onChange={e => set({ cuaca: e.target.value })}
+              placeholder="Atau ketik kondisi cuaca..."
+              className={inputCls + ' mt-2'}
+            />
           </div>
         </div>
 
