@@ -402,10 +402,19 @@ export function generateLaporanPekerjaan(d: LaporanPekerjaanFormData): string {
     : 0
   const totalLine = validItems.length > 0 ? `\nTotal Progress : *${totalPersen}%*` : ''
 
+  const personilLines = [
+    `   📌 P. Pekerjaan: ${d.pPekerjaan?.trim() || '—'}`,
+    `   🦺 P. K3: ${d.pK3?.trim() || '—'}`,
+    `   🏭 Piket GI: ${d.piketGi?.trim() || '—'}`,
+  ].join('\n')
+
   return `*${header}*
 ${d.timestamp || '—'}
 
 *🔧 Pekerjaan :* ${d.namaPekerjaan.trim() || '—'}
+
+*👥 Personil:*
+${personilLines}
 
 *📊 Progress :*
 ${progressLines || '—'}${totalLine}

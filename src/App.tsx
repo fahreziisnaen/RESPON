@@ -65,7 +65,9 @@ export default function App() {
   const { gatewayConfig, recipients, dataMaster, syncError, clearSyncError, updateGatewayConfig, updateRecipients, updateDataMaster } = useSettings(session?.token)
   const giList = isAdminGi && session?.gi ? session.gi.split(',').map(s => s.trim()).filter(Boolean) : undefined
 
-  const [currentPage, setCurrentPage] = useState<PageType>('dashboard')
+  const [currentPage, setCurrentPage] = useState<PageType>(
+    () => (sessionStorage.getItem('pln_current_page') as PageType) ?? 'dashboard'
+  )
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editingData, setEditingData] = useState<DeklarasiFormData | null>(null)
   const [editingRecord, setEditingRecord] = useState<{ id: number; type: HistoryType; data: unknown } | null>(null)
@@ -85,10 +87,14 @@ export default function App() {
   } = useWaGateway(gatewayConfig, recipients, updateGatewayConfig, updateRecipients)
 
   // Reset to dashboard + scroll top on every login
+  // setTimeout allows mobile keyboard to fully dismiss before scrolling
   useEffect(() => {
     if (isAuthenticated) {
       setCurrentPage('dashboard')
-      window.scrollTo({ top: 0, behavior: 'instant' })
+      sessionStorage.setItem('pln_current_page', 'dashboard')
+      setTimeout(() => window.scrollTo({ top: 0, behavior: 'instant' }), 300)
+    } else {
+      sessionStorage.removeItem('pln_current_page')
     }
   }, [isAuthenticated])
 
@@ -115,10 +121,32 @@ export default function App() {
 
   const navigate = useCallback((page: PageType) => {
     setCurrentPage(page)
+    sessionStorage.setItem('pln_current_page', page)
     setSidebarOpen(false)
     setUserMenuOpen(false)
     window.scrollTo({ top: 0 })
+    // Push history entry so Android back button triggers popstate instead of exiting
+    if (page !== 'dashboard') {
+      window.history.pushState({ page }, '')
+    }
   }, [])
+
+  // Handle Android hardware back button via popstate
+  useEffect(() => {
+    const handlePopState = (e: PopStateEvent) => {
+      const prev = (e.state as { page?: PageType } | null)?.page
+      if (currentPage !== 'dashboard') {
+        setCurrentPage('dashboard')
+        sessionStorage.setItem('pln_current_page', 'dashboard')
+        window.scrollTo({ top: 0 })
+      } else if (prev) {
+        setCurrentPage(prev)
+        sessionStorage.setItem('pln_current_page', prev)
+      }
+    }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [currentPage])
 
   const handleEditGangguan = useCallback((id: number, data: DeklarasiFormData) => {
     setEditingId(id); setEditingData(data); setCurrentPage('deklarasi'); window.scrollTo({ top: 0 })

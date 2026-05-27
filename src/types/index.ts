@@ -231,6 +231,9 @@ export interface LaporanPekerjaanFormData {
   timestamp: string
   lokasi: string
   namaPekerjaan: string
+  pPekerjaan: string
+  pK3: string
+  piketGi: string
   items: PekerjaanItem[]
   cuaca: string
   photoUrls: string[]

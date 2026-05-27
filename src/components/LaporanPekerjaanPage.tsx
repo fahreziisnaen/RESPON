@@ -2,7 +2,7 @@ import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { format } from 'date-fns'
 import { id as idLocale } from 'date-fns/locale'
 import {
-  ClipboardList, Plus, Trash2, Upload, Image, Save, CheckCircle2, Loader2, LayoutGrid, Pencil, CloudRain,
+  ClipboardList, Plus, Trash2, Upload, Image, Save, CheckCircle2, Loader2, LayoutGrid, Pencil, CloudRain, Users,
 } from 'lucide-react'
 import type {
   DataMaster, LaporanPekerjaanFormData, PekerjaanItem,
@@ -61,6 +61,9 @@ export function LaporanPekerjaanPage({
     timestamp: nowTimestamp(),
     lokasi: lockedGis?.[0] ?? '',
     namaPekerjaan: '',
+    pPekerjaan: '',
+    pK3: '',
+    piketGi: '',
     items: [makeItem()],
     cuaca: '',
     photoUrls: [],
@@ -320,6 +323,45 @@ export function LaporanPekerjaanPage({
               placeholder="Atau ketik kondisi cuaca..."
               className={inputCls + ' mt-2'}
             />
+          </div>
+        </div>
+
+        {/* Personil */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-blue-50">
+              <Users className="h-3.5 w-3.5 text-blue-500" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Personil</span>
+          </div>
+          <div className="card-section-body">
+            <div>
+              <label className="field-label">P. Pekerjaan</label>
+              <input
+                value={form.pPekerjaan}
+                onChange={e => set({ pPekerjaan: e.target.value })}
+                placeholder="Nama penanggung jawab pekerjaan"
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className="field-label">P. K3</label>
+              <input
+                value={form.pK3}
+                onChange={e => set({ pK3: e.target.value })}
+                placeholder="Nama petugas K3"
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className="field-label">Piket GI</label>
+              <input
+                value={form.piketGi}
+                onChange={e => set({ piketGi: e.target.value })}
+                placeholder="Nama petugas piket GI"
+                className={inputCls}
+              />
+            </div>
           </div>
         </div>
 
