@@ -400,7 +400,7 @@ export function generateLaporanPekerjaan(d: LaporanPekerjaanFormData): string {
   const totalPersen = validItems.length > 0
     ? Math.round(validItems.reduce((s, i) => s + Number(i.persentase || 0), 0) / validItems.length)
     : 0
-  const totalLine = validItems.length > 0 ? `\nTotal Progress : *${totalPersen}%*` : ''
+  const totalLine = validItems.length > 0 ? `*📈 Total Progress : ${totalPersen}%*` : ''
 
   const personilLines = [
     `   📌 P. Pekerjaan: ${d.pPekerjaan?.trim() || '—'}`,
@@ -415,11 +415,13 @@ ${d.timestamp || '—'}
 
 *📄 No WP :* ${d.nomorWP?.trim() || '—'}
 
+*🕐 Jam :* ${d.waktuLaporan?.trim() || '—'}
+
 *👥 Personil:*
 ${personilLines}
-
+${totalLine ? `\n${totalLine}\n` : ''}
 *📊 Progress :*
-${progressLines || '—'}${totalLine}
+${progressLines || '—'}
 
 *📝 Note :* ${d.keterangan.trim() ? '\n' + d.keterangan.trim() : '—'}
 

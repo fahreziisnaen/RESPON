@@ -62,6 +62,7 @@ export function LaporanPekerjaanPage({
     lokasi: lockedGis?.[0] ?? '',
     namaPekerjaan: '',
     nomorWP: '',
+    waktuLaporan: '',
     pPekerjaan: '',
     pK3: '',
     piketGi: '',
@@ -295,6 +296,15 @@ export function LaporanPekerjaanPage({
                 value={form.nomorWP}
                 onChange={e => set({ nomorWP: e.target.value })}
                 placeholder="Contoh: WP/2026/05/001"
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className="field-label">Waktu Laporan</label>
+              <input
+                type="time"
+                value={form.waktuLaporan}
+                onChange={e => set({ waktuLaporan: e.target.value })}
                 className={inputCls}
               />
             </div>
