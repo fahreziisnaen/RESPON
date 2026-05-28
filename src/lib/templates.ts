@@ -413,6 +413,8 @@ ${d.timestamp || '—'}
 
 *🔧 Pekerjaan :* ${d.namaPekerjaan.trim() || '—'}
 
+*📄 No WP :* ${d.nomorWP?.trim() || '—'}
+
 *👥 Personil:*
 ${personilLines}
 
@@ -421,9 +423,9 @@ ${progressLines || '—'}${totalLine}
 
 *📝 Note :* ${d.keterangan.trim() ? '\n' + d.keterangan.trim() : '—'}
 
-*🌤️ Cuaca :* ${d.cuaca.trim() || '—'}
+*🌤️ Kondisi Cuaca :* ${d.cuaca.trim() || '—'}
 
-Alhamdulilah pekerjaan aman dan lancar. Semoga kondisi sistem dan peralatan senantiasa aman dan andal.`
+${totalPersen >= 100 ? 'Alhamdulilah' : 'Semoga'} pekerjaan aman dan lancar.`
 }
 
 // ─── Jurnal Beban ────────────────────────────────────────────
