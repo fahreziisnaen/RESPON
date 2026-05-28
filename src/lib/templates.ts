@@ -415,7 +415,7 @@ ${d.timestamp || '—'}
 
 *📄 No WP :* ${d.nomorWP?.trim() || '—'}
 
-*🕐 Jam :* ${d.waktuLaporan?.trim() || '—'}
+*🕐 Jam :* ${d.waktuLaporan?.trim() ? d.waktuLaporan.trim() + ' WIB' : '—'}
 
 *👥 Personil:*
 ${personilLines}
@@ -427,7 +427,7 @@ ${progressLines || '—'}
 
 *🌤️ Kondisi Cuaca :* ${d.cuaca.trim() || '—'}
 
-${totalPersen >= 100 ? 'Alhamdulilah' : 'Semoga'} pekerjaan aman dan lancar.`
+${totalPersen >= 100 ? 'Alhamdulilah pekerjaan aman dan lancar.' : 'Semoga pekerjaan berjalan aman & lancar.\nAamiin 🤲'}`
 }
 
 // ─── Jurnal Beban ────────────────────────────────────────────
