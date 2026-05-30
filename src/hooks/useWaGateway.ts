@@ -35,6 +35,7 @@ export function useWaGateway(
       onUpdate: (outcomes: SendOutcome[]) => void,
       imageUrl?: string,
       videoUrl?: string,
+      captionOn: 'image' | 'video' = 'image',  // media mana yang digabung teks saat keduanya ada
     ) => {
       const outcomes: SendOutcome[] = selectedRecipients.map(r => ({
         recipient: r,
@@ -48,11 +49,33 @@ export function useWaGateway(
         onUpdate([...outcomes])
 
         const dest = outcomes[i].recipient.destination
-        const result = videoUrl
-          ? await sendVideoMessage(config, dest, videoUrl, message)
-          : imageUrl
-          ? await sendImageMessage(config, dest, imageUrl, message)
-          : await sendMessage(config, dest, message)
+        let result
+        if (imageUrl && videoUrl) {
+          // Keduanya dikirim. Teks (caption) hanya nempel di salah satu sesuai pilihan.
+          let first, second
+          if (captionOn === 'video') {
+            first  = await sendVideoMessage(config, dest, videoUrl, message)
+            if (first.success) {
+              await new Promise(r => setTimeout(r, 600))
+              second = await sendImageMessage(config, dest, imageUrl, '')
+            } else second = first
+          } else {
+            first  = await sendImageMessage(config, dest, imageUrl, message)
+            if (first.success) {
+              await new Promise(r => setTimeout(r, 600))
+              second = await sendVideoMessage(config, dest, videoUrl, '')
+            } else second = first
+          }
+          result = first.success && second.success
+            ? { success: true }
+            : { success: false, error: !first.success ? first.error : second.error }
+        } else if (videoUrl) {
+          result = await sendVideoMessage(config, dest, videoUrl, message)
+        } else if (imageUrl) {
+          result = await sendImageMessage(config, dest, imageUrl, message)
+        } else {
+          result = await sendMessage(config, dest, message)
+        }
 
         outcomes[i] = { ...outcomes[i], result, status: result.success ? 'done' : 'error' }
         onUpdate([...outcomes])

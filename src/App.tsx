@@ -197,8 +197,8 @@ export default function App() {
   }, [isConfigured, gatewayOnline])
 
   const handleSendBulk = useCallback(
-    (selected: GatewayRecipient[], message: string, onUpdate: (o: SendOutcome[]) => void, imageUrl?: string, videoUrl?: string) =>
-      sendBulk(selected, message, onUpdate, imageUrl, videoUrl),
+    (selected: GatewayRecipient[], message: string, onUpdate: (o: SendOutcome[]) => void, imageUrl?: string, videoUrl?: string, captionOn?: 'image' | 'video') =>
+      sendBulk(selected, message, onUpdate, imageUrl, videoUrl, captionOn),
     [sendBulk],
   )
 

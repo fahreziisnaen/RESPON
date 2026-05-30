@@ -25,6 +25,7 @@ interface RecipientSelectorProps {
     onUpdate: (outcomes: SendOutcome[]) => void,
     imageUrl?: string,
     videoUrl?: string,
+    captionOn?: 'image' | 'video',
   ) => Promise<SendOutcome[]>
   onOpenSettings: () => void
 }
@@ -64,7 +65,9 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [view, setView] = useState<ViewMode>('select')
   const [outcomes, setOutcomes] = useState<SendOutcome[]>([])
-  const [mediaChoice, setMediaChoice] = useState<'image' | 'video' | 'text'>('image')
+  // Saat ada foto & video, ini menentukan media MANA yang digabung dengan teks.
+  // Keduanya tetap dikirim.
+  const [captionOn, setCaptionOn] = useState<'image' | 'video'>('image')
 
   // Reset on open
   React.useEffect(() => {
@@ -72,9 +75,9 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
       setSelected(new Set())
       setView('select')
       setOutcomes([])
-      setMediaChoice(videoUrl && !imageUrl ? 'video' : imageUrl ? 'image' : 'text')
+      setCaptionOn('image')
     }
-  }, [open, imageUrl, videoUrl])
+  }, [open])
 
   const toggle = (id: string) =>
     setSelected(prev => {
@@ -90,9 +93,8 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
     const targets = visibleRecipients.filter(r => selected.has(r.id))
     if (!targets.length) return
     setView('sending')
-    const sendImage = mediaChoice === 'image' ? imageUrl : undefined
-    const sendVideo = mediaChoice === 'video' ? videoUrl : undefined
-    await onSendBulk(targets, message, setOutcomes, sendImage, sendVideo)
+    // Keduanya selalu dikirim; captionOn menentukan mana yang dapat teks
+    await onSendBulk(targets, message, setOutcomes, imageUrl, videoUrl, captionOn)
     setView('results')
   }
 
@@ -314,28 +316,29 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
             })}
           </div>
 
-          {/* Media selector — only shown when there's image and/or video */}
-          {(imageUrl || videoUrl) && (
+          {/* Caption carrier — hanya muncul jika ADA foto DAN video.
+              Keduanya tetap dikirim; ini memilih mana yang digabung dengan teks. */}
+          {imageUrl && videoUrl && (
             <div className="mb-3 p-3 bg-pln-surface rounded-xl border border-pln-border">
-              <p className="text-xs font-semibold text-gray-600 mb-2">Lampiran yang dikirim:</p>
+              <p className="text-xs font-semibold text-gray-700 mb-0.5">Laporan ini ada Foto & Video 📎</p>
+              <p className="text-[11px] text-gray-500 mb-2.5">
+                Keduanya akan dikirim. Pilih mana yang ditampilkan bersama teks laporan:
+              </p>
               <div className="flex gap-2 flex-wrap">
-                {imageUrl && (
-                  <button type="button" onClick={() => setMediaChoice('image')}
-                    className={['px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors', mediaChoice === 'image' ? 'bg-pln-blue border-pln-blue text-white' : 'bg-white border-pln-border text-gray-600 hover:border-pln-blue'].join(' ')}>
-                    🖼️ Foto Grid
-                  </button>
-                )}
-                {videoUrl && (
-                  <button type="button" onClick={() => setMediaChoice('video')}
-                    className={['px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors', mediaChoice === 'video' ? 'bg-pln-blue border-pln-blue text-white' : 'bg-white border-pln-border text-gray-600 hover:border-pln-blue'].join(' ')}>
-                    🎥 Video
-                  </button>
-                )}
-                <button type="button" onClick={() => setMediaChoice('text')}
-                  className={['px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors', mediaChoice === 'text' ? 'bg-pln-blue border-pln-blue text-white' : 'bg-white border-pln-border text-gray-600 hover:border-pln-blue'].join(' ')}>
-                  💬 Teks saja
+                <button type="button" onClick={() => setCaptionOn('image')}
+                  className={['px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors', captionOn === 'image' ? 'bg-pln-blue border-pln-blue text-white' : 'bg-white border-pln-border text-gray-600 hover:border-pln-blue'].join(' ')}>
+                  🖼️ Teks di Foto
+                </button>
+                <button type="button" onClick={() => setCaptionOn('video')}
+                  className={['px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors', captionOn === 'video' ? 'bg-pln-blue border-pln-blue text-white' : 'bg-white border-pln-border text-gray-600 hover:border-pln-blue'].join(' ')}>
+                  🎥 Teks di Video
                 </button>
               </div>
+              <p className="text-[10px] text-gray-400 mt-2">
+                {captionOn === 'image'
+                  ? 'Urutan kirim: Foto (dengan teks) → Video.'
+                  : 'Urutan kirim: Video (dengan teks) → Foto.'}
+              </p>
             </div>
           )}
 
