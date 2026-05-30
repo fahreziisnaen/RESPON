@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { format } from 'date-fns'
-import { AlertTriangle, Plus, Trash2, Save, CheckCircle2, Loader2, Upload, Image, LayoutGrid, CloudRain, Pencil, Video } from 'lucide-react'
+import { AlertTriangle, Plus, Trash2, Save, CheckCircle2, Loader2, Upload, Image, LayoutGrid, CloudRain, Pencil, Video, UserCheck } from 'lucide-react'
 import type { DataMaster, TemuanFormData, TemuanItem } from '../types'
 import { generateTemuan } from '../lib/templates'
 import { saveRecord, updateRecord } from '../lib/gangguan-api'
@@ -43,6 +43,8 @@ export function TemuanPage({
     temuan: '',
     tindakLanjut: [makeItem()],
     cuaca: '',
+    petugasGi: '',
+    noHpPetugas: '',
     photoUrls: [],
     photoGridUrl: '',
     videoUrl: '',
@@ -288,6 +290,30 @@ export function TemuanPage({
             </div>
             <input value={form.cuaca} onChange={e => set({ cuaca: e.target.value })}
               placeholder="Atau ketik kondisi cuaca..." className={inputCls + ' mt-2'} />
+          </div>
+        </div>
+
+        {/* Petugas GI */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-indigo-50">
+              <UserCheck className="h-3.5 w-3.5 text-indigo-600" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Petugas GI</span>
+          </div>
+          <div className="card-section-body">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="field-label">Nama Petugas</label>
+                <input className={inputCls} placeholder="Nama petugas GI"
+                  value={form.petugasGi} onChange={e => set({ petugasGi: e.target.value })} />
+              </div>
+              <div>
+                <label className="field-label">Nomor HP</label>
+                <input type="tel" className={inputCls} placeholder="08xxxxxxxxxx"
+                  value={form.noHpPetugas} onChange={e => set({ noHpPetugas: e.target.value })} />
+              </div>
+            </div>
           </div>
         </div>
 

@@ -334,6 +334,8 @@ export interface TemuanFormData {
   temuan: string
   tindakLanjut: TemuanItem[]
   cuaca: string
+  petugasGi: string
+  noHpPetugas: string
   photoUrls: string[]
   photoGridUrl: string
   videoUrl: string

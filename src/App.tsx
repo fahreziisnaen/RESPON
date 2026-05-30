@@ -287,6 +287,7 @@ export default function App() {
           ] : NAV_ITEMS.filter(item => {
             if (item.id === 'laporan_beban' && !isAdmin) return false
             if ((item.id === 'manuver' || item.id === 'jurnal_gangguan') && !isAdmin) return false
+            if (item.id === 'temuan' && !isAdmin) return false
             return true
           })).map(item => {
             const active = currentPage === item.id
@@ -502,6 +503,7 @@ export default function App() {
                 {(isAdminGi ? giCards : mainCards.filter(c => {
                   if (c.id === 'laporan_beban' && !isAdmin) return false
                   if ((c.id === 'manuver' || c.id === 'jurnal_gangguan') && !isAdmin) return false
+                  if (c.id === 'temuan' && !isAdmin) return false
                   return true
                 })).map((card, i) => (
                   <button key={i} type="button" onClick={card.onClick}

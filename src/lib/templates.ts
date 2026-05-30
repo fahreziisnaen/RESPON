@@ -402,7 +402,7 @@ export function generateLaporanPekerjaan(d: LaporanPekerjaanFormData): string {
   const progressLines = validItems
     .map((item, idx) => {
       const persen = String(item.persentase).trim()
-      const suffix = persen === '100' ? ' ✅' : persen ? ` *${persen}%*` : ''
+      const suffix = persen === '100' ? ' ✅' : persen ? ` *${persen}%* 🔄` : ''
       return `${idx + 1}. ${item.pekerjaan}${suffix}`
     }).join('\n')
 
@@ -527,6 +527,10 @@ export function generateTemuan(d: TemuanFormData): string {
     ? 'Alhamdulillah pekerjaan perbaikan anomali hari ini diberikan kelancaran dan kemudahan, aman peralatan dan personil 🤲🏻'
     : 'Semoga pekerjaan perbaikan anomali diberikan kelancaran dan kemudahan, aman peralatan dan personil 🤲🏻'
 
+  const petugasLine = (d.petugasGi || d.noHpPetugas)
+    ? `\n*👤 Petugas GI :* ${d.petugasGi || '—'} | ${d.noHpPetugas || '—'}`
+    : ''
+
   return `${header}
 
 📅 ${dateStr}
@@ -538,7 +542,7 @@ ${d.temuan.trim() || '—'}
 *🔧 Tindak Lanjut:*
 ${tindakLanjutLines}
 
-*🌤️ Kondisi Cuaca :* ${d.cuaca || '—'}
+*🌤️ Kondisi Cuaca :* ${d.cuaca || '—'}${petugasLine}
 
 ${penutup}`
 }
