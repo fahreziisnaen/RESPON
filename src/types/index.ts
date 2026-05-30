@@ -50,6 +50,7 @@ export interface IndikasiSectionData {
   id: string
   gi: string
   bay: string
+  nomorArus?: string
   status?: string
   indikasiList: string
   relayList: RelayItem[]

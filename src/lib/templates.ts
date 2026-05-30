@@ -124,7 +124,8 @@ const renderIndikasiLaporan = (sec: IndikasiSectionData, isPenghantar: boolean):
   const parts: string[] = []
 
   if (isPenghantar && (sec.gi || sec.bay)) {
-    parts.push(`${sec.gi}${sec.bay ? ` ${sec.bay}` : ''}`)
+    const nomorStr = sec.nomorArus ? ` (${sec.nomorArus} A)` : ''
+    parts.push(`${sec.gi}${sec.bay ? ` ${sec.bay}` : ''}${nomorStr}`)
   }
   if (sec.status) parts.push(`Status : ${sec.status}`)
 

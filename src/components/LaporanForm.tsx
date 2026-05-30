@@ -35,6 +35,7 @@ const indikasiSecSchema = z.object({
   id: z.string(),
   gi: z.string(),
   bay: z.string(),
+  nomorArus: z.string().optional(),
   status: z.string().optional(),
   indikasiList: z.string(),
   relayList: z.array(relaySchema),
@@ -74,6 +75,7 @@ export const makeIndikasiSection = (): IndikasiSectionData => ({
   id: crypto.randomUUID(),
   gi: '',
   bay: '',
+  nomorArus: '',
   status: '',
   indikasiList: '',
   relayList: [{ id: crypto.randomUUID(), name: '', value: '' }],
@@ -592,8 +594,8 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
           {sectionFields.map((sec, secIdx) => {
             const collapsed = collapsedSections.has(secIdx)
             const sectionErrors = errors.sections?.[secIdx]
-            const jenisVal = watch(`sections.${secIdx}.jenis`)
-            const isPenghantar = jenisVal === 'penghantar'
+            const jenisGangguanVal = watch(`sections.${secIdx}.jenisGangguan`) ?? ''
+            const isPenghantar = jenisGangguanVal.toUpperCase().includes('TL')
             const indikasiSections = watch(`sections.${secIdx}.indikasiSections`) ?? []
 
             return (
@@ -634,24 +636,6 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
 
                     {/* Info Dasar */}
                     <div className="space-y-3">
-                      {/* Jenis radio */}
-                      <div>
-                        <p className="field-label mb-1.5">Jenis Peralatan</p>
-                        <div className="flex gap-3">
-                          {(['trafo', 'penghantar'] as const).map(j => (
-                            <label key={j} className="flex items-center gap-2 cursor-pointer">
-                              <input
-                                type="radio"
-                                value={j}
-                                {...register(`sections.${secIdx}.jenis`)}
-                                className="accent-pln-blue"
-                              />
-                              <span className="text-sm text-gray-700 capitalize">{j}</span>
-                            </label>
-                          ))}
-                        </div>
-                      </div>
-
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <Controller
                           name={`sections.${secIdx}.jenisGangguan`}
@@ -663,7 +647,19 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
                               placeholder="Pilih..."
                               options={dataMaster.jenisAset}
                               error={sectionErrors?.jenisGangguan?.message}
-                              {...field}
+                              value={field.value}
+                              onChange={val => {
+                                field.onChange(val)
+                                const newIsPenghantar = val.toUpperCase().includes('TL')
+                                const newJenis = newIsPenghantar ? 'penghantar' : 'trafo'
+                                setValue(`sections.${secIdx}.jenis`, newJenis)
+                                const current = watch(`sections.${secIdx}.indikasiSections`) ?? []
+                                if (newIsPenghantar && current.length < 2) {
+                                  setValue(`sections.${secIdx}.indikasiSections`, [...current, makeIndikasiSection()])
+                                } else if (!newIsPenghantar && current.length > 1) {
+                                  setValue(`sections.${secIdx}.indikasiSections`, [current[0]])
+                                }
+                              }}
                             />
                           )}
                         />
@@ -835,56 +831,46 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
                               {...register(`sections.${secIdx}.indikasiSections.${indIdx}.indikasiList`)}
                             />
 
+                            {/* Nomor Arus Nominal */}
+                            <Controller
+                              control={control}
+                              name={`sections.${secIdx}.indikasiSections.${indIdx}.nomorArus`}
+                              render={({ field }) => {
+                                const gi = watch(`sections.${secIdx}.indikasiSections.${indIdx}.gi`)
+                                const arusOpts = [
+                                  { value: '', label: '— Pilih nomor —' },
+                                  ...(dataMaster.arusNominalPenghantar ?? [])
+                                    .filter(a => a.gi === gi)
+                                    .map(a => ({ value: a.arusNominal, label: `${a.nama} — ${a.arusNominal} A` })),
+                                ]
+                                return (
+                                  <div>
+                                    <label className="field-label">Nomor Arus Nominal</label>
+                                    <SearchableSelect
+                                      value={field.value ?? ''}
+                                      onChange={field.onChange}
+                                      options={arusOpts}
+                                      placeholder="Pilih nomor..."
+                                    />
+                                  </div>
+                                )
+                              }}
+                            />
+
                             {/* Relay Items */}
                             <div className="space-y-2">
                               <div className="flex items-center justify-between">
                                 <span className="text-xs font-medium text-gray-600">
                                   Relay Proteksi
                                 </span>
-                                <div className="flex items-center gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() => setTemplatePicker(
-                                      templatePicker?.secIdx === secIdx && templatePicker?.indIdx === indIdx
-                                        ? null
-                                        : { secIdx, indIdx }
-                                    )}
-                                    className="text-xs text-amber-600 hover:underline flex items-center gap-1"
-                                  >
-                                    <RefreshCw className="h-3 w-3" /> Dari Template
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => addRelayItem(secIdx, indIdx)}
-                                    className="text-xs text-pln-blue hover:underline flex items-center gap-1"
-                                  >
-                                    <Plus className="h-3 w-3" /> Relay
-                                  </button>
-                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => addRelayItem(secIdx, indIdx)}
+                                  className="text-xs text-pln-blue hover:underline flex items-center gap-1"
+                                >
+                                  <Plus className="h-3 w-3" /> Relay
+                                </button>
                               </div>
-                              {/* Template picker */}
-                              {templatePicker?.secIdx === secIdx && templatePicker?.indIdx === indIdx && (() => {
-                                const gi = watch(`sections.${secIdx}.indikasiSections.${indIdx}.gi`)
-                                const jg = watch(`sections.${secIdx}.jenisGangguan`)
-                                const templates = getMatchingTemplates(gi, jg)
-                                return (
-                                  <div className="bg-amber-50 border border-amber-200 rounded-xl p-2 space-y-1.5">
-                                    <p className="text-xs text-amber-700 font-medium">Pilih template untuk load nama relay:</p>
-                                    {templates.length === 0 ? (
-                                      <p className="text-xs text-gray-400">Tidak ada template untuk GI & jenis ini.</p>
-                                    ) : templates.map(tmpl => (
-                                      <button
-                                        key={tmpl.id}
-                                        type="button"
-                                        onClick={() => loadRelayFromTemplate(secIdx, indIdx, tmpl)}
-                                        className="w-full text-left text-xs px-2.5 py-1.5 rounded-lg bg-white border border-amber-200 hover:bg-amber-100 transition-colors text-gray-700"
-                                      >
-                                        {tmpl.nama}
-                                      </button>
-                                    ))}
-                                  </div>
-                                )
-                              })()}
                               {relayList.map((relay, relIdx) => (
                                 <div key={relay.id} className="space-y-1">
                                   <div className="flex gap-2 items-center">
