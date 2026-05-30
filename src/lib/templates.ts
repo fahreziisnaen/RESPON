@@ -334,7 +334,7 @@ export function generateJurnalGangguan(d: JurnalGangguanFormData): string {
     `*📌 Bay :* ${d.bay || '—'}${d.nomorArus ? ` ${d.nomorArus}` : ''}`,
     '',
     `*🔌 Status Peralatan*`,
-    `   • PMT ${/(\d+\s*kV)/i.exec(d.bay)?.[1] ?? '150 kV'} : ${d.statusPmt || '—'}`,
+    `   • PMT ${/(\d+\s*kV)/i.exec(d.bay)?.[1] ?? ''} : ${d.statusPmt || '—'}`,
     '',
     `*🔔 Indikasi Annunciator*`,
     annBlock,
