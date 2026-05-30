@@ -2,7 +2,6 @@ import { useState, useMemo, useCallback, useEffect } from 'react'
 import { format } from 'date-fns'
 import { Zap, MapPin, Radio, Shield, Gauge, CloudRain, Activity, Save, CheckCircle2, UserCheck, Loader2, Pencil } from 'lucide-react'
 import type { DataMaster, JurnalGangguanFormData, JenisPeralatanJurnal } from '../types'
-import { JENIS_PERALATAN_JURNAL } from '../types'
 import { generateJurnalGangguan } from '../lib/templates'
 import { saveRecord, updateRecord } from '../lib/gangguan-api'
 import { WhatsAppPreview } from './WhatsAppPreview'
@@ -174,8 +173,8 @@ export function JurnalGangguanPage({
               <label className="field-label">Jenis Peralatan</label>
               <SearchableSelect
                 value={form.jenis}
-                onChange={v => set({ jenis: v as JenisPeralatanJurnal })}
-                options={JENIS_PERALATAN_JURNAL}
+                onChange={v => set({ jenis: v as JenisPeralatanJurnal, bay: '' })}
+                options={dataMaster.jenisAset}
                 className="!h-9"
               />
             </div>
@@ -225,10 +224,10 @@ export function JurnalGangguanPage({
                 options={(() => {
                   const jenis = form.jenis.toUpperCase()
                   let keyword = ''
-                  if (jenis.includes('PENGHANTAR') || jenis.includes('KABEL')) keyword = 'TL BAY'
-                  else if (jenis.includes('TRAFO') || jenis.includes('IBT'))   keyword = 'TR BAY'
-                  else if (jenis.includes('KAPASITOR'))                         keyword = 'KAPASITOR'
-                  else if (jenis.includes('BUS') || jenis.includes('GI'))       keyword = 'BAY BUS'
+                  if (jenis.includes('TL'))            keyword = 'TL BAY'
+                  else if (jenis.includes('TR'))        keyword = 'TR BAY'
+                  else if (jenis.includes('KAPASITOR')) keyword = 'KAPASITOR'
+                  else if (jenis.includes('BUSBAR') || jenis.includes('BUS')) keyword = 'BAY BUS'
                   return [
                     { value: '', label: '— Pilih bay —' },
                     ...(dataMaster.manuverTemplates ?? [])

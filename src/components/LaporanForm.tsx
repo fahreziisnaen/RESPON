@@ -634,10 +634,14 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
                                 const newJenis = newIsPenghantar ? 'penghantar' : 'trafo'
                                 setValue(`sections.${secIdx}.jenis`, newJenis)
                                 const current = watch(`sections.${secIdx}.indikasiSections`) ?? []
-                                if (newIsPenghantar && current.length < 2) {
-                                  setValue(`sections.${secIdx}.indikasiSections`, [...current, makeIndikasiSection()])
-                                } else if (!newIsPenghantar && current.length > 1) {
-                                  setValue(`sections.${secIdx}.indikasiSections`, [current[0]])
+                                // Reset bay & nomorArus on all indikasi sections when jenis changes
+                                const reset = current.map((s: typeof current[0]) => ({ ...s, bay: '', nomorArus: '' }))
+                                if (newIsPenghantar && reset.length < 2) {
+                                  setValue(`sections.${secIdx}.indikasiSections`, [...reset, makeIndikasiSection()])
+                                } else if (!newIsPenghantar && reset.length > 1) {
+                                  setValue(`sections.${secIdx}.indikasiSections`, [reset[0]])
+                                } else {
+                                  setValue(`sections.${secIdx}.indikasiSections`, reset)
                                 }
                               }}
                             />
