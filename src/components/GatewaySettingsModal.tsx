@@ -7,7 +7,7 @@ import {
 import { Modal } from './ui/Modal'
 import { Button } from './ui/Button'
 import { Input } from './ui/Input'
-import type { GatewayConfig, GatewayRecipient, RecipientType } from '../types'
+import type { GatewayConfig, GatewayRecipient, RecipientType, DataMaster } from '../types'
 import { DEFAULT_RECIPIENTS, DEFAULT_GATEWAY_CONFIG, testGatewayConnection } from '../lib/wa-gateway'
 
 interface GatewaySettingsModalProps {
@@ -15,6 +15,7 @@ interface GatewaySettingsModalProps {
   onClose: () => void
   config: GatewayConfig
   recipients: GatewayRecipient[]
+  dataMaster: DataMaster
   gatewayOnline: boolean | null
   checking: boolean
   onSaveConfig: (cfg: GatewayConfig) => void | Promise<void>
@@ -31,7 +32,7 @@ type Tab = 'connection' | 'recipients'
 
 export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
   open, onClose,
-  config, recipients,
+  config, recipients, dataMaster,
   gatewayOnline, checking,
   onSaveConfig, onSaveRecipients,
 }) => {
@@ -47,6 +48,10 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
   const [newName, setNewName] = useState('')
   const [newDest, setNewDest] = useState('')
   const [newType, setNewType] = useState<RecipientType>('alias')
+  const [newLokasi, setNewLokasi] = useState<string[]>([])
+
+  const toggleLokasi = (lokasi: string) =>
+    setNewLokasi(prev => prev.includes(lokasi) ? prev.filter(l => l !== lokasi) : [...prev, lokasi])
 
   // Sync local state when modal opens
   React.useEffect(() => {
@@ -83,11 +88,13 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
       name: newName.trim(),
       destination: newDest.trim(),
       type: newType,
+      lokasi: newLokasi,
     }
     setLocalRec(prev => [...prev, entry])
     setNewName('')
     setNewDest('')
     setNewType('alias')
+    setNewLokasi([])
   }
 
   const removeRecipient = (id: string) => {
@@ -257,6 +264,18 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-gray-800 truncate">{r.name}</p>
                     <p className="text-xs text-gray-400 font-mono truncate">{r.destination}</p>
+                    {r.lokasi?.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {r.lokasi.map(l => (
+                          <span key={l} className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-medium">
+                            {l}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {(!r.lokasi || r.lokasi.length === 0) && (
+                      <span className="text-[10px] text-gray-400 italic">Global</span>
+                    )}
                   </div>
                   <span className={['text-xs px-2 py-0.5 rounded-full border font-medium flex-shrink-0', meta.color].join(' ')}>
                     {meta.label}
@@ -314,6 +333,32 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
                 className="h-10 rounded-xl border border-pln-border px-3 text-sm font-mono bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
               />
             </div>
+
+            {/* Lokasi checklist */}
+            {(dataMaster.lokasi ?? []).length > 0 && (
+              <div>
+                <p className="text-xs font-medium text-gray-500 mb-1.5">
+                  Akses GI <span className="text-gray-400 font-normal">(kosong = Global / semua user)</span>
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {(dataMaster.lokasi ?? []).map(l => (
+                    <button
+                      key={l}
+                      type="button"
+                      onClick={() => toggleLokasi(l)}
+                      className={[
+                        'text-xs px-2.5 py-1 rounded-lg border font-medium transition-colors',
+                        newLokasi.includes(l)
+                          ? 'bg-amber-500 border-amber-500 text-white'
+                          : 'bg-white border-pln-border text-gray-600 hover:border-amber-400 hover:text-amber-600',
+                      ].join(' ')}
+                    >
+                      {l}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <Button
               variant="outline"

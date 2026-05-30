@@ -815,10 +815,12 @@ export default function App() {
 
       {/* ── Modals ───────────────────────────────────────────────── */}
       <GatewaySettingsModal open={gwSettingsOpen} onClose={() => setGwSettingsOpen(false)}
-        config={config} recipients={recipients} gatewayOnline={gatewayOnline} checking={checking}
+        config={config} recipients={recipients} dataMaster={dataMaster} gatewayOnline={gatewayOnline} checking={checking}
         onSaveConfig={updateConfig} onSaveRecipients={updateGwRecipients} />
       <RecipientSelector open={recipientOpen} onClose={() => setRecipientOpen(false)}
-        message={pendingMessage} imageUrl={pendingImageUrl} videoUrl={pendingVideoUrl} recipients={recipients} gatewayOnline={gatewayOnline}
+        message={pendingMessage} imageUrl={pendingImageUrl} videoUrl={pendingVideoUrl}
+        recipients={recipients} gatewayOnline={gatewayOnline}
+        userGi={giList} isAdmin={isAdmin}
         onSendBulk={handleSendBulk}
         onOpenSettings={() => { setRecipientOpen(false); setGwSettingsOpen(true) }} />
     </div>

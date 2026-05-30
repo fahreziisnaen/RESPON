@@ -15,6 +15,8 @@ interface RecipientSelectorProps {
   videoUrl?: string
   recipients: GatewayRecipient[]
   gatewayOnline: boolean | null
+  userGi?: string[]
+  isAdmin?: boolean
   onSendBulk: (
     selected: GatewayRecipient[],
     message: string,
@@ -41,8 +43,17 @@ const TYPE_COLOR: Record<RecipientType, string> = {
 
 export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
   open, onClose, message, imageUrl, videoUrl, recipients, gatewayOnline,
+  userGi, isAdmin,
   onSendBulk, onOpenSettings,
 }) => {
+  // Filter recipients berdasarkan lokasi user
+  const visibleRecipients = recipients.filter(r => {
+    if (isAdmin) return true                          // superadmin lihat semua
+    if (!r.lokasi || r.lokasi.length === 0) return true  // global — semua user
+    if (!userGi || userGi.length === 0) return false     // non-GI tidak lihat tagged
+    return r.lokasi.some(l => userGi.includes(l))    // GI match
+  })
+
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [view, setView] = useState<ViewMode>('select')
   const [outcomes, setOutcomes] = useState<SendOutcome[]>([])
@@ -65,11 +76,11 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
       return next
     })
 
-  const selectAll = () => setSelected(new Set(recipients.map(r => r.id)))
+  const selectAll = () => setSelected(new Set(visibleRecipients.map(r => r.id)))
   const clearAll = () => setSelected(new Set())
 
   const handleSend = async () => {
-    const targets = recipients.filter(r => selected.has(r.id))
+    const targets = visibleRecipients.filter(r => selected.has(r.id))
     if (!targets.length) return
     setView('sending')
     const sendImage = mediaChoice === 'image' ? imageUrl : undefined
@@ -213,7 +224,7 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
 
   return (
     <Modal open={open} onClose={onClose} title="Pilih Penerima" size="md">
-      {recipients.length === 0 ? (
+      {visibleRecipients.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-8 text-center">
           <Users className="h-10 w-10 text-gray-300" />
           <p className="text-sm text-gray-500">Belum ada penerima tersimpan.</p>
@@ -225,7 +236,7 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
         <>
           {/* Bulk actions */}
           <div className="flex items-center justify-between mb-3 text-xs">
-            <span className="text-gray-400">{recipients.length} penerima tersimpan</span>
+            <span className="text-gray-400">{visibleRecipients.length} penerima tersimpan</span>
             <div className="flex gap-3">
               <button type="button" onClick={selectAll} className="text-pln-blue hover:underline font-medium">
                 Pilih Semua
@@ -240,7 +251,7 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
 
           {/* Recipient list */}
           <div className="space-y-2 max-h-72 overflow-y-auto mb-4">
-            {recipients.map(r => {
+            {visibleRecipients.map(r => {
               const Icon = TYPE_ICON[r.type]
               const isSelected = selected.has(r.id)
               return (

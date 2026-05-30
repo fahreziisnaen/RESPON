@@ -359,6 +359,7 @@ export interface GatewayRecipient {
   name: string          // display label e.g. "Dispatcher UP2B"
   destination: string   // WA Gateway `id` field: alias, phone number, or group JID
   type: RecipientType
+  lokasi: string[]      // GI yang bisa akses — kosong = global (semua user)
 }
 
 /** Result from /send-message */
