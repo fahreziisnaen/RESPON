@@ -334,7 +334,15 @@ export function generateJurnalGangguan(d: JurnalGangguanFormData): string {
     `*📌 Bay :* ${d.bay || '—'}${d.nomorArus ? ` ${d.nomorArus}` : ''}`,
     '',
     `*🔌 Status Peralatan*`,
-    `   • PMT ${/(\d+\s*kV)/i.exec(d.bay)?.[1] ?? ''} : ${d.statusPmt || '—'}`,
+    ...(() => {
+      const m = /(\d+)\/(\d+)\s*kV/i.exec(d.bay)
+      const s = /(\d+\s*kV)/i.exec(d.bay)
+      if (m) return [
+        `   • PMT ${m[1]} kV : ${d.statusPmt || '—'}`,
+        `   • PMT ${m[2]} kV : ${d.statusPmt2 || '—'}`,
+      ]
+      return [`   • PMT ${s?.[1] ?? ''} : ${d.statusPmt || '—'}`]
+    })(),
     '',
     `*🔔 Indikasi Annunciator*`,
     annBlock,

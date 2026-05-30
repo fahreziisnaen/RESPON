@@ -11,6 +11,14 @@ import { SearchableSelect } from './ui/SearchableSelect'
 
 const MAX_PHOTOS = 4
 
+function extractKvLabels(bay: string): string[] {
+  const match = /(\d+)\/(\d+)\s*kV/i.exec(bay)
+  if (match) return [`${match[1]} kV`, `${match[2]} kV`]
+  const single = /(\d+\s*kV)/i.exec(bay)
+  if (single) return [single[1]]
+  return []
+}
+
 interface JurnalGangguanPageProps {
   dataMaster: DataMaster
   gatewayOnline: boolean | null
@@ -30,6 +38,7 @@ const DEFAULT_FORM: JurnalGangguanFormData = {
   bay:            '',
   nomorArus:      '',
   statusPmt:      '',
+  statusPmt2:     '',
   annunciator:    '',
   relayProteksi:  '',
   faultLocatorKm: '',
@@ -315,15 +324,35 @@ export function JurnalGangguanPage({
             <span className="text-sm font-semibold text-gray-700">Status Peralatan</span>
           </div>
           <div className="card-section-body">
-            <div>
-              <label className="field-label">Status PMT {/(\d+\s*kV)/i.exec(form.bay)?.[1] ?? ''}</label>
-              <input
-                value={form.statusPmt}
-                onChange={e => set({ statusPmt: e.target.value })}
-                placeholder="Contoh: Auto Reclose Success / Trip 3 Fasa"
-                className={inputCls}
-              />
-            </div>
+            {(() => {
+              const kvLabels = extractKvLabels(form.bay)
+              const label1 = kvLabels[0] ? `Status PMT ${kvLabels[0]}` : 'Status PMT'
+              const label2 = kvLabels[1] ? `Status PMT ${kvLabels[1]}` : null
+              return (
+                <>
+                  <div>
+                    <label className="field-label">{label1}</label>
+                    <input
+                      value={form.statusPmt}
+                      onChange={e => set({ statusPmt: e.target.value })}
+                      placeholder="Contoh: Auto Reclose Success / Trip 3 Fasa"
+                      className={inputCls}
+                    />
+                  </div>
+                  {label2 && (
+                    <div>
+                      <label className="field-label">{label2}</label>
+                      <input
+                        value={form.statusPmt2}
+                        onChange={e => set({ statusPmt2: e.target.value })}
+                        placeholder="Contoh: Normal / Trip"
+                        className={inputCls}
+                      />
+                    </div>
+                  )}
+                </>
+              )
+            })()}
           </div>
         </div>
 

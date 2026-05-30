@@ -200,6 +200,7 @@ export interface JurnalGangguanFormData {
   bay:             string
   nomorArus:       string
   statusPmt:       string
+  statusPmt2:      string
   annunciator:     string   // one item per line
   relayProteksi:   string   // free-form, preserved as-is per numbered relay
   faultLocatorKm:  string
