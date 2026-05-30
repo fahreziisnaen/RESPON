@@ -398,15 +398,23 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
     })
   }, [lokasi])
 
-  // Bay options grouped by GI
-  const bayOptionsMap = useMemo(() => {
-    const map: Record<string, { value: string; label: string }[]> = {}
-    for (const item of dataMaster.arusNominalPenghantar ?? []) {
-      if (!map[item.gi]) map[item.gi] = [{ value: '', label: '— Pilih bay —' }]
-      map[item.gi].push({ value: item.nama, label: `${item.nama} (${item.arusNominal} A)` })
-    }
-    return map
-  }, [dataMaster.arusNominalPenghantar])
+  // Bay options from manuver template names, filtered by GI + jenis gangguan keyword
+  const getBayOptions = useCallback((gi: string, jenisGangguan: string) => {
+    const jg = jenisGangguan.toUpperCase()
+    let keyword = ''
+    if (jg.includes('TL'))       keyword = 'TL BAY'
+    else if (jg.includes('TR'))  keyword = 'TR BAY'
+    else if (jg.includes('KAPASITOR')) keyword = 'KAPASITOR'
+    else if (jg.includes('BUSBAR') || jg.includes('BUS')) keyword = 'BAY BUS'
+
+    const templates = (dataMaster.manuverTemplates ?? []).filter(t =>
+      t.gi === gi && (!keyword || t.nama.toUpperCase().includes(keyword))
+    )
+    return [
+      { value: '', label: '— Pilih bay —' },
+      ...templates.map(t => ({ value: t.nama, label: t.nama })),
+    ]
+  }, [dataMaster.manuverTemplates])
 
   const lokasiOptions = useMemo(() => [
     { value: '', label: '— Pilih GI —' },
@@ -415,15 +423,14 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
 
   const getMatchingTemplates = useCallback((gi: string, jenisGangguan: string): ManuverTemplate[] => {
     const jg = jenisGangguan.toUpperCase()
-    return (dataMaster.manuverTemplates ?? []).filter(t => {
-      if (t.gi !== gi) return false
-      const tn = t.nama.toUpperCase()
-      if (jg.includes('TL')) return tn.includes('TL')
-      if (jg.includes('TR')) return tn.includes('TR')
-      if (jg.includes('KAPASITOR')) return tn.includes('KAPASITOR')
-      if (jg.includes('BUSBAR')) return tn.includes('BUSBAR')
-      return true
-    })
+    let keyword = ''
+    if (jg.includes('TL'))       keyword = 'TL BAY'
+    else if (jg.includes('TR'))  keyword = 'TR BAY'
+    else if (jg.includes('KAPASITOR')) keyword = 'KAPASITOR'
+    else if (jg.includes('BUSBAR') || jg.includes('BUS')) keyword = 'BAY BUS'
+    return (dataMaster.manuverTemplates ?? []).filter(t =>
+      t.gi === gi && (!keyword || t.nama.toUpperCase().includes(keyword))
+    )
   }, [dataMaster.manuverTemplates])
 
   const loadRelayFromTemplate = useCallback((secIdx: number, indIdx: number, tmpl: ManuverTemplate) => {
@@ -793,13 +800,14 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
                                   )}
                                 />
                               )}
-                              {/* Bay: dropdown dari arusNominalPenghantar */}
+                              {/* Bay: dropdown dari template manuver */}
                               <Controller
                                 control={control}
                                 name={`sections.${secIdx}.indikasiSections.${indIdx}.bay`}
                                 render={({ field }) => {
-                                  const gi = watch(`sections.${secIdx}.indikasiSections.${indIdx}.gi`)
-                                  const opts = bayOptionsMap[gi] ?? [{ value: '', label: '— Pilih bay —' }]
+                                  const gi  = watch(`sections.${secIdx}.indikasiSections.${indIdx}.gi`)
+                                  const jg  = watch(`sections.${secIdx}.jenisGangguan`)
+                                  const opts = getBayOptions(gi, jg)
                                   return (
                                     <div>
                                       <label className="field-label">Bay</label>
@@ -807,7 +815,7 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
                                         value={field.value}
                                         onChange={field.onChange}
                                         options={opts}
-                                        placeholder="Pilih atau ketik bay..."
+                                        placeholder="Pilih bay..."
                                       />
                                     </div>
                                   )
