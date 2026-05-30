@@ -3,7 +3,7 @@ import { useForm, Controller, useFieldArray } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import {
-  Plus, Trash2, Save, CheckCircle2, FileText, ChevronDown, ChevronUp,
+  Plus, Trash2, RefreshCw, Save, CheckCircle2, FileText, ChevronDown, ChevronUp,
   ClipboardList, Link2, Pencil,
 } from 'lucide-react'
 import { Input } from './ui/Input'
