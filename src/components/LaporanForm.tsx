@@ -822,7 +822,7 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
                                   { value: '', label: '— Pilih nomor —' },
                                   ...(tmpl?.arusNominals ?? []).map(a => ({
                                     value: a.nomor,
-                                    label: a.nilai ? `${a.nomor} (${a.nilai} A)` : a.nomor,
+                                    label: a.nomor,
                                   })),
                                 ]
                                 if (!bay) return <></>

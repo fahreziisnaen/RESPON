@@ -216,14 +216,28 @@ export function JurnalGangguanPage({
               </div>
             </div>
 
-            {/* Bay */}
+            {/* Bay — dari template manuver */}
             <div>
               <label className="field-label">Bay / Peralatan</label>
-              <input
+              <SearchableSelect
                 value={form.bay}
-                onChange={e => set({ bay: e.target.value })}
-                placeholder="Contoh: PHT 150KV BANYUWANGI#2"
-                className={inputCls}
+                onChange={v => set({ bay: v })}
+                options={(() => {
+                  const jenis = form.jenis.toUpperCase()
+                  let keyword = ''
+                  if (jenis.includes('PENGHANTAR') || jenis.includes('KABEL')) keyword = 'TL BAY'
+                  else if (jenis.includes('TRAFO') || jenis.includes('IBT'))   keyword = 'TR BAY'
+                  else if (jenis.includes('KAPASITOR'))                         keyword = 'KAPASITOR'
+                  else if (jenis.includes('BUS') || jenis.includes('GI'))       keyword = 'BAY BUS'
+                  return [
+                    { value: '', label: '— Pilih bay —' },
+                    ...(dataMaster.manuverTemplates ?? [])
+                      .filter(t => t.gi === form.gi && (!keyword || t.nama.toUpperCase().includes(keyword)))
+                      .map(t => ({ value: t.nama, label: t.nama })),
+                  ]
+                })()}
+                placeholder="Pilih bay..."
+                className="!h-9"
               />
             </div>
           </div>
