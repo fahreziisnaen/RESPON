@@ -77,6 +77,12 @@ function ViewModal({
   const message = useMemo(() => resolveMessage(record), [record])
   const meta = TYPE_META[record.type] ?? TYPE_META.deklarasi
 
+  const data = record.data as Record<string, unknown>
+  const photoGridUrl = typeof data?.photoGridUrl === 'string' ? data.photoGridUrl : ''
+  const photoUrls = Array.isArray(data?.photoUrls) ? data.photoUrls as string[] : []
+  const videoUrl = typeof data?.videoUrl === 'string' ? data.videoUrl : ''
+  const hasMedia = photoGridUrl || photoUrls.length > 0 || videoUrl
+
   const handleCopy = () => {
     navigator.clipboard.writeText(message).then(() => {
       setCopied(true)
@@ -112,7 +118,35 @@ function ViewModal({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4">
+        <div className="flex-1 overflow-y-auto p-4 space-y-3">
+          {/* Media preview */}
+          {hasMedia && (
+            <div className="space-y-2">
+              {/* Foto grid */}
+              {photoGridUrl && (
+                <div className="rounded-xl overflow-hidden border border-pln-border">
+                  <img src={photoGridUrl} alt="Foto grid" className="w-full block" />
+                </div>
+              )}
+              {/* Foto individual jika tidak ada grid */}
+              {!photoGridUrl && photoUrls.length > 0 && (
+                <div className={['grid gap-1.5', photoUrls.length === 1 ? 'grid-cols-1' : 'grid-cols-2'].join(' ')}>
+                  {photoUrls.map((url, idx) => (
+                    <div key={idx} className="rounded-xl overflow-hidden border border-pln-border aspect-square bg-gray-100">
+                      <img src={url} alt={`foto ${idx + 1}`} className="h-full w-full object-cover" />
+                    </div>
+                  ))}
+                </div>
+              )}
+              {/* Video */}
+              {videoUrl && (
+                <div className="rounded-xl overflow-hidden border border-pln-border bg-black">
+                  <video src={videoUrl} controls className="w-full max-h-56 block" />
+                </div>
+              )}
+            </div>
+          )}
+
           <pre className="whitespace-pre-wrap font-sans text-xs sm:text-sm text-gray-800 leading-relaxed bg-pln-surface rounded-xl p-3 sm:p-4 border border-pln-border break-words">
             {message}
           </pre>
