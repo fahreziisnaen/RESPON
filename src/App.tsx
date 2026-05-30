@@ -66,7 +66,12 @@ type RecentItem = { id: number; jenis_deklarasi: string; tanggal: string; waktu:
 export default function App() {
   const { isAuthenticated, isAdmin, isAdminGi, session, error: authError, loading: authLoading, login, logout, setError: setAuthError, patchSession } = useAuth()
   const { gatewayConfig, recipients, dataMaster, syncError, clearSyncError, updateGatewayConfig, updateRecipients, updateDataMaster } = useSettings(session?.token)
-  const giList = isAdminGi && session?.gi ? session.gi.split(',').map(s => s.trim()).filter(Boolean) : undefined
+  const giList   = isAdminGi && session?.gi   ? session.gi.split(',').map(s => s.trim()).filter(Boolean)   : undefined
+  const ultgList = !isAdmin && !isAdminGi && session?.ultg ? session.ultg.split(',').map(s => s.trim()).filter(Boolean) : undefined
+  // GI yang berada di bawah ULTG admin_ultg (untuk filter recipient)
+  const subordinateGiList = !isAdmin && !isAdminGi && session?.subordinateGis
+    ? session.subordinateGis.split(',').map(s => s.trim()).filter(Boolean)
+    : undefined
 
   const [currentPage, setCurrentPage] = useState<PageType>(
     () => (sessionStorage.getItem('pln_current_page') as PageType) ?? 'dashboard'
@@ -820,7 +825,7 @@ export default function App() {
       <RecipientSelector open={recipientOpen} onClose={() => setRecipientOpen(false)}
         message={pendingMessage} imageUrl={pendingImageUrl} videoUrl={pendingVideoUrl}
         recipients={recipients} gatewayOnline={gatewayOnline}
-        userGi={giList} isAdmin={isAdmin}
+        userGi={giList} userUltg={ultgList} userSubordinateGis={subordinateGiList} isAdmin={isAdmin}
         onSendBulk={handleSendBulk}
         onOpenSettings={() => { setRecipientOpen(false); setGwSettingsOpen(true) }} />
     </div>

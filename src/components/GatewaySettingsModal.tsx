@@ -334,29 +334,42 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
               />
             </div>
 
-            {/* Lokasi checklist */}
-            {(dataMaster.lokasi ?? []).length > 0 && (
+            {/* Lokasi checklist — GI + ULTG */}
+            {((dataMaster.lokasi ?? []).length > 0 || (dataMaster.uptUltg ?? []).length > 0) && (
               <div>
                 <p className="text-xs font-medium text-gray-500 mb-1.5">
-                  Akses GI <span className="text-gray-400 font-normal">(kosong = Global / semua user)</span>
+                  Akses <span className="text-gray-400 font-normal">(kosong = Global / semua user)</span>
                 </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {(dataMaster.lokasi ?? []).map(l => (
-                    <button
-                      key={l}
-                      type="button"
-                      onClick={() => toggleLokasi(l)}
-                      className={[
-                        'text-xs px-2.5 py-1 rounded-lg border font-medium transition-colors',
-                        newLokasi.includes(l)
-                          ? 'bg-amber-500 border-amber-500 text-white'
-                          : 'bg-white border-pln-border text-gray-600 hover:border-amber-400 hover:text-amber-600',
-                      ].join(' ')}
-                    >
-                      {l}
-                    </button>
-                  ))}
-                </div>
+                {(dataMaster.uptUltg ?? []).length > 0 && (
+                  <>
+                    <p className="text-[10px] text-gray-400 uppercase tracking-wide mb-1">ULTG</p>
+                    <div className="flex flex-wrap gap-1.5 mb-2">
+                      {(dataMaster.uptUltg ?? []).map(l => (
+                        <button key={l} type="button" onClick={() => toggleLokasi(l)}
+                          className={['text-xs px-2.5 py-1 rounded-lg border font-medium transition-colors',
+                            newLokasi.includes(l) ? 'bg-pln-blue border-pln-blue text-white' : 'bg-white border-pln-border text-gray-600 hover:border-pln-blue hover:text-pln-blue',
+                          ].join(' ')}>
+                          {l}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+                {(dataMaster.lokasi ?? []).length > 0 && (
+                  <>
+                    <p className="text-[10px] text-gray-400 uppercase tracking-wide mb-1">GI</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(dataMaster.lokasi ?? []).map(l => (
+                        <button key={l} type="button" onClick={() => toggleLokasi(l)}
+                          className={['text-xs px-2.5 py-1 rounded-lg border font-medium transition-colors',
+                            newLokasi.includes(l) ? 'bg-amber-500 border-amber-500 text-white' : 'bg-white border-pln-border text-gray-600 hover:border-amber-400 hover:text-amber-600',
+                          ].join(' ')}>
+                          {l}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
             )}
 

@@ -66,6 +66,7 @@ function RoleBadge({ role }: { role: UserRole }) {
 export function UserManagementPage({ token, currentUserId }: UserManagementPageProps) {
   const { dataMaster } = useSettings()
   const lokasiList = dataMaster.lokasi ?? []
+  const uptUltgList = dataMaster.uptUltg ?? []
 
   const [users, setUsers]           = useState<UserRecord[]>([])
   const [loading, setLoading]       = useState(true)
@@ -81,6 +82,7 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
   const [addPassword, setAddPassword] = useState('')
   const [addRole, setAddRole]         = useState<UserRole>('admin_ultg')
   const [addGis, setAddGis]           = useState<string[]>([])
+  const [addUltg, setAddUltg]         = useState('')
   const [addFullName, setAddFullName] = useState('')
   const [addJabatan, setAddJabatan]   = useState('')
   const [addNoInduk, setAddNoInduk]   = useState('')
@@ -92,6 +94,7 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
   const [editUsername, setEditUsername] = useState('')
   const [editRole, setEditRole]         = useState<UserRole>('admin_ultg')
   const [editGis, setEditGis]           = useState<string[]>([])
+  const [editUltg, setEditUltg]         = useState('')
   const [editPassword, setEditPassword] = useState('')
   const [editFullName, setEditFullName] = useState('')
   const [editJabatan, setEditJabatan]   = useState('')
@@ -110,7 +113,7 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
   useEffect(() => { refresh() }, [refresh])
 
   const resetAddForm = () => {
-    setAddUsername(''); setAddPassword(''); setAddRole('admin_ultg'); setAddGis([])
+    setAddUsername(''); setAddPassword(''); setAddRole('admin_ultg'); setAddGis([]); setAddUltg('')
     setAddFullName(''); setAddJabatan(''); setAddNoInduk(''); setAddNoHp(''); setAddAvatar('')
     setShowAddPw(false); setFormError('')
   }
@@ -123,7 +126,8 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
       username: addUsername.trim(), password: addPassword, role: addRole,
       full_name: addFullName.trim(), jabatan: addJabatan.trim(),
       no_induk: addNoInduk.trim(), no_hp: addNoHp.trim(), avatar: addAvatar,
-      gi: addRole === 'admin_gi' ? addGis.join(',') : '',
+      gi:   addRole === 'admin_gi'   ? addGis.join(',') : '',
+      ultg: (addRole === 'admin_ultg' || addRole === 'admin_gi') ? addUltg : '',
     })
     setSubmitting(false)
     if ('error' in result) { setFormError(result.error); return }
@@ -135,6 +139,7 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
     setEditUsername(u.username)
     setEditRole(normalizeRole(u.role as string))
     setEditGis(u.gi ? u.gi.split(',').map(s => s.trim()).filter(Boolean) : [])
+    setEditUltg(u.ultg ?? '')
     setEditPassword('')
     setEditFullName(u.full_name ?? '')
     setEditJabatan(u.jabatan ?? '')
@@ -152,7 +157,8 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
       username: editUsername.trim(), role: editRole,
       full_name: editFullName.trim(), jabatan: editJabatan.trim(),
       no_induk: editNoInduk.trim(), no_hp: editNoHp.trim(), avatar: editAvatar,
-      gi: editRole === 'admin_gi' ? editGis.join(',') : '',
+      gi:   editRole === 'admin_gi'   ? editGis.join(',') : '',
+      ultg: (editRole === 'admin_ultg' || editRole === 'admin_gi') ? editUltg : '',
     }
     if (editPassword) payload.password = editPassword
     const result = await updateUser(token, editingId!, payload)
@@ -262,6 +268,24 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                     </div>
                   </div>
                 )}
+                {(addRole === 'admin_ultg' || addRole === 'admin_gi') && uptUltgList.length > 0 && (
+                  <div className="rounded-xl border border-pln-border bg-pln-surface p-2 space-y-1">
+                    <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1 pb-1">
+                      ULTG {addRole === 'admin_gi' && <span className="text-gray-300 normal-case">(induk GI ini)</span>}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5 px-1">
+                      {uptUltgList.map(l => (
+                        <button key={l} type="button"
+                          onClick={() => setAddUltg(addUltg === l ? '' : l)}
+                          className={['text-xs px-2.5 py-1 rounded-lg border font-medium transition-colors',
+                            addUltg === l ? 'bg-pln-blue border-pln-blue text-white' : 'bg-white border-pln-border text-gray-600 hover:border-pln-blue',
+                          ].join(' ')}>
+                          {l}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -356,6 +380,12 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                           <Hash className="h-3 w-3" />{u.no_induk}
                         </span>
                       )}
+                      {u.role === 'admin_ultg' && u.ultg && (
+                        <p className="text-xs text-gray-500 flex items-center gap-1">
+                          <span className="font-medium">ULTG:</span>
+                          <span>{u.ultg}</span>
+                        </p>
+                      )}
                       {u.role === 'admin_gi' && u.gi && (
                         <span className="flex items-start gap-1 text-[11px] text-amber-600 font-medium">
                           <Briefcase className="h-3 w-3 mt-0.5 flex-shrink-0" />
@@ -442,6 +472,24 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                                     onChange={e => setEditGis(prev => e.target.checked ? [...prev, l] : prev.filter(g => g !== l))} />
                                   {l}
                                 </label>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        {(editRole === 'admin_ultg' || editRole === 'admin_gi') && uptUltgList.length > 0 && (
+                          <div className="rounded-xl border border-pln-border bg-pln-surface p-2 space-y-1">
+                            <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1 pb-1">
+                              ULTG {editRole === 'admin_gi' && <span className="text-gray-300 normal-case">(induk GI ini)</span>}
+                            </p>
+                            <div className="flex flex-wrap gap-1.5 px-1">
+                              {uptUltgList.map(l => (
+                                <button key={l} type="button"
+                                  onClick={() => setEditUltg(editUltg === l ? '' : l)}
+                                  className={['text-xs px-2.5 py-1 rounded-lg border font-medium transition-colors',
+                                    editUltg === l ? 'bg-pln-blue border-pln-blue text-white' : 'bg-white border-pln-border text-gray-600 hover:border-pln-blue',
+                                  ].join(' ')}>
+                                  {l}
+                                </button>
                               ))}
                             </div>
                           </div>

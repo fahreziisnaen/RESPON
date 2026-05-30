@@ -101,6 +101,7 @@ async function initDB() {
         no_hp         VARCHAR(20)  NOT NULL DEFAULT '',
         avatar        MEDIUMTEXT,
         gi            VARCHAR(100) NOT NULL DEFAULT '',
+        ultg          VARCHAR(500) NOT NULL DEFAULT '',
         created_at    DATETIME DEFAULT NOW()
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     `)
@@ -123,6 +124,7 @@ async function initDB() {
       "ALTER TABLE users ADD COLUMN IF NOT EXISTS no_hp      VARCHAR(20)  NOT NULL DEFAULT ''",
       "ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar     MEDIUMTEXT",
       "ALTER TABLE users ADD COLUMN IF NOT EXISTS gi         VARCHAR(500) NOT NULL DEFAULT ''",
+      "ALTER TABLE users ADD COLUMN IF NOT EXISTS ultg       VARCHAR(500) NOT NULL DEFAULT ''",
       "ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at DATETIME DEFAULT NOW()",
       "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS role    VARCHAR(20) NOT NULL DEFAULT 'admin_ultg'",
     ]
@@ -314,12 +316,13 @@ async function authenticate(req, res) {
   if (!token) { res.status(401).json({ error: 'Unauthorized' }); return null }
 
   const [[session]] = await pool.execute(
-    `SELECT s.user_id, s.role, u.gi
+    `SELECT s.user_id, s.role, u.gi, u.ultg
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token = ? AND s.expires_at > ?`,
     [token, Date.now()],
   )
   if (!session) { res.status(401).json({ error: 'Session expired atau tidak valid' }); return null }
+  session.subordinateGis = await getSubordinateGis(session.role, session.ultg)
   return session
 }
 
@@ -396,6 +399,8 @@ app.post('/api/auth/login', h(async (req, res) => {
     no_hp:     user.no_hp,
     avatar:    user.avatar ?? '',
     gi:        user.gi,
+    ultg:      user.ultg,
+    subordinateGis: await getSubordinateGis(user.role, user.ultg),
   })
 }))
 
@@ -661,7 +666,7 @@ app.get('/api/trending/beban', requireAnyAuth, h(async (req, res) => {
 // ── User Management (admin only) ──────────────────────────────
 app.get('/api/users', requireAdmin, h(async (_req, res) => {
   const [rows] = await pool.execute(
-    'SELECT id, username, role, full_name, jabatan, no_induk, no_hp, avatar, gi, created_at FROM users ORDER BY id',
+    'SELECT id, username, role, full_name, jabatan, no_induk, no_hp, avatar, gi, ultg, created_at FROM users ORDER BY id',
   )
   res.json(rows)
 }))
@@ -677,11 +682,11 @@ app.post('/api/users', requireAdmin, h(async (req, res) => {
   }
   try {
     const [result] = await pool.execute(
-      'INSERT INTO users (username, password_hash, role, full_name, jabatan, no_induk, no_hp, avatar, gi) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [username.trim(), sha256(password), role, full_name, jabatan, no_induk, no_hp, avatar, gi],
+      'INSERT INTO users (username, password_hash, role, full_name, jabatan, no_induk, no_hp, avatar, gi, ultg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [username.trim(), sha256(password), role, full_name, jabatan, no_induk, no_hp, avatar, gi, ultg ?? ''],
     )
     const [[user]] = await pool.execute(
-      'SELECT id, username, role, full_name, jabatan, no_induk, no_hp, avatar, gi, created_at FROM users WHERE id = ?',
+      'SELECT id, username, role, full_name, jabatan, no_induk, no_hp, avatar, gi, ultg, created_at FROM users WHERE id = ?',
       [result.insertId],
     )
     res.status(201).json(user)
@@ -693,18 +698,18 @@ app.post('/api/users', requireAdmin, h(async (req, res) => {
 
 app.put('/api/users/:id', requireAdmin, h(async (req, res) => {
   const [[user]] = await pool.execute(
-    'SELECT id, username, role, full_name, jabatan, no_induk, no_hp, avatar, gi FROM users WHERE id = ?',
+    'SELECT id, username, role, full_name, jabatan, no_induk, no_hp, avatar, gi, ultg FROM users WHERE id = ?',
     [req.params.id],
   )
   if (!user) return res.status(404).json({ error: 'User tidak ditemukan' })
 
-  const { username, role, password, full_name, jabatan, no_induk, no_hp, avatar, gi } = req.body ?? {}
+  const { username, role, password, full_name, jabatan, no_induk, no_hp, avatar, gi, ultg } = req.body ?? {}
   if (role !== undefined && !['superadmin', 'admin_ultg', 'admin_gi'].includes(role)) {
     return res.status(400).json({ error: 'Role tidak valid' })
   }
   try {
     await pool.execute(
-      'UPDATE users SET username=?, role=?, full_name=?, jabatan=?, no_induk=?, no_hp=?, avatar=?, gi=? WHERE id=?',
+      'UPDATE users SET username=?, role=?, full_name=?, jabatan=?, no_induk=?, no_hp=?, avatar=?, gi=?, ultg=? WHERE id=?',
       [
         username?.trim()  ?? user.username,
         role              ?? user.role,
@@ -714,6 +719,7 @@ app.put('/api/users/:id', requireAdmin, h(async (req, res) => {
         no_hp             ?? user.no_hp,
         avatar            ?? user.avatar,
         gi                ?? user.gi,
+        ultg              ?? user.ultg,
         req.params.id,
       ],
     )
@@ -727,7 +733,7 @@ app.put('/api/users/:id', requireAdmin, h(async (req, res) => {
   }
 
   const [[updated]] = await pool.execute(
-    'SELECT id, username, role, full_name, jabatan, no_induk, no_hp, avatar, gi, created_at FROM users WHERE id = ?',
+    'SELECT id, username, role, full_name, jabatan, no_induk, no_hp, avatar, gi, ultg, created_at FROM users WHERE id = ?',
     [req.params.id],
   )
   res.json(updated)

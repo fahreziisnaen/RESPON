@@ -14,6 +14,8 @@ export interface AuthSession {
   no_hp:     string
   avatar:    string
   gi:        string
+  ultg:      string
+  subordinateGis?: string
 }
 
 const SESSION_KEY = 'pln_auth_v2'

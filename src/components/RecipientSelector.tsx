@@ -16,6 +16,8 @@ interface RecipientSelectorProps {
   recipients: GatewayRecipient[]
   gatewayOnline: boolean | null
   userGi?: string[]
+  userUltg?: string[]
+  userSubordinateGis?: string[]
   isAdmin?: boolean
   onSendBulk: (
     selected: GatewayRecipient[],
@@ -43,15 +45,20 @@ const TYPE_COLOR: Record<RecipientType, string> = {
 
 export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
   open, onClose, message, imageUrl, videoUrl, recipients, gatewayOnline,
-  userGi, isAdmin,
+  userGi, userUltg, userSubordinateGis, isAdmin,
   onSendBulk, onOpenSettings,
 }) => {
   // Filter recipients berdasarkan lokasi user
   const visibleRecipients = recipients.filter(r => {
-    if (isAdmin) return true                          // superadmin lihat semua
-    if (!r.lokasi || r.lokasi.length === 0) return true  // global — semua user
-    if (!userGi || userGi.length === 0) return false     // non-GI tidak lihat tagged
-    return r.lokasi.some(l => userGi.includes(l))    // GI match
+    if (isAdmin) return true                                    // superadmin lihat semua
+    if (!r.lokasi || r.lokasi.length === 0) return true        // global — semua user
+    if (userGi?.length)   return r.lokasi.some(l => userGi.includes(l))   // admin_gi: match GI
+    if (userUltg?.length) {
+      // admin_ultg: match ULTG-nya ATAU GI yang berada di bawah ULTG-nya
+      const allowed = [...userUltg, ...(userSubordinateGis ?? [])]
+      return r.lokasi.some(l => allowed.includes(l))
+    }
+    return false
   })
 
   const [selected, setSelected] = useState<Set<string>>(new Set())

@@ -315,6 +315,7 @@ export interface UserRecord {
   no_hp:     string
   avatar:    string
   gi:        string
+  ultg:      string
   created_at: string
 }
 
