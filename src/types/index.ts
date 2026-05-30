@@ -59,7 +59,7 @@ export interface IndikasiSectionData {
   fl: string
 }
 
-export type HistoryType = 'deklarasi' | 'laporan' | 'manuver' | 'jurnal_gangguan' | 'laporan_pekerjaan' | 'laporan_beban'
+export type HistoryType = 'deklarasi' | 'laporan' | 'manuver' | 'jurnal_gangguan' | 'laporan_pekerjaan' | 'laporan_beban' | 'temuan'
 
 export interface GangguanRecord {
   id: number
@@ -316,6 +316,28 @@ export interface UserRecord {
   avatar:    string
   gi:        string
   created_at: string
+}
+
+// ─── Temuan Anomali ──────────────────────────────────────────
+
+export interface TemuanItem {
+  id: string
+  text: string
+  selesai: boolean
+}
+
+export interface TemuanFormData {
+  uptUltg: string
+  lokasi: string
+  tanggal: string
+  jam: string
+  temuan: string
+  tindakLanjut: TemuanItem[]
+  cuaca: string
+  photoUrls: string[]
+  photoGridUrl: string
+  videoUrl: string
+  keterangan: string
 }
 
 // ─── WA Gateway ──────────────────────────────────────────────

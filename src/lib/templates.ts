@@ -1,6 +1,6 @@
 import { format, parseISO } from 'date-fns'
 import { id as idLocale } from 'date-fns/locale'
-import type { DeklarasiFormData, LaporanFormData, IndikasiSectionData, ManuverFormData, ManuverTemplate, JurnalGangguanFormData, CounterFasa, LaporanPekerjaanFormData, JurnalBebanFormData } from '../types'
+import type { DeklarasiFormData, LaporanFormData, IndikasiSectionData, ManuverFormData, ManuverTemplate, JurnalGangguanFormData, CounterFasa, LaporanPekerjaanFormData, JurnalBebanFormData, TemuanFormData } from '../types'
 
 export const formatIndonesianDate = (dateStr: string): string => {
   if (!dateStr) return '—'
@@ -492,4 +492,53 @@ export function generateJurnalBeban(d: JurnalBebanFormData): string {
     `*👤 Petugas Piket GI :*`,
     `${d.piketGi || '—'} | ${d.noHp || '—'}`,
   ].join('\n')
+}
+
+// ─── Temuan Anomali ──────────────────────────────────────────
+
+export function generateTemuan(d: TemuanFormData): string {
+  let header = ''
+  if (d.uptUltg) {
+    const [upt = '', ultg = ''] = d.uptUltg.split(' - ')
+    const lines = [
+      upt.trim() ? `*${upt.trim().toUpperCase()}*` : '',
+      ultg.trim() ? `*${ultg.trim().toUpperCase()}*` : '',
+      d.lokasi ? `*${d.lokasi.toUpperCase()}*` : '',
+    ].filter(Boolean)
+    header = lines.join('\n')
+  } else {
+    header = d.lokasi ? `*${d.lokasi.toUpperCase()}*` : '—'
+  }
+
+  const dateStr = d.tanggal
+    ? (/^\d{4}-\d{2}-\d{2}$/.test(d.tanggal)
+        ? format(new Date(d.tanggal + 'T00:00:00'), 'EEEE, d MMMM yyyy', { locale: idLocale })
+        : d.tanggal)
+    : '—'
+
+  const validItems = d.tindakLanjut.filter(i => i.text.trim())
+  const tindakLanjutLines = validItems.length > 0
+    ? validItems.map((item, idx) => `${idx + 1}. ${item.text.trim()}${item.selesai ? ' ✅' : ''}`)
+      .join('\n')
+    : '—'
+
+  const allDone = validItems.length > 0 && validItems.every(i => i.selesai)
+  const penutup = allDone
+    ? 'Alhamdulillah pekerjaan perbaikan anomali hari ini diberikan kelancaran dan kemudahan, aman peralatan dan personil 🤲🏻'
+    : 'Semoga pekerjaan perbaikan anomali diberikan kelancaran dan kemudahan, aman peralatan dan personil 🤲🏻'
+
+  return `${header}
+
+📅 ${dateStr}
+🕐 Jam ${d.jam || '—'} WIB
+
+*🔍 Temuan :*
+${d.temuan.trim() || '—'}
+
+*🔧 Tindak Lanjut:*
+${tindakLanjutLines}
+
+*🌤️ Kondisi Cuaca :* ${d.cuaca || '—'}
+
+${penutup}`
 }

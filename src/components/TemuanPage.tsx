@@ -1,0 +1,440 @@
+import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
+import { format } from 'date-fns'
+import { AlertTriangle, Plus, Trash2, Save, CheckCircle2, Loader2, Upload, Image, LayoutGrid, CloudRain, Pencil, Video } from 'lucide-react'
+import type { DataMaster, TemuanFormData, TemuanItem } from '../types'
+import { generateTemuan } from '../lib/templates'
+import { saveRecord, updateRecord } from '../lib/gangguan-api'
+import { uploadWithProgress } from '../lib/upload'
+import { WhatsAppPreview } from './WhatsAppPreview'
+import { PhotoGridModal } from './PhotoGridModal'
+import { SearchableSelect } from './ui/SearchableSelect'
+
+const MAX_PHOTOS = 4
+
+const CUACA_OPTIONS = [
+  'Cerah', 'Berawan', 'Hujan Ringan', 'Hujan Sedang', 'Hujan Lebat',
+  'Petir', 'Berkabut', 'Berangin',
+]
+
+function nowDate() { return format(new Date(), 'yyyy-MM-dd') }
+function nowTime() { return format(new Date(), 'HH:mm') }
+function makeItem(): TemuanItem { return { id: crypto.randomUUID(), text: '', selesai: false } }
+
+interface TemuanPageProps {
+  dataMaster: DataMaster
+  gatewayOnline: boolean | null
+  gatewayConfigured: boolean
+  onSendViaGateway: (message: string, imageUrl?: string, videoUrl?: string) => void
+  lockedGis?: string[]
+  editingId?: number
+  editingData?: TemuanFormData
+  onEditComplete?: () => void
+}
+
+export function TemuanPage({
+  dataMaster, gatewayOnline, gatewayConfigured, onSendViaGateway,
+  lockedGis, editingId, editingData, onEditComplete,
+}: TemuanPageProps) {
+  const [form, setForm] = useState<TemuanFormData>(() => editingData ?? {
+    uptUltg: '',
+    lokasi: lockedGis?.[0] ?? '',
+    tanggal: nowDate(),
+    jam: nowTime(),
+    temuan: '',
+    tindakLanjut: [makeItem()],
+    cuaca: '',
+    photoUrls: [],
+    photoGridUrl: '',
+    videoUrl: '',
+    keterangan: '',
+  })
+
+  useEffect(() => {
+    if (editingData) { setForm(editingData); setSaveStatus('idle') }
+  }, [editingData])
+
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const [uploading, setUploading] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState<{ index: number; total: number; percent: number } | null>(null)
+  const [gridModalOpen, setGridModalOpen] = useState(false)
+  const [modalInitialPhotos, setModalInitialPhotos] = useState<string[]>([])
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [videoUploading, setVideoUploading] = useState(false)
+  const [videoProgress, setVideoProgress] = useState(0)
+  const videoInputRef = useRef<HTMLInputElement>(null)
+
+  const set = (patch: Partial<TemuanFormData>) => setForm(prev => ({ ...prev, ...patch }))
+  const inputCls = 'w-full h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors'
+
+  const addItem = () => set({ tindakLanjut: [...form.tindakLanjut, makeItem()] })
+  const removeItem = (id: string) => set({ tindakLanjut: form.tindakLanjut.filter(i => i.id !== id) })
+  const updateItem = (id: string, patch: Partial<TemuanItem>) =>
+    set({ tindakLanjut: form.tindakLanjut.map(i => i.id === id ? { ...i, ...patch } : i) })
+
+  const handleFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? [])
+    if (!files.length) return
+    const remaining = MAX_PHOTOS - form.photoUrls.length
+    const toUpload = files.slice(0, remaining)
+    if (!toUpload.length) return
+    if (fileInputRef.current) fileInputRef.current.value = ''
+    setUploading(true)
+    const uploaded: string[] = []
+    for (let i = 0; i < toUpload.length; i++) {
+      setUploadProgress({ index: i + 1, total: toUpload.length, percent: 0 })
+      try {
+        const url = await uploadWithProgress(toUpload[i], percent => {
+          setUploadProgress({ index: i + 1, total: toUpload.length, percent })
+        })
+        uploaded.push(url)
+      } catch { /* skip */ }
+    }
+    setUploading(false)
+    setUploadProgress(null)
+    if (uploaded.length > 0) {
+      const allPhotos = [...form.photoUrls, ...uploaded]
+      setModalInitialPhotos(allPhotos)
+      setGridModalOpen(true)
+    }
+  }, [form.photoUrls])
+
+  const openGridModal = () => { setModalInitialPhotos([...form.photoUrls]); setGridModalOpen(true) }
+  const handleGridConfirm = (photoUrls: string[], gridUrl: string) => { set({ photoUrls, photoGridUrl: gridUrl }); setGridModalOpen(false) }
+
+  const handleVideoChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (videoInputRef.current) videoInputRef.current.value = ''
+    setVideoUploading(true)
+    setVideoProgress(0)
+    try {
+      const url = await uploadWithProgress(file, pct => setVideoProgress(pct))
+      set({ videoUrl: url })
+    } catch { /* skip */ }
+    setVideoUploading(false)
+    setVideoProgress(0)
+  }, [])
+
+  const preview = useMemo(() => generateTemuan(form), [form])
+
+  const buildParams = (f: TemuanFormData) => ({
+    type: 'temuan' as const,
+    data: f,
+    meta: {
+      label: 'Temuan Anomali',
+      tanggal: f.tanggal,
+      waktu: f.jam,
+      lokasi: f.lokasi,
+      summary: f.temuan.slice(0, 60) || '—',
+    },
+  })
+
+  const handleSave = useCallback(async () => {
+    setSaveStatus('saving')
+    const result = editingId
+      ? await updateRecord(editingId, buildParams(form))
+      : await saveRecord(buildParams(form))
+    setSaveStatus(result ? 'saved' : 'error')
+    if (result && editingId) onEditComplete?.()
+  }, [form, editingId, onEditComplete])
+
+  const handleSendViaGateway = useCallback(async () => {
+    if (saveStatus !== 'saved') {
+      const result = editingId
+        ? await updateRecord(editingId, buildParams(form))
+        : await saveRecord(buildParams(form))
+      if (result) { setSaveStatus('saved'); if (editingId) onEditComplete?.() }
+    }
+    onSendViaGateway(preview, form.photoGridUrl || undefined, form.videoUrl || undefined)
+  }, [saveStatus, form, preview, editingId, onSendViaGateway, onEditComplete])
+
+  return (
+    <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+      <div className="space-y-4">
+
+        {editingId && (
+          <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 flex items-center gap-2 text-sm">
+            <Pencil className="h-4 w-4 text-amber-600 flex-shrink-0" />
+            <span className="text-amber-700 font-medium flex-1">Mode Edit — Catatan #{editingId}</span>
+            <button type="button" onClick={onEditComplete} className="text-amber-500 hover:text-amber-700 text-xs font-semibold">Batal</button>
+          </div>
+        )}
+
+        {/* Informasi Laporan */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-red-50">
+              <AlertTriangle className="h-3.5 w-3.5 text-red-500" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Informasi Laporan</span>
+          </div>
+          <div className="card-section-body">
+            <div>
+              <label className="field-label">UPT - ULTG</label>
+              <SearchableSelect
+                value={form.uptUltg}
+                onChange={v => set({ uptUltg: v })}
+                options={dataMaster.uptUltg}
+                placeholder="Pilih UPT-ULTG..."
+              />
+            </div>
+            <div>
+              <label className="field-label">Lokasi GI</label>
+              <SearchableSelect
+                value={form.lokasi}
+                onChange={v => set({ lokasi: v })}
+                options={lockedGis ?? dataMaster.lokasi}
+                placeholder="Pilih lokasi..."
+                disabled={lockedGis?.length === 1}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="field-label">Tanggal</label>
+                <input type="date" value={form.tanggal} onChange={e => set({ tanggal: e.target.value })} className={inputCls} />
+              </div>
+              <div>
+                <label className="field-label">Jam</label>
+                <input type="time" value={form.jam} onChange={e => set({ jam: e.target.value })} className={inputCls} />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Temuan */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-amber-50">
+              <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Temuan</span>
+          </div>
+          <div className="card-section-body">
+            <textarea
+              value={form.temuan}
+              onChange={e => set({ temuan: e.target.value })}
+              rows={4}
+              placeholder="Deskripsikan temuan anomali / alarm..."
+              className="w-full rounded-xl border border-pln-border px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors resize-none"
+            />
+          </div>
+        </div>
+
+        {/* Tindak Lanjut */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-blue-50">
+              <CheckCircle2 className="h-3.5 w-3.5 text-blue-500" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Tindak Lanjut</span>
+          </div>
+          <div className="card-section-body">
+            <div className="space-y-2">
+              {form.tindakLanjut.map((item, idx) => (
+                <div key={item.id} className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-gray-400 w-5 flex-shrink-0 text-right">{idx + 1}.</span>
+                  <input
+                    value={item.text}
+                    onChange={e => updateItem(item.id, { text: e.target.value })}
+                    placeholder={`Langkah ${idx + 1}...`}
+                    className="flex-1 h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => updateItem(item.id, { selesai: !item.selesai })}
+                    className={[
+                      'h-9 w-9 rounded-xl border flex items-center justify-center flex-shrink-0 transition-colors text-sm',
+                      item.selesai
+                        ? 'bg-emerald-500 border-emerald-500 text-white'
+                        : 'bg-white border-pln-border text-gray-300 hover:border-emerald-400 hover:text-emerald-400',
+                    ].join(' ')}
+                    title={item.selesai ? 'Tandai belum selesai' : 'Tandai selesai'}
+                  >
+                    ✅
+                  </button>
+                  {form.tindakLanjut.length > 1 && (
+                    <button type="button" onClick={() => removeItem(item.id)} className="text-red-400 hover:text-red-600 flex-shrink-0">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+            <button type="button" onClick={addItem}
+              className="w-full h-9 rounded-xl border border-dashed border-pln-border text-xs text-gray-400 hover:border-pln-blue hover:text-pln-blue transition-colors flex items-center justify-center gap-1.5 mt-1">
+              <Plus className="h-3.5 w-3.5" /> Tambah Langkah
+            </button>
+          </div>
+        </div>
+
+        {/* Kondisi Cuaca */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-sky-50">
+              <CloudRain className="h-3.5 w-3.5 text-sky-500" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Kondisi Cuaca</span>
+          </div>
+          <div className="card-section-body">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {CUACA_OPTIONS.map(c => (
+                <button key={c} type="button" onClick={() => set({ cuaca: form.cuaca === c ? '' : c })}
+                  className={['h-9 rounded-xl border text-xs font-semibold transition-all duration-150',
+                    form.cuaca === c ? 'bg-pln-blue border-pln-blue text-white shadow-sm' : 'bg-white border-pln-border text-gray-600 hover:border-pln-blue hover:text-pln-blue',
+                  ].join(' ')}>
+                  {c}
+                </button>
+              ))}
+            </div>
+            <input value={form.cuaca} onChange={e => set({ cuaca: e.target.value })}
+              placeholder="Atau ketik kondisi cuaca..." className={inputCls + ' mt-2'} />
+          </div>
+        </div>
+
+        {/* Foto */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-purple-50">
+              <Image className="h-3.5 w-3.5 text-purple-600" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Foto</span>
+            <span className="ml-auto text-[10px] text-gray-400">maks {MAX_PHOTOS} foto</span>
+          </div>
+          <div className="card-section-body">
+            {form.photoGridUrl ? (
+              <div className="rounded-xl overflow-hidden border border-pln-border mb-2">
+                <img src={form.photoGridUrl} alt="Grid foto" className="w-full block" />
+                <div className="flex items-center justify-between px-3 py-1.5">
+                  <p className="text-[10px] text-gray-400">Grid foto yang akan dikirim ke WA</p>
+                  <button type="button" onClick={openGridModal} className="flex items-center gap-1 text-[10px] text-pln-blue font-semibold hover:underline">
+                    <LayoutGrid className="h-3 w-3" /> Kelola Grid
+                  </button>
+                </div>
+              </div>
+            ) : form.photoUrls.length > 0 && (
+              <div className="grid grid-cols-4 gap-1.5 mb-2">
+                {form.photoUrls.map((url, idx) => (
+                  <div key={url} className="rounded-lg overflow-hidden border border-pln-border aspect-square bg-gray-100">
+                    <img src={url} alt={`foto ${idx + 1}`} className="h-full w-full object-cover" />
+                  </div>
+                ))}
+              </div>
+            )}
+            {uploading && uploadProgress && (
+              <div className="space-y-1.5 mb-2">
+                <div className="flex items-center justify-between text-xs text-gray-500">
+                  <span className="flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" /> Mengunggah foto {uploadProgress.index}/{uploadProgress.total}...</span>
+                  <span className="font-medium tabular-nums">{uploadProgress.percent}%</span>
+                </div>
+                <div className="h-2 rounded-full bg-gray-100 overflow-hidden">
+                  <div className="h-full rounded-full bg-pln-blue transition-all duration-100" style={{ width: `${uploadProgress.percent}%` }} />
+                </div>
+              </div>
+            )}
+            <div className="flex gap-2">
+              {form.photoUrls.length < MAX_PHOTOS && (
+                <>
+                  <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFileChange} />
+                  <button type="button" onClick={() => fileInputRef.current?.click()} disabled={uploading}
+                    className="flex-1 h-10 rounded-xl border border-dashed border-pln-border text-xs text-gray-400 hover:border-pln-blue hover:text-pln-blue transition-colors flex items-center justify-center gap-2 disabled:opacity-40">
+                    <Upload className="h-3.5 w-3.5" />
+                    {uploading ? 'Mengunggah...' : `Upload Foto (${form.photoUrls.length}/${MAX_PHOTOS})`}
+                  </button>
+                </>
+              )}
+              {form.photoUrls.length > 0 && !form.photoGridUrl && (
+                <button type="button" onClick={openGridModal} disabled={uploading}
+                  className="h-10 px-3 rounded-xl border border-pln-border text-xs text-gray-500 hover:border-pln-blue hover:text-pln-blue transition-colors flex items-center gap-1.5 disabled:opacity-40">
+                  <LayoutGrid className="h-3.5 w-3.5" /> Buat Grid
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Video */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-rose-50">
+              <Video className="h-3.5 w-3.5 text-rose-500" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Video</span>
+            <span className="ml-auto text-[10px] text-gray-400">mp4, webm, mov</span>
+          </div>
+          <div className="card-section-body">
+            {form.videoUrl ? (
+              <div className="rounded-xl overflow-hidden border border-pln-border mb-2">
+                <video src={form.videoUrl} controls className="w-full max-h-48 bg-black block" />
+                <div className="flex items-center justify-between px-3 py-1.5">
+                  <p className="text-[10px] text-gray-400">Video siap dikirim ke WA</p>
+                  <button type="button" onClick={() => set({ videoUrl: '' })}
+                    className="text-[10px] text-red-500 font-semibold hover:underline">
+                    Hapus Video
+                  </button>
+                </div>
+              </div>
+            ) : null}
+            {videoUploading && (
+              <div className="space-y-1.5 mb-2">
+                <div className="flex items-center justify-between text-xs text-gray-500">
+                  <span className="flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" /> Mengunggah video...</span>
+                  <span className="font-medium tabular-nums">{videoProgress}%</span>
+                </div>
+                <div className="h-2 rounded-full bg-gray-100 overflow-hidden">
+                  <div className="h-full rounded-full bg-rose-500 transition-all duration-100" style={{ width: `${videoProgress}%` }} />
+                </div>
+              </div>
+            )}
+            {!form.videoUrl && (
+              <>
+                <input ref={videoInputRef} type="file" accept="video/mp4,video/webm,video/quicktime" className="hidden" onChange={handleVideoChange} />
+                <button type="button" onClick={() => videoInputRef.current?.click()} disabled={videoUploading}
+                  className="w-full h-10 rounded-xl border border-dashed border-pln-border text-xs text-gray-400 hover:border-rose-400 hover:text-rose-500 transition-colors flex items-center justify-center gap-2 disabled:opacity-40">
+                  <Upload className="h-3.5 w-3.5" />
+                  {videoUploading ? 'Mengunggah...' : 'Upload Video'}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Save */}
+        <div className="flex flex-col gap-1.5">
+          <button type="button" onClick={handleSave} disabled={!form.lokasi || saveStatus === 'saving'}
+            className={['w-full h-11 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-40',
+              saveStatus === 'saved' ? 'bg-green-500 text-white' : saveStatus === 'error' ? 'bg-red-500 text-white' : 'bg-pln-blue text-white hover:bg-pln-blue-dark',
+            ].join(' ')}>
+            {saveStatus === 'saving' ? <><Loader2 className="h-4 w-4 animate-spin" /> Menyimpan...</>
+              : saveStatus === 'saved' ? <><CheckCircle2 className="h-4 w-4" /> Tersimpan</>
+              : saveStatus === 'error' ? <><Save className="h-4 w-4" /> Gagal Simpan</>
+              : editingId ? <><Save className="h-4 w-4" /> Perbarui Catatan</>
+              : <><Save className="h-4 w-4" /> Simpan ke Riwayat</>}
+          </button>
+          {saveStatus === 'error' && <p className="text-xs text-red-500 text-center mt-1">Gagal menyimpan. Periksa koneksi dan coba lagi.</p>}
+        </div>
+      </div>
+
+      {/* Preview */}
+      <div className="xl:sticky xl:top-6 xl:self-start">
+        <div className="card-section">
+          <WhatsAppPreview
+            message={preview}
+            imageUrl={form.photoGridUrl || undefined}
+            title="Preview Temuan Anomali"
+            gatewayOnline={gatewayOnline}
+            gatewayConfigured={gatewayConfigured}
+            onSendViaGateway={() => handleSendViaGateway()}
+          />
+        </div>
+      </div>
+
+      <PhotoGridModal
+        open={gridModalOpen}
+        onClose={() => setGridModalOpen(false)}
+        initialPhotos={modalInitialPhotos}
+        maxPhotos={MAX_PHOTOS}
+        onConfirm={handleGridConfirm}
+      />
+    </div>
+  )
+}

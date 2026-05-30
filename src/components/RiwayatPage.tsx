@@ -5,9 +5,9 @@ import {
 } from 'lucide-react'
 import { listGangguan, getGangguan, deleteGangguan } from '../lib/gangguan-api'
 import { SearchableSelect } from './ui/SearchableSelect'
-import { generateDeklarasi, generateLaporan, generateJurnalGangguan, generateLaporanPekerjaan, generateJurnalBeban } from '../lib/templates'
+import { generateDeklarasi, generateLaporan, generateJurnalGangguan, generateLaporanPekerjaan, generateJurnalBeban, generateTemuan } from '../lib/templates'
 import type {
-  GangguanRecord, HistoryType, DeklarasiFormData, LaporanFormData, JurnalGangguanFormData, LaporanPekerjaanFormData, JurnalBebanFormData,
+  GangguanRecord, HistoryType, DeklarasiFormData, LaporanFormData, JurnalGangguanFormData, LaporanPekerjaanFormData, JurnalBebanFormData, TemuanFormData,
 } from '../types'
 
 interface RiwayatPageProps {
@@ -26,6 +26,7 @@ const TYPE_META: Record<HistoryType, { label: string; icon: React.ElementType; c
   jurnal_gangguan:   { label: 'Jurnal Gangguan',    icon: History,       color: 'text-red-600',     badge: 'bg-red-50 text-red-700 border-red-200'               },
   laporan_pekerjaan: { label: 'Laporan Pekerjaan',  icon: FileText,      color: 'text-indigo-600',  badge: 'bg-indigo-50 text-indigo-700 border-indigo-200'      },
   laporan_beban:     { label: 'Jurnal Beban',      icon: Database,      color: 'text-emerald-600', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200'    },
+  temuan:            { label: 'Temuan Anomali',    icon: AlertTriangle, color: 'text-red-500',     badge: 'bg-red-50 text-red-700 border-red-200'                },
 }
 
 const TYPE_LEFT: Record<HistoryType, string> = {
@@ -35,9 +36,10 @@ const TYPE_LEFT: Record<HistoryType, string> = {
   jurnal_gangguan:   'bg-red-500',
   laporan_pekerjaan: 'bg-indigo-500',
   laporan_beban:     'bg-emerald-500',
+  temuan:            'bg-red-500',
 }
 
-const ALL_TYPES: HistoryType[] = ['deklarasi', 'laporan', 'manuver', 'jurnal_gangguan', 'laporan_pekerjaan', 'laporan_beban']
+const ALL_TYPES: HistoryType[] = ['deklarasi', 'laporan', 'manuver', 'jurnal_gangguan', 'laporan_pekerjaan', 'laporan_beban', 'temuan']
 
 // ── Generate message from stored data ─────────────────────
 
@@ -50,6 +52,7 @@ function resolveMessage(record: GangguanRecord & { data: unknown }): string {
     if (record.type === 'laporan')            return generateLaporan(data as unknown as LaporanFormData)
     if (record.type === 'jurnal_gangguan')    return generateJurnalGangguan(data as unknown as JurnalGangguanFormData)
     if (record.type === 'laporan_pekerjaan')  return generateLaporanPekerjaan(data as unknown as LaporanPekerjaanFormData)
+    if (record.type === 'temuan')             return generateTemuan(data as unknown as TemuanFormData)
     if (record.type === 'laporan_beban') {
       const d = { ...data }
       if (!Array.isArray(d.pekHariIni)) d.pekHariIni = d.pekHariIni ? [String(d.pekHariIni)] : ['']

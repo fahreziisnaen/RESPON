@@ -12,6 +12,7 @@ interface RecipientSelectorProps {
   onClose: () => void
   message: string
   imageUrl?: string
+  videoUrl?: string
   recipients: GatewayRecipient[]
   gatewayOnline: boolean | null
   onSendBulk: (
@@ -19,6 +20,7 @@ interface RecipientSelectorProps {
     message: string,
     onUpdate: (outcomes: SendOutcome[]) => void,
     imageUrl?: string,
+    videoUrl?: string,
   ) => Promise<SendOutcome[]>
   onOpenSettings: () => void
 }
@@ -38,12 +40,13 @@ const TYPE_COLOR: Record<RecipientType, string> = {
 }
 
 export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
-  open, onClose, message, imageUrl, recipients, gatewayOnline,
+  open, onClose, message, imageUrl, videoUrl, recipients, gatewayOnline,
   onSendBulk, onOpenSettings,
 }) => {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [view, setView] = useState<ViewMode>('select')
   const [outcomes, setOutcomes] = useState<SendOutcome[]>([])
+  const [mediaChoice, setMediaChoice] = useState<'image' | 'video' | 'text'>('image')
 
   // Reset on open
   React.useEffect(() => {
@@ -51,8 +54,9 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
       setSelected(new Set())
       setView('select')
       setOutcomes([])
+      setMediaChoice(videoUrl && !imageUrl ? 'video' : imageUrl ? 'image' : 'text')
     }
-  }, [open])
+  }, [open, imageUrl, videoUrl])
 
   const toggle = (id: string) =>
     setSelected(prev => {
@@ -68,7 +72,9 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
     const targets = recipients.filter(r => selected.has(r.id))
     if (!targets.length) return
     setView('sending')
-    await onSendBulk(targets, message, setOutcomes, imageUrl)
+    const sendImage = mediaChoice === 'image' ? imageUrl : undefined
+    const sendVideo = mediaChoice === 'video' ? videoUrl : undefined
+    await onSendBulk(targets, message, setOutcomes, sendImage, sendVideo)
     setView('results')
   }
 
@@ -289,6 +295,31 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
               )
             })}
           </div>
+
+          {/* Media selector — only shown when there's image and/or video */}
+          {(imageUrl || videoUrl) && (
+            <div className="mb-3 p-3 bg-pln-surface rounded-xl border border-pln-border">
+              <p className="text-xs font-semibold text-gray-600 mb-2">Lampiran yang dikirim:</p>
+              <div className="flex gap-2 flex-wrap">
+                {imageUrl && (
+                  <button type="button" onClick={() => setMediaChoice('image')}
+                    className={['px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors', mediaChoice === 'image' ? 'bg-pln-blue border-pln-blue text-white' : 'bg-white border-pln-border text-gray-600 hover:border-pln-blue'].join(' ')}>
+                    🖼️ Foto Grid
+                  </button>
+                )}
+                {videoUrl && (
+                  <button type="button" onClick={() => setMediaChoice('video')}
+                    className={['px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors', mediaChoice === 'video' ? 'bg-pln-blue border-pln-blue text-white' : 'bg-white border-pln-border text-gray-600 hover:border-pln-blue'].join(' ')}>
+                    🎥 Video
+                  </button>
+                )}
+                <button type="button" onClick={() => setMediaChoice('text')}
+                  className={['px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors', mediaChoice === 'text' ? 'bg-pln-blue border-pln-blue text-white' : 'bg-white border-pln-border text-gray-600 hover:border-pln-blue'].join(' ')}>
+                  💬 Teks saja
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Footer */}
           <div className="flex items-center justify-between pt-3 border-t border-pln-border">

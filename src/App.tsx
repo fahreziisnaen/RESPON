@@ -19,16 +19,17 @@ import { JurnalGangguanPage } from './components/JurnalGangguanPage'
 import { LaporanBebanPage } from './components/LaporanBebanPage'
 import { LaporanPekerjaanPage } from './components/LaporanPekerjaanPage'
 import { TrendingPage } from './components/TrendingPage'
+import { TemuanPage } from './components/TemuanPage'
 import { useWaGateway } from './hooks/useWaGateway'
 import { useAuth } from './hooks/useAuth'
 import { useSettings } from './hooks/useSettings'
 import { authHeaders } from './lib/gangguan-api'
 import type {
   GatewayRecipient, SendOutcome, DeklarasiFormData, HistoryType,
-  JurnalGangguanFormData, LaporanPekerjaanFormData, JurnalBebanFormData, ManuverFormData, LaporanFormData,
+  JurnalGangguanFormData, LaporanPekerjaanFormData, JurnalBebanFormData, ManuverFormData, LaporanFormData, TemuanFormData,
 } from './types'
 
-type PageType = 'dashboard' | 'deklarasi' | 'laporan' | 'manuver' | 'riwayat' | 'akun' | 'jurnal_gangguan' | 'laporan_beban' | 'laporan_pekerjaan' | 'user_management' | 'data_master' | 'manuver_template' | 'trending'
+type PageType = 'dashboard' | 'deklarasi' | 'laporan' | 'manuver' | 'riwayat' | 'akun' | 'jurnal_gangguan' | 'laporan_beban' | 'laporan_pekerjaan' | 'temuan' | 'user_management' | 'data_master' | 'manuver_template' | 'trending'
 
 const PAGE_META: Record<PageType, { title: string; subtitle: string; icon: React.ElementType; color: string }> = {
   dashboard: { title: 'Dashboard', subtitle: 'Selamat datang di RESPON', icon: LayoutGrid, color: 'text-pln-blue' },
@@ -44,6 +45,7 @@ const PAGE_META: Record<PageType, { title: string; subtitle: string; icon: React
   data_master: { title: 'Data Master', subtitle: 'Kelola pilihan dropdown seluruh form', icon: Database, color: 'text-pln-blue' },
   manuver_template: { title: 'Template Manuver', subtitle: 'Kelola template langkah manuver GI', icon: Zap, color: 'text-amber-500' },
   trending: { title: 'Trending', subtitle: 'Tren aktivitas & beban gardu induk', icon: TrendingUp, color: 'text-emerald-600' },
+  temuan: { title: 'Temuan Anomali / Alarm GI', subtitle: 'Laporan temuan anomali dan tindak lanjut', icon: AlertTriangle, color: 'text-red-500' },
 }
 
 const NAV_ITEMS: { id: PageType; label: string; icon: React.ElementType }[] = [
@@ -54,6 +56,7 @@ const NAV_ITEMS: { id: PageType; label: string; icon: React.ElementType }[] = [
   { id: 'jurnal_gangguan', label: 'Jurnal Gangguan GI', icon: History },
   { id: 'laporan_pekerjaan', label: 'Laporan Progress Pekerjaan ULTG & GI', icon: FileText },
   { id: 'laporan_beban', label: 'Jurnal Beban GI', icon: Database },
+  { id: 'temuan', label: 'Temuan Anomali / Alarm GI', icon: AlertTriangle },
   { id: 'riwayat', label: 'Riwayat Report ULTG & GI', icon: Database },
   { id: 'trending', label: 'Trending', icon: TrendingUp },
 ]
@@ -77,6 +80,7 @@ export default function App() {
   const [recentList, setRecentList] = useState<RecentItem[]>([])
   const [pendingMessage, setPendingMessage] = useState('')
   const [pendingImageUrl, setPendingImageUrl] = useState<string | undefined>(undefined)
+  const [pendingVideoUrl, setPendingVideoUrl] = useState<string | undefined>(undefined)
 
   const [gwSettingsOpen, setGwSettingsOpen] = useState(false)
   const [recipientOpen, setRecipientOpen] = useState(false)
@@ -179,16 +183,17 @@ export default function App() {
     setEditingId(null); setEditingData(null); setEditingRecord(null)
   }, [])
 
-  const openRecipientSelector = useCallback((message: string, imageUrl?: string) => {
+  const openRecipientSelector = useCallback((message: string, imageUrl?: string, videoUrl?: string) => {
     setPendingMessage(message)
     setPendingImageUrl(imageUrl)
+    setPendingVideoUrl(videoUrl)
     if (!isConfigured || gatewayOnline !== true) setGwSettingsOpen(true)
     else setRecipientOpen(true)
   }, [isConfigured, gatewayOnline])
 
   const handleSendBulk = useCallback(
-    (selected: GatewayRecipient[], message: string, onUpdate: (o: SendOutcome[]) => void, imageUrl?: string) =>
-      sendBulk(selected, message, onUpdate, imageUrl),
+    (selected: GatewayRecipient[], message: string, onUpdate: (o: SendOutcome[]) => void, imageUrl?: string, videoUrl?: string) =>
+      sendBulk(selected, message, onUpdate, imageUrl, videoUrl),
     [sendBulk],
   )
 
@@ -222,6 +227,7 @@ export default function App() {
     { id: 'jurnal_gangguan' as PageType, title: 'Jurnal Gangguan GI', desc: 'Catat jurnal kejadian gangguan di gardu induk lengkap dengan data relay.', btn: 'Buat Jurnal', sub: 'Counter PMT & relay', icon: History, iBg: 'bg-red-100', iColor: 'text-red-600', bCls: 'bg-red-600 hover:bg-red-700 text-white', onClick: () => navigate('jurnal_gangguan') },
     { id: 'laporan_pekerjaan' as PageType, title: 'Laporan Progress Pekerjaan ULTG & GI', desc: 'Laporan proses pekerjaan per bidang harian dan kritikal.', btn: 'Buat Laporan', sub: 'Harpro/Hargi/Harjar/K3', icon: FileText, iBg: 'bg-indigo-100', iColor: 'text-indigo-600', bCls: 'bg-indigo-600 hover:bg-indigo-700 text-white', onClick: () => navigate('laporan_pekerjaan') },
     { id: 'laporan_beban' as PageType, title: 'Jurnal Beban GI', desc: 'Jurnal beban tegangan busbar, penghantar, trafo, dan suhu trafo GI.', btn: 'Buat Jurnal', sub: 'Tegangan & beban GI', icon: Database, iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('laporan_beban') },
+    { id: 'temuan' as PageType, title: 'Temuan Anomali / Alarm GI', desc: 'Laporan temuan anomali dan tindak lanjut perbaikan.', btn: 'Buat Laporan', sub: 'Temuan & tindak lanjut', icon: AlertTriangle, iBg: 'bg-red-100', iColor: 'text-red-500', bCls: 'bg-red-500 hover:bg-red-600 text-white', onClick: () => navigate('temuan') },
     { id: 'riwayat' as PageType, title: 'Riwayat Report ULTG & GI', desc: 'Lihat dan kelola riwayat semua laporan yang tersimpan.', btn: 'Lihat Riwayat', sub: 'Arsip laporan', icon: Database, iBg: 'bg-purple-100', iColor: 'text-purple-600', bCls: 'bg-purple-600 hover:bg-purple-700 text-white', onClick: () => navigate('riwayat') },
     { id: 'trending' as PageType, title: 'Trending', desc: 'Tren aktivitas dan beban gardu induk — busbar, penghantar, trafo & suhu.', btn: 'Lihat Trending', sub: 'Grafik mingguan & bulanan', icon: TrendingUp, iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('trending') },
   ]
@@ -231,6 +237,7 @@ export default function App() {
     { id: 'laporan_beban' as PageType, title: 'Jurnal Beban GI', desc: 'Jurnal beban tegangan busbar, penghantar, trafo, dan suhu.', btn: 'Buat Jurnal', sub: 'Tegangan & beban GI', icon: Database, iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('laporan_beban') },
     { id: 'jurnal_gangguan' as PageType, title: 'Jurnal Gangguan GI', desc: 'Catat jurnal kejadian gangguan di gardu induk.', btn: 'Buat Jurnal', sub: 'Counter PMT & relay', icon: History, iBg: 'bg-red-100', iColor: 'text-red-600', bCls: 'bg-red-600 hover:bg-red-700 text-white', onClick: () => navigate('jurnal_gangguan') },
     { id: 'laporan_pekerjaan' as PageType, title: 'Laporan Progress Pekerjaan ULTG & GI', desc: 'Laporan proses pekerjaan harian dan kritikal GI.', btn: 'Buat Laporan', sub: 'Harian / kritikal', icon: FileText, iBg: 'bg-indigo-100', iColor: 'text-indigo-600', bCls: 'bg-indigo-600 hover:bg-indigo-700 text-white', onClick: () => navigate('laporan_pekerjaan') },
+    { id: 'temuan' as PageType, title: 'Temuan Anomali / Alarm GI', desc: 'Laporan temuan anomali dan tindak lanjut perbaikan.', btn: 'Buat Laporan', sub: 'Temuan & tindak lanjut', icon: AlertTriangle, iBg: 'bg-red-100', iColor: 'text-red-500', bCls: 'bg-red-500 hover:bg-red-600 text-white', onClick: () => navigate('temuan') },
     { id: 'riwayat' as PageType, title: 'Riwayat GI', desc: 'Lihat dan kelola riwayat catatan GI yang tersimpan.', btn: 'Lihat Riwayat', sub: 'Arsip catatan GI', icon: Database, iBg: 'bg-purple-100', iColor: 'text-purple-600', bCls: 'bg-purple-600 hover:bg-purple-700 text-white', onClick: () => navigate('riwayat') },
     { id: 'trending' as PageType, title: 'Trending', desc: 'Tren beban GI — busbar, penghantar, trafo & suhu trafo.', btn: 'Lihat Trending', sub: 'Grafik mingguan & bulanan', icon: TrendingUp, iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('trending') },
   ] : []
@@ -656,9 +663,9 @@ export default function App() {
                 onEditRecord={handleEditRecord}
                 allowedTypes={
                   isAdminGi
-                    ? ['manuver', 'jurnal_gangguan', 'laporan_beban', 'laporan_pekerjaan']
+                    ? ['manuver', 'jurnal_gangguan', 'laporan_beban', 'laporan_pekerjaan', 'temuan']
                     : !isAdmin
-                      ? ['deklarasi', 'laporan', 'laporan_pekerjaan']
+                      ? ['deklarasi', 'laporan', 'laporan_pekerjaan', 'temuan']
                       : undefined
                 }
                 allowedLokasi={isAdminGi ? giList : undefined}
@@ -700,6 +707,19 @@ export default function App() {
                 showBidang={!isAdminGi}
                 editingId={editingRecord?.type === 'laporan_pekerjaan' ? editingRecord.id : undefined}
                 editingData={editingRecord?.type === 'laporan_pekerjaan' ? editingRecord.data as LaporanPekerjaanFormData : undefined}
+                onEditComplete={handleEditComplete}
+              />
+            )}
+
+            {currentPage === 'temuan' && (
+              <TemuanPage
+                dataMaster={dataMaster}
+                gatewayOnline={gatewayOnline}
+                gatewayConfigured={isConfigured}
+                onSendViaGateway={openRecipientSelector}
+                lockedGis={giList}
+                editingId={editingRecord?.type === 'temuan' ? editingRecord.id : undefined}
+                editingData={editingRecord?.type === 'temuan' ? editingRecord.data as TemuanFormData : undefined}
                 onEditComplete={handleEditComplete}
               />
             )}
@@ -796,7 +816,7 @@ export default function App() {
         config={config} recipients={recipients} gatewayOnline={gatewayOnline} checking={checking}
         onSaveConfig={updateConfig} onSaveRecipients={updateGwRecipients} />
       <RecipientSelector open={recipientOpen} onClose={() => setRecipientOpen(false)}
-        message={pendingMessage} imageUrl={pendingImageUrl} recipients={recipients} gatewayOnline={gatewayOnline}
+        message={pendingMessage} imageUrl={pendingImageUrl} videoUrl={pendingVideoUrl} recipients={recipients} gatewayOnline={gatewayOnline}
         onSendBulk={handleSendBulk}
         onOpenSettings={() => { setRecipientOpen(false); setGwSettingsOpen(true) }} />
     </div>

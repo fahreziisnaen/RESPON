@@ -72,6 +72,41 @@ export async function sendMessage(
   }
 }
 
+/** Send video (with caption) — proxied through /api/proxy/send-video */
+export async function sendVideoMessage(
+  cfg: GatewayConfig,
+  destination: string,
+  videoUrl: string,
+  caption: string,
+): Promise<WaSendResult> {
+  try {
+    const res = await fetch('/api/proxy/send-video', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeader() },
+      body: JSON.stringify({
+        url: cfg.url,
+        apiKey: cfg.apiKey,
+        from: cfg.from,
+        destination,
+        videoUrl,
+        caption,
+      }),
+      signal: AbortSignal.timeout(60000),
+    })
+    const json = await res.json() as WaSendResult
+    if (!res.ok) {
+      return { success: false, error: (json as { error?: string }).error ?? `HTTP ${res.status}` }
+    }
+    return json
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err)
+    return {
+      success: false,
+      error: msg.includes('timed out') ? 'Timeout — gateway tidak merespons' : msg,
+    }
+  }
+}
+
 /** Send image (with caption) then text — proxied through /api/proxy/send-image */
 export async function sendImageMessage(
   cfg: GatewayConfig,

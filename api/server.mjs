@@ -50,7 +50,7 @@ const upload = multer({
   storage,
   limits: { fileSize: MAX_UPLOAD },
   fileFilter: (_req, file, cb) =>
-    cb(null, /^image\/(jpeg|png|webp|gif)$/.test(file.mimetype)),
+    cb(null, /^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm|quicktime|3gpp))$/.test(file.mimetype)),
 })
 
 // ── DB Init & Seed ────────────────────────────────────────────
@@ -813,6 +813,34 @@ app.post('/api/proxy/send-image', requireAnyAuth, h(async (req, res) => {
       },
       body:   JSON.stringify(payload),
       signal: AbortSignal.timeout(25000),
+    })
+    const json = await response.json().catch(() => ({}))
+    res.status(response.status).json(json)
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    res.json({ success: false, error: msg.includes('timed out') ? 'Timeout — gateway tidak merespons' : msg })
+  }
+}))
+
+app.post('/api/proxy/send-video', requireAnyAuth, h(async (req, res) => {
+  const { url, apiKey, from, destination, videoUrl, caption } = req.body ?? {}
+  if (!url || !destination || !videoUrl) {
+    return res.status(400).json({ success: false, error: 'url, destination, dan videoUrl wajib diisi' })
+  }
+
+  const base    = gatewayBase(url)
+  const payload = { message: caption ?? '', video: videoUrl, id: destination }
+  if (from?.trim()) payload.from = from.trim()
+
+  try {
+    const response = await fetch(`${base}/send-message`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+      },
+      body:   JSON.stringify(payload),
+      signal: AbortSignal.timeout(60000),
     })
     const json = await response.json().catch(() => ({}))
     res.status(response.status).json(json)
