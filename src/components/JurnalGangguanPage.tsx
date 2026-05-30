@@ -316,7 +316,7 @@ export function JurnalGangguanPage({
           </div>
           <div className="card-section-body">
             <div>
-              <label className="field-label">Status PMT 150 kV</label>
+              <label className="field-label">Status PMT {/(\d+\s*kV)/i.exec(form.bay)?.[1] ?? '150 kV'}</label>
               <input
                 value={form.statusPmt}
                 onChange={e => set({ statusPmt: e.target.value })}
