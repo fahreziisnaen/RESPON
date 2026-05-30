@@ -311,6 +311,26 @@ async function initDB() {
 }
 
 // ── Auth Middleware ───────────────────────────────────────────
+
+// Kumpulkan GI yang berada di bawah ULTG seorang admin_ultg,
+// berdasarkan field `ultg` pada user admin_gi yang cocok.
+async function getSubordinateGis(role, ultg) {
+  if (role !== 'admin_ultg' || !ultg?.trim()) return ''
+  const ultgList = ultg.split(',').map(s => s.trim()).filter(Boolean)
+  if (!ultgList.length) return ''
+  const placeholders = ultgList.map(() => '?').join(',')
+  const [rows] = await pool.execute(
+    `SELECT gi FROM users WHERE role = 'admin_gi' AND ultg IN (${placeholders})`,
+    ultgList,
+  )
+  const gis = new Set()
+  for (const row of rows) {
+    if (!row.gi) continue
+    for (const g of row.gi.split(',').map(s => s.trim()).filter(Boolean)) gis.add(g)
+  }
+  return [...gis].join(',')
+}
+
 async function authenticate(req, res) {
   const token = req.headers.authorization?.replace(/^Bearer\s+/, '').trim()
   if (!token) { res.status(401).json({ error: 'Unauthorized' }); return null }

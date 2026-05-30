@@ -50,8 +50,8 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
 }) => {
   // Filter recipients berdasarkan lokasi user
   const visibleRecipients = recipients.filter(r => {
-    if (isAdmin) return true                                    // superadmin lihat semua
-    if (!r.lokasi || r.lokasi.length === 0) return true        // global — semua user
+    if (isAdmin) return true                                    // superadmin lihat semua (termasuk Global)
+    if (!r.lokasi || r.lokasi.length === 0) return false       // Global hanya untuk superadmin
     if (userGi?.length)   return r.lokasi.some(l => userGi.includes(l))   // admin_gi: match GI
     if (userUltg?.length) {
       // admin_ultg: match ULTG-nya ATAU GI yang berada di bawah ULTG-nya
