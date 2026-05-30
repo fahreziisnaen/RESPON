@@ -9,6 +9,7 @@ function getToken(): string | null {
 export function uploadWithProgress(
   file: File,
   onProgress: (percent: number) => void,
+  signal?: AbortSignal,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
@@ -35,6 +36,12 @@ export function uploadWithProgress(
     }
 
     xhr.onerror = () => reject(new Error('Network error during upload'))
+    xhr.onabort = () => reject(new DOMException('Upload dibatalkan', 'AbortError'))
+
+    if (signal) {
+      signal.addEventListener('abort', () => xhr.abort(), { once: true })
+    }
+
     xhr.open('POST', '/api/upload')
     const token = getToken()
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`)

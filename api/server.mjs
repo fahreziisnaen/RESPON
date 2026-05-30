@@ -4,7 +4,7 @@ import multer           from 'multer'
 import { createHash, randomUUID } from 'crypto'
 import { dirname, join, extname } from 'path'
 import { fileURLToPath }  from 'url'
-import { mkdirSync, existsSync, unlink } from 'fs'
+import { mkdirSync, existsSync, unlink, readdirSync, statSync } from 'fs'
 
 const __dirname   = dirname(fileURLToPath(import.meta.url))
 const UPLOADS_DIR = process.env.UPLOADS_DIR ?? join(__dirname, 'uploads')
@@ -856,12 +856,61 @@ app.use((err, req, res, _next) => {
   res.status(500).json({ error: 'Internal server error' })
 })
 
+// ── Orphan Upload Cleanup ────────────────────────────────────
+async function cleanupOrphanUploads() {
+  try {
+    const SAFE_AGE_MS = 24 * 60 * 60 * 1000 // 24 jam
+
+    // Kumpulkan semua filename yang direferensikan di database
+    const [rows] = await pool.execute('SELECT data FROM gangguan WHERE data IS NOT NULL')
+    const referenced = new Set()
+    for (const row of rows) {
+      try {
+        const text = typeof row.data === 'string' ? row.data : JSON.stringify(row.data)
+        const matches = text.matchAll(/\/api\/uploads\/([^"'\s]+)/g)
+        for (const m of matches) referenced.add(m[1])
+      } catch { /* skip malformed */ }
+    }
+
+    // Scan folder uploads
+    const files = readdirSync(UPLOADS_DIR)
+    let deleted = 0
+    const now = Date.now()
+
+    for (const filename of files) {
+      if (referenced.has(filename)) continue
+      try {
+        const filePath = join(UPLOADS_DIR, filename)
+        const age = now - statSync(filePath).mtimeMs
+        if (age < SAFE_AGE_MS) continue
+        unlink(filePath, err => {
+          if (!err) console.log(`[cleanup] Hapus orphan: ${filename}`)
+        })
+        deleted++
+      } catch { /* skip */ }
+    }
+
+    if (deleted > 0) console.log(`[cleanup] ${deleted} file orphan dihapus`)
+    else console.log(`[cleanup] Tidak ada file orphan`)
+  } catch (err) {
+    console.error('[cleanup] Error:', err.message)
+  }
+}
+
 // ── Start (with retry) ───────────────────────────────────────
 async function start(retries = 10, delayMs = 5000) {
   for (let i = 1; i <= retries; i++) {
     try {
       await initDB()
       app.listen(PORT, () => console.log(`[server] Berjalan di port ${PORT}`))
+
+      // Jalankan cleanup pertama setelah 5 menit (beri waktu server stabil)
+      // lalu setiap 6 jam
+      setTimeout(() => {
+        cleanupOrphanUploads()
+        setInterval(cleanupOrphanUploads, 6 * 60 * 60 * 1000)
+      }, 5 * 60 * 1000)
+
       return
     } catch (err) {
       console.error(`[fatal] Gagal start server (percobaan ${i}/${retries}):`, err.message)

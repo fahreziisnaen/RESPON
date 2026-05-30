@@ -64,6 +64,7 @@ export function TemuanPage({
   const [videoUploading, setVideoUploading] = useState(false)
   const [videoProgress, setVideoProgress] = useState(0)
   const videoInputRef = useRef<HTMLInputElement>(null)
+  const videoAbortRef = useRef<AbortController | null>(null)
 
   const set = (patch: Partial<TemuanFormData>) => setForm(prev => ({ ...prev, ...patch }))
   const inputCls = 'w-full h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors'
@@ -107,14 +108,25 @@ export function TemuanPage({
     const file = e.target.files?.[0]
     if (!file) return
     if (videoInputRef.current) videoInputRef.current.value = ''
+    const controller = new AbortController()
+    videoAbortRef.current = controller
     setVideoUploading(true)
     setVideoProgress(0)
     try {
-      const url = await uploadWithProgress(file, pct => setVideoProgress(pct))
+      const url = await uploadWithProgress(file, pct => setVideoProgress(pct), controller.signal)
       set({ videoUrl: url })
-    } catch { /* skip */ }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        // dibatalkan user — tidak perlu show error
+      }
+    }
+    videoAbortRef.current = null
     setVideoUploading(false)
     setVideoProgress(0)
+  }, [])
+
+  const handleCancelVideo = useCallback(() => {
+    videoAbortRef.current?.abort()
   }, [])
 
   const preview = useMemo(() => generateTemuan(form), [form])
@@ -404,7 +416,13 @@ export function TemuanPage({
               <div className="space-y-1.5 mb-2">
                 <div className="flex items-center justify-between text-xs text-gray-500">
                   <span className="flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" /> Mengunggah video...</span>
-                  <span className="font-medium tabular-nums">{videoProgress}%</span>
+                  <div className="flex items-center gap-3">
+                    <span className="font-medium tabular-nums">{videoProgress}%</span>
+                    <button type="button" onClick={handleCancelVideo}
+                      className="text-red-500 font-semibold hover:underline">
+                      Batalkan
+                    </button>
+                  </div>
                 </div>
                 <div className="h-2 rounded-full bg-gray-100 overflow-hidden">
                   <div className="h-full rounded-full bg-rose-500 transition-all duration-100" style={{ width: `${videoProgress}%` }} />
