@@ -418,7 +418,7 @@ export function generateLaporanPekerjaan(d: LaporanPekerjaanFormData): string {
   ].join('\n')
 
   return `${header}
-${d.timestamp || '—'}
+${d.timestamp ? (/^\d{4}-\d{2}-\d{2}$/.test(d.timestamp) ? format(new Date(d.timestamp + 'T00:00:00'), "EEEE, d MMMM yyyy", { locale: idLocale }) : d.timestamp) : '—'}
 
 *🔧 Pekerjaan :* ${d.namaPekerjaan.trim() || '—'}
 

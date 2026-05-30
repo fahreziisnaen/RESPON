@@ -1,6 +1,5 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { format } from 'date-fns'
-import { id as idLocale } from 'date-fns/locale'
 import {
   ClipboardList, Plus, Trash2, Upload, Image, Save, CheckCircle2, Loader2, LayoutGrid, Pencil, CloudRain, Users,
 } from 'lucide-react'
@@ -32,8 +31,9 @@ function makeItem(): PekerjaanItem {
 }
 
 function nowTimestamp(): string {
-  return format(new Date(), "EEEE, d MMMM yyyy", { locale: idLocale })
+  return format(new Date(), 'yyyy-MM-dd')
 }
+
 
 const MAX_PHOTOS = 4
 
@@ -85,8 +85,6 @@ export function LaporanPekerjaanPage({
 
   const set = (patch: Partial<LaporanPekerjaanFormData>) =>
     setForm(prev => ({ ...prev, ...patch }))
-
-  const refreshTimestamp = () => set({ timestamp: nowTimestamp() })
 
   const addItem = () => set({ items: [...form.items, makeItem()] })
 
@@ -252,18 +250,10 @@ export function LaporanPekerjaanPage({
 
             {/* Tanggal */}
             <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="field-label mb-0">Tanggal</label>
-                <button
-                  type="button"
-                  onClick={refreshTimestamp}
-                  className="text-[10px] text-pln-blue font-semibold hover:underline"
-                >
-                  Hari ini
-                </button>
-              </div>
+              <label className="field-label">Tanggal</label>
               <input
-                value={form.timestamp}
+                type="date"
+                value={/^\d{4}-\d{2}-\d{2}$/.test(form.timestamp) ? form.timestamp : nowTimestamp()}
                 onChange={e => set({ timestamp: e.target.value })}
                 className={inputCls}
               />
