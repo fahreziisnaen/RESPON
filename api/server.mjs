@@ -115,25 +115,30 @@ async function initDB() {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     `)
 
-    // ── Column migrations (idempotent) ────────────────────────
-    const colMigrations = [
-      "ALTER TABLE users ADD COLUMN IF NOT EXISTS role       VARCHAR(20)  NOT NULL DEFAULT 'admin_ultg'",
-      "ALTER TABLE users ADD COLUMN IF NOT EXISTS full_name  VARCHAR(255) NOT NULL DEFAULT ''",
-      "ALTER TABLE users ADD COLUMN IF NOT EXISTS jabatan    VARCHAR(255) NOT NULL DEFAULT ''",
-      "ALTER TABLE users ADD COLUMN IF NOT EXISTS no_induk   VARCHAR(50)  NOT NULL DEFAULT ''",
-      "ALTER TABLE users ADD COLUMN IF NOT EXISTS no_hp      VARCHAR(20)  NOT NULL DEFAULT ''",
-      "ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar     MEDIUMTEXT",
-      "ALTER TABLE users ADD COLUMN IF NOT EXISTS gi         VARCHAR(500) NOT NULL DEFAULT ''",
-      "ALTER TABLE users ADD COLUMN IF NOT EXISTS ultg       VARCHAR(500) NOT NULL DEFAULT ''",
-      "ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at DATETIME DEFAULT NOW()",
-      "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS role    VARCHAR(20) NOT NULL DEFAULT 'admin_ultg'",
-    ]
-    for (const sql of colMigrations) {
-      await conn.query(sql).catch(err => {
-        if (err.code !== 'ER_DUP_FIELDNAME')
-          console.warn('[migration] Unexpected error:', err.message, '|', sql)
-      })
+    // ── Column migrations (MySQL 8.0 compatible) ──────────────
+    // MySQL 8.0 tidak mendukung "ADD COLUMN IF NOT EXISTS" (itu sintaks MariaDB),
+    // jadi kita cek information_schema dulu sebelum ALTER.
+    const addColumnIfMissing = async (table, column, definition) => {
+      const [[{ cnt }]] = await conn.query(
+        `SELECT COUNT(*) AS cnt FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?`,
+        [table, column],
+      )
+      if (cnt === 0) {
+        await conn.query(`ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`)
+        console.log(`[migration] Added column ${table}.${column}`)
+      }
     }
+    await addColumnIfMissing('users', 'role',       "VARCHAR(20)  NOT NULL DEFAULT 'admin_ultg'")
+    await addColumnIfMissing('users', 'full_name',  "VARCHAR(255) NOT NULL DEFAULT ''")
+    await addColumnIfMissing('users', 'jabatan',    "VARCHAR(255) NOT NULL DEFAULT ''")
+    await addColumnIfMissing('users', 'no_induk',   "VARCHAR(50)  NOT NULL DEFAULT ''")
+    await addColumnIfMissing('users', 'no_hp',      "VARCHAR(20)  NOT NULL DEFAULT ''")
+    await addColumnIfMissing('users', 'avatar',     'MEDIUMTEXT')
+    await addColumnIfMissing('users', 'gi',         "VARCHAR(500) NOT NULL DEFAULT ''")
+    await addColumnIfMissing('users', 'ultg',       "VARCHAR(500) NOT NULL DEFAULT ''")
+    await addColumnIfMissing('users', 'created_at', 'DATETIME DEFAULT NOW()')
+    await addColumnIfMissing('sessions', 'role',    "VARCHAR(20) NOT NULL DEFAULT 'admin_ultg'")
 
     // ── Rename roles (idempotent) ─────────────────────────────
     await conn.query("UPDATE users    SET role = 'admin_ultg'  WHERE role = 'user'")

@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import {
   Wifi, WifiOff, Loader2, Eye, EyeOff,
   Plus, Trash2, Save, RotateCcw, CheckCircle2,
-  User, Users, Hash,
+  User, Users, Hash, Pencil, X,
 } from 'lucide-react'
 import { Modal } from './ui/Modal'
 import { Button } from './ui/Button'
@@ -44,14 +44,27 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
   const [testing, setTesting] = useState(false)
   const [saving, setSaving] = useState(false)
 
-  // New recipient form state
+  // Recipient form state (dipakai untuk tambah maupun edit)
   const [newName, setNewName] = useState('')
   const [newDest, setNewDest] = useState('')
   const [newType, setNewType] = useState<RecipientType>('alias')
   const [newLokasi, setNewLokasi] = useState<string[]>([])
+  const [editingId, setEditingId] = useState<string | null>(null)
 
   const toggleLokasi = (lokasi: string) =>
     setNewLokasi(prev => prev.includes(lokasi) ? prev.filter(l => l !== lokasi) : [...prev, lokasi])
+
+  const resetForm = () => {
+    setNewName(''); setNewDest(''); setNewType('alias'); setNewLokasi([]); setEditingId(null)
+  }
+
+  const startEditRecipient = (r: GatewayRecipient) => {
+    setEditingId(r.id)
+    setNewName(r.name)
+    setNewDest(r.destination)
+    setNewType(r.type)
+    setNewLokasi(r.lokasi ?? [])
+  }
 
   // Sync local state when modal opens
   React.useEffect(() => {
@@ -60,6 +73,7 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
       setLocalRec(recipients)
       setTestResult(null)
       setTab('connection')
+      resetForm()
     }
   }, [open, config, recipients])
 
@@ -81,20 +95,25 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
     onClose()
   }
 
-  const addRecipient = () => {
+  const saveRecipient = () => {
     if (!newName.trim() || !newDest.trim()) return
-    const entry: GatewayRecipient = {
-      id: crypto.randomUUID(),
-      name: newName.trim(),
-      destination: newDest.trim(),
-      type: newType,
-      lokasi: newLokasi,
+    if (editingId) {
+      // Update penerima yang sudah ada
+      setLocalRec(prev => prev.map(r => r.id === editingId
+        ? { ...r, name: newName.trim(), destination: newDest.trim(), type: newType, lokasi: newLokasi }
+        : r,
+      ))
+    } else {
+      // Tambah penerima baru
+      setLocalRec(prev => [...prev, {
+        id: crypto.randomUUID(),
+        name: newName.trim(),
+        destination: newDest.trim(),
+        type: newType,
+        lokasi: newLokasi,
+      }])
     }
-    setLocalRec(prev => [...prev, entry])
-    setNewName('')
-    setNewDest('')
-    setNewType('alias')
-    setNewLokasi([])
+    resetForm()
   }
 
   const removeRecipient = (id: string) => {
@@ -256,7 +275,10 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
               return (
                 <div
                   key={r.id}
-                  className="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-pln-border bg-white"
+                  className={[
+                    'flex items-center gap-3 px-3 py-2.5 rounded-xl border transition-colors',
+                    editingId === r.id ? 'border-pln-blue bg-pln-blue-50' : 'border-pln-border bg-white',
+                  ].join(' ')}
                 >
                   <div className={['flex-shrink-0 h-7 w-7 rounded-lg border flex items-center justify-center', meta.color].join(' ')}>
                     <Icon className="h-3.5 w-3.5" />
@@ -282,8 +304,17 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
                   </span>
                   <button
                     type="button"
-                    onClick={() => removeRecipient(r.id)}
+                    onClick={() => startEditRecipient(r)}
+                    className="text-gray-300 hover:text-pln-blue transition-colors flex-shrink-0"
+                    title="Edit penerima"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { if (editingId === r.id) resetForm(); removeRecipient(r.id) }}
                     className="text-gray-300 hover:text-red-500 transition-colors flex-shrink-0"
+                    title="Hapus penerima"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -292,9 +323,22 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
             })}
           </div>
 
-          {/* Add new recipient */}
-          <div className="border border-dashed border-pln-border rounded-xl p-3 space-y-3 bg-pln-surface/50">
-            <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Tambah Penerima</p>
+          {/* Add / edit recipient */}
+          <div className={[
+            'border rounded-xl p-3 space-y-3 transition-colors',
+            editingId ? 'border-pln-blue bg-pln-blue-50/40' : 'border-dashed border-pln-border bg-pln-surface/50',
+          ].join(' ')}>
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">
+                {editingId ? 'Edit Penerima' : 'Tambah Penerima'}
+              </p>
+              {editingId && (
+                <button type="button" onClick={resetForm}
+                  className="flex items-center gap-1 text-xs text-gray-400 hover:text-gray-600">
+                  <X className="h-3 w-3" /> Batal
+                </button>
+              )}
+            </div>
 
             {/* Type selector */}
             <div className="flex gap-2">
@@ -329,7 +373,7 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
                 placeholder={TYPE_META[newType].hint}
                 value={newDest}
                 onChange={e => setNewDest(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addRecipient())}
+                onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), saveRecipient())}
                 className="h-10 rounded-xl border border-pln-border px-3 text-sm font-mono bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
               />
             </div>
@@ -376,11 +420,11 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
             <Button
               variant="outline"
               size="sm"
-              icon={<Plus className="h-3.5 w-3.5" />}
+              icon={editingId ? <Save className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
               disabled={!newName.trim() || !newDest.trim()}
-              onClick={addRecipient}
+              onClick={saveRecipient}
             >
-              Tambah
+              {editingId ? 'Simpan Perubahan' : 'Tambah'}
             </Button>
           </div>
 
