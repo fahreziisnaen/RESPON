@@ -524,8 +524,8 @@ export function generateTemuan(d: TemuanFormData): string {
 
   const allDone = validItems.length > 0 && validItems.every(i => i.selesai)
   const penutup = allDone
-    ? 'Alhamdulillah pekerjaan perbaikan anomali hari ini diberikan kelancaran dan kemudahan, aman peralatan dan personil 🤲🏻'
-    : 'Semoga pekerjaan perbaikan anomali diberikan kelancaran dan kemudahan, aman peralatan dan personil 🤲🏻'
+    ? 'Alhamdulillah pekerjaan perbaikan anomali hari ini diberikan kelancaran dan kemudahan, aman peralatan dan personil'
+    : 'Semoga pekerjaan perbaikan anomali diberikan kelancaran dan kemudahan, aman peralatan dan personil. Aamiin 🤲🏻'
 
   const petugasLine = (d.petugasGi || d.noHpPetugas)
     ? `\n*👤 Petugas GI :* ${d.petugasGi || '—'} | ${d.noHpPetugas || '—'}`
