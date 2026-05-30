@@ -898,18 +898,16 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
                                     )}
                                   />
                                 </div>
-                                {isPenghantar && (
-                                  <div>
-                                    <p className="field-label mb-2">Counter LA</p>
-                                    <Controller
-                                      control={control}
-                                      name={`sections.${secIdx}.indikasiSections.${indIdx}.counterLa`}
-                                      render={({ field }) => (
-                                        <CounterInput value={field.value} onChange={field.onChange} />
-                                      )}
-                                    />
-                                  </div>
-                                )}
+                                <div>
+                                  <p className="field-label mb-2">Counter LA</p>
+                                  <Controller
+                                    control={control}
+                                    name={`sections.${secIdx}.indikasiSections.${indIdx}.counterLa`}
+                                    render={({ field }) => (
+                                      <CounterInput value={field.value} onChange={field.onChange} />
+                                    )}
+                                  />
+                                </div>
                               </div>
                               <Input
                                 label="FL (km)"

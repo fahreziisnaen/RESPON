@@ -120,12 +120,12 @@ ${blockquoteText(relayAset)}${flLine}
 *🔍 Analisa awal:* ${keterangan || 'Proses Investigasi'}${generateFooter(data.ttd, data.cc)}`
 }
 
-const renderIndikasiLaporan = (sec: IndikasiSectionData, isPenghantar: boolean): string => {
+const renderIndikasiLaporan = (sec: IndikasiSectionData, _isPenghantar: boolean): string => {
   const parts: string[] = []
 
-  if (isPenghantar && (sec.gi || sec.bay)) {
-    const nomorStr = sec.nomorArus ? ` (${sec.nomorArus} A)` : ''
-    parts.push(`${sec.gi}${sec.bay ? ` ${sec.bay}` : ''}${nomorStr}`)
+  if (sec.gi || sec.bay) {
+    const nomorStr = sec.nomorArus ? ` *(${sec.nomorArus} A)*` : ''
+    parts.push(`*${sec.gi}${sec.bay ? ` ${sec.bay}` : ''}*${nomorStr}`)
   }
   if (sec.status) parts.push(`Status : ${sec.status}`)
 
