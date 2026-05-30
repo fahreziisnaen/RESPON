@@ -3,7 +3,7 @@ import { useForm, Controller, useFieldArray } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import {
-  Plus, Trash2, RefreshCw, Save, CheckCircle2, FileText, ChevronDown, ChevronUp,
+  Plus, Trash2, Save, CheckCircle2, FileText, ChevronDown, ChevronUp,
   ClipboardList, Link2, Pencil,
 } from 'lucide-react'
 import { Input } from './ui/Input'
@@ -17,7 +17,7 @@ import { listGangguan, getGangguan, saveRecord, updateRecord } from '../lib/gang
 import type {
   DataMaster, LaporanFormData, IndikasiSectionData, RelayItem,
   GangguanRecord, DeklarasiFormData, JurnalGangguanFormData,
-  FasaCounter, CounterData, ManuverTemplate,
+  FasaCounter, CounterData,
 } from '../types'
 
 // ─── Zod schema ───────────────────────────────────────────────
@@ -163,7 +163,6 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
 }) => {
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [collapsedSections, setCollapsedSections] = useState<Set<number>>(new Set())
-  const [templatePicker, setTemplatePicker] = useState<{ secIdx: number; indIdx: number } | null>(null)
 
   // Global prefill mode toggle
   const [prefillMode, setPrefillMode] = useState<'deklarasi' | 'jurnal'>('deklarasi')
@@ -423,25 +422,6 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
     ...(dataMaster.lokasi ?? []).map(l => ({ value: l, label: l })),
   ], [dataMaster.lokasi])
 
-  const getMatchingTemplates = useCallback((gi: string, jenisGangguan: string): ManuverTemplate[] => {
-    const jg = jenisGangguan.toUpperCase()
-    let keyword = ''
-    if (jg.includes('TL'))       keyword = 'TL BAY'
-    else if (jg.includes('TR'))  keyword = 'TR BAY'
-    else if (jg.includes('KAPASITOR')) keyword = 'KAPASITOR'
-    else if (jg.includes('BUSBAR') || jg.includes('BUS')) keyword = 'BAY BUS'
-    return (dataMaster.manuverTemplates ?? []).filter(t =>
-      t.gi === gi && (!keyword || t.nama.toUpperCase().includes(keyword))
-    )
-  }, [dataMaster.manuverTemplates])
-
-  const loadRelayFromTemplate = useCallback((secIdx: number, indIdx: number, tmpl: ManuverTemplate) => {
-    const relayItems: RelayItem[] = tmpl.steps.map(s => ({
-      id: crypto.randomUUID(), name: s.namaAlat, value: '',
-    }))
-    setValue(`sections.${secIdx}.indikasiSections.${indIdx}.relayList`, relayItems)
-    setTemplatePicker(null)
-  }, [setValue])
 
   // ─── Preview & Save ───────────────────────────────────────────
 
