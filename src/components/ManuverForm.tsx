@@ -1,11 +1,15 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { format } from 'date-fns'
-import { Zap, Users, Briefcase, FileText, Save, CheckCircle2, Plus, Loader2, Trash2, Pencil } from 'lucide-react'
+import { Zap, Users, Briefcase, FileText, Save, CheckCircle2, Plus, Loader2, Trash2, Pencil, Upload, Image, LayoutGrid } from 'lucide-react'
 import type { DataMaster, ManuverFormData, ManuverJenis, ManualStep, ManuverAksi } from '../types'
 import { generateManuver } from '../lib/templates'
 import { saveRecord, updateRecord } from '../lib/gangguan-api'
+import { uploadWithProgress } from '../lib/upload'
 import { WhatsAppPreview } from './WhatsAppPreview'
+import { PhotoGridModal } from './PhotoGridModal'
 import { SearchableSelect } from './ui/SearchableSelect'
+
+const MAX_PHOTOS = 4
 
 interface ManuverFormProps {
   dataMaster: DataMaster
@@ -41,6 +45,8 @@ const DEFAULT_FORM: ManuverFormData = {
   nomorUrut: '',
   penutup: PENUTUP_PEMBEBASAN,
   manualSteps: [],
+  photoUrls: [],
+  photoGridUrl: '',
 }
 
 export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSendViaGateway, lockedGis, editingId, editingData, onEditComplete }: ManuverFormProps) {
@@ -63,8 +69,43 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
   }, [editingData])
   const [stepWaktu, setStepWaktu] = useState<string[]>([])
   const [stepPmsVariant, setStepPmsVariant] = useState<string[]>([])
+  const [uploading, setUploading] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState<{ index: number; total: number; percent: number } | null>(null)
+  const [gridModalOpen, setGridModalOpen] = useState(false)
+  const [modalInitialPhotos, setModalInitialPhotos] = useState<string[]>([])
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const set = (patch: Partial<ManuverFormData>) => setForm(prev => ({ ...prev, ...patch }))
+
+  const handleFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? [])
+    if (!files.length) return
+    const remaining = MAX_PHOTOS - form.photoUrls.length
+    const toUpload = files.slice(0, remaining)
+    if (!toUpload.length) return
+    if (fileInputRef.current) fileInputRef.current.value = ''
+    setUploading(true)
+    const uploaded: string[] = []
+    for (let i = 0; i < toUpload.length; i++) {
+      setUploadProgress({ index: i + 1, total: toUpload.length, percent: 0 })
+      try {
+        const url = await uploadWithProgress(toUpload[i], percent => {
+          setUploadProgress({ index: i + 1, total: toUpload.length, percent })
+        })
+        uploaded.push(url)
+      } catch { /* skip */ }
+    }
+    setUploading(false)
+    setUploadProgress(null)
+    if (uploaded.length > 0) {
+      const allPhotos = [...form.photoUrls, ...uploaded]
+      setModalInitialPhotos(allPhotos)
+      setGridModalOpen(true)
+    }
+  }, [form.photoUrls])
+
+  const openGridModal = () => { setModalInitialPhotos([...form.photoUrls]); setGridModalOpen(true) }
+  const handleGridConfirm = (photoUrls: string[], gridUrl: string) => { set({ photoUrls, photoGridUrl: gridUrl }); setGridModalOpen(false) }
 
   // Auto-fill penutup when jenis changes
   useEffect(() => {
@@ -449,6 +490,67 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
           </div>
         </div>
 
+        {/* Foto */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-purple-50">
+              <Image className="h-3.5 w-3.5 text-purple-600" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Foto</span>
+            <span className="ml-auto text-[10px] text-gray-400">maks {MAX_PHOTOS} foto</span>
+          </div>
+          <div className="card-section-body">
+            {form.photoGridUrl ? (
+              <div className="rounded-xl overflow-hidden border border-pln-border mb-2">
+                <img src={form.photoGridUrl} alt="Grid foto" className="w-full block" />
+                <div className="flex items-center justify-between px-3 py-1.5">
+                  <p className="text-[10px] text-gray-400">Grid foto yang akan dikirim ke WA</p>
+                  <button type="button" onClick={openGridModal} className="flex items-center gap-1 text-[10px] text-pln-blue font-semibold hover:underline">
+                    <LayoutGrid className="h-3 w-3" /> Kelola Grid
+                  </button>
+                </div>
+              </div>
+            ) : form.photoUrls.length > 0 && (
+              <div className="grid grid-cols-4 gap-1.5 mb-2">
+                {form.photoUrls.map((url, idx) => (
+                  <div key={url} className="rounded-lg overflow-hidden border border-pln-border aspect-square bg-gray-100">
+                    <img src={url} alt={`foto ${idx + 1}`} className="h-full w-full object-cover" />
+                  </div>
+                ))}
+              </div>
+            )}
+            {uploading && uploadProgress && (
+              <div className="space-y-1.5 mb-2">
+                <div className="flex items-center justify-between text-xs text-gray-500">
+                  <span className="flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" /> Mengunggah foto {uploadProgress.index}/{uploadProgress.total}...</span>
+                  <span className="font-medium tabular-nums">{uploadProgress.percent}%</span>
+                </div>
+                <div className="h-2 rounded-full bg-gray-100 overflow-hidden">
+                  <div className="h-full rounded-full bg-pln-blue transition-all duration-100" style={{ width: `${uploadProgress.percent}%` }} />
+                </div>
+              </div>
+            )}
+            <div className="flex gap-2">
+              {form.photoUrls.length < MAX_PHOTOS && (
+                <>
+                  <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFileChange} />
+                  <button type="button" onClick={() => fileInputRef.current?.click()} disabled={uploading}
+                    className="flex-1 h-10 rounded-xl border border-dashed border-pln-border text-xs text-gray-400 hover:border-pln-blue hover:text-pln-blue transition-colors flex items-center justify-center gap-2 disabled:opacity-40">
+                    <Upload className="h-3.5 w-3.5" />
+                    {uploading ? 'Mengunggah...' : `Upload Foto (${form.photoUrls.length}/${MAX_PHOTOS})`}
+                  </button>
+                </>
+              )}
+              {form.photoUrls.length > 0 && !form.photoGridUrl && (
+                <button type="button" onClick={openGridModal} disabled={uploading}
+                  className="h-10 px-3 rounded-xl border border-pln-border text-xs text-gray-500 hover:border-pln-blue hover:text-pln-blue transition-colors flex items-center gap-1.5 disabled:opacity-40">
+                  <LayoutGrid className="h-3.5 w-3.5" /> Buat Grid
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
         {/* Save button */}
         <div className="flex flex-col gap-1.5">
           <button
@@ -484,6 +586,7 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
         <div className="card-section">
           <WhatsAppPreview
             message={preview}
+            imageUrl={form.photoGridUrl || undefined}
             title="Preview Jurnal Manuver"
             gatewayOnline={gatewayOnline}
             gatewayConfigured={gatewayConfigured}
@@ -491,6 +594,14 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
           />
         </div>
       </div>
+
+      <PhotoGridModal
+        open={gridModalOpen}
+        onClose={() => setGridModalOpen(false)}
+        initialPhotos={modalInitialPhotos}
+        maxPhotos={MAX_PHOTOS}
+        onConfirm={handleGridConfirm}
+      />
     </div>
   )
 }

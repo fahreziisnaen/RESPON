@@ -175,6 +175,8 @@ export interface ManuverFormData {
   nomorUrut: string
   penutup: string
   manualSteps: ManualStep[]
+  photoUrls: string[]
+  photoGridUrl: string
 }
 
 // ─── Jurnal Gangguan ─────────────────────────────────────────
@@ -211,6 +213,8 @@ export interface JurnalGangguanFormData {
   cuaca:           string
   petugasPiket:    string
   nomorHp:         string
+  photoUrls:       string[]
+  photoGridUrl:    string
 }
 
 // ─── Laporan Pekerjaan ───────────────────────────────────────
