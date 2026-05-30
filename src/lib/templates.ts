@@ -331,7 +331,7 @@ export function generateJurnalGangguan(d: JurnalGangguanFormData): string {
     '',
     `📅 Tanggal  : ${formatTanggalJurnal(d.tanggal)}`,
     `🕐 Waktu    : ${d.waktu || '—'}`,
-    `📌 Bay      : ${d.bay || '—'}`,
+    `📌 Bay      : ${d.bay || '—'}${d.nomorArus ? ` *${d.nomorArus}*` : ''}`,
     '',
     `*🔌 Status Peralatan*`,
     `   • PMT 150 kV : ${d.statusPmt || '—'}`,

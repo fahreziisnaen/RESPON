@@ -24,6 +24,7 @@ const DEFAULT_FORM: JurnalGangguanFormData = {
   tanggal:        format(new Date(), 'yyyy-MM-dd'),
   waktu:          format(new Date(), 'HH:mm:ss'),
   bay:            '',
+  nomorArus:      '',
   statusPmt:      '',
   annunciator:    '',
   relayProteksi:  '',
@@ -173,7 +174,7 @@ export function JurnalGangguanPage({
               <label className="field-label">Jenis Peralatan</label>
               <SearchableSelect
                 value={form.jenis}
-                onChange={v => set({ jenis: v as JenisPeralatanJurnal, bay: '' })}
+                onChange={v => set({ jenis: v as JenisPeralatanJurnal, bay: '', nomorArus: '' })}
                 options={dataMaster.jenisAset}
                 className="!h-9"
               />
@@ -220,14 +221,13 @@ export function JurnalGangguanPage({
               <label className="field-label">Bay / Peralatan</label>
               <SearchableSelect
                 value={form.bay}
-                onChange={v => set({ bay: v })}
                 options={(() => {
                   const jenis = form.jenis.toUpperCase()
                   let keyword = ''
-                  if (jenis.includes('TL'))            keyword = 'TL BAY'
-                  else if (jenis.includes('TR'))        keyword = 'TR BAY'
-                  else if (jenis.includes('KAPASITOR')) keyword = 'KAPASITOR'
-                  else if (jenis.includes('BUSBAR') || jenis.includes('BUS')) keyword = 'BAY BUS'
+                  if (jenis.includes('PENGHANTAR'))      keyword = 'TL BAY'
+                  else if (jenis.includes('TRAFO'))      keyword = 'TR BAY'
+                  else if (jenis.includes('KAPASITOR'))  keyword = 'KAPASITOR'
+                  else if (jenis.includes('BUSBAR'))     keyword = 'BAY BUS'
                   return [
                     { value: '', label: '— Pilih bay —' },
                     ...(dataMaster.manuverTemplates ?? [])
@@ -235,10 +235,33 @@ export function JurnalGangguanPage({
                       .map(t => ({ value: t.nama, label: t.nama })),
                   ]
                 })()}
+                onChange={v => set({ bay: v, nomorArus: '' })}
                 placeholder="Pilih bay..."
                 className="!h-9"
               />
             </div>
+
+            {/* Nomor — dari arusNominals template yang dipilih */}
+            {form.bay && (() => {
+              const tmpl = (dataMaster.manuverTemplates ?? []).find(t => t.nama === form.bay)
+              const nomorOpts = [
+                { value: '', label: '— Pilih nomor —' },
+                ...(tmpl?.arusNominals ?? []).map(a => ({ value: a.nomor, label: a.nomor })),
+              ]
+              if (!tmpl?.arusNominals?.length) return null
+              return (
+                <div>
+                  <label className="field-label">Nomor</label>
+                  <SearchableSelect
+                    value={form.nomorArus}
+                    onChange={v => set({ nomorArus: v })}
+                    options={nomorOpts}
+                    placeholder="Pilih nomor..."
+                    className="!h-9"
+                  />
+                </div>
+              )
+            })()}
           </div>
         </div>
 

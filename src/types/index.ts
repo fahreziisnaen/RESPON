@@ -196,6 +196,7 @@ export interface JurnalGangguanFormData {
   tanggal:         string
   waktu:           string
   bay:             string
+  nomorArus:       string
   statusPmt:       string
   annunciator:     string   // one item per line
   relayProteksi:   string   // free-form, preserved as-is per numbered relay

@@ -403,10 +403,10 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
   const getBayOptions = useCallback((gi: string, jenisGangguan: string) => {
     const jg = jenisGangguan.toUpperCase()
     let keyword = ''
-    if (jg.includes('TL'))       keyword = 'TL BAY'
-    else if (jg.includes('TR'))  keyword = 'TR BAY'
-    else if (jg.includes('KAPASITOR')) keyword = 'KAPASITOR'
-    else if (jg.includes('BUSBAR') || jg.includes('BUS')) keyword = 'BAY BUS'
+    if (jg.includes('PENGHANTAR'))      keyword = 'TL BAY'
+    else if (jg.includes('TRAFO'))      keyword = 'TR BAY'
+    else if (jg.includes('KAPASITOR'))  keyword = 'KAPASITOR'
+    else if (jg.includes('BUSBAR'))     keyword = 'BAY BUS'
 
     const templates = (dataMaster.manuverTemplates ?? []).filter(t =>
       t.gi === gi && (!keyword || t.nama.toUpperCase().includes(keyword))
@@ -575,7 +575,7 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
             const collapsed = collapsedSections.has(secIdx)
             const sectionErrors = errors.sections?.[secIdx]
             const jenisGangguanVal = watch(`sections.${secIdx}.jenisGangguan`) ?? ''
-            const isPenghantar = jenisGangguanVal.toUpperCase().includes('TL')
+            const isPenghantar = jenisGangguanVal.toUpperCase().includes('PENGHANTAR')
             const indikasiSections = watch(`sections.${secIdx}.indikasiSections`) ?? []
 
             return (
@@ -630,7 +630,7 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
                               value={field.value}
                               onChange={val => {
                                 field.onChange(val)
-                                const newIsPenghantar = val.toUpperCase().includes('TL')
+                                const newIsPenghantar = val.toUpperCase().includes('PENGHANTAR')
                                 const newJenis = newIsPenghantar ? 'penghantar' : 'trafo'
                                 setValue(`sections.${secIdx}.jenis`, newJenis)
                                 const current = watch(`sections.${secIdx}.indikasiSections`) ?? []
