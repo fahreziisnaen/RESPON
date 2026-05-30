@@ -811,25 +811,28 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
                               {...register(`sections.${secIdx}.indikasiSections.${indIdx}.indikasiList`)}
                             />
 
-                            {/* Nomor Arus Nominal */}
+                            {/* Nomor — dari arusNominals template yang dipilih sebagai Bay */}
                             <Controller
                               control={control}
                               name={`sections.${secIdx}.indikasiSections.${indIdx}.nomorArus`}
                               render={({ field }) => {
-                                const gi = watch(`sections.${secIdx}.indikasiSections.${indIdx}.gi`)
-                                const arusOpts = [
+                                const bay = watch(`sections.${secIdx}.indikasiSections.${indIdx}.bay`)
+                                const tmpl = (dataMaster.manuverTemplates ?? []).find(t => t.nama === bay)
+                                const nomorOpts = [
                                   { value: '', label: '— Pilih nomor —' },
-                                  ...(dataMaster.arusNominalPenghantar ?? [])
-                                    .filter(a => a.gi === gi)
-                                    .map(a => ({ value: a.arusNominal, label: `${a.nama} — ${a.arusNominal} A` })),
+                                  ...(tmpl?.arusNominals ?? []).map(a => ({
+                                    value: a.nomor,
+                                    label: a.nilai ? `${a.nomor} (${a.nilai} A)` : a.nomor,
+                                  })),
                                 ]
+                                if (!bay) return <></>
                                 return (
                                   <div>
-                                    <label className="field-label">Nomor Arus Nominal</label>
+                                    <label className="field-label">Nomor</label>
                                     <SearchableSelect
                                       value={field.value ?? ''}
                                       onChange={field.onChange}
-                                      options={arusOpts}
+                                      options={nomorOpts}
                                       placeholder="Pilih nomor..."
                                     />
                                   </div>
