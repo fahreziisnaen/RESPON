@@ -1,13 +1,15 @@
 import React, { useState } from 'react'
-import { Plus, Trash2, RotateCcw, Save, ChevronDown, ChevronRight, Loader2, CheckCircle2, ExternalLink } from 'lucide-react'
+import { Plus, Trash2, RotateCcw, Save, ChevronDown, ChevronRight, Loader2, CheckCircle2, ExternalLink, Building2, CopyPlus } from 'lucide-react'
 import { Button } from './ui/Button'
 import type { DataMaster, Hierarki, ReportThresholds } from '../types'
 import { DEFAULT_DATA_MASTER, resetDataMaster } from '../lib/data-master'
 import { DEFAULT_THRESHOLDS, mergeThresholds } from '../lib/reports/thresholds'
+import { fetchDataMasterScoped, putDataMasterScoped, copyDataMaster } from '../lib/settings-api'
 
 interface DataMasterPageProps {
   data: DataMaster
   onSave: (data: DataMaster) => void | Promise<void>
+  token?: string
 }
 
 type StringArrayKey = Exclude<keyof DataMaster, 'manuverTemplates' | 'arusNominalPenghantar' | 'infoBanner' | 'hierarki' | 'reportThresholds'>
@@ -26,13 +28,48 @@ const FIELD_LABELS: Record<StringArrayKey, string> = {
   cc: 'CC (Penerima Tembusan)',
 }
 
-export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave }) => {
+export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, token }) => {
   const [local, setLocal] = useState<DataMaster>(data)
   const [expanded, setExpanded] = useState<Set<StringArrayKey>>(new Set(['jenisGangguan']))
   const [showThreshold, setShowThreshold] = useState(false)
   const [newItems, setNewItems] = useState<Partial<Record<StringArrayKey, string>>>({})
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  // Scope Data Master: '' = Global Default, selain itu = nama UPT
+  const [scope, setScope] = useState('')
+  const [scopeLoading, setScopeLoading] = useState(false)
+  const [copying, setCopying] = useState(false)
+  const availableUpts: string[] = local.hierarki?.upt ?? []
+
+  // Ganti scope → ambil data master scope tsb dari server
+  const changeScope = async (next: string) => {
+    if (next === scope) return
+    setScopeLoading(true)
+    try {
+      const dm = await fetchDataMasterScoped<DataMaster>(next, token)
+      setScope(next)
+      setLocal({ ...DEFAULT_DATA_MASTER, ...(dm ?? {}) })
+    } finally {
+      setScopeLoading(false)
+    }
+  }
+
+  // Salin seluruh Data Master dari Global ke scope UPT aktif
+  const handleCopyFromGlobal = async () => {
+    if (!scope || copying) return
+    if (!window.confirm(`Salin semua Data Master dari Global Default ke "${scope}"? Data ${scope} yang ada akan ditimpa.`)) return
+    setCopying(true)
+    try {
+      const { ok } = await copyDataMaster('', scope, token)
+      if (ok) {
+        const dm = await fetchDataMasterScoped<DataMaster>(scope, token)
+        setLocal({ ...DEFAULT_DATA_MASTER, ...(dm ?? {}) })
+        setSaved(true); setTimeout(() => setSaved(false), 2500)
+      }
+    } finally {
+      setCopying(false)
+    }
+  }
 
   // ── Hierarki UPT → ULTG → GI ──────────────────────────────
   const hierarki: Hierarki = local.hierarki ?? { upt: [], ultg: [], gi: [] }
@@ -133,7 +170,13 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave }) 
       uptUltg: h.ultg.map(u => `${u.upt} - ${u.nama}`),
     }
     setLocal(synced)
-    await onSave(synced)
+    if (scope === '') {
+      // Global Default — sekalian update state aplikasi (forms superadmin pakai ini)
+      await onSave(synced)
+    } else {
+      // Scope UPT tertentu — simpan langsung ke server tanpa menyentuh state global
+      await putDataMasterScoped(synced, scope, token)
+    }
     setSaving(false)
     setSaved(true)
     setTimeout(() => setSaved(false), 2500)
@@ -165,7 +208,44 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave }) 
         </div>
       </div>
 
-      {/* Hierarki UPT → ULTG → GI */}
+      {/* Scope selector — Global Default vs per-UPT */}
+      <div className="border border-pln-border rounded-xl overflow-hidden">
+        <div className="px-4 py-3 bg-pln-surface flex items-center gap-2">
+          <Building2 className="h-4 w-4 text-pln-blue flex-shrink-0" />
+          <div className="flex-1">
+            <span className="text-sm font-medium text-gray-800">Scope Data Master</span>
+            <p className="text-[11px] text-gray-400 mt-0.5">Pilih cakupan: Global Default (dipakai superadmin & UPT baru) atau per-UPT.</p>
+          </div>
+          {scopeLoading && <Loader2 className="h-4 w-4 animate-spin text-gray-400" />}
+        </div>
+        <div className="px-4 pb-4 pt-3 space-y-3 bg-white">
+          <select
+            value={scope}
+            onChange={e => changeScope(e.target.value)}
+            disabled={scopeLoading || saving}
+            className="w-full h-9 rounded-lg border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent disabled:opacity-50"
+          >
+            <option value="">🌐 Global Default</option>
+            {availableUpts.map(u => (
+              <option key={u} value={u}>{u}</option>
+            ))}
+          </select>
+          {scope !== '' && (
+            <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              <p className="text-[11px] text-amber-700 flex-1">
+                Mengedit <b>{scope}</b> (terpisah dari Global). Hierarki & Template Manuver tetap dikelola di Global.
+              </p>
+              <Button variant="outline" size="sm" icon={copying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CopyPlus className="h-3.5 w-3.5" />}
+                onClick={handleCopyFromGlobal} disabled={copying || scopeLoading}>
+                Salin dari Global
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Hierarki UPT → ULTG → GI — hanya di scope Global */}
+      {scope === '' && (
       <div className="border border-pln-border rounded-xl overflow-hidden">
         <div className="px-4 py-3 bg-pln-surface">
           <span className="text-sm font-medium text-gray-800">Hierarki UPT → ULTG → GI</span>
@@ -250,6 +330,7 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave }) 
 
         </div>
       </div>
+      )}
 
       {/* Accordion list */}
       <div className="space-y-2">

@@ -334,6 +334,34 @@ async function initDB() {
       console.log(`[migration] hierarki dibangun: ${hierarki.upt.length} UPT, ${hierarki.ultg.length} ULTG, ${hierarki.gi.length} GI`)
     }
 
+    // ── Bootstrap Data Master per-UPT (sekali jalan) ──────────
+    // Salin data global (upt='') ke tiap UPT yang sudah ada, agar UPT existing tidak kosong
+    // setelah fitur per-UPT aktif. UPT baru tetap kosong (pakai tombol "Salin dari Global").
+    const [[upMig]] = await conn.query("SELECT 1 AS x FROM settings WHERE `key` = 'data_master_upt_bootstrapped'")
+    if (!upMig) {
+      const [[hb]] = await conn.query("SELECT value FROM settings WHERE `key` = 'hierarki'")
+      const upts = hb ? [...new Set((JSON.parse(hb.value).upt ?? []).map(u => String(u).trim()).filter(Boolean))] : []
+      const SCOPED_CATS = ['jenisGangguan', 'tujuan', 'dispatcher', 'indikasi', 'tipeJaringan', 'jenisAset', 'statusGangguan', 'ttd', 'cc']
+      const SCOPED_SETTINGS = ['report_thresholds', 'info_banner', 'manuver_templates']
+      for (const upt of upts) {
+        // master_data global → UPT (lewati yang sudah ada)
+        await conn.query(
+          `INSERT IGNORE INTO master_data (category, value, sort_order, upt)
+           SELECT category, value, sort_order, ? FROM master_data WHERE upt = '' AND category IN (${SCOPED_CATS.map(() => '?').join(',')})`,
+          [upt, ...SCOPED_CATS],
+        )
+        // settings global → key:UPT (lewati yang sudah ada)
+        for (const key of SCOPED_SETTINGS) {
+          const [[g]] = await conn.query('SELECT value FROM settings WHERE `key` = ?', [key])
+          if (g) {
+            await conn.query('INSERT IGNORE INTO settings (`key`, value) VALUES (?, ?)', [`${key}:${upt}`, g.value])
+          }
+        }
+      }
+      await conn.query("INSERT IGNORE INTO settings (`key`, value) VALUES ('data_master_upt_bootstrapped', '1')")
+      console.log(`[migration] Data Master per-UPT bootstrapped untuk ${upts.length} UPT`)
+    }
+
     // ── Create default admin if users table is empty ──────────
     const [[{ cnt }]] = await conn.query('SELECT COUNT(*) AS cnt FROM users')
     if (cnt === 0) {
@@ -387,6 +415,17 @@ async function getSubordinateGis(role, ultg) {
     for (const g of row.gi.split(',').map(s => s.trim()).filter(Boolean)) gis.add(g)
   }
   return [...gis].join(',')
+}
+
+// UPT seorang user (untuk scope Data Master). superadmin → null (Global Default).
+// admin_gi/admin_ultg: ambil UPT dari `ultg` (format "UPT - ULTG", bisa banyak; pakai yang pertama).
+function getUserUpt(session) {
+  if (session.role === 'superadmin') return null
+  const raw = session.ultg || ''
+  const upts = [...new Set(
+    raw.split(',').map(s => (s.split(' - ')[0] ?? '').trim()).filter(Boolean),
+  )]
+  return upts[0] ?? ''   // '' = jatuh ke Global Default bila UPT tak diketahui
 }
 
 async function authenticate(req, res) {
@@ -490,39 +529,73 @@ app.post('/api/auth/logout', h(async (req, res) => {
 
 // ── Settings ──────────────────────────────────────────────────
 
-// GET data_master: baca dari tabel master_data (relasional)
-app.get('/api/settings/data_master', requireAnyAuth, h(async (_req, res) => {
+// GET data_master: baca dari tabel master_data (relasional), SCOPED per UPT.
+//  - superadmin: default Global (upt=''); bisa minta UPT lain via ?upt=NamaUPT
+//  - admin_gi/admin_ultg: otomatis UPT mereka (derive dari hierarki)
+// Kategori string + threshold + info banner = per-UPT (terpisah penuh).
+// Manuver templates = sumber global tunggal, ter-scope alami via GI.
+//  - admin_gi    : hanya template GI miliknya
+//  - admin_ultg  : hanya template GI di ULTG-nya (per-ULTG)
+//  - superadmin  : sesuai UPT dipilih (kelola), atau semua di Global
+app.get('/api/settings/data_master', requireAnyAuth, h(async (req, res) => {
+  const session = req.authSession
+  const upt = session.role === 'superadmin'
+    ? String(req.query.upt ?? '').trim()
+    : (getUserUpt(session) ?? '')
+  const sfx = upt ? `:${upt}` : ''
+
   const [rows] = await pool.execute(
-    'SELECT category, value FROM master_data ORDER BY category, sort_order, id',
+    'SELECT category, value FROM master_data WHERE upt = ? ORDER BY category, sort_order, id',
+    [upt],
   )
   const result = {}
   for (const row of rows) {
     if (!result[row.category]) result[row.category] = []
     result[row.category].push(row.value)
   }
-  // Ambil manuverTemplates dari settings
-  const [[tmpl]] = await pool.execute("SELECT value FROM settings WHERE `key` = 'manuver_templates'")
-  result.manuverTemplates = tmpl ? JSON.parse(tmpl.value) : []
-  // Ambil infoBanner dari settings
-  const [[banner]] = await pool.execute("SELECT value FROM settings WHERE `key` = 'info_banner'")
+  // Info banner & threshold — per-UPT (key ber-namespace)
+  const [[banner]] = await pool.execute('SELECT value FROM settings WHERE `key` = ?', [`info_banner${sfx}`])
   result.infoBanner = banner ? JSON.parse(banner.value) : null
-  // Ambil report_thresholds dari settings
-  const [[thr]] = await pool.execute("SELECT value FROM settings WHERE `key` = 'report_thresholds'")
+  const [[thr]] = await pool.execute('SELECT value FROM settings WHERE `key` = ?', [`report_thresholds${sfx}`])
   result.reportThresholds = thr ? JSON.parse(thr.value) : null
-  // Ambil hierarki; jika ada, DERIVE lokasi & uptUltg darinya (override master_data)
+
+  // Hierarki SELALU global; DERIVE lokasi & uptUltg darinya
   const [[hier]] = await pool.execute("SELECT value FROM settings WHERE `key` = 'hierarki'")
-  if (hier) {
-    const h = JSON.parse(hier.value)
-    result.hierarki = h
-    result.lokasi   = (h.gi   ?? []).map(g => g.nama)
-    result.uptUltg  = (h.ultg ?? []).map(u => `${u.upt} - ${u.nama}`)
+  const h = hier ? JSON.parse(hier.value) : { upt: [], ultg: [], gi: [] }
+  result.hierarki = h
+  result.lokasi   = (h.gi   ?? []).map(g => g.nama)
+  result.uptUltg  = (h.ultg ?? []).map(u => `${u.upt} - ${u.nama}`)
+
+  // Manuver templates: blob global tunggal, ter-scope alami lewat GI tiap template.
+  const [[tmpl]] = await pool.execute("SELECT value FROM settings WHERE `key` = 'manuver_templates'")
+  const allTemplates = tmpl ? JSON.parse(tmpl.value) : []
+  if (session.role === 'superadmin') {
+    // Global = semua; pilih UPT tertentu = template GI di UPT itu (untuk kelola)
+    if (upt) {
+      const giOfUpt = new Set((h.gi ?? []).filter(g => g.upt === upt).map(g => g.nama))
+      result.manuverTemplates = allTemplates.filter(t => giOfUpt.has(t.gi))
+    } else {
+      result.manuverTemplates = allTemplates
+    }
+  } else {
+    // admin_gi → GI sendiri; admin_ultg → GI di ULTG-nya (subordinateGis). Per-ULTG.
+    const ownGis = new Set(
+      (session.role === 'admin_gi' ? (session.gi || '') : (session.subordinateGis || ''))
+        .split(',').map(s => s.trim()).filter(Boolean),
+    )
+    result.manuverTemplates = allTemplates.filter(t => ownGis.has(t.gi))
   }
+
   res.json({ value: result })
 }))
 
-// PUT data_master: simpan per-category ke master_data (ganti isi category yg dikirim)
+// PUT data_master: simpan per-category ke master_data, SCOPED per UPT (?upt=NamaUPT, kosong = Global).
+// Manuver templates & hierarki HANYA disimpan pada scope Global (upt kosong).
 app.put('/api/settings/data_master', requireAdmin, h(async (req, res) => {
   const data = req.body
+  const upt = String(req.query.upt ?? '').trim()
+  const isGlobal = !upt
+  const sfx = upt ? `:${upt}` : ''
   // lokasi & uptUltg TIDAK di sini — keduanya derive dari hierarki (lihat blok hierarki di bawah)
   const STRING_CATEGORIES = [
     'jenisGangguan', 'tujuan', 'dispatcher', 'indikasi',
@@ -531,16 +604,17 @@ app.put('/api/settings/data_master', requireAdmin, h(async (req, res) => {
   for (const category of STRING_CATEGORIES) {
     const items = data[category]
     if (!Array.isArray(items)) continue
-    await pool.execute('DELETE FROM master_data WHERE category = ?', [category])
+    await pool.execute('DELETE FROM master_data WHERE category = ? AND upt = ?', [category, upt])
     for (let i = 0; i < items.length; i++) {
       if (typeof items[i] !== 'string' || !items[i].trim()) continue
       await pool.execute(
-        'INSERT INTO master_data (category, value, sort_order) VALUES (?, ?, ?)',
-        [category, items[i].trim(), i],
+        'INSERT INTO master_data (category, value, sort_order, upt) VALUES (?, ?, ?, ?)',
+        [category, items[i].trim(), i, upt],
       )
     }
   }
-  if (Array.isArray(data.manuverTemplates)) {
+  // Manuver templates = sumber global tunggal; hanya tulis dari scope Global agar tidak terpotong filter.
+  if (isGlobal && Array.isArray(data.manuverTemplates)) {
     await pool.execute(
       "INSERT INTO settings (`key`, value) VALUES ('manuver_templates', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)",
       [JSON.stringify(data.manuverTemplates)],
@@ -548,18 +622,18 @@ app.put('/api/settings/data_master', requireAdmin, h(async (req, res) => {
   }
   if (data.infoBanner !== undefined) {
     await pool.execute(
-      "INSERT INTO settings (`key`, value) VALUES ('info_banner', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)",
-      [JSON.stringify(data.infoBanner)],
+      'INSERT INTO settings (`key`, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
+      [`info_banner${sfx}`, JSON.stringify(data.infoBanner)],
     )
   }
   if (data.reportThresholds !== undefined) {
     await pool.execute(
-      "INSERT INTO settings (`key`, value) VALUES ('report_thresholds', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)",
-      [JSON.stringify(data.reportThresholds)],
+      'INSERT INTO settings (`key`, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
+      [`report_thresholds${sfx}`, JSON.stringify(data.reportThresholds)],
     )
   }
-  // Hierarki = sumber kebenaran. Simpan, lalu DERIVE lokasi & uptUltg ke master_data (cadangan + konsisten).
-  if (data.hierarki !== undefined) {
+  // Hierarki = sumber kebenaran (global-only). Simpan, lalu DERIVE lokasi & uptUltg ke master_data global.
+  if (isGlobal && data.hierarki !== undefined) {
     await pool.execute(
       "INSERT INTO settings (`key`, value) VALUES ('hierarki', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)",
       [JSON.stringify(data.hierarki)],
@@ -570,15 +644,44 @@ app.put('/api/settings/data_master', requireAdmin, h(async (req, res) => {
       uptUltg: (h.ultg ?? []).map(u => `${u.upt} - ${u.nama}`),
     }
     for (const [category, items] of Object.entries(derived)) {
-      await pool.execute('DELETE FROM master_data WHERE category = ?', [category])
+      await pool.execute("DELETE FROM master_data WHERE category = ? AND upt = ''", [category])
       for (let i = 0; i < items.length; i++) {
         const v = String(items[i] ?? '').trim()
         if (!v) continue
         await pool.execute(
-          'INSERT INTO master_data (category, value, sort_order) VALUES (?, ?, ?)',
+          "INSERT INTO master_data (category, value, sort_order, upt) VALUES (?, ?, ?, '')",
           [category, v, i],
         )
       }
+    }
+  }
+  res.json({ ok: true })
+}))
+
+// Salin Data Master dari satu scope ke scope lain (Global ↔ UPT). superadmin only.
+app.post('/api/settings/data_master/copy', requireAdmin, h(async (req, res) => {
+  const from = String(req.body?.from ?? '').trim()
+  const to   = String(req.body?.to ?? '').trim()
+  if (from === to) return res.status(400).json({ error: 'Scope sumber dan tujuan sama' })
+  const SCOPED_CATS = ['jenisGangguan', 'tujuan', 'dispatcher', 'indikasi', 'tipeJaringan', 'jenisAset', 'statusGangguan', 'ttd', 'cc']
+  // master_data: hapus tujuan, salin dari sumber
+  for (const category of SCOPED_CATS) {
+    await pool.execute('DELETE FROM master_data WHERE category = ? AND upt = ?', [category, to])
+    await pool.execute(
+      'INSERT INTO master_data (category, value, sort_order, upt) SELECT category, value, sort_order, ? FROM master_data WHERE category = ? AND upt = ?',
+      [to, category, from],
+    )
+  }
+  // settings ber-namespace: report_thresholds, info_banner
+  const fromSfx = from ? `:${from}` : ''
+  const toSfx   = to ? `:${to}` : ''
+  for (const key of ['report_thresholds', 'info_banner']) {
+    const [[g]] = await pool.execute('SELECT value FROM settings WHERE `key` = ?', [`${key}${fromSfx}`])
+    if (g) {
+      await pool.execute(
+        'INSERT INTO settings (`key`, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
+        [`${key}${toSfx}`, g.value],
+      )
     }
   }
   res.json({ ok: true })

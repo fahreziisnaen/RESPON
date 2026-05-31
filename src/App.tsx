@@ -779,7 +779,7 @@ export default function App() {
             )}
 
             {currentPage === 'data_master' && (
-              <DataMasterPage data={dataMaster} onSave={updateDataMaster} />
+              <DataMasterPage data={dataMaster} onSave={updateDataMaster} token={session?.token} />
             )}
 
             {currentPage === 'manuver_template' && (

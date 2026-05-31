@@ -31,6 +31,8 @@ export const ManuverTemplatePage: React.FC<ManuverTemplatePageProps> = ({ data, 
   const [templates, setTemplates] = useState<ManuverTemplate[]>(
     (data.manuverTemplates ?? []).map(t => ({ ...t, gi: t.gi ?? '' }))
   )
+  const [selectedUpt, setSelectedUpt] = useState<string>('')
+  const [selectedUltg, setSelectedUltg] = useState<string>('')
   const [filterGi, setFilterGi] = useState<string>('')
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [showAddForm, setShowAddForm] = useState(false)
@@ -39,16 +41,38 @@ export const ManuverTemplatePage: React.FC<ManuverTemplatePageProps> = ({ data, 
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
 
-  const lokasi = data.lokasi
+  // ── Kaskade UPT → ULTG → GI dari hierarki ──
+  const hierarki = data.hierarki ?? { upt: [], ultg: [], gi: [] }
+  const availableUpts = hierarki.upt
+  const availableUltgs = useMemo(
+    () => hierarki.ultg.filter(u => u.upt === selectedUpt).map(u => u.nama),
+    [hierarki.ultg, selectedUpt],
+  )
+  // GI dalam ULTG terpilih (sumber opsi GI untuk template)
+  const gisInUltg = useMemo(
+    () => hierarki.gi.filter(g => g.upt === selectedUpt && g.ultg === selectedUltg).map(g => g.nama),
+    [hierarki.gi, selectedUpt, selectedUltg],
+  )
+
+  const onChangeUpt = (v: string) => { setSelectedUpt(v); setSelectedUltg(''); setFilterGi(''); setShowAddForm(false) }
+  const onChangeUltg = (v: string) => { setSelectedUltg(v); setFilterGi(''); setShowAddForm(false) }
+
+  const scopeReady = !!selectedUpt && !!selectedUltg
+
+  // Template milik ULTG terpilih (GI-nya ada di gisInUltg)
+  const ultgTemplates = useMemo(
+    () => scopeReady ? templates.filter(t => gisInUltg.includes(t.gi)) : [],
+    [templates, gisInUltg, scopeReady],
+  )
 
   const giWithTemplates = useMemo(
-    () => [...new Set(templates.map(t => t.gi).filter(Boolean))].sort(),
-    [templates],
+    () => [...new Set(ultgTemplates.map(t => t.gi).filter(Boolean))].sort(),
+    [ultgTemplates],
   )
 
   const visibleTemplates = filterGi
-    ? templates.filter(t => t.gi === filterGi)
-    : templates
+    ? ultgTemplates.filter(t => t.gi === filterGi)
+    : ultgTemplates
 
   const toggleExpand = (id: string) =>
     setExpanded(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n })
@@ -125,10 +149,43 @@ export const ManuverTemplatePage: React.FC<ManuverTemplatePageProps> = ({ data, 
   return (
     <div className="max-w-3xl mx-auto space-y-4">
 
+      {/* Scope kaskade: UPT → ULTG */}
+      <div className="border border-pln-border rounded-xl overflow-hidden">
+        <div className="px-4 py-3 bg-pln-surface">
+          <span className="text-sm font-medium text-gray-800">Scope Template Manuver</span>
+          <p className="text-[11px] text-gray-400 mt-0.5">Pilih UPT lalu ULTG untuk mengelola template-nya.</p>
+        </div>
+        <div className="px-4 pb-4 pt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 bg-white">
+          <div>
+            <label className="text-xs text-gray-500 mb-1 block">UPT</label>
+            <select value={selectedUpt} onChange={e => onChangeUpt(e.target.value)}
+              className="w-full h-9 rounded-lg border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent">
+              <option value="">— Pilih UPT —</option>
+              {availableUpts.map(u => <option key={u} value={u}>{u}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="text-xs text-gray-500 mb-1 block">ULTG</label>
+            <select value={selectedUltg} onChange={e => onChangeUltg(e.target.value)} disabled={!selectedUpt}
+              className="w-full h-9 rounded-lg border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent disabled:opacity-50">
+              <option value="">{selectedUpt ? '— Pilih ULTG —' : 'Pilih UPT dulu'}</option>
+              {availableUltgs.map(u => <option key={u} value={u}>{u}</option>)}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {!scopeReady && (
+        <div className="card text-center py-12 text-gray-400 text-sm">
+          Pilih <b>UPT</b> dan <b>ULTG</b> di atas untuk menampilkan template manuver.
+        </div>
+      )}
+
+      {scopeReady && (<>
       {/* Page header row */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="text-xs text-gray-400">{templates.length} template tersimpan</span>
+          <span className="text-xs text-gray-400">{ultgTemplates.length} template di {selectedUltg}</span>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -154,7 +211,7 @@ export const ManuverTemplatePage: React.FC<ManuverTemplatePageProps> = ({ data, 
               : 'bg-white text-gray-600 border-pln-border hover:bg-pln-surface',
           ].join(' ')}
         >
-          Semua ({templates.length})
+          Semua ({ultgTemplates.length})
         </button>
         {giWithTemplates.map(gi => (
           <button
@@ -168,7 +225,7 @@ export const ManuverTemplatePage: React.FC<ManuverTemplatePageProps> = ({ data, 
                 : 'bg-white text-gray-600 border-pln-border hover:bg-pln-surface',
             ].join(' ')}
           >
-            {gi} ({templates.filter(t => t.gi === gi).length})
+            {gi} ({ultgTemplates.filter(t => t.gi === gi).length})
           </button>
         ))}
       </div>
@@ -178,11 +235,11 @@ export const ManuverTemplatePage: React.FC<ManuverTemplatePageProps> = ({ data, 
         <div className="p-4 bg-pln-surface border border-pln-border rounded-2xl space-y-3 animate-scale-in">
           <p className="field-label">Template Baru</p>
           <div>
-            <label className="text-xs text-gray-500 mb-1 block">GI / Lokasi</label>
+            <label className="text-xs text-gray-500 mb-1 block">GI di {selectedUltg}</label>
             <SearchableSelect
               value={newGi || filterGi}
               onChange={v => setNewGi(v)}
-              options={lokasi}
+              options={gisInUltg}
               placeholder="Pilih GI..."
             />
           </div>
@@ -391,6 +448,7 @@ export const ManuverTemplatePage: React.FC<ManuverTemplatePageProps> = ({ data, 
             : <><Save className="h-4 w-4" /> Simpan Template</>}
         </button>
       </div>
+      </>)}
     </div>
   )
 }
