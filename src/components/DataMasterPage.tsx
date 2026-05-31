@@ -431,6 +431,14 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave }) 
                   </div>
                 </div>
                 <div>
+                  <p className={grp}>Beban Kapasitor (%) — IEC</p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {N('kapasitor', 'waspada', 'Waspada >')}
+                    {N('kapasitor', 'alarm', 'Tinggi >')}
+                    {N('kapasitor', 'trip', 'Kritis >')}
+                  </div>
+                </div>
+                <div>
                   <p className={grp}>Suhu OTI (°C)</p>
                   <div className="grid grid-cols-3 gap-2">
                     {N('oti', 'waspada', 'Waspada ≥')}
