@@ -10,7 +10,7 @@ import { computeRekap, generateRekapNarrative, type RekapData } from '../lib/rep
 import { generateNarrative } from '../lib/reports/narrative'
 import { generateRecommendations } from '../lib/reports/recommendation'
 import { generateReportPdf, generateReportPdfBlob } from '../lib/reports/pdf'
-import { generateDailyRingkasan, sesiLabel } from '../lib/reports/daily'
+import { generateDailyRingkasan, sesiLabel, fmtJam } from '../lib/reports/daily'
 import { waBullets } from '../lib/reports/format'
 import { uploadWithProgress } from '../lib/upload'
 import { WhatsAppPreview } from './WhatsAppPreview'
@@ -24,6 +24,8 @@ interface ReportPageProps {
   giOptions: string[]
   lockedGi?: string
   scopeName?: string   // nama ULTG/UPT untuk rekap (default "Semua GI")
+  uptName?: string     // nama UPT (untuk cover rekap/detail)
+  ultgName?: string    // nama ULTG (untuk cover rekap/detail)
   thresholds?: ReportThresholds
   gatewayOnline?: boolean | null
   gatewayConfigured?: boolean
@@ -50,7 +52,7 @@ function buildSingle(gi: string, records: ReportBebanRecord[], thr: ReportThresh
 
 const inputCls = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors'
 
-export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', thresholds, gatewayOnline, gatewayConfigured, onSendViaGateway }: ReportPageProps) {
+export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptName, ultgName, thresholds, gatewayOnline, gatewayConfigured, onSendViaGateway }: ReportPageProps) {
   const thr = thresholds ?? DEFAULT_THRESHOLDS
   const today = format(new Date(), 'yyyy-MM-dd')
   const multiAllowed = giOptions.length > 1
@@ -88,10 +90,10 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', thresh
   const waMessage = useMemo(() => {
     if (!result) return ''
     if (result.kind === 'daily') {
-      const jamList = result.records.map(r => r.waktu).filter(Boolean).join(', ')
+      const jamList = result.records.map(r => fmtJam(r.waktu)).filter(Boolean).join(', ')
       const blocks = result.records.map(rec => {
         const lines = generateDailyRingkasan(rec, result.gi, thr)
-        return `*Ringkasan Operasi — ${sesiLabel(rec)}${rec.waktu ? ` (${rec.waktu} WIB)` : ''}:*\n${waBullets(lines)}`
+        return `*Ringkasan Operasi — ${sesiLabel(rec)}:*\n${waBullets(lines)}`
       }).join('\n\n')
       const jamLine = jamList ? `\n🕒 ${jamList} WIB` : ''
       return `*JURNAL BEBAN ${result.gi.toUpperCase()}*\n📅 ${fmtDateLong(result.tanggal)}${jamLine}\n\n${blocks}\n\n📎 Detail tabel lengkap ada pada PDF terlampir.`
@@ -101,7 +103,7 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', thresh
     }
     if (result.kind === 'daily-detail') {
       const body = result.items.map(it => {
-        const sesi = it.records.map(rec => `_${sesiLabel(rec)}:_\n${waBullets(generateDailyRingkasan(rec, it.gi, thr))}`).join('\n\n')
+        const sesi = it.records.map(rec => `_${sesiLabel(rec)}${rec.waktu ? ` ${fmtJam(rec.waktu)} WIB` : ''}:_\n${waBullets(generateDailyRingkasan(rec, it.gi, thr))}`).join('\n\n')
         return `*${it.gi}*\n${sesi}`
       }).join('\n\n')
       return `*JURNAL BEBAN HARIAN — ${scopeName}*\n📅 ${fmtDateLong(result.tanggal)}\n\n${body}\n\n📎 Detail tabel lengkap ada pada PDF terlampir.`
@@ -356,10 +358,14 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', thresh
             )}
             {result.kind === 'daily-rekap' && (
               <RekapDocument scopeName={scopeName} periode={periode} from={result.tanggal} to={result.tanggal}
-                rekap={result.rekap} narrative={result.narrative} periodeLabel="Harian" />
+                rekap={result.rekap} narrative={result.narrative} periodeLabel="Harian"
+                coverTitle="Rekap Jurnal Beban Harian"
+                coverSubtitle={uptName ? `UPT ${uptName}` : undefined}
+                coverScopeLine={ultgName ? `ULTG ${ultgName}` : undefined} />
             )}
             {result.kind === 'daily-detail' && (
-              <DailyDetailDocument scopeName={scopeName} tanggal={result.tanggal} items={result.items} thresholds={thr} />
+              <DailyDetailDocument scopeName={scopeName} uptName={uptName} ultgName={ultgName}
+                tanggal={result.tanggal} items={result.items} thresholds={thr} />
             )}
             {result.kind === 'per-gi' && (
               <ReportDocument gi={result.gi} periode={periode} from={from} to={to}

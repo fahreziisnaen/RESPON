@@ -6,20 +6,24 @@
  * Yang ditebalkan:
  *  - Nama peralatan  → teks setelah "pada …" sebelum "mencapai"/"sebesar"/"dengan"
  *  - Persentase      → mis. 36.1%, 34,5%
+ *  - Daya (MW)       → mis. 0,1 MW, -121 MW
+ *  - Suhu berlabel   → mis. OTI 105°C, WTI HV 62°C, WTI LV 49°C (label + nilai)
  *  - Tegangan (kV)   → mis. 149 kV, 147–149 kV
- *  - Suhu (°C)       → mis. 58°C, 62 °C
- *  - Status          → Normal/Waspada/Siaga/Alarm/Overload/Trip/Kritis (+ versi KAPITAL)
+ *  - Suhu (°C)       → nilai °C polos, mis. 58°C
+ *  - Status          → Normal/Waspada/Siaga/Alarm/Overload/Trip/Kritis (kapital & kecil)
  *
- * Grup: 1=p1 "pada " · 2=nama · 3=p3 terminator · 4=persen · 5=kV · 6=°C · 7=status
+ * Grup: 1=p1 "pada " · 2=nama · 3=terminator · 4=persen · 5=MW · 6=suhu-berlabel · 7=kV · 8=°C · 9=status
  */
 export const ANALISA_RE =
-  /(pada\s+)(.+?)(\s+(?:mencapai|sebesar|dengan))|(\d+(?:[.,]\d+)?\s*%)|(\d+(?:[.,]\d+)?(?:\s*[–-]\s*\d+(?:[.,]\d+)?)?\s*kV)|(\d+(?:[.,]\d+)?\s*°C)|(Trip\/Kritis|TRIP\/KRITIS|Normal|Waspada|Siaga|Alarm|Overload|Trip|Kritis|NORMAL|WASPADA|SIAGA|ALARM|OVERLOAD|TRIP|KRITIS)/g
+  /(pada\s+)(.+?)(\s+(?:mencapai|sebesar|dengan))|(-?\d+(?:[.,]\d+)?\s*%)|(-?\d+(?:[.,]\d+)?\s*MW)|((?:OTI|WTI HV|WTI LV)\s*-?\d+(?:[.,]\d+)?\s*°C)|(\d+(?:[.,]\d+)?(?:\s*[–-]\s*\d+(?:[.,]\d+)?)?\s*kV)|(-?\d+(?:[.,]\d+)?\s*°C)|(Trip\/Kritis|TRIP\/KRITIS|Normal|Waspada|Siaga|Alarm|Overload|Trip|Kritis|NORMAL|WASPADA|SIAGA|ALARM|OVERLOAD|TRIP|KRITIS|normal|waspada|siaga|alarm|overload|trip|kritis)/g
 
 /** Bungkus bagian penting dengan *bold* gaya WhatsApp. */
 export function boldifyWa(text: string): string {
-  return text.replace(ANALISA_RE, (full, p1, name, p3, pct, kv, degc, status) => {
+  return text.replace(ANALISA_RE, (full, p1, name, p3, pct, mw, suhu, kv, degc, status) => {
     if (name !== undefined) return `${p1}*${name}*${p3}`
     if (pct !== undefined) return `*${pct}*`
+    if (mw !== undefined) return `*${mw}*`
+    if (suhu !== undefined) return `*${suhu}*`
     if (kv !== undefined) return `*${kv}*`
     if (degc !== undefined) return `*${degc}*`
     if (status !== undefined) return `*${status}*`

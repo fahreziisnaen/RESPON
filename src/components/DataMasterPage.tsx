@@ -29,6 +29,7 @@ const FIELD_LABELS: Record<StringArrayKey, string> = {
 export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave }) => {
   const [local, setLocal] = useState<DataMaster>(data)
   const [expanded, setExpanded] = useState<Set<StringArrayKey>>(new Set(['jenisGangguan']))
+  const [showThreshold, setShowThreshold] = useState(false)
   const [newItems, setNewItems] = useState<Partial<Record<StringArrayKey, string>>>({})
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -391,14 +392,23 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave }) 
       {/* Threshold Report */}
       <div className="border border-pln-border rounded-xl overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3 bg-pln-surface">
-          <div>
-            <span className="text-sm font-medium text-gray-800">Threshold Report</span>
-            <p className="text-[11px] text-gray-400 mt-0.5">Ambang status & pewarnaan (Normal/Waspada/Alarm/Trip) di laporan PDF.</p>
-          </div>
-          <Button variant="ghost" size="sm" icon={<RotateCcw className="h-3.5 w-3.5" />}
-            onClick={() => setLocal(prev => ({ ...prev, reportThresholds: DEFAULT_THRESHOLDS }))}
-            className="text-gray-400">Default</Button>
+          <button type="button" onClick={() => setShowThreshold(v => !v)}
+            className="flex items-center gap-2 flex-1 text-left">
+            {showThreshold
+              ? <ChevronDown className="h-4 w-4 text-gray-400 flex-shrink-0" />
+              : <ChevronRight className="h-4 w-4 text-gray-400 flex-shrink-0" />}
+            <div>
+              <span className="text-sm font-medium text-gray-800">Threshold Report</span>
+              <p className="text-[11px] text-gray-400 mt-0.5">Ambang status & pewarnaan di laporan PDF.</p>
+            </div>
+          </button>
+          {showThreshold && (
+            <Button variant="ghost" size="sm" icon={<RotateCcw className="h-3.5 w-3.5" />}
+              onClick={() => setLocal(prev => ({ ...prev, reportThresholds: DEFAULT_THRESHOLDS }))}
+              className="text-gray-400">Default</Button>
+          )}
         </div>
+        {showThreshold && (
         <div className="px-4 pb-4 pt-3 space-y-4 bg-white">
           {(() => {
             const cls = 'w-full h-9 rounded-lg border border-pln-border px-2 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent'
@@ -468,6 +478,7 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave }) 
             )
           })()}
         </div>
+        )}
       </div>
 
       {/* Bottom save bar */}

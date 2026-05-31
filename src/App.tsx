@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useMemo } from 'react'
 import {
   AlertTriangle, FileText, Database, Settings2, LogOut,
   History, Users, Zap, ChevronRight, ChevronLeft, Menu, X,
@@ -81,6 +81,20 @@ export default function App() {
     : isAdminGi ? (giList ?? [])
     : (subordinateGiList ?? [])
   const reportLockedGi = isAdminGi && giList?.length === 1 ? giList[0] : undefined
+  // Nama ULTG & UPT untuk cover laporan Rekap/Detail (derive dari hierarki + scope user)
+  const reportUltgName = useMemo(() => {
+    if (ultgList && ultgList.length) return ultgList.join(', ')
+    const all = dataMaster.hierarki?.ultg?.map(u => u.nama) ?? []
+    return all.join(', ')
+  }, [ultgList, dataMaster.hierarki])
+  const reportUptName = useMemo(() => {
+    const h = dataMaster.hierarki
+    if (!h?.ultg) return (h?.upt ?? []).join(', ')
+    const upts = (ultgList && ultgList.length)
+      ? [...new Set(h.ultg.filter(u => ultgList.includes(u.nama)).map(u => u.upt))]
+      : (h.upt ?? [])
+    return upts.join(', ')
+  }, [ultgList, dataMaster.hierarki])
 
   const [currentPage, setCurrentPage] = useState<PageType>(
     () => (sessionStorage.getItem('pln_current_page') as PageType) ?? 'dashboard'
@@ -751,6 +765,7 @@ export default function App() {
             {currentPage === 'report' && (
               <ReportPage giOptions={reportGiOptions} lockedGi={reportLockedGi}
                 scopeName={isAdmin ? 'Semua GI' : (ultgList && ultgList.length ? ultgList.join(' · ') : 'GI Saya')}
+                uptName={reportUptName} ultgName={reportUltgName}
                 thresholds={mergeThresholds(dataMaster.reportThresholds)}
                 gatewayOnline={gatewayOnline} gatewayConfigured={isConfigured}
                 onSendViaGateway={openRecipientSelector} />

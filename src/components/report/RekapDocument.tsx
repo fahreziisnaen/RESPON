@@ -12,16 +12,20 @@ interface Props {
   to: string
   rekap: RekapData
   narrative: string[]
-  periodeLabel?: string   // override label (mis. "Harian"); default dari periode
+  periodeLabel?: string    // override label (mis. "Harian"); default dari periode
+  coverTitle?: string      // override judul utama cover
+  coverSubtitle?: string   // override subtitle cover (mis. "UPT Surabaya")
+  coverScopeLine?: string  // override baris scope (mis. "ULTG Surabaya Selatan")
 }
 
-export function RekapDocument({ scopeName, periode, from, to, rekap, narrative, periodeLabel: labelOverride }: Props) {
+export function RekapDocument({ scopeName, periode, from, to, rekap, narrative, periodeLabel: labelOverride, coverTitle, coverSubtitle, coverScopeLine }: Props) {
   const periodeLabel = labelOverride ?? (periode === 'weekly' ? 'Mingguan' : 'Bulanan')
 
   return (
     <div id="report-root" style={rootStyle}>
-      <ReportCover periodeLabel={periodeLabel} subtitle={scopeName}
-        scopeLine={`Rekap ${rekap.giCount} GI`} from={from} to={to}
+      <ReportCover periodeLabel={periodeLabel} title={coverTitle}
+        subtitle={coverSubtitle ?? scopeName}
+        scopeLine={coverScopeLine ?? `Rekap ${rekap.giCount} GI`} from={from} to={to}
         note={`${rekap.giCount} GI · ${rekap.totalEntries} entri`} />
 
       {/* Ringkasan rekap */}

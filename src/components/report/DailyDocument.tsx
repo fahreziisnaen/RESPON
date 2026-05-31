@@ -1,6 +1,6 @@
 import type { ReportBebanRecord, ReportThresholds, StatusLevel } from '../../types'
 import { DEFAULT_THRESHOLDS, STATUS_COLOR, classifyTrafo, classifyOti, classifyWti } from '../../lib/reports/thresholds'
-import { generateDailyRingkasan, classifyPenghantarItem, sesiLabel } from '../../lib/reports/daily'
+import { generateDailyRingkasan, classifyPenghantarItem, sesiLabel, fmtJam } from '../../lib/reports/daily'
 import { ReportCover } from './ReportCover'
 import { ST, fmtDateLong, AnalisaBullets } from './ui'
 
@@ -38,7 +38,7 @@ function RecordBlock({ gi, rec, t }: { gi: string; rec: ReportBebanRecord; t: Re
         <table style={{ marginTop: 6, fontSize: 11.5 }}>
           <tbody>
             <tr><td style={{ padding: '1px 0', color: '#6b7280', width: 130 }}>Tanggal</td><td style={{ fontWeight: 600 }}>: {fmtDateLong(rec.tanggal)}</td></tr>
-            <tr><td style={{ padding: '1px 0', color: '#6b7280' }}>Waktu</td><td style={{ fontWeight: 600 }}>: {rec.waktu} WIB ({sesiLabel(rec)})</td></tr>
+            <tr><td style={{ padding: '1px 0', color: '#6b7280' }}>Waktu</td><td style={{ fontWeight: 600 }}>: {fmtJam(rec.waktu)} WIB ({sesiLabel(rec)})</td></tr>
             <tr><td style={{ padding: '1px 0', color: '#6b7280' }}>Kondisi Cuaca</td><td style={{ fontWeight: 600 }}>: {rec.cuaca || '—'}</td></tr>
             <tr><td style={{ padding: '1px 0', color: '#6b7280' }}>Kondisi Instalasi</td><td style={{ fontWeight: 600 }}>: {rec.instalasi || '—'}</td></tr>
           </tbody>
@@ -148,7 +148,7 @@ export function DailyDocument({ gi, tanggal, records, thresholds }: Props) {
   return (
     <div id="report-root" style={rootStyle}>
       <ReportCover periodeLabel="Harian" subtitle={gi}
-        scopeLine={`GI ${gi}`} from={tanggal} to={tanggal}
+        from={tanggal} to={tanggal}
         note={`${records.length} sesi jurnal beban`} />
       {records.map(rec => (
         <RecordBlock key={rec.id} gi={gi} rec={rec} t={t} />
@@ -160,8 +160,10 @@ export function DailyDocument({ gi, tanggal, records, thresholds }: Props) {
 export interface DailyItem { gi: string; records: ReportBebanRecord[] }
 
 /** Detail Semua GI — Harian: satu cover, lalu blok per sesi tiap GI. */
-export function DailyDetailDocument({ scopeName, tanggal, items, thresholds }: {
+export function DailyDetailDocument({ scopeName, uptName, ultgName, tanggal, items, thresholds }: {
   scopeName: string
+  uptName?: string
+  ultgName?: string
   tanggal: string
   items: DailyItem[]
   thresholds?: ReportThresholds
@@ -170,8 +172,10 @@ export function DailyDetailDocument({ scopeName, tanggal, items, thresholds }: {
   const totalSesi = items.reduce((s, it) => s + it.records.length, 0)
   return (
     <div id="report-root" style={rootStyle}>
-      <ReportCover periodeLabel="Harian" subtitle={scopeName}
-        scopeLine={`Detail ${items.length} GI`} from={tanggal} to={tanggal}
+      <ReportCover periodeLabel="Harian" title="Detail Jurnal Beban Harian"
+        subtitle={uptName ? `UPT ${uptName}` : scopeName}
+        scopeLine={ultgName ? `ULTG ${ultgName}` : `Detail ${items.length} GI`}
+        from={tanggal} to={tanggal}
         note={`${items.length} GI · ${totalSesi} sesi`} />
       {items.map(it => (
         <div key={it.gi}>

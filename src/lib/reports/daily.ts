@@ -12,11 +12,16 @@ export function classifyPenghantarItem(nama: string, persen: number, t = DEFAULT
   return isKapasitor(nama) ? classifyKapasitor(persen, t) : classifyPenghantar(persen, t)
 }
 
-/** Label sesi dari record (pagi/malam) atau jam */
-export function sesiLabel(rec: ReportBebanRecord): string {
-  if (rec.sesi === 'pagi') return 'Sesi Pagi'
-  if (rec.sesi === 'malam') return 'Sesi Malam'
-  return rec.waktu ? `Pukul ${rec.waktu}` : 'Snapshot'
+/** Jam tanpa detik: "10:00:00" → "10:00" */
+export function fmtJam(waktu: string): string {
+  if (!waktu) return ''
+  const m = waktu.match(/^(\d{1,2}:\d{2})/)
+  return m ? m[1] : waktu
+}
+
+/** Label snapshot beban — semua sesi disebut "Beban Puncak" */
+export function sesiLabel(_rec: ReportBebanRecord): string {
+  return 'Beban Puncak'
 }
 
 /**

@@ -52,11 +52,15 @@ export function AnalisaText({ text }: { text: string }) {
     } else if (m[4] !== undefined) {
       nodes.push(B(m[4]))         // persentase
     } else if (m[5] !== undefined) {
-      nodes.push(B(m[5]))         // tegangan kV
+      nodes.push(B(m[5]))         // daya MW
     } else if (m[6] !== undefined) {
-      nodes.push(B(m[6]))         // suhu °C
+      nodes.push(B(m[6]))         // suhu berlabel (OTI/WTI HV/WTI LV …°C)
     } else if (m[7] !== undefined) {
-      nodes.push(B(m[7]))         // status
+      nodes.push(B(m[7]))         // tegangan kV
+    } else if (m[8] !== undefined) {
+      nodes.push(B(m[8]))         // suhu °C polos
+    } else if (m[9] !== undefined) {
+      nodes.push(B(m[9]))         // status
     }
     last = ANALISA_RE.lastIndex
   }
