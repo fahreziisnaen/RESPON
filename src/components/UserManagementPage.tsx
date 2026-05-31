@@ -66,7 +66,9 @@ function RoleBadge({ role }: { role: UserRole }) {
 export function UserManagementPage({ token, currentUserId }: UserManagementPageProps) {
   const { dataMaster } = useSettings()
   const lokasiList = dataMaster.lokasi ?? []
-  const uptUltgList = dataMaster.uptUltg ?? []
+  const hierarki = dataMaster.hierarki ?? { upt: [], ultg: [], gi: [] }
+  // ULTG yang berada di bawah sebuah UPT (untuk dropdown 2 langkah)
+  const ultgUnder = (upt: string) => hierarki.ultg.filter(u => u.upt === upt)
 
   const [users, setUsers]           = useState<UserRecord[]>([])
   const [loading, setLoading]       = useState(true)
@@ -82,7 +84,8 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
   const [addPassword, setAddPassword] = useState('')
   const [addRole, setAddRole]         = useState<UserRole>('admin_ultg')
   const [addGis, setAddGis]           = useState<string[]>([])
-  const [addUltg, setAddUltg]         = useState('')
+  const [addUltg, setAddUltg]         = useState('')      // "UPT - ULTG" gabungan (nilai disimpan)
+  const [addUltgUpt, setAddUltgUpt]   = useState('')      // UPT terpilih (langkah 1)
   const [addFullName, setAddFullName] = useState('')
   const [addJabatan, setAddJabatan]   = useState('')
   const [addNoInduk, setAddNoInduk]   = useState('')
@@ -95,6 +98,7 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
   const [editRole, setEditRole]         = useState<UserRole>('admin_ultg')
   const [editGis, setEditGis]           = useState<string[]>([])
   const [editUltg, setEditUltg]         = useState('')
+  const [editUltgUpt, setEditUltgUpt]   = useState('')
   const [editPassword, setEditPassword] = useState('')
   const [editFullName, setEditFullName] = useState('')
   const [editJabatan, setEditJabatan]   = useState('')
@@ -113,7 +117,7 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
   useEffect(() => { refresh() }, [refresh])
 
   const resetAddForm = () => {
-    setAddUsername(''); setAddPassword(''); setAddRole('admin_ultg'); setAddGis([]); setAddUltg('')
+    setAddUsername(''); setAddPassword(''); setAddRole('admin_ultg'); setAddGis([]); setAddUltg(''); setAddUltgUpt('')
     setAddFullName(''); setAddJabatan(''); setAddNoInduk(''); setAddNoHp(''); setAddAvatar('')
     setShowAddPw(false); setFormError('')
   }
@@ -140,6 +144,7 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
     setEditRole(normalizeRole(u.role as string))
     setEditGis(u.gi ? u.gi.split(',').map(s => s.trim()).filter(Boolean) : [])
     setEditUltg(u.ultg ?? '')
+    setEditUltgUpt(u.ultg ? (u.ultg.split(' - ')[0] ?? '') : '')
     setEditPassword('')
     setEditFullName(u.full_name ?? '')
     setEditJabatan(u.jabatan ?? '')
@@ -268,21 +273,27 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                     </div>
                   </div>
                 )}
-                {(addRole === 'admin_ultg' || addRole === 'admin_gi') && uptUltgList.length > 0 && (
-                  <div className="rounded-xl border border-pln-border bg-pln-surface p-2 space-y-1">
-                    <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1 pb-1">
-                      ULTG {addRole === 'admin_gi' && <span className="text-gray-300 normal-case">(induk GI ini)</span>}
+                {(addRole === 'admin_ultg' || addRole === 'admin_gi') && hierarki.upt.length > 0 && (
+                  <div className="rounded-xl border border-pln-border bg-pln-surface p-2 space-y-2">
+                    <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1">
+                      UPT &amp; ULTG {addRole === 'admin_gi' && <span className="text-gray-300 normal-case">(induk GI ini)</span>}
                     </p>
-                    <div className="flex flex-wrap gap-1.5 px-1">
-                      {uptUltgList.map(l => (
-                        <button key={l} type="button"
-                          onClick={() => setAddUltg(addUltg === l ? '' : l)}
-                          className={['text-xs px-2.5 py-1 rounded-lg border font-medium transition-colors',
-                            addUltg === l ? 'bg-pln-blue border-pln-blue text-white' : 'bg-white border-pln-border text-gray-600 hover:border-pln-blue',
-                          ].join(' ')}>
-                          {l}
-                        </button>
-                      ))}
+                    <div className="grid grid-cols-2 gap-2 px-1">
+                      <select value={addUltgUpt}
+                        onChange={e => { setAddUltgUpt(e.target.value); setAddUltg('') }}
+                        className="h-9 rounded-lg border border-pln-border px-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent">
+                        <option value="">— Pilih UPT —</option>
+                        {hierarki.upt.map(u => <option key={u} value={u}>{u}</option>)}
+                      </select>
+                      <select value={addUltg} disabled={!addUltgUpt}
+                        onChange={e => setAddUltg(e.target.value)}
+                        className="h-9 rounded-lg border border-pln-border px-2 text-sm bg-white disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent">
+                        <option value="">— Pilih ULTG —</option>
+                        {ultgUnder(addUltgUpt).map(u => {
+                          const val = `${u.upt} - ${u.nama}`
+                          return <option key={val} value={val}>{u.nama}</option>
+                        })}
+                      </select>
                     </div>
                   </div>
                 )}
@@ -476,21 +487,27 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                             </div>
                           </div>
                         )}
-                        {(editRole === 'admin_ultg' || editRole === 'admin_gi') && uptUltgList.length > 0 && (
-                          <div className="rounded-xl border border-pln-border bg-pln-surface p-2 space-y-1">
-                            <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1 pb-1">
-                              ULTG {editRole === 'admin_gi' && <span className="text-gray-300 normal-case">(induk GI ini)</span>}
+                        {(editRole === 'admin_ultg' || editRole === 'admin_gi') && hierarki.upt.length > 0 && (
+                          <div className="rounded-xl border border-pln-border bg-pln-surface p-2 space-y-2">
+                            <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1">
+                              UPT &amp; ULTG {editRole === 'admin_gi' && <span className="text-gray-300 normal-case">(induk GI ini)</span>}
                             </p>
-                            <div className="flex flex-wrap gap-1.5 px-1">
-                              {uptUltgList.map(l => (
-                                <button key={l} type="button"
-                                  onClick={() => setEditUltg(editUltg === l ? '' : l)}
-                                  className={['text-xs px-2.5 py-1 rounded-lg border font-medium transition-colors',
-                                    editUltg === l ? 'bg-pln-blue border-pln-blue text-white' : 'bg-white border-pln-border text-gray-600 hover:border-pln-blue',
-                                  ].join(' ')}>
-                                  {l}
-                                </button>
-                              ))}
+                            <div className="grid grid-cols-2 gap-2 px-1">
+                              <select value={editUltgUpt}
+                                onChange={e => { setEditUltgUpt(e.target.value); setEditUltg('') }}
+                                className="h-9 rounded-lg border border-pln-border px-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent">
+                                <option value="">— Pilih UPT —</option>
+                                {hierarki.upt.map(u => <option key={u} value={u}>{u}</option>)}
+                              </select>
+                              <select value={editUltg} disabled={!editUltgUpt}
+                                onChange={e => setEditUltg(e.target.value)}
+                                className="h-9 rounded-lg border border-pln-border px-2 text-sm bg-white disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent">
+                                <option value="">— Pilih ULTG —</option>
+                                {ultgUnder(editUltgUpt).map(u => {
+                                  const val = `${u.upt} - ${u.nama}`
+                                  return <option key={val} value={val}>{u.nama}</option>
+                                })}
+                              </select>
                             </div>
                           </div>
                         )}
