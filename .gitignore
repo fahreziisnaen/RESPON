@@ -31,3 +31,11 @@ Thumbs.db
 
 # TypeScript
 *.tsbuildinfo
+
+# Catatan / brainstorming / prompt lokal — jangan di-commit (kecuali README.md)
+*.md
+!README.md
+
+# Sumber brainstorming (binari)
+RESPON.v2.pdf
+RESPON.v2.pptx
