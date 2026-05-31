@@ -742,7 +742,8 @@ export default function App() {
             )}
 
             {currentPage === 'report' && (
-              <ReportPage giOptions={reportGiOptions} lockedGi={reportLockedGi} />
+              <ReportPage giOptions={reportGiOptions} lockedGi={reportLockedGi}
+                scopeName={isAdmin ? 'Semua GI' : (ultgList && ultgList.length ? ultgList.join(' · ') : 'GI Saya')} />
             )}
 
             {currentPage === 'user_management' && (

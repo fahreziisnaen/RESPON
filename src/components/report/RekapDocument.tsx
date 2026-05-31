@@ -1,0 +1,107 @@
+import type { ReportPeriode } from '../../types'
+import type { RekapData } from '../../lib/reports/rekap'
+import { ReportCover } from './ReportCover'
+import { ST, StatusBadge } from './ui'
+
+const rootStyle = { width: 794, margin: '0 auto', fontFamily: 'Arial, Helvetica, sans-serif', color: '#111827' } as const
+
+interface Props {
+  scopeName: string
+  periode: ReportPeriode
+  from: string
+  to: string
+  rekap: RekapData
+  narrative: string[]
+}
+
+export function RekapDocument({ scopeName, periode, from, to, rekap, narrative }: Props) {
+  const periodeLabel = periode === 'weekly' ? 'Mingguan' : 'Bulanan'
+
+  return (
+    <div id="report-root" style={rootStyle}>
+      <ReportCover periodeLabel={periodeLabel} subtitle={scopeName}
+        scopeLine={`Rekap ${rekap.giCount} GI`} from={from} to={to}
+        note={`${rekap.giCount} GI · ${rekap.totalEntries} entri`} />
+
+      {/* Ringkasan rekap */}
+      <div className="report-section" style={ST.section}>
+        <h2 style={ST.h2}>Ringkasan Rekap</h2>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
+          <div style={{ border: '1px solid #e5e7eb', borderRadius: 10, padding: '10px 12px', background: '#f8fafc' }}>
+            <p style={{ fontSize: 10.5, color: '#6b7280', margin: 0 }}>Jumlah GI</p>
+            <p style={{ fontSize: 17, fontWeight: 800, margin: '3px 0 0' }}>{rekap.giCount}</p>
+          </div>
+          <div style={{ border: '1px solid #e5e7eb', borderRadius: 10, padding: '10px 12px', background: '#f8fafc' }}>
+            <p style={{ fontSize: 10.5, color: '#6b7280', margin: 0 }}>Total Entri</p>
+            <p style={{ fontSize: 17, fontWeight: 800, margin: '3px 0 0' }}>{rekap.totalEntries}</p>
+          </div>
+          <div style={{ border: '1px solid #e5e7eb', borderRadius: 10, padding: '10px 12px', background: '#f8fafc' }}>
+            <p style={{ fontSize: 10.5, color: '#6b7280', margin: 0 }}>Status Terburuk</p>
+            <p style={{ margin: '6px 0 0' }}><StatusBadge status={rekap.worst} /></p>
+          </div>
+        </div>
+      </div>
+
+      {/* Tabel perbandingan per GI */}
+      <div className="report-section" style={ST.section}>
+        <h2 style={ST.h2}>Perbandingan Antar GI</h2>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead><tr>
+            <th style={ST.th}>GI</th><th style={ST.th}>Entri</th>
+            <th style={ST.th}>Penghantar Maks</th><th style={ST.th}>Trafo Maks</th>
+            <th style={ST.th}>Suhu Maks</th><th style={ST.th}>Tegangan</th><th style={ST.th}>Status</th>
+          </tr></thead>
+          <tbody>
+            {rekap.rows.map(r => (
+              <tr key={r.gi}>
+                <td style={{ ...ST.td, fontWeight: 600 }}>{r.gi}</td>
+                <td style={ST.td}>{r.entries}</td>
+                <td style={ST.td}>{r.penghantar ? `${r.penghantar.value}%` : '—'}</td>
+                <td style={ST.td}>{r.trafo ? `${r.trafo.value}%` : '—'}</td>
+                <td style={ST.td}>{r.suhu ? `${r.suhu.value}°C` : '—'}</td>
+                <td style={ST.td}>{r.teganganMax ? `${r.teganganMin}–${r.teganganMax} kV` : '—'}</td>
+                <td style={ST.td}><StatusBadge status={r.overall} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Top lintas GI */}
+      <div className="report-section" style={ST.section}>
+        <h2 style={ST.h2}>Top 5 Lintas GI</h2>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+          <div>
+            <p style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 6 }}>Loading Penghantar Tertinggi</p>
+            {rekap.topPenghantar.map((x, i) => (
+              <div key={`${x.gi}-${x.nama}`} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, padding: '4px 0', borderBottom: '1px solid #f1f5f9' }}>
+                <span>{i + 1}. {x.nama} <span style={{ color: '#9ca3af' }}>({x.gi})</span></span><b>{x.value}%</b>
+              </div>
+            ))}
+            {!rekap.topPenghantar.length && <p style={{ fontSize: 11, color: '#9ca3af' }}>—</p>}
+          </div>
+          <div>
+            <p style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 6 }}>Loading Trafo Tertinggi</p>
+            {rekap.topTrafo.map((x, i) => (
+              <div key={`${x.gi}-${x.nama}`} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, padding: '4px 0', borderBottom: '1px solid #f1f5f9' }}>
+                <span>{i + 1}. {x.nama} <span style={{ color: '#9ca3af' }}>({x.gi})</span></span><b>{x.value}%</b>
+              </div>
+            ))}
+            {!rekap.topTrafo.length && <p style={{ fontSize: 11, color: '#9ca3af' }}>—</p>}
+          </div>
+        </div>
+      </div>
+
+      {/* Analisa rekap */}
+      <div className="report-section" style={ST.section}>
+        <h2 style={ST.h2}>Analisa Rekap</h2>
+        {narrative.map((p, i) => (
+          <p key={i} style={{ fontSize: 12, lineHeight: 1.6, color: '#374151', margin: '0 0 7px' }}>{p}</p>
+        ))}
+        <p style={{ fontSize: 9.5, color: '#9ca3af', marginTop: 18, textAlign: 'center', borderTop: '1px solid #f1f5f9', paddingTop: 10 }}>
+          Dihasilkan otomatis oleh RESPON — rekap berbasis data aktual jurnal beban seluruh GI dalam naungan.
+        </p>
+      </div>
+    </div>
+  )
+}

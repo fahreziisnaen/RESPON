@@ -1,0 +1,70 @@
+import type { CSSProperties } from 'react'
+import {
+  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceLine,
+} from 'recharts'
+import { format, parseISO } from 'date-fns'
+import { id as idLocale } from 'date-fns/locale'
+import type { ReportComputed } from '../../lib/reports/compute'
+import type { StatusLevel } from '../../types'
+import { STATUS_COLOR, STATUS_LABEL } from '../../lib/reports/thresholds'
+
+export const PALETTE = ['#2563eb', '#dc2626', '#16a34a', '#9333ea', '#ea580c', '#0891b2', '#ca8a04', '#db2777']
+
+export const fmtDate = (s: string) => { try { return format(parseISO(s), 'd MMM', { locale: idLocale }) } catch { return s } }
+export const fmtDateLong = (s: string) => { try { return format(parseISO(s), 'd MMMM yyyy', { locale: idLocale }) } catch { return s } }
+
+export const ST = {
+  section: { background: '#fff', borderRadius: 12, padding: 18, marginBottom: 14, border: '1px solid #e5e7eb' } as CSSProperties,
+  h2: { fontSize: 14, fontWeight: 800, color: '#0f172a', margin: '0 0 12px', borderLeft: '4px solid #2563eb', paddingLeft: 10 } as CSSProperties,
+  th: { textAlign: 'left', fontSize: 10.5, color: '#6b7280', padding: '5px 8px', borderBottom: '2px solid #e5e7eb' } as CSSProperties,
+  td: { fontSize: 11, color: '#111827', padding: '5px 8px', borderBottom: '1px solid #f1f5f9' } as CSSProperties,
+}
+
+export function StatusBadge({ status }: { status: StatusLevel }) {
+  return (
+    <span style={{
+      display: 'inline-block', background: STATUS_COLOR[status], color: '#fff',
+      padding: '2px 10px', borderRadius: 999, fontSize: 10.5, fontWeight: 700,
+      lineHeight: 1.5, whiteSpace: 'nowrap', verticalAlign: 'middle',
+    }}>
+      {STATUS_LABEL[status]}
+    </span>
+  )
+}
+
+export function SummaryCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div style={{ border: '1px solid #e5e7eb', borderRadius: 10, padding: '10px 12px', background: '#f8fafc' }}>
+      <p style={{ fontSize: 10.5, color: '#6b7280', margin: 0 }}>{label}</p>
+      <p style={{ fontSize: 17, fontWeight: 800, color: '#111827', margin: '3px 0 0' }}>{value}</p>
+      {sub && <p style={{ fontSize: 9.5, color: '#9ca3af', margin: '2px 0 0' }}>{sub}</p>}
+    </div>
+  )
+}
+
+export function TrendChart({ series, title, refLines }: {
+  series: ReportComputed['penghantarSeries']; title: string
+  refLines?: { y: number; label: string; color: string }[]
+}) {
+  if (!series.keys.length) return <p style={{ fontSize: 11, color: '#9ca3af', margin: '4px 0' }}>Tidak ada data {title}.</p>
+  const data = series.data.map(d => ({ ...d, tanggal: fmtDate(String(d.tanggal)) }))
+  return (
+    <ResponsiveContainer width="100%" height={180}>
+      <LineChart data={data} margin={{ top: 6, right: 12, left: -10, bottom: 0 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke="#eef2f7" />
+        <XAxis dataKey="tanggal" tick={{ fontSize: 9 }} />
+        <YAxis tick={{ fontSize: 9 }} />
+        <Tooltip contentStyle={{ fontSize: 11 }} />
+        <Legend wrapperStyle={{ fontSize: 10 }} />
+        {refLines?.map((r, i) => (
+          <ReferenceLine key={i} y={r.y} stroke={r.color} strokeDasharray="4 4"
+            label={{ value: r.label, fontSize: 8, fill: r.color, position: 'insideTopRight' }} />
+        ))}
+        {series.keys.map((k, i) => (
+          <Line key={k} type="monotone" dataKey={k} stroke={PALETTE[i % PALETTE.length]}
+            strokeWidth={2} dot={false} connectNulls />
+        ))}
+      </LineChart>
+    </ResponsiveContainer>
+  )
+}

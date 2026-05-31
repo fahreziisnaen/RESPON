@@ -14,3 +14,13 @@ export async function fetchReportBeban(
     return []
   }
 }
+
+/** Ambil data beban untuk banyak GI sekaligus (paralel). GI tanpa data dilewati. */
+export async function fetchReportBebanBatch(
+  gis: string[], from: string, to: string,
+): Promise<{ gi: string; records: ReportBebanRecord[] }[]> {
+  const results = await Promise.all(
+    gis.map(async gi => ({ gi, records: await fetchReportBeban(gi, from, to) })),
+  )
+  return results.filter(r => r.records.length > 0)
+}
