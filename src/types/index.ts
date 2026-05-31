@@ -37,6 +37,7 @@ export interface DataMaster {
   arusNominalPenghantar: ArusNominalItem[]
   infoBanner?: InfoBanner
   hierarki?: Hierarki
+  reportThresholds?: ReportThresholds
 }
 
 export interface RelayItem {
@@ -400,8 +401,9 @@ export type StatusLevel = 'normal' | 'waspada' | 'alarm' | 'trip'
 
 /** Threshold report — angka batas (default di lib/reports/thresholds.ts) */
 export interface ReportThresholds {
-  penghantar: { waspada: number; trip: number }            // % : >waspada=waspada, >trip=trip
+  penghantar: { waspada: number; alarm: number; trip: number } // % (SPLN 17:2014)
   trafo:      { waspada: number; alarm: number; trip: number } // %
+  kapasitor:  { waspada: number; alarm: number; trip: number } // % (IEC — 80/100/130)
   teganganPct: { normalLo: number; normalHi: number; waspadaLo: number; waspadaHi: number } // % nominal
   oti:  { waspada: number; alarm: number; trip: number }    // °C
   wti:  { waspada: number; alarm: number; trip: number }    // °C

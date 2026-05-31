@@ -8,11 +8,10 @@ import html2canvas from 'html2canvas'
  *    pindah halaman hanya bila section berikutnya tidak muat.
  * Async & non-blocking; lapor progress.
  */
-export async function generateReportPdf(
+async function buildReportPdf(
   rootEl: HTMLElement,
-  filename: string,
   onProgress?: (percent: number) => void,
-): Promise<void> {
+): Promise<jsPDF> {
   const pdf = new jsPDF('p', 'mm', 'a4')
   const pageW = pdf.internal.pageSize.getWidth()
   const pageH = pdf.internal.pageSize.getHeight()
@@ -66,5 +65,24 @@ export async function generateReportPdf(
     await new Promise(r => setTimeout(r, 0))
   }
 
+  return pdf
+}
+
+/** Generate PDF lalu unduh ke perangkat. */
+export async function generateReportPdf(
+  rootEl: HTMLElement,
+  filename: string,
+  onProgress?: (percent: number) => void,
+): Promise<void> {
+  const pdf = await buildReportPdf(rootEl, onProgress)
   pdf.save(filename)
+}
+
+/** Generate PDF dan kembalikan sebagai Blob (untuk diunggah / dikirim ke WhatsApp). */
+export async function generateReportPdfBlob(
+  rootEl: HTMLElement,
+  onProgress?: (percent: number) => void,
+): Promise<Blob> {
+  const pdf = await buildReportPdf(rootEl, onProgress)
+  return pdf.output('blob')
 }

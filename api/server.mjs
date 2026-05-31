@@ -50,7 +50,7 @@ const upload = multer({
   storage,
   limits: { fileSize: MAX_UPLOAD },
   fileFilter: (_req, file, cb) =>
-    cb(null, /^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm|quicktime|3gpp))$/.test(file.mimetype)),
+    cb(null, /^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm|quicktime|3gpp)|application\/pdf)$/.test(file.mimetype)),
 })
 
 // ── DB Init & Seed ────────────────────────────────────────────
@@ -506,6 +506,9 @@ app.get('/api/settings/data_master', requireAnyAuth, h(async (_req, res) => {
   // Ambil infoBanner dari settings
   const [[banner]] = await pool.execute("SELECT value FROM settings WHERE `key` = 'info_banner'")
   result.infoBanner = banner ? JSON.parse(banner.value) : null
+  // Ambil report_thresholds dari settings
+  const [[thr]] = await pool.execute("SELECT value FROM settings WHERE `key` = 'report_thresholds'")
+  result.reportThresholds = thr ? JSON.parse(thr.value) : null
   // Ambil hierarki; jika ada, DERIVE lokasi & uptUltg darinya (override master_data)
   const [[hier]] = await pool.execute("SELECT value FROM settings WHERE `key` = 'hierarki'")
   if (hier) {
@@ -547,6 +550,12 @@ app.put('/api/settings/data_master', requireAdmin, h(async (req, res) => {
     await pool.execute(
       "INSERT INTO settings (`key`, value) VALUES ('info_banner', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)",
       [JSON.stringify(data.infoBanner)],
+    )
+  }
+  if (data.reportThresholds !== undefined) {
+    await pool.execute(
+      "INSERT INTO settings (`key`, value) VALUES ('report_thresholds', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)",
+      [JSON.stringify(data.reportThresholds)],
     )
   }
   // Hierarki = sumber kebenaran. Simpan, lalu DERIVE lokasi & uptUltg ke master_data (cadangan + konsisten).
@@ -988,6 +997,34 @@ app.post('/api/proxy/send-video', requireAnyAuth, h(async (req, res) => {
 
   const base    = gatewayBase(url)
   const payload = { message: caption ?? '', video: videoUrl, id: destination }
+  if (from?.trim()) payload.from = from.trim()
+
+  try {
+    const response = await fetch(`${base}/send-message`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+      },
+      body:   JSON.stringify(payload),
+      signal: AbortSignal.timeout(60000),
+    })
+    const json = await response.json().catch(() => ({}))
+    res.status(response.status).json(json)
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    res.json({ success: false, error: msg.includes('timed out') ? 'Timeout — gateway tidak merespons' : msg })
+  }
+}))
+
+app.post('/api/proxy/send-document', requireAnyAuth, h(async (req, res) => {
+  const { url, apiKey, from, destination, documentUrl, fileName, caption } = req.body ?? {}
+  if (!url || !destination || !documentUrl) {
+    return res.status(400).json({ success: false, error: 'url, destination, dan documentUrl wajib diisi' })
+  }
+
+  const base    = gatewayBase(url)
+  const payload = { message: caption ?? '', document: documentUrl, fileName: fileName ?? 'document.pdf', id: destination }
   if (from?.trim()) payload.from = from.trim()
 
   try {

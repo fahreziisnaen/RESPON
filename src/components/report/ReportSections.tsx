@@ -1,4 +1,5 @@
 import type { ReportComputed } from '../../lib/reports/compute'
+import type { ReportThresholds } from '../../types'
 import { DEFAULT_THRESHOLDS, STATUS_COLOR } from '../../lib/reports/thresholds'
 import { ST, StatusBadge, SummaryCard, TrendChart } from './ui'
 
@@ -7,11 +8,12 @@ interface Props {
   narrative: string[]
   recommendations: string[]
   heading?: string   // judul GI (untuk mode Detail Semua GI)
+  thresholds?: ReportThresholds
 }
 
-export function ReportSections({ computed, narrative, recommendations, heading }: Props) {
+export function ReportSections({ computed, narrative, recommendations, heading, thresholds }: Props) {
   const s = computed.summary
-  const t = DEFAULT_THRESHOLDS
+  const t = thresholds ?? DEFAULT_THRESHOLDS
 
   return (
     <>
@@ -49,7 +51,8 @@ export function ReportSections({ computed, narrative, recommendations, heading }
         <h2 style={ST.h2}>Tren Loading Penghantar (%)</h2>
         <TrendChart series={computed.penghantarSeries} title="penghantar" refLines={[
           { y: t.penghantar.waspada, label: `Waspada ${t.penghantar.waspada}%`, color: STATUS_COLOR.waspada },
-          { y: t.penghantar.trip, label: `Trip ${t.penghantar.trip}%`, color: STATUS_COLOR.trip },
+          { y: t.penghantar.alarm, label: `Siaga ${t.penghantar.alarm}%`, color: STATUS_COLOR.alarm },
+          { y: t.penghantar.trip, label: `Overload ${t.penghantar.trip}%`, color: STATUS_COLOR.trip },
         ]} />
         <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 10 }}>
           <thead><tr><th style={ST.th}>Penghantar</th><th style={ST.th}>Maks</th><th style={ST.th}>Min</th><th style={ST.th}>Rata²</th><th style={ST.th}>Tren</th><th style={ST.th}>Status</th></tr></thead>
@@ -70,8 +73,8 @@ export function ReportSections({ computed, narrative, recommendations, heading }
         <h2 style={ST.h2}>Tren Loading Trafo (%)</h2>
         <TrendChart series={computed.trafoSeries} title="trafo" refLines={[
           { y: t.trafo.waspada, label: `Waspada ${t.trafo.waspada}%`, color: STATUS_COLOR.waspada },
-          { y: t.trafo.alarm, label: `Alarm ${t.trafo.alarm}%`, color: STATUS_COLOR.alarm },
-          { y: t.trafo.trip, label: `Trip ${t.trafo.trip}%`, color: STATUS_COLOR.trip },
+          { y: t.trafo.alarm, label: `Siaga ${t.trafo.alarm}%`, color: STATUS_COLOR.alarm },
+          { y: t.trafo.trip, label: `Overload ${t.trafo.trip}%`, color: STATUS_COLOR.trip },
         ]} />
         <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 10 }}>
           <thead><tr><th style={ST.th}>Trafo</th><th style={ST.th}>Maks</th><th style={ST.th}>Min</th><th style={ST.th}>Rata²</th><th style={ST.th}>Tren</th><th style={ST.th}>Status</th></tr></thead>

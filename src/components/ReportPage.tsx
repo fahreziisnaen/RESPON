@@ -1,14 +1,17 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useMemo } from 'react'
 import { format, subDays, startOfMonth } from 'date-fns'
 import { FileBarChart, Download, Loader2, CalendarDays } from 'lucide-react'
-import type { ReportPeriode, ReportBebanRecord } from '../types'
+import type { ReportPeriode, ReportBebanRecord, ReportThresholds } from '../types'
 import { SearchableSelect } from './ui/SearchableSelect'
 import { fetchReportBeban, fetchReportBebanBatch } from '../lib/report-api'
 import { computeReport, type ReportComputed } from '../lib/reports/compute'
+import { DEFAULT_THRESHOLDS } from '../lib/reports/thresholds'
 import { computeRekap, generateRekapNarrative, type RekapData } from '../lib/reports/rekap'
 import { generateNarrative } from '../lib/reports/narrative'
 import { generateRecommendations } from '../lib/reports/recommendation'
-import { generateReportPdf } from '../lib/reports/pdf'
+import { generateReportPdf, generateReportPdfBlob } from '../lib/reports/pdf'
+import { uploadWithProgress } from '../lib/upload'
+import { WhatsAppPreview } from './WhatsAppPreview'
 import { ReportDocument } from './report/ReportDocument'
 import { RekapDocument } from './report/RekapDocument'
 import { DetailAllDocument, type DetailItem } from './report/DetailAllDocument'
@@ -17,6 +20,10 @@ interface ReportPageProps {
   giOptions: string[]
   lockedGi?: string
   scopeName?: string   // nama ULTG/UPT untuk rekap (default "Semua GI")
+  thresholds?: ReportThresholds
+  gatewayOnline?: boolean | null
+  gatewayConfigured?: boolean
+  onSendViaGateway?: (message: string, imageUrl?: string, videoUrl?: string, documentUrl?: string, fileName?: string) => void
 }
 
 type ReportMode = 'per-gi' | 'rekap' | 'detail-all'
@@ -28,14 +35,15 @@ type Result =
   | { kind: 'rekap'; rekap: RekapData; narrative: string[] }
   | { kind: 'detail-all'; items: DetailItem[] }
 
-function buildSingle(gi: string, records: ReportBebanRecord[]): SingleData {
-  const computed = computeReport(records, gi)
+function buildSingle(gi: string, records: ReportBebanRecord[], thr: ReportThresholds): SingleData {
+  const computed = computeReport(records, gi, thr)
   return { computed, narrative: generateNarrative(computed), recommendations: generateRecommendations(computed) }
 }
 
 const inputCls = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors'
 
-export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI' }: ReportPageProps) {
+export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', thresholds, gatewayOnline, gatewayConfigured, onSendViaGateway }: ReportPageProps) {
+  const thr = thresholds ?? DEFAULT_THRESHOLDS
   const today = format(new Date(), 'yyyy-MM-dd')
   const multiAllowed = giOptions.length > 1
   const [mode, setMode] = useState<ReportMode>('per-gi')
@@ -49,8 +57,33 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI' }: Repo
   const [progress, setProgress] = useState(0)
   const [error, setError] = useState('')
   const [result, setResult] = useState<Result | null>(null)
+  const [waPreparing, setWaPreparing] = useState(false)
 
   const docRef = useRef<HTMLDivElement>(null)
+
+  const periodeLabel = periode === 'weekly' ? 'Mingguan' : 'Bulanan'
+
+  // Nama file PDF sesuai mode & periode
+  const pdfFileName = useMemo(() => {
+    const tag = mode === 'per-gi' ? gi : mode === 'rekap' ? `Rekap_${scopeName}` : `Detail_${scopeName}`
+    return `Laporan_Beban_${tag.replace(/\s+/g, '_')}_${from}_sd_${to}.pdf`
+  }, [mode, gi, scopeName, from, to])
+
+  // Teks WhatsApp — diambil dari bagian Analisa Operasional (narasi)
+  const waMessage = useMemo(() => {
+    if (!result) return ''
+    const head = (scope: string) =>
+      `*LAPORAN BEBAN — ${scope}*\n📅 Periode ${periodeLabel}: ${from} s/d ${to}`
+    const footer = '\n\n📎 Laporan lengkap (grafik & tabel) ada pada PDF terlampir.'
+    if (result.kind === 'per-gi') {
+      return `${head(result.gi)}\n\n*Analisa Operasional:*\n${result.data.narrative.join('\n\n')}${footer}`
+    }
+    if (result.kind === 'rekap') {
+      return `${head(`Rekap ${scopeName}`)}\n\n*Analisa Operasional:*\n${result.narrative.join('\n\n')}${footer}`
+    }
+    const body = result.items.map(it => `*${it.gi}*\n${it.narrative.join('\n')}`).join('\n\n')
+    return `${head(`Detail ${scopeName}`)}\n\n*Analisa Operasional per GI:*\n${body}${footer}`
+  }, [result, periodeLabel, from, to, scopeName])
 
   const setPeriodeAndRange = (p: ReportPeriode) => {
     setPeriode(p)
@@ -66,12 +99,12 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI' }: Repo
         if (!gi) { setError('Pilih GI dulu'); return }
         const records = await fetchReportBeban(gi, from, to)
         if (!records.length) { setError('Tidak ada data jurnal beban pada periode & GI ini.'); return }
-        setResult({ kind: 'per-gi', gi, data: buildSingle(gi, records) })
+        setResult({ kind: 'per-gi', gi, data: buildSingle(gi, records, thr) })
       } else {
         const batch = await fetchReportBebanBatch(giOptions, from, to)
         if (!batch.length) { setError('Tidak ada data jurnal beban pada periode ini di GI manapun.'); return }
         const items: DetailItem[] = batch.map(({ gi, records }) => {
-          const d = buildSingle(gi, records)
+          const d = buildSingle(gi, records, thr)
           return { gi, computed: d.computed, narrative: d.narrative, recommendations: d.recommendations }
         })
         if (mode === 'rekap') {
@@ -90,13 +123,26 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI' }: Repo
     if (!docRef.current) return
     setGenerating(true); setProgress(0)
     try {
-      const tag = mode === 'per-gi' ? gi : mode === 'rekap' ? `Rekap_${scopeName}` : `Detail_${scopeName}`
-      const fname = `Laporan_Beban_${tag.replace(/\s+/g, '_')}_${from}_sd_${to}.pdf`
-      await generateReportPdf(docRef.current, fname, setProgress)
+      await generateReportPdf(docRef.current, pdfFileName, setProgress)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal membuat PDF')
     }
     setGenerating(false); setProgress(0)
+  }
+
+  // Generate PDF → unggah → buka pemilih penerima WA (PDF + teks analisa)
+  const handleSendWa = async () => {
+    if (!docRef.current || !result || !onSendViaGateway) return
+    setWaPreparing(true); setError(''); setProgress(0)
+    try {
+      const blob = await generateReportPdfBlob(docRef.current, setProgress)
+      const file = new File([blob], pdfFileName, { type: 'application/pdf' })
+      const url = await uploadWithProgress(file, setProgress)
+      onSendViaGateway(waMessage, undefined, undefined, url, pdfFileName)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal menyiapkan PDF untuk WhatsApp')
+    }
+    setWaPreparing(false); setProgress(0)
   }
 
   return (
@@ -184,15 +230,39 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI' }: Repo
           <div ref={docRef}>
             {result.kind === 'per-gi' && (
               <ReportDocument gi={result.gi} periode={periode} from={from} to={to}
-                computed={result.data.computed} narrative={result.data.narrative} recommendations={result.data.recommendations} />
+                computed={result.data.computed} narrative={result.data.narrative} recommendations={result.data.recommendations} thresholds={thr} />
             )}
             {result.kind === 'rekap' && (
               <RekapDocument scopeName={scopeName} periode={periode} from={from} to={to}
                 rekap={result.rekap} narrative={result.narrative} />
             )}
             {result.kind === 'detail-all' && (
-              <DetailAllDocument scopeName={scopeName} periode={periode} from={from} to={to} items={result.items} />
+              <DetailAllDocument scopeName={scopeName} periode={periode} from={from} to={to} items={result.items} thresholds={thr} />
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Kirim ke WhatsApp — PDF + teks Analisa Operasional */}
+      {result && onSendViaGateway && (
+        <div className="card-section">
+          <WhatsAppPreview
+            message={waMessage}
+            title="Kirim Laporan ke WhatsApp"
+            gatewayOnline={gatewayOnline ?? null}
+            gatewayConfigured={gatewayConfigured ?? false}
+            onSendViaGateway={handleSendWa}
+          />
+          <div className="px-4 pb-4 -mt-2">
+            <div className="flex items-center gap-2 text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+              <span className="text-base">📄</span>
+              <span className="flex-1 truncate">{pdfFileName} akan dilampirkan sebagai PDF.</span>
+              {waPreparing && (
+                <span className="flex items-center gap-1.5 text-gray-500 font-medium">
+                  <Loader2 className="h-3 w-3 animate-spin" /> Menyiapkan {progress}%
+                </span>
+              )}
+            </div>
           </div>
         </div>
       )}

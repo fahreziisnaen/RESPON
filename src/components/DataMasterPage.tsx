@@ -1,15 +1,16 @@
 import React, { useState } from 'react'
 import { Plus, Trash2, RotateCcw, Save, ChevronDown, ChevronRight, Loader2, CheckCircle2, ExternalLink } from 'lucide-react'
 import { Button } from './ui/Button'
-import type { DataMaster, Hierarki } from '../types'
+import type { DataMaster, Hierarki, ReportThresholds } from '../types'
 import { DEFAULT_DATA_MASTER, resetDataMaster } from '../lib/data-master'
+import { DEFAULT_THRESHOLDS, mergeThresholds } from '../lib/reports/thresholds'
 
 interface DataMasterPageProps {
   data: DataMaster
   onSave: (data: DataMaster) => void | Promise<void>
 }
 
-type StringArrayKey = Exclude<keyof DataMaster, 'manuverTemplates' | 'arusNominalPenghantar' | 'infoBanner' | 'hierarki'>
+type StringArrayKey = Exclude<keyof DataMaster, 'manuverTemplates' | 'arusNominalPenghantar' | 'infoBanner' | 'hierarki' | 'reportThresholds'>
 
 const FIELD_LABELS: Record<StringArrayKey, string> = {
   jenisGangguan: 'Jenis Gangguan',
@@ -73,6 +74,16 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave }) 
     setNewGiNama(''); setNewGiUltgIdx('')
   }
   const removeGi = (nama: string) => setHierarki({ ...hierarki, gi: hierarki.gi.filter(g => g.nama !== nama) })
+
+  // ── Threshold Report ──────────────────────────────────────
+  const thr: ReportThresholds = mergeThresholds(local.reportThresholds)
+  const thrUpd = (group: keyof ReportThresholds, field: string, val: number) => {
+    const base = mergeThresholds(local.reportThresholds)
+    setLocal(prev => ({
+      ...prev,
+      reportThresholds: { ...base, [group]: { ...(base[group] as Record<string, number>), [field]: val } },
+    }))
+  }
 
   const toggleExpand = (key: StringArrayKey) => {
     setExpanded(prev => {
@@ -374,6 +385,80 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave }) 
               </div>
             </div>
           )}
+        </div>
+      </div>
+
+      {/* Threshold Report */}
+      <div className="border border-pln-border rounded-xl overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3 bg-pln-surface">
+          <div>
+            <span className="text-sm font-medium text-gray-800">Threshold Report</span>
+            <p className="text-[11px] text-gray-400 mt-0.5">Ambang status & pewarnaan (Normal/Waspada/Alarm/Trip) di laporan PDF.</p>
+          </div>
+          <Button variant="ghost" size="sm" icon={<RotateCcw className="h-3.5 w-3.5" />}
+            onClick={() => setLocal(prev => ({ ...prev, reportThresholds: DEFAULT_THRESHOLDS }))}
+            className="text-gray-400">Default</Button>
+        </div>
+        <div className="px-4 pb-4 pt-3 space-y-4 bg-white">
+          {(() => {
+            const cls = 'w-full h-9 rounded-lg border border-pln-border px-2 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent'
+            const lbl = 'block text-[10px] text-gray-500 mb-0.5'
+            const grp = 'text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1.5'
+            const N = (group: keyof ReportThresholds, field: string, label: string) => (
+              <div>
+                <label className={lbl}>{label}</label>
+                <input type="number" className={cls}
+                  value={(thr[group] as Record<string, number>)[field]}
+                  onChange={e => thrUpd(group, field, parseFloat(e.target.value) || 0)} />
+              </div>
+            )
+            return (
+              <>
+                <div>
+                  <p className={grp}>Loading Penghantar (%) — SPLN 17:2014</p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {N('penghantar', 'waspada', 'Waspada ≥')}
+                    {N('penghantar', 'alarm', 'Siaga >')}
+                    {N('penghantar', 'trip', 'Overload >')}
+                  </div>
+                </div>
+                <div>
+                  <p className={grp}>Loading Trafo (%) — SPLN 17:2014</p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {N('trafo', 'waspada', 'Waspada ≥')}
+                    {N('trafo', 'alarm', 'Siaga >')}
+                    {N('trafo', 'trip', 'Overload >')}
+                  </div>
+                </div>
+                <div>
+                  <p className={grp}>Suhu OTI (°C)</p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {N('oti', 'waspada', 'Waspada ≥')}
+                    {N('oti', 'alarm', 'Alarm ≥')}
+                    {N('oti', 'trip', 'Trip ≥')}
+                  </div>
+                </div>
+                <div>
+                  <p className={grp}>Suhu WTI HV/LV (°C)</p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {N('wti', 'waspada', 'Waspada ≥')}
+                    {N('wti', 'alarm', 'Alarm ≥')}
+                    {N('wti', 'trip', 'Trip ≥')}
+                  </div>
+                </div>
+                <div>
+                  <p className={grp}>Tegangan (% terhadap nominal)</p>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {N('teganganPct', 'normalLo', 'Normal dari')}
+                    {N('teganganPct', 'normalHi', 'Normal sampai')}
+                    {N('teganganPct', 'waspadaLo', 'Waspada dari')}
+                    {N('teganganPct', 'waspadaHi', 'Waspada sampai')}
+                  </div>
+                  <p className="text-[10px] text-gray-400 mt-1">Di luar rentang Waspada = Trip/Kritis. Nominal otomatis dari nama GI (mis. 150 kV).</p>
+                </div>
+              </>
+            )
+          })()}
         </div>
       </div>
 

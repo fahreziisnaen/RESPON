@@ -21,6 +21,7 @@ import { LaporanPekerjaanPage } from './components/LaporanPekerjaanPage'
 import { TrendingPage } from './components/TrendingPage'
 import { TemuanPage } from './components/TemuanPage'
 import { ReportPage } from './components/ReportPage'
+import { mergeThresholds } from './lib/reports/thresholds'
 import { useWaGateway } from './hooks/useWaGateway'
 import { useAuth } from './hooks/useAuth'
 import { useSettings } from './hooks/useSettings'
@@ -59,9 +60,9 @@ const NAV_ITEMS: { id: PageType; label: string; icon: React.ElementType }[] = [
   { id: 'laporan_pekerjaan', label: 'Laporan Progress Pekerjaan ULTG & GI', icon: FileText },
   { id: 'laporan_beban', label: 'Jurnal Beban GI', icon: Database },
   { id: 'temuan', label: 'Temuan Anomali / Alarm GI', icon: AlertTriangle },
-  { id: 'report', label: 'Generate Laporan', icon: FileText },
   { id: 'riwayat', label: 'Riwayat Report ULTG & GI', icon: Database },
   { id: 'trending', label: 'Trending', icon: TrendingUp },
+  { id: 'report', label: 'Generate Laporan', icon: FileText },
 ]
 
 type RecentItem = { id: number; jenis_deklarasi: string; tanggal: string; waktu: string; lokasi: string; jenis_gangguan: string }
@@ -94,6 +95,8 @@ export default function App() {
   const [pendingMessage, setPendingMessage] = useState('')
   const [pendingImageUrl, setPendingImageUrl] = useState<string | undefined>(undefined)
   const [pendingVideoUrl, setPendingVideoUrl] = useState<string | undefined>(undefined)
+  const [pendingDocumentUrl, setPendingDocumentUrl] = useState<string | undefined>(undefined)
+  const [pendingFileName, setPendingFileName] = useState<string | undefined>(undefined)
 
   const [gwSettingsOpen, setGwSettingsOpen] = useState(false)
   const [recipientOpen, setRecipientOpen] = useState(false)
@@ -196,17 +199,19 @@ export default function App() {
     setEditingId(null); setEditingData(null); setEditingRecord(null)
   }, [])
 
-  const openRecipientSelector = useCallback((message: string, imageUrl?: string, videoUrl?: string) => {
+  const openRecipientSelector = useCallback((message: string, imageUrl?: string, videoUrl?: string, documentUrl?: string, fileName?: string) => {
     setPendingMessage(message)
     setPendingImageUrl(imageUrl)
     setPendingVideoUrl(videoUrl)
+    setPendingDocumentUrl(documentUrl)
+    setPendingFileName(fileName)
     if (!isConfigured || gatewayOnline !== true) setGwSettingsOpen(true)
     else setRecipientOpen(true)
   }, [isConfigured, gatewayOnline])
 
   const handleSendBulk = useCallback(
-    (selected: GatewayRecipient[], message: string, onUpdate: (o: SendOutcome[]) => void, imageUrl?: string, videoUrl?: string, captionOn?: 'image' | 'video') =>
-      sendBulk(selected, message, onUpdate, imageUrl, videoUrl, captionOn),
+    (selected: GatewayRecipient[], message: string, onUpdate: (o: SendOutcome[]) => void, imageUrl?: string, videoUrl?: string, captionOn?: 'image' | 'video', documentUrl?: string, fileName?: string) =>
+      sendBulk(selected, message, onUpdate, imageUrl, videoUrl, captionOn, documentUrl, fileName),
     [sendBulk],
   )
 
@@ -297,8 +302,10 @@ export default function App() {
             { id: 'laporan_beban' as PageType, label: 'Jurnal Beban GI', icon: Database },
             { id: 'jurnal_gangguan' as PageType, label: 'Jurnal Gangguan GI', icon: History },
             { id: 'laporan_pekerjaan' as PageType, label: 'Laporan Progress Pekerjaan ULTG & GI', icon: FileText },
+            { id: 'temuan' as PageType, label: 'Temuan Anomali / Alarm GI', icon: AlertTriangle },
             { id: 'riwayat' as PageType, label: 'Riwayat GI', icon: Database },
             { id: 'trending' as PageType, label: 'Trending', icon: TrendingUp },
+            { id: 'report' as PageType, label: 'Generate Laporan', icon: FileText },
           ] : NAV_ITEMS.filter(item => {
             if (item.id === 'laporan_beban' && !isAdmin) return false
             if ((item.id === 'manuver' || item.id === 'jurnal_gangguan') && !isAdmin) return false
@@ -743,7 +750,10 @@ export default function App() {
 
             {currentPage === 'report' && (
               <ReportPage giOptions={reportGiOptions} lockedGi={reportLockedGi}
-                scopeName={isAdmin ? 'Semua GI' : (ultgList && ultgList.length ? ultgList.join(' · ') : 'GI Saya')} />
+                scopeName={isAdmin ? 'Semua GI' : (ultgList && ultgList.length ? ultgList.join(' · ') : 'GI Saya')}
+                thresholds={mergeThresholds(dataMaster.reportThresholds)}
+                gatewayOnline={gatewayOnline} gatewayConfigured={isConfigured}
+                onSendViaGateway={openRecipientSelector} />
             )}
 
             {currentPage === 'user_management' && (
@@ -839,6 +849,7 @@ export default function App() {
         onSaveConfig={updateConfig} onSaveRecipients={updateGwRecipients} />
       <RecipientSelector open={recipientOpen} onClose={() => setRecipientOpen(false)}
         message={pendingMessage} imageUrl={pendingImageUrl} videoUrl={pendingVideoUrl}
+        documentUrl={pendingDocumentUrl} fileName={pendingFileName}
         recipients={recipients} gatewayOnline={gatewayOnline}
         userGi={giList} userUltg={ultgList} userSubordinateGis={subordinateGiList} isAdmin={isAdmin}
         onSendBulk={handleSendBulk}

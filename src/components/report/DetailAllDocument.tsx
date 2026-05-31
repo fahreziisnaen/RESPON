@@ -1,5 +1,5 @@
 import type { ReportComputed } from '../../lib/reports/compute'
-import type { ReportPeriode } from '../../types'
+import type { ReportPeriode, ReportThresholds } from '../../types'
 import { ReportCover } from './ReportCover'
 import { ReportSections } from './ReportSections'
 
@@ -18,9 +18,10 @@ interface Props {
   from: string
   to: string
   items: DetailItem[]
+  thresholds?: ReportThresholds
 }
 
-export function DetailAllDocument({ scopeName, periode, from, to, items }: Props) {
+export function DetailAllDocument({ scopeName, periode, from, to, items, thresholds }: Props) {
   const periodeLabel = periode === 'weekly' ? 'Mingguan' : 'Bulanan'
   const totalEntries = items.reduce((s, i) => s + i.computed.summary.totalRecords, 0)
   return (
@@ -30,7 +31,7 @@ export function DetailAllDocument({ scopeName, periode, from, to, items }: Props
         note={`${items.length} GI · ${totalEntries} entri`} />
       {items.map(it => (
         <ReportSections key={it.gi} heading={it.gi}
-          computed={it.computed} narrative={it.narrative} recommendations={it.recommendations} />
+          computed={it.computed} narrative={it.narrative} recommendations={it.recommendations} thresholds={thresholds} />
       ))}
     </div>
   )

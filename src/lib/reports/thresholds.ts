@@ -5,11 +5,25 @@ import type { ReportThresholds, StatusLevel } from '../../types'
  * Lihat BRAINSTORM_REPORT_IMPLEMENTATION_PLAN.md Bagian 3B.
  */
 export const DEFAULT_THRESHOLDS: ReportThresholds = {
-  penghantar: { waspada: 80, trip: 100 },                 // 🟢≤80 🟡80–100 🔴>100
-  trafo:      { waspada: 70, alarm: 90, trip: 100 },      // 🟢<70 🟡70–90 🟠>90 🔴>100
+  // SPLN 17:2014 — Penghantar & Trafo sama: 🟢<60 🟡60–80 🟠80–100 🔴>100
+  penghantar: { waspada: 60, alarm: 80, trip: 100 },
+  trafo:      { waspada: 60, alarm: 80, trip: 100 },
+  // Kapasitor (IEC) — 🟢0–80 🟡>80–100 🟠>100–130 🔴>130
+  kapasitor:  { waspada: 80, alarm: 100, trip: 130 },
   teganganPct: { normalLo: 95, normalHi: 105, waspadaLo: 90, waspadaHi: 110 },
   oti:  { waspada: 75, alarm: 90, trip: 105 },            // 🟢<75 🟡75–90 🟠90–105 🔴≥105
   wti:  { waspada: 85, alarm: 105, trip: 120 },           // 🟢<85 🟡85–105 🟠105–120 🔴≥120
+}
+
+/** Gabungkan threshold tersimpan dengan default — kategori yang hilang (mis. kapasitor pada data lama) diisi default */
+export function mergeThresholds(saved?: Partial<ReportThresholds> | null): ReportThresholds {
+  if (!saved) return DEFAULT_THRESHOLDS
+  const out = { ...DEFAULT_THRESHOLDS } as ReportThresholds
+  for (const k of Object.keys(DEFAULT_THRESHOLDS) as (keyof ReportThresholds)[]) {
+    const s = saved[k] as Record<string, number> | undefined
+    out[k] = { ...(DEFAULT_THRESHOLDS[k] as Record<string, number>), ...(s ?? {}) } as never
+  }
+  return out
 }
 
 /** Warna per status (untuk UI & PDF) */
@@ -37,7 +51,8 @@ export function worstStatus(list: StatusLevel[]): StatusLevel {
 
 export function classifyPenghantar(persen: number, t = DEFAULT_THRESHOLDS): StatusLevel {
   if (persen > t.penghantar.trip) return 'trip'
-  if (persen > t.penghantar.waspada) return 'waspada'
+  if (persen > t.penghantar.alarm) return 'alarm'
+  if (persen >= t.penghantar.waspada) return 'waspada'
   return 'normal'
 }
 
@@ -46,6 +61,19 @@ export function classifyTrafo(persen: number, t = DEFAULT_THRESHOLDS): StatusLev
   if (persen > t.trafo.alarm) return 'alarm'
   if (persen >= t.trafo.waspada) return 'waspada'
   return 'normal'
+}
+
+/** Kapasitor (IEC): 🟢0–80 Normal · 🟡>80–100 Waspada · 🟠>100–130 Tinggi · 🔴>130 Kritis */
+export function classifyKapasitor(persen: number, t = DEFAULT_THRESHOLDS): StatusLevel {
+  if (persen > t.kapasitor.trip) return 'trip'
+  if (persen > t.kapasitor.alarm) return 'alarm'
+  if (persen > t.kapasitor.waspada) return 'waspada'
+  return 'normal'
+}
+
+/** Deteksi item bay kapasitor berdasarkan nama */
+export function isKapasitor(nama: string): boolean {
+  return /kapasitor|kondensator|\bkap\b|\bkb\b/i.test(nama)
 }
 
 export function classifyOti(suhu: number, t = DEFAULT_THRESHOLDS): StatusLevel {

@@ -1,7 +1,7 @@
 import type { ReportBebanRecord, StatusLevel, ReportThresholds } from '../../types'
 import {
-  DEFAULT_THRESHOLDS, classifyPenghantar, classifyTrafo, classifyOti, classifyWti,
-  classifyTegangan, extractNominalKv, worstStatus,
+  DEFAULT_THRESHOLDS, classifyPenghantar, classifyTrafo, classifyKapasitor, isKapasitor,
+  classifyOti, classifyWti, classifyTegangan, extractNominalKv, worstStatus,
 } from './thresholds'
 
 export interface EquipStat {
@@ -83,8 +83,10 @@ export function computeReport(
   const penghantarStats: EquipStat[] = pNames.map(nama => {
     const vals = records.flatMap(r => r.penghantar.filter(p => p.nama === nama).map(p => p.persen))
     const mx = vals.length ? Math.max(...vals) : 0
-    const st = classifyPenghantar(mx, thresholds)
-    vals.forEach(v => bump(classifyPenghantar(v, thresholds)))
+    // Bay kapasitor (jika dicatat di seksi penghantar) pakai threshold kapasitor 80/100/130
+    const cls = isKapasitor(nama) ? classifyKapasitor : classifyPenghantar
+    const st = cls(mx, thresholds)
+    vals.forEach(v => bump(cls(v, thresholds)))
     return { nama, max: round(mx), min: round(vals.length ? Math.min(...vals) : 0), avg: round(avg(vals)), maxStatus: st, trendPct: trend(vals) }
   }).sort((a, b) => b.max - a.max)
 
@@ -93,8 +95,9 @@ export function computeReport(
   const trafoStats: EquipStat[] = tNames.map(nama => {
     const vals = records.flatMap(r => r.trafo.filter(t => t.nama === nama).map(t => t.persen))
     const mx = vals.length ? Math.max(...vals) : 0
-    const st = classifyTrafo(mx, thresholds)
-    vals.forEach(v => bump(classifyTrafo(v, thresholds)))
+    const cls = isKapasitor(nama) ? classifyKapasitor : classifyTrafo
+    const st = cls(mx, thresholds)
+    vals.forEach(v => bump(cls(v, thresholds)))
     return { nama, max: round(mx), min: round(vals.length ? Math.min(...vals) : 0), avg: round(avg(vals)), maxStatus: st, trendPct: trend(vals) }
   }).sort((a, b) => b.max - a.max)
 

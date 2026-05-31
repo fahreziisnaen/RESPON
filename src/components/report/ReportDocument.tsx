@@ -1,5 +1,5 @@
 import type { ReportComputed } from '../../lib/reports/compute'
-import type { ReportPeriode } from '../../types'
+import type { ReportPeriode, ReportThresholds } from '../../types'
 import { ReportCover } from './ReportCover'
 import { ReportSections } from './ReportSections'
 
@@ -13,14 +13,15 @@ interface Props {
   computed: ReportComputed
   narrative: string[]
   recommendations: string[]
+  thresholds?: ReportThresholds
 }
 
-export function ReportDocument({ gi, periode, from, to, computed, narrative, recommendations }: Props) {
+export function ReportDocument({ gi, periode, from, to, computed, narrative, recommendations, thresholds }: Props) {
   const periodeLabel = periode === 'weekly' ? 'Mingguan' : 'Bulanan'
   return (
     <div id="report-root" style={rootStyle}>
       <ReportCover periodeLabel={periodeLabel} subtitle={gi} from={from} to={to} note={`${computed.summary.totalRecords} entri`} />
-      <ReportSections computed={computed} narrative={narrative} recommendations={recommendations} />
+      <ReportSections computed={computed} narrative={narrative} recommendations={recommendations} thresholds={thresholds} />
     </div>
   )
 }

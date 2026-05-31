@@ -13,6 +13,8 @@ interface RecipientSelectorProps {
   message: string
   imageUrl?: string
   videoUrl?: string
+  documentUrl?: string
+  fileName?: string
   recipients: GatewayRecipient[]
   gatewayOnline: boolean | null
   userGi?: string[]
@@ -26,6 +28,8 @@ interface RecipientSelectorProps {
     imageUrl?: string,
     videoUrl?: string,
     captionOn?: 'image' | 'video',
+    documentUrl?: string,
+    fileName?: string,
   ) => Promise<SendOutcome[]>
   onOpenSettings: () => void
 }
@@ -45,7 +49,7 @@ const TYPE_COLOR: Record<RecipientType, string> = {
 }
 
 export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
-  open, onClose, message, imageUrl, videoUrl, recipients, gatewayOnline,
+  open, onClose, message, imageUrl, videoUrl, documentUrl, fileName, recipients, gatewayOnline,
   userGi, userUltg, userSubordinateGis, isAdmin,
   onSendBulk, onOpenSettings,
 }) => {
@@ -94,7 +98,7 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
     if (!targets.length) return
     setView('sending')
     // Keduanya selalu dikirim; captionOn menentukan mana yang dapat teks
-    await onSendBulk(targets, message, setOutcomes, imageUrl, videoUrl, captionOn)
+    await onSendBulk(targets, message, setOutcomes, imageUrl, videoUrl, captionOn, documentUrl, fileName)
     setView('results')
   }
 
@@ -315,6 +319,17 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
               )
             })}
           </div>
+
+          {/* Dokumen (PDF) terlampir */}
+          {documentUrl && (
+            <div className="mb-3 p-3 bg-emerald-50 rounded-xl border border-emerald-200 flex items-center gap-2">
+              <span className="text-lg">📄</span>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-emerald-800 truncate">{fileName ?? 'Laporan.pdf'}</p>
+                <p className="text-[11px] text-emerald-600">PDF laporan akan dikirim bersama teks analisa.</p>
+              </div>
+            </div>
+          )}
 
           {/* Caption carrier — hanya muncul jika ADA foto DAN video.
               Keduanya tetap dikirim; ini memilih mana yang digabung dengan teks. */}

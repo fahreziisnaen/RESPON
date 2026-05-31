@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from 'react'
 import type { GatewayConfig, GatewayRecipient, SendOutcome } from '../types'
-import { testGatewayConnection, sendMessage, sendImageMessage, sendVideoMessage } from '../lib/wa-gateway'
+import { testGatewayConnection, sendMessage, sendImageMessage, sendVideoMessage, sendDocumentMessage } from '../lib/wa-gateway'
 
 export function useWaGateway(
   config: GatewayConfig,
@@ -36,6 +36,8 @@ export function useWaGateway(
       imageUrl?: string,
       videoUrl?: string,
       captionOn: 'image' | 'video' = 'image',  // media mana yang digabung teks saat keduanya ada
+      documentUrl?: string,
+      fileName?: string,
     ) => {
       const outcomes: SendOutcome[] = selectedRecipients.map(r => ({
         recipient: r,
@@ -50,7 +52,10 @@ export function useWaGateway(
 
         const dest = outcomes[i].recipient.destination
         let result
-        if (imageUrl && videoUrl) {
+        if (documentUrl) {
+          // Dokumen (PDF laporan) — caption = teks analisa
+          result = await sendDocumentMessage(config, dest, documentUrl, message, fileName ?? 'Laporan.pdf')
+        } else if (imageUrl && videoUrl) {
           // Keduanya dikirim. Teks (caption) hanya nempel di salah satu sesuai pilihan.
           let first, second
           if (captionOn === 'video') {
