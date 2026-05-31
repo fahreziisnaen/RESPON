@@ -65,15 +65,23 @@ function RoleBadge({ role }: { role: UserRole }) {
 
 export function UserManagementPage({ token, currentUserId }: UserManagementPageProps) {
   const { dataMaster } = useSettings()
-  const lokasiList = dataMaster.lokasi ?? []
   const hierarki = dataMaster.hierarki ?? { upt: [], ultg: [], gi: [] }
   // ULTG yang berada di bawah sebuah UPT (untuk dropdown 2 langkah)
   const ultgUnder = (upt: string) => hierarki.ultg.filter(u => u.upt === upt)
+  // GI di bawah UPT+ULTG terpilih. Jika ULTG belum dipilih → kosong (paksa pilih ULTG dulu).
+  // Fallback: kalau hierarki.gi belum punya mapping ULTG sama sekali, pakai semua lokasi.
+  const giUnder = (upt: string, ultgNama: string): string[] => {
+    if (!upt || !ultgNama) return []
+    const scoped = hierarki.gi.filter(g => g.upt === upt && g.ultg === ultgNama).map(g => g.nama)
+    return scoped
+  }
 
   const [users, setUsers]           = useState<UserRecord[]>([])
   const [loading, setLoading]       = useState(true)
   const [search, setSearch]         = useState('')
   const [roleFilter, setRoleFilter] = useState<UserRole | 'all'>('all')
+  const [uptFilter, setUptFilter]   = useState('')   // '' = semua UPT
+  const [ultgFilter, setUltgFilter] = useState('')   // '' = semua ULTG (dalam UPT terpilih)
   const [showAddForm, setShowAddForm] = useState(false)
   const [editingId, setEditingId]   = useState<number | null>(null)
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null)
@@ -192,10 +200,18 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
     admin_gi:   users.filter(u => normalizeRole(u.role as string) === 'admin_gi').length,
   }
 
-  // ── Filter: searchbox + role chip ──
+  // ── Filter wilayah: UPT → ULTG (kaskade dari hierarki) ──
+  const multiUpt = hierarki.upt.length > 1
+  // Ambil daftar UPT/ULTG dari field user.ultg ("UPT - ULTG"); superadmin tak punya → diabaikan
+  const userUpt  = (u: UserRecord) => (u.ultg ? (u.ultg.split(' - ')[0] ?? '').trim() : '')
+  const userUltg = (u: UserRecord) => (u.ultg ? (u.ultg.split(' - ')[1] ?? '').trim() : '')
+
+  // ── Filter: searchbox + role + UPT/ULTG ──
   const q = search.trim().toLowerCase()
   const filteredUsers = users.filter(u => {
     if (roleFilter !== 'all' && normalizeRole(u.role as string) !== roleFilter) return false
+    if (uptFilter && userUpt(u) !== uptFilter) return false
+    if (ultgFilter && userUltg(u) !== ultgFilter) return false
     if (!q) return true
     const hay = [u.username, u.full_name, u.jabatan, u.no_induk, u.no_hp, u.gi, u.ultg]
       .filter(Boolean).join(' ').toLowerCase()
@@ -289,6 +305,30 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
         </div>
       </div>
 
+      {/* Filter wilayah UPT → ULTG — hanya tampil jika ada >1 UPT */}
+      {multiUpt && (
+        <div className="flex flex-col sm:flex-row gap-2.5">
+          <select value={uptFilter}
+            onChange={e => { setUptFilter(e.target.value); setUltgFilter('') }}
+            className="h-10 flex-1 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors">
+            <option value="">🏢 Semua UPT</option>
+            {hierarki.upt.map(u => <option key={u} value={u}>{u}</option>)}
+          </select>
+          <select value={ultgFilter} disabled={!uptFilter}
+            onChange={e => setUltgFilter(e.target.value)}
+            className="h-10 flex-1 rounded-xl border border-pln-border px-3 text-sm bg-white disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors">
+            <option value="">{uptFilter ? '⚡ Semua ULTG' : 'Pilih UPT dulu'}</option>
+            {ultgUnder(uptFilter).map(u => <option key={u.nama} value={u.nama}>{u.nama}</option>)}
+          </select>
+          {(uptFilter || ultgFilter) && (
+            <button type="button" onClick={() => { setUptFilter(''); setUltgFilter('') }}
+              className="h-10 px-3 rounded-xl border border-pln-border text-xs font-semibold text-gray-500 hover:bg-pln-surface transition-colors flex-shrink-0">
+              Reset Wilayah
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Global error */}
       {formError && (
         <div className="px-4 py-3 bg-red-50 border border-red-100 rounded-xl text-sm text-red-600 animate-scale-in">
@@ -337,21 +377,6 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                     className="!h-10"
                   />
                 </div>
-                {addRole === 'admin_gi' && (
-                  <div className="rounded-xl border border-pln-border bg-pln-surface p-2 max-h-44 overflow-y-auto space-y-1">
-                    <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1 pb-1">Pilih GI (bisa lebih dari 1) *</p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-0.5">
-                      {lokasiList.map(l => (
-                        <label key={l} className="flex items-center gap-2 px-2 py-1 rounded-lg hover:bg-white cursor-pointer text-sm text-gray-700">
-                          <input type="checkbox" className="accent-pln-blue rounded"
-                            checked={addGis.includes(l)}
-                            onChange={e => setAddGis(prev => e.target.checked ? [...prev, l] : prev.filter(g => g !== l))} />
-                          {l}
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                )}
                 {(addRole === 'admin_ultg' || addRole === 'admin_gi') && hierarki.upt.length > 0 && (
                   <div className="rounded-xl border border-pln-border bg-pln-surface p-2 space-y-2">
                     <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1">
@@ -359,13 +384,13 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                     </p>
                     <div className="grid grid-cols-2 gap-2 px-1">
                       <select value={addUltgUpt}
-                        onChange={e => { setAddUltgUpt(e.target.value); setAddUltg('') }}
+                        onChange={e => { setAddUltgUpt(e.target.value); setAddUltg(''); setAddGis([]) }}
                         className="h-9 rounded-lg border border-pln-border px-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent">
                         <option value="">— Pilih UPT —</option>
                         {hierarki.upt.map(u => <option key={u} value={u}>{u}</option>)}
                       </select>
                       <select value={addUltg} disabled={!addUltgUpt}
-                        onChange={e => setAddUltg(e.target.value)}
+                        onChange={e => { setAddUltg(e.target.value); setAddGis([]) }}
                         className="h-9 rounded-lg border border-pln-border px-2 text-sm bg-white disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent">
                         <option value="">— Pilih ULTG —</option>
                         {ultgUnder(addUltgUpt).map(u => {
@@ -376,6 +401,31 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                     </div>
                   </div>
                 )}
+                {addRole === 'admin_gi' && (() => {
+                  const ultgNama = addUltg ? (addUltg.split(' - ')[1] ?? '') : ''
+                  const giOptions = giUnder(addUltgUpt, ultgNama)
+                  if (!addUltgUpt || !addUltg) {
+                    return <p className="text-xs text-gray-400 px-1">Pilih UPT &amp; ULTG dulu untuk menampilkan daftar GI.</p>
+                  }
+                  if (giOptions.length === 0) {
+                    return <p className="text-xs text-amber-600 px-1">Belum ada GI pada ULTG ini di Hierarki Data Master.</p>
+                  }
+                  return (
+                    <div className="rounded-xl border border-pln-border bg-pln-surface p-2 max-h-44 overflow-y-auto space-y-1">
+                      <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1 pb-1">Pilih GI (bisa lebih dari 1) *</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-0.5">
+                        {giOptions.map(l => (
+                          <label key={l} className="flex items-center gap-2 px-2 py-1 rounded-lg hover:bg-white cursor-pointer text-sm text-gray-700">
+                            <input type="checkbox" className="accent-pln-blue rounded"
+                              checked={addGis.includes(l)}
+                              onChange={e => setAddGis(prev => e.target.checked ? [...prev, l] : prev.filter(g => g !== l))} />
+                            {l}
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  )
+                })()}
               </div>
             </div>
 
@@ -434,7 +484,7 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
         <div className="card py-12 text-center text-gray-400 text-sm flex flex-col items-center gap-2">
           <Search className="h-8 w-8 text-gray-300" />
           Tidak ada pengguna yang cocok dengan pencarian/filter.
-          <button type="button" onClick={() => { setSearch(''); setRoleFilter('all') }}
+          <button type="button" onClick={() => { setSearch(''); setRoleFilter('all'); setUptFilter(''); setUltgFilter('') }}
             className="text-pln-blue text-xs font-semibold hover:underline">Reset filter</button>
         </div>
       ) : (
@@ -558,21 +608,6 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                             className="!h-10"
                           />
                         </div>
-                        {editRole === 'admin_gi' && (
-                          <div className="rounded-xl border border-pln-border bg-pln-surface p-2 max-h-44 overflow-y-auto space-y-1">
-                            <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1 pb-1">Pilih GI (bisa lebih dari 1) *</p>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-0.5">
-                              {lokasiList.map(l => (
-                                <label key={l} className="flex items-center gap-2 px-2 py-1 rounded-lg hover:bg-white cursor-pointer text-sm text-gray-700">
-                                  <input type="checkbox" className="accent-pln-blue rounded"
-                                    checked={editGis.includes(l)}
-                                    onChange={e => setEditGis(prev => e.target.checked ? [...prev, l] : prev.filter(g => g !== l))} />
-                                  {l}
-                                </label>
-                              ))}
-                            </div>
-                          </div>
-                        )}
                         {(editRole === 'admin_ultg' || editRole === 'admin_gi') && hierarki.upt.length > 0 && (
                           <div className="rounded-xl border border-pln-border bg-pln-surface p-2 space-y-2">
                             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1">
@@ -580,13 +615,13 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                             </p>
                             <div className="grid grid-cols-2 gap-2 px-1">
                               <select value={editUltgUpt}
-                                onChange={e => { setEditUltgUpt(e.target.value); setEditUltg('') }}
+                                onChange={e => { setEditUltgUpt(e.target.value); setEditUltg(''); setEditGis([]) }}
                                 className="h-9 rounded-lg border border-pln-border px-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent">
                                 <option value="">— Pilih UPT —</option>
                                 {hierarki.upt.map(u => <option key={u} value={u}>{u}</option>)}
                               </select>
                               <select value={editUltg} disabled={!editUltgUpt}
-                                onChange={e => setEditUltg(e.target.value)}
+                                onChange={e => { setEditUltg(e.target.value); setEditGis([]) }}
                                 className="h-9 rounded-lg border border-pln-border px-2 text-sm bg-white disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent">
                                 <option value="">— Pilih ULTG —</option>
                                 {ultgUnder(editUltgUpt).map(u => {
@@ -597,6 +632,31 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                             </div>
                           </div>
                         )}
+                        {editRole === 'admin_gi' && (() => {
+                          const ultgNama = editUltg ? (editUltg.split(' - ')[1] ?? '') : ''
+                          const giOptions = giUnder(editUltgUpt, ultgNama)
+                          if (!editUltgUpt || !editUltg) {
+                            return <p className="text-xs text-gray-400 px-1">Pilih UPT &amp; ULTG dulu untuk menampilkan daftar GI.</p>
+                          }
+                          if (giOptions.length === 0) {
+                            return <p className="text-xs text-amber-600 px-1">Belum ada GI pada ULTG ini di Hierarki Data Master.</p>
+                          }
+                          return (
+                            <div className="rounded-xl border border-pln-border bg-pln-surface p-2 max-h-44 overflow-y-auto space-y-1">
+                              <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1 pb-1">Pilih GI (bisa lebih dari 1) *</p>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-0.5">
+                                {giOptions.map(l => (
+                                  <label key={l} className="flex items-center gap-2 px-2 py-1 rounded-lg hover:bg-white cursor-pointer text-sm text-gray-700">
+                                    <input type="checkbox" className="accent-pln-blue rounded"
+                                      checked={editGis.includes(l)}
+                                      onChange={e => setEditGis(prev => e.target.checked ? [...prev, l] : prev.filter(g => g !== l))} />
+                                    {l}
+                                  </label>
+                                ))}
+                              </div>
+                            </div>
+                          )
+                        })()}
                       </div>
                     </div>
 
