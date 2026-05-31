@@ -1,7 +1,7 @@
 import type { ReportPeriode } from '../../types'
 import type { RekapData } from '../../lib/reports/rekap'
 import { ReportCover } from './ReportCover'
-import { ST, StatusBadge, AnalisaText } from './ui'
+import { ST, StatusBadge, AnalisaBullets } from './ui'
 
 const rootStyle = { width: 794, margin: '0 auto', fontFamily: 'Arial, Helvetica, sans-serif', color: '#111827' } as const
 
@@ -12,10 +12,11 @@ interface Props {
   to: string
   rekap: RekapData
   narrative: string[]
+  periodeLabel?: string   // override label (mis. "Harian"); default dari periode
 }
 
-export function RekapDocument({ scopeName, periode, from, to, rekap, narrative }: Props) {
-  const periodeLabel = periode === 'weekly' ? 'Mingguan' : 'Bulanan'
+export function RekapDocument({ scopeName, periode, from, to, rekap, narrative, periodeLabel: labelOverride }: Props) {
+  const periodeLabel = labelOverride ?? (periode === 'weekly' ? 'Mingguan' : 'Bulanan')
 
   return (
     <div id="report-root" style={rootStyle}>
@@ -95,9 +96,7 @@ export function RekapDocument({ scopeName, periode, from, to, rekap, narrative }
       {/* Analisa rekap */}
       <div className="report-section" style={ST.section}>
         <h2 style={ST.h2}>Analisa Rekap</h2>
-        {narrative.map((p, i) => (
-          <p key={i} style={{ fontSize: 12, lineHeight: 1.6, color: '#374151', margin: '0 0 7px' }}><AnalisaText text={p} /></p>
-        ))}
+        <AnalisaBullets lines={narrative} />
         <p style={{ fontSize: 9.5, color: '#9ca3af', marginTop: 18, textAlign: 'center', borderTop: '1px solid #f1f5f9', paddingTop: 10 }}>
           Dihasilkan otomatis oleh RESPON — rekap berbasis data aktual jurnal beban seluruh GI dalam naungan.
         </p>

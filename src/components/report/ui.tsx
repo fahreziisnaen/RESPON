@@ -7,6 +7,7 @@ import { id as idLocale } from 'date-fns/locale'
 import type { ReportComputed } from '../../lib/reports/compute'
 import type { StatusLevel } from '../../types'
 import { STATUS_COLOR, STATUS_LABEL } from '../../lib/reports/thresholds'
+import { ANALISA_RE } from '../../lib/reports/format'
 
 export const PALETTE = ['#2563eb', '#dc2626', '#16a34a', '#9333ea', '#ea580c', '#0891b2', '#ca8a04', '#db2777']
 
@@ -32,14 +33,7 @@ export function StatusBadge({ status }: { status: StatusLevel }) {
   )
 }
 
-/**
- * Render teks Analisa Operasional dengan penebalan otomatis:
- *  - Status (Normal/Waspada/Alarm/Trip/Kritis, termasuk huruf kapital)
- *  - Nama peralatan (teks setelah "pada …" sebelum "mencapai")
- *  - Semua nilai persentase (mis. 36.1%)
- */
-const ANALISA_RE = /(pada\s+)(.+?)(\s+mencapai)|(\d+(?:[.,]\d+)?\s*%)|(Trip\/Kritis|TRIP\/KRITIS|Normal|Waspada|Siaga|Alarm|Overload|Trip|Kritis|NORMAL|WASPADA|SIAGA|ALARM|OVERLOAD|TRIP|KRITIS)/g
-
+/** Render satu kalimat Analisa/Ringkasan dengan penebalan otomatis (lihat format.ts). */
 export function AnalisaText({ text }: { text: string }) {
   const nodes: React.ReactNode[] = []
   let last = 0
@@ -51,7 +45,7 @@ export function AnalisaText({ text }: { text: string }) {
   while ((m = ANALISA_RE.exec(text)) !== null) {
     if (m.index > last) nodes.push(text.slice(last, m.index))
     if (m[2] !== undefined) {
-      // "pada <peralatan> mencapai" → tebalkan hanya nama peralatan
+      // "pada <peralatan> mencapai/sebesar" → tebalkan hanya nama peralatan
       nodes.push(m[1])
       nodes.push(B(m[2]))
       nodes.push(m[3])
@@ -64,6 +58,20 @@ export function AnalisaText({ text }: { text: string }) {
   }
   if (last < text.length) nodes.push(text.slice(last))
   return <>{nodes}</>
+}
+
+/** Bullet list bergaya "·" untuk Analisa Operasional & Ringkasan Operasi. */
+export function AnalisaBullets({ lines, color = '#374151' }: { lines: string[]; color?: string }) {
+  return (
+    <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+      {lines.map((line, i) => (
+        <li key={i} style={{ display: 'flex', gap: 7, fontSize: 12, lineHeight: 1.6, color, marginBottom: 4 }}>
+          <span style={{ flexShrink: 0, color: '#0c4a6e', fontWeight: 700 }}>·</span>
+          <span><AnalisaText text={line} /></span>
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 export function SummaryCard({ label, value, sub }: { label: string; value: string; sub?: string }) {

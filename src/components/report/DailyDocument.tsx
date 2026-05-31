@@ -2,7 +2,7 @@ import type { ReportBebanRecord, ReportThresholds, StatusLevel } from '../../typ
 import { DEFAULT_THRESHOLDS, STATUS_COLOR, classifyTrafo, classifyOti, classifyWti } from '../../lib/reports/thresholds'
 import { generateDailyRingkasan, classifyPenghantarItem, sesiLabel } from '../../lib/reports/daily'
 import { ReportCover } from './ReportCover'
-import { ST, fmtDateLong } from './ui'
+import { ST, fmtDateLong, AnalisaBullets } from './ui'
 
 const rootStyle = { width: 794, margin: '0 auto', fontFamily: 'Arial, Helvetica, sans-serif', color: '#111827' } as const
 
@@ -137,9 +137,7 @@ function RecordBlock({ gi, rec, t }: { gi: string; rec: ReportBebanRecord; t: Re
       {/* Ringkasan Operasi */}
       <div style={{ marginTop: 14, background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: 8, padding: '12px 14px' }}>
         <p style={{ margin: '0 0 6px', fontSize: 12.5, fontWeight: 800, color: '#0c4a6e' }}>Ringkasan Operasi</p>
-        {ringkasan.map((line, i) => (
-          <p key={i} style={{ margin: '0 0 4px', fontSize: 12, lineHeight: 1.6, color: '#374151' }}>{line}</p>
-        ))}
+        <AnalisaBullets lines={ringkasan} />
       </div>
     </div>
   )
@@ -154,6 +152,33 @@ export function DailyDocument({ gi, tanggal, records, thresholds }: Props) {
         note={`${records.length} sesi jurnal beban`} />
       {records.map(rec => (
         <RecordBlock key={rec.id} gi={gi} rec={rec} t={t} />
+      ))}
+    </div>
+  )
+}
+
+export interface DailyItem { gi: string; records: ReportBebanRecord[] }
+
+/** Detail Semua GI — Harian: satu cover, lalu blok per sesi tiap GI. */
+export function DailyDetailDocument({ scopeName, tanggal, items, thresholds }: {
+  scopeName: string
+  tanggal: string
+  items: DailyItem[]
+  thresholds?: ReportThresholds
+}) {
+  const t = thresholds ?? DEFAULT_THRESHOLDS
+  const totalSesi = items.reduce((s, it) => s + it.records.length, 0)
+  return (
+    <div id="report-root" style={rootStyle}>
+      <ReportCover periodeLabel="Harian" subtitle={scopeName}
+        scopeLine={`Detail ${items.length} GI`} from={tanggal} to={tanggal}
+        note={`${items.length} GI · ${totalSesi} sesi`} />
+      {items.map(it => (
+        <div key={it.gi}>
+          {it.records.map(rec => (
+            <RecordBlock key={rec.id} gi={it.gi} rec={rec} t={t} />
+          ))}
+        </div>
       ))}
     </div>
   )

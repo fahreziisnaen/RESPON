@@ -1,7 +1,7 @@
 import type { ReportComputed } from '../../lib/reports/compute'
 import type { ReportThresholds } from '../../types'
 import { DEFAULT_THRESHOLDS, STATUS_COLOR } from '../../lib/reports/thresholds'
-import { ST, StatusBadge, SummaryCard, TrendChart, AnalisaText } from './ui'
+import { ST, StatusBadge, SummaryCard, TrendChart, AnalisaBullets } from './ui'
 
 interface Props {
   computed: ReportComputed
@@ -156,9 +156,7 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
       {/* Analisa & Rekomendasi */}
       <div className="report-section" style={ST.section}>
         <h2 style={ST.h2}>Analisa Operasional</h2>
-        {narrative.map((p, i) => (
-          <p key={i} style={{ fontSize: 12, lineHeight: 1.6, color: '#374151', margin: '0 0 7px' }}><AnalisaText text={p} /></p>
-        ))}
+        <AnalisaBullets lines={narrative} />
         <h2 style={{ ...ST.h2, marginTop: 16 }}>Rekomendasi</h2>
         <ul style={{ margin: 0, paddingLeft: 18 }}>
           {recommendations.map((r, i) => (

@@ -11,11 +11,12 @@ import { generateNarrative } from '../lib/reports/narrative'
 import { generateRecommendations } from '../lib/reports/recommendation'
 import { generateReportPdf, generateReportPdfBlob } from '../lib/reports/pdf'
 import { generateDailyRingkasan, sesiLabel } from '../lib/reports/daily'
+import { waBullets } from '../lib/reports/format'
 import { uploadWithProgress } from '../lib/upload'
 import { WhatsAppPreview } from './WhatsAppPreview'
 import { ReportDocument } from './report/ReportDocument'
 import { RekapDocument } from './report/RekapDocument'
-import { DailyDocument } from './report/DailyDocument'
+import { DailyDocument, DailyDetailDocument, type DailyItem } from './report/DailyDocument'
 import { DetailAllDocument, type DetailItem } from './report/DetailAllDocument'
 import { fmtDateLong } from './report/ui'
 
@@ -39,6 +40,8 @@ type Result =
   | { kind: 'rekap'; rekap: RekapData; narrative: string[] }
   | { kind: 'detail-all'; items: DetailItem[] }
   | { kind: 'daily'; gi: string; tanggal: string; records: ReportBebanRecord[] }
+  | { kind: 'daily-rekap'; tanggal: string; rekap: RekapData; narrative: string[] }
+  | { kind: 'daily-detail'; tanggal: string; items: DailyItem[] }
 
 function buildSingle(gi: string, records: ReportBebanRecord[], thr: ReportThresholds): SingleData {
   const computed = computeReport(records, gi, thr)
@@ -74,7 +77,8 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', thresh
   // Nama file PDF sesuai jenis laporan
   const pdfFileName = useMemo(() => {
     if (reportKind === 'harian') {
-      return `Jurnal_Beban_Harian_${gi.replace(/\s+/g, '_')}_${tanggalHarian}.pdf`
+      const tag = mode === 'per-gi' ? gi : mode === 'rekap' ? `Rekap_${scopeName}` : `Detail_${scopeName}`
+      return `Jurnal_Beban_Harian_${tag.replace(/\s+/g, '_')}_${tanggalHarian}.pdf`
     }
     const tag = mode === 'per-gi' ? gi : mode === 'rekap' ? `Rekap_${scopeName}` : `Detail_${scopeName}`
     return `Laporan_Beban_${tag.replace(/\s+/g, '_')}_${from}_sd_${to}.pdf`
@@ -84,22 +88,34 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', thresh
   const waMessage = useMemo(() => {
     if (!result) return ''
     if (result.kind === 'daily') {
+      const jamList = result.records.map(r => r.waktu).filter(Boolean).join(', ')
       const blocks = result.records.map(rec => {
         const lines = generateDailyRingkasan(rec, result.gi, thr)
-        return `*Ringkasan Operasi — ${sesiLabel(rec)}:*\n${lines.join('\n')}`
+        return `*Ringkasan Operasi — ${sesiLabel(rec)}${rec.waktu ? ` (${rec.waktu} WIB)` : ''}:*\n${waBullets(lines)}`
       }).join('\n\n')
-      return `*JURNAL BEBAN ${result.gi.toUpperCase()}*\n📅 ${fmtDateLong(result.tanggal)}\n\n${blocks}\n\n📎 Detail tabel lengkap ada pada PDF terlampir.`
+      const jamLine = jamList ? `\n🕒 ${jamList} WIB` : ''
+      return `*JURNAL BEBAN ${result.gi.toUpperCase()}*\n📅 ${fmtDateLong(result.tanggal)}${jamLine}\n\n${blocks}\n\n📎 Detail tabel lengkap ada pada PDF terlampir.`
+    }
+    if (result.kind === 'daily-rekap') {
+      return `*REKAP JURNAL BEBAN — ${scopeName}*\n📅 ${fmtDateLong(result.tanggal)}\n\n*Ringkasan Operasi:*\n${waBullets(result.narrative)}\n\n📎 Detail tabel lengkap ada pada PDF terlampir.`
+    }
+    if (result.kind === 'daily-detail') {
+      const body = result.items.map(it => {
+        const sesi = it.records.map(rec => `_${sesiLabel(rec)}:_\n${waBullets(generateDailyRingkasan(rec, it.gi, thr))}`).join('\n\n')
+        return `*${it.gi}*\n${sesi}`
+      }).join('\n\n')
+      return `*JURNAL BEBAN HARIAN — ${scopeName}*\n📅 ${fmtDateLong(result.tanggal)}\n\n${body}\n\n📎 Detail tabel lengkap ada pada PDF terlampir.`
     }
     const head = (scope: string) =>
       `*LAPORAN BEBAN — ${scope}*\n📅 Periode ${periodeLabel}: ${from} s/d ${to}`
     const footer = '\n\n📎 Laporan lengkap (grafik & tabel) ada pada PDF terlampir.'
     if (result.kind === 'per-gi') {
-      return `${head(result.gi)}\n\n*Analisa Operasional:*\n${result.data.narrative.join('\n\n')}${footer}`
+      return `${head(result.gi)}\n\n*Analisa Operasional:*\n${waBullets(result.data.narrative)}${footer}`
     }
     if (result.kind === 'rekap') {
-      return `${head(`Rekap ${scopeName}`)}\n\n*Analisa Operasional:*\n${result.narrative.join('\n\n')}${footer}`
+      return `${head(`Rekap ${scopeName}`)}\n\n*Analisa Operasional:*\n${waBullets(result.narrative)}${footer}`
     }
-    const body = result.items.map(it => `*${it.gi}*\n${it.narrative.join('\n')}`).join('\n\n')
+    const body = result.items.map(it => `*${it.gi}*\n${waBullets(it.narrative)}`).join('\n\n')
     return `${head(`Detail ${scopeName}`)}\n\n*Analisa Operasional per GI:*\n${body}${footer}`
   }, [result, periodeLabel, from, to, scopeName, thr])
 
@@ -114,10 +130,22 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', thresh
     setError(''); setResult(null); setLoading(true)
     try {
       if (reportKind === 'harian') {
-        if (!gi) { setError('Pilih GI dulu'); return }
-        const records = await fetchReportBeban(gi, tanggalHarian, tanggalHarian)
-        if (!records.length) { setError('Tidak ada jurnal beban pada tanggal & GI ini.'); return }
-        setResult({ kind: 'daily', gi, tanggal: tanggalHarian, records })
+        if (mode === 'per-gi') {
+          if (!gi) { setError('Pilih GI dulu'); return }
+          const records = await fetchReportBeban(gi, tanggalHarian, tanggalHarian)
+          if (!records.length) { setError('Tidak ada jurnal beban pada tanggal & GI ini.'); return }
+          setResult({ kind: 'daily', gi, tanggal: tanggalHarian, records })
+        } else {
+          const batch = await fetchReportBebanBatch(giOptions, tanggalHarian, tanggalHarian)
+          if (!batch.length) { setError('Tidak ada jurnal beban pada tanggal ini di GI manapun.'); return }
+          if (mode === 'rekap') {
+            const items = batch.map(({ gi, records }) => ({ gi, computed: computeReport(records, gi, thr) }))
+            const rekap = computeRekap(items)
+            setResult({ kind: 'daily-rekap', tanggal: tanggalHarian, rekap, narrative: generateRekapNarrative(rekap, scopeName) })
+          } else {
+            setResult({ kind: 'daily-detail', tanggal: tanggalHarian, items: batch })
+          }
+        }
         return
       }
       if (mode === 'per-gi') {
@@ -205,20 +233,44 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', thresh
             </div>
           </div>
 
-          {/* ── HARIAN: pilih GI + 1 tanggal ── */}
+          {/* ── HARIAN: (opsional cakupan) + GI/Cakupan + 1 tanggal ── */}
           {reportKind === 'harian' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="field-label">GI</label>
-                <SearchableSelect value={gi} onChange={setGi}
-                  options={[{ value: '', label: '— Pilih GI —' }, ...giOptions.map(g => ({ value: g, label: g }))]}
-                  disabled={!!lockedGi} placeholder="Pilih GI..." />
+            <>
+              {multiAllowed && (
+                <div className="mb-3">
+                  <label className="field-label">Cakupan Laporan</label>
+                  <div className="flex rounded-xl border border-pln-border overflow-hidden text-xs font-semibold">
+                    {([['per-gi', 'Per GI'], ['rekap', 'Rekap Semua GI'], ['detail-all', 'Detail Semua GI']] as [ReportMode, string][]).map(([m, label]) => (
+                      <button key={m} type="button" onClick={() => { setMode(m); setResult(null) }}
+                        className={`flex-1 py-2 transition-colors ${mode === m ? 'bg-pln-blue text-white' : 'bg-white text-gray-500 hover:bg-pln-surface'}`}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {mode === 'per-gi' ? (
+                  <div>
+                    <label className="field-label">GI</label>
+                    <SearchableSelect value={gi} onChange={setGi}
+                      options={[{ value: '', label: '— Pilih GI —' }, ...giOptions.map(g => ({ value: g, label: g }))]}
+                      disabled={!!lockedGi} placeholder="Pilih GI..." />
+                  </div>
+                ) : (
+                  <div>
+                    <label className="field-label">Cakupan</label>
+                    <div className="h-9 rounded-xl border border-pln-border px-3 flex items-center text-sm bg-pln-surface text-gray-600">
+                      {scopeName} · {giOptions.length} GI
+                    </div>
+                  </div>
+                )}
+                <div>
+                  <label className="field-label">Tanggal</label>
+                  <input type="date" value={tanggalHarian} max={today} onChange={e => setTanggalHarian(e.target.value)} className={inputCls} />
+                </div>
               </div>
-              <div>
-                <label className="field-label">Tanggal</label>
-                <input type="date" value={tanggalHarian} max={today} onChange={e => setTanggalHarian(e.target.value)} className={inputCls} />
-              </div>
-            </div>
+            </>
           )}
 
           {/* ── PERIODIK: mode + periode + rentang ── */}
@@ -301,6 +353,13 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', thresh
           <div ref={docRef}>
             {result.kind === 'daily' && (
               <DailyDocument gi={result.gi} tanggal={result.tanggal} records={result.records} thresholds={thr} />
+            )}
+            {result.kind === 'daily-rekap' && (
+              <RekapDocument scopeName={scopeName} periode={periode} from={result.tanggal} to={result.tanggal}
+                rekap={result.rekap} narrative={result.narrative} periodeLabel="Harian" />
+            )}
+            {result.kind === 'daily-detail' && (
+              <DailyDetailDocument scopeName={scopeName} tanggal={result.tanggal} items={result.items} thresholds={thr} />
             )}
             {result.kind === 'per-gi' && (
               <ReportDocument gi={result.gi} periode={periode} from={from} to={to}
