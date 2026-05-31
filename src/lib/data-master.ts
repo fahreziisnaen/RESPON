@@ -16,6 +16,7 @@ export const DEFAULT_DATA_MASTER: DataMaster = {
   cc:               [],
   manuverTemplates: [],
   arusNominalPenghantar: [],
+  hierarki: { upt: [], ultg: [], gi: [] },
 }
 
 const STORAGE_KEY = 'pln_data_master_v2'

@@ -294,6 +294,46 @@ async function initDB() {
       if (r.affectedRows > 0) console.log(`[seed] settings.${key} inserted`)
     }
 
+    // ── Migrasi hierarki UPT → ULTG → GI (idempotent) ─────────
+    // Bangun struktur tree dari data flat lama. Hanya jalan sekali (kalau key belum ada).
+    const [[hierRow]] = await conn.query("SELECT value FROM settings WHERE `key` = 'hierarki'")
+    if (!hierRow) {
+      const [uptUltgRows] = await conn.query("SELECT value FROM master_data WHERE category='uptUltg' ORDER BY sort_order, id")
+      const [lokasiRows]  = await conn.query("SELECT value FROM master_data WHERE category='lokasi' ORDER BY sort_order, id")
+
+      const uptSet = new Set()
+      const ultgArr = []
+      const ultgSeen = new Set()
+      for (const r of uptUltgRows) {
+        const [uptPart = '', ultgPart = ''] = String(r.value).split(' - ')
+        const upt = uptPart.trim(), ultg = ultgPart.trim()
+        if (upt) uptSet.add(upt)
+        const key = `${upt} - ${ultg}`
+        if (ultg && !ultgSeen.has(key)) { ultgSeen.add(key); ultgArr.push({ nama: ultg, upt }) }
+      }
+
+      // Pre-fill GI→ULTG dari data user admin_gi
+      const [userRows] = await conn.query("SELECT gi, ultg FROM users WHERE role='admin_gi' AND ultg <> ''")
+      const giMap = {}  // nama GI -> { upt, ultg }
+      for (const u of userRows) {
+        const [uptPart = '', ultgPart = ''] = String(u.ultg).split(' - ')
+        const upt = uptPart.trim(), ultg = ultgPart.trim()
+        for (const g of String(u.gi || '').split(',').map(s => s.trim()).filter(Boolean)) giMap[g] = { upt, ultg }
+      }
+
+      // Kalau cuma 1 ULTG, semua GI otomatis ke ULTG itu (akurat)
+      const onlyUltg = ultgArr.length === 1 ? ultgArr[0] : null
+      const giArr = lokasiRows.map(r => {
+        const nama = String(r.value)
+        const from = giMap[nama] ?? (onlyUltg ? { upt: onlyUltg.upt, ultg: onlyUltg.nama } : { upt: '', ultg: '' })
+        return { nama, upt: from.upt, ultg: from.ultg }
+      })
+
+      const hierarki = { upt: [...uptSet], ultg: ultgArr, gi: giArr }
+      await conn.query("INSERT INTO settings (`key`, value) VALUES ('hierarki', ?)", [JSON.stringify(hierarki)])
+      console.log(`[migration] hierarki dibangun: ${hierarki.upt.length} UPT, ${hierarki.ultg.length} ULTG, ${hierarki.gi.length} GI`)
+    }
+
     // ── Create default admin if users table is empty ──────────
     const [[{ cnt }]] = await conn.query('SELECT COUNT(*) AS cnt FROM users')
     if (cnt === 0) {
@@ -317,16 +357,29 @@ async function initDB() {
 
 // ── Auth Middleware ───────────────────────────────────────────
 
-// Kumpulkan GI yang berada di bawah ULTG seorang admin_ultg,
-// berdasarkan field `ultg` pada user admin_gi yang cocok.
+// Kumpulkan GI yang berada di bawah ULTG seorang admin_ultg.
+// Sumber utama: hierarki tree (akurat). Fallback: data user admin_gi (kompat lama).
 async function getSubordinateGis(role, ultg) {
   if (role !== 'admin_ultg' || !ultg?.trim()) return ''
-  const ultgList = ultg.split(',').map(s => s.trim()).filter(Boolean)
-  if (!ultgList.length) return ''
-  const placeholders = ultgList.map(() => '?').join(',')
+  const keys = ultg.split(',').map(s => s.trim()).filter(Boolean)  // tiap item = "UPT - ULTG"
+  if (!keys.length) return ''
+
+  // Sumber utama: hierarki
+  const [[hier]] = await pool.execute("SELECT value FROM settings WHERE `key` = 'hierarki'")
+  if (hier) {
+    const h = JSON.parse(hier.value)
+    const gis = new Set()
+    for (const g of (h.gi ?? [])) {
+      if (keys.includes(`${g.upt} - ${g.ultg}`)) gis.add(g.nama)
+    }
+    return [...gis].join(',')
+  }
+
+  // Fallback lama: tebak dari user admin_gi
+  const placeholders = keys.map(() => '?').join(',')
   const [rows] = await pool.execute(
     `SELECT gi FROM users WHERE role = 'admin_gi' AND ultg IN (${placeholders})`,
-    ultgList,
+    keys,
   )
   const gis = new Set()
   for (const row of rows) {
@@ -453,15 +506,24 @@ app.get('/api/settings/data_master', requireAnyAuth, h(async (_req, res) => {
   // Ambil infoBanner dari settings
   const [[banner]] = await pool.execute("SELECT value FROM settings WHERE `key` = 'info_banner'")
   result.infoBanner = banner ? JSON.parse(banner.value) : null
+  // Ambil hierarki; jika ada, DERIVE lokasi & uptUltg darinya (override master_data)
+  const [[hier]] = await pool.execute("SELECT value FROM settings WHERE `key` = 'hierarki'")
+  if (hier) {
+    const h = JSON.parse(hier.value)
+    result.hierarki = h
+    result.lokasi   = (h.gi   ?? []).map(g => g.nama)
+    result.uptUltg  = (h.ultg ?? []).map(u => `${u.upt} - ${u.nama}`)
+  }
   res.json({ value: result })
 }))
 
 // PUT data_master: simpan per-category ke master_data (ganti isi category yg dikirim)
 app.put('/api/settings/data_master', requireAdmin, h(async (req, res) => {
   const data = req.body
+  // lokasi & uptUltg TIDAK di sini — keduanya derive dari hierarki (lihat blok hierarki di bawah)
   const STRING_CATEGORIES = [
-    'jenisGangguan', 'tujuan', 'dispatcher', 'indikasi', 'lokasi',
-    'tipeJaringan', 'uptUltg', 'jenisAset', 'statusGangguan', 'ttd', 'cc',
+    'jenisGangguan', 'tujuan', 'dispatcher', 'indikasi',
+    'tipeJaringan', 'jenisAset', 'statusGangguan', 'ttd', 'cc',
   ]
   for (const category of STRING_CATEGORIES) {
     const items = data[category]
@@ -486,6 +548,29 @@ app.put('/api/settings/data_master', requireAdmin, h(async (req, res) => {
       "INSERT INTO settings (`key`, value) VALUES ('info_banner', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)",
       [JSON.stringify(data.infoBanner)],
     )
+  }
+  // Hierarki = sumber kebenaran. Simpan, lalu DERIVE lokasi & uptUltg ke master_data (cadangan + konsisten).
+  if (data.hierarki !== undefined) {
+    await pool.execute(
+      "INSERT INTO settings (`key`, value) VALUES ('hierarki', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)",
+      [JSON.stringify(data.hierarki)],
+    )
+    const h = data.hierarki ?? {}
+    const derived = {
+      lokasi:  (h.gi   ?? []).map(g => g.nama),
+      uptUltg: (h.ultg ?? []).map(u => `${u.upt} - ${u.nama}`),
+    }
+    for (const [category, items] of Object.entries(derived)) {
+      await pool.execute('DELETE FROM master_data WHERE category = ?', [category])
+      for (let i = 0; i < items.length; i++) {
+        const v = String(items[i] ?? '').trim()
+        if (!v) continue
+        await pool.execute(
+          'INSERT INTO master_data (category, value, sort_order) VALUES (?, ?, ?)',
+          [category, v, i],
+        )
+      }
+    }
   }
   res.json({ ok: true })
 }))

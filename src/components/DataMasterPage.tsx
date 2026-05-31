@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { Plus, Trash2, RotateCcw, Save, ChevronDown, ChevronRight, Loader2, CheckCircle2, ExternalLink } from 'lucide-react'
 import { Button } from './ui/Button'
-import type { DataMaster } from '../types'
+import type { DataMaster, Hierarki } from '../types'
 import { DEFAULT_DATA_MASTER, resetDataMaster } from '../lib/data-master'
 
 interface DataMasterPageProps {
@@ -9,7 +9,7 @@ interface DataMasterPageProps {
   onSave: (data: DataMaster) => void | Promise<void>
 }
 
-type StringArrayKey = Exclude<keyof DataMaster, 'manuverTemplates' | 'arusNominalPenghantar' | 'infoBanner'>
+type StringArrayKey = Exclude<keyof DataMaster, 'manuverTemplates' | 'arusNominalPenghantar' | 'infoBanner' | 'hierarki'>
 
 const FIELD_LABELS: Record<StringArrayKey, string> = {
   jenisGangguan: 'Jenis Gangguan',
@@ -31,6 +31,48 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave }) 
   const [newItems, setNewItems] = useState<Partial<Record<StringArrayKey, string>>>({})
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+
+  // ── Hierarki UPT → ULTG → GI ──────────────────────────────
+  const hierarki: Hierarki = local.hierarki ?? { upt: [], ultg: [], gi: [] }
+  const setHierarki = (h: Hierarki) => setLocal(prev => ({ ...prev, hierarki: h }))
+  const [newUpt, setNewUpt] = useState('')
+  const [newUltgNama, setNewUltgNama] = useState('')
+  const [newUltgUpt, setNewUltgUpt] = useState('')
+  const [newGiNama, setNewGiNama] = useState('')
+  const [newGiUltgIdx, setNewGiUltgIdx] = useState('')
+
+  const addUpt = () => {
+    const v = newUpt.trim()
+    if (!v || hierarki.upt.includes(v)) return
+    setHierarki({ ...hierarki, upt: [...hierarki.upt, v] })
+    setNewUpt('')
+  }
+  const removeUpt = (u: string) => setHierarki({
+    upt:  hierarki.upt.filter(x => x !== u),
+    ultg: hierarki.ultg.filter(x => x.upt !== u),
+    gi:   hierarki.gi.filter(g => g.upt !== u),
+  })
+  const addUltg = () => {
+    const nama = newUltgNama.trim()
+    if (!nama || !newUltgUpt) return
+    if (hierarki.ultg.some(u => u.nama === nama && u.upt === newUltgUpt)) return
+    setHierarki({ ...hierarki, ultg: [...hierarki.ultg, { nama, upt: newUltgUpt }] })
+    setNewUltgNama(''); setNewUltgUpt('')
+  }
+  const removeUltg = (u: { nama: string; upt: string }) => setHierarki({
+    ...hierarki,
+    ultg: hierarki.ultg.filter(x => !(x.nama === u.nama && x.upt === u.upt)),
+    gi:   hierarki.gi.filter(g => !(g.upt === u.upt && g.ultg === u.nama)),
+  })
+  const addGi = () => {
+    const nama = newGiNama.trim()
+    const parent = hierarki.ultg[Number(newGiUltgIdx)]
+    if (!nama || !parent) return
+    if (hierarki.gi.some(g => g.nama === nama)) return
+    setHierarki({ ...hierarki, gi: [...hierarki.gi, { nama, upt: parent.upt, ultg: parent.nama }] })
+    setNewGiNama(''); setNewGiUltgIdx('')
+  }
+  const removeGi = (nama: string) => setHierarki({ ...hierarki, gi: hierarki.gi.filter(g => g.nama !== nama) })
 
   const toggleExpand = (key: StringArrayKey) => {
     setExpanded(prev => {
@@ -63,7 +105,15 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave }) 
 
   const handleSave = async () => {
     setSaving(true)
-    await onSave(local)
+    // Derive lokasi & uptUltg dari hierarki agar state frontend konsisten dgn backend
+    const h = local.hierarki ?? { upt: [], ultg: [], gi: [] }
+    const synced: DataMaster = {
+      ...local,
+      lokasi:  h.gi.map(g => g.nama),
+      uptUltg: h.ultg.map(u => `${u.upt} - ${u.nama}`),
+    }
+    setLocal(synced)
+    await onSave(synced)
     setSaving(false)
     setSaved(true)
     setTimeout(() => setSaved(false), 2500)
@@ -95,9 +145,97 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave }) 
         </div>
       </div>
 
+      {/* Hierarki UPT → ULTG → GI */}
+      <div className="border border-pln-border rounded-xl overflow-hidden">
+        <div className="px-4 py-3 bg-pln-surface">
+          <span className="text-sm font-medium text-gray-800">Hierarki UPT → ULTG → GI</span>
+          <p className="text-[11px] text-gray-400 mt-0.5">Sumber data Lokasi GI & UPT-ULTG. Atur struktur di sini.</p>
+        </div>
+        <div className="px-4 pb-4 pt-3 space-y-4 bg-white">
+
+          {/* UPT */}
+          <div>
+            <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1.5">UPT</p>
+            <div className="flex flex-wrap gap-2 mb-2">
+              {hierarki.upt.map(u => (
+                <span key={u} className="inline-flex items-center gap-1.5 bg-pln-blue-50 border border-pln-blue-100 text-sm text-pln-blue px-2.5 py-1 rounded-lg">
+                  {u}
+                  <button type="button" onClick={() => removeUpt(u)} className="text-pln-blue/40 hover:text-red-500"><Trash2 className="h-3 w-3" /></button>
+                </span>
+              ))}
+              {hierarki.upt.length === 0 && <p className="text-xs text-gray-400 py-1">Belum ada UPT.</p>}
+            </div>
+            <div className="flex gap-2">
+              <input value={newUpt} onChange={e => setNewUpt(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addUpt())}
+                placeholder="cth: UPT Surabaya"
+                className="flex-1 h-9 rounded-lg border border-pln-border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent" />
+              <button type="button" onClick={addUpt} className="h-9 px-3 bg-pln-blue text-white rounded-lg text-sm hover:bg-pln-blue-dark flex items-center gap-1"><Plus className="h-3.5 w-3.5" /></button>
+            </div>
+          </div>
+
+          {/* ULTG */}
+          <div>
+            <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1.5">ULTG</p>
+            <div className="space-y-1.5 mb-2">
+              {hierarki.ultg.map((u, i) => (
+                <div key={i} className="flex items-center gap-2 bg-pln-surface border border-pln-border rounded-lg px-2.5 py-1.5">
+                  <span className="text-sm text-gray-800 flex-1">{u.nama} <span className="text-xs text-gray-400">({u.upt})</span></span>
+                  <button type="button" onClick={() => removeUltg(u)} className="text-gray-300 hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
+                </div>
+              ))}
+              {hierarki.ultg.length === 0 && <p className="text-xs text-gray-400 py-1">Belum ada ULTG.</p>}
+            </div>
+            <div className="flex gap-2">
+              <input value={newUltgNama} onChange={e => setNewUltgNama(e.target.value)}
+                placeholder="Nama ULTG (cth: ULTG Surabaya Selatan)"
+                className="flex-1 h-9 rounded-lg border border-pln-border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent" />
+              <select value={newUltgUpt} onChange={e => setNewUltgUpt(e.target.value)}
+                className="h-9 rounded-lg border border-pln-border px-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent max-w-[40%]">
+                <option value="">— Induk UPT —</option>
+                {hierarki.upt.map(u => <option key={u} value={u}>{u}</option>)}
+              </select>
+              <button type="button" onClick={addUltg} disabled={!newUltgNama.trim() || !newUltgUpt}
+                className="h-9 px-3 bg-pln-blue text-white rounded-lg text-sm hover:bg-pln-blue-dark disabled:opacity-40 flex items-center gap-1"><Plus className="h-3.5 w-3.5" /></button>
+            </div>
+          </div>
+
+          {/* GI */}
+          <div>
+            <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1.5">GI ({hierarki.gi.length})</p>
+            <div className="space-y-1.5 mb-2 max-h-60 overflow-y-auto">
+              {hierarki.gi.map((g, i) => (
+                <div key={i} className="flex items-center gap-2 bg-white border border-pln-border rounded-lg px-2.5 py-1.5">
+                  <span className="text-sm text-gray-800 flex-1">{g.nama}
+                    <span className="text-xs text-gray-400"> → {g.ultg ? `${g.ultg} (${g.upt})` : '⚠️ belum diatur'}</span>
+                  </span>
+                  <button type="button" onClick={() => removeGi(g.nama)} className="text-gray-300 hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
+                </div>
+              ))}
+              {hierarki.gi.length === 0 && <p className="text-xs text-gray-400 py-1">Belum ada GI.</p>}
+            </div>
+            <div className="flex gap-2">
+              <input value={newGiNama} onChange={e => setNewGiNama(e.target.value)}
+                placeholder="Nama GI (cth: GI Gununganyar)"
+                className="flex-1 h-9 rounded-lg border border-pln-border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent" />
+              <select value={newGiUltgIdx} onChange={e => setNewGiUltgIdx(e.target.value)}
+                className="h-9 rounded-lg border border-pln-border px-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent max-w-[40%]">
+                <option value="">— Induk ULTG —</option>
+                {hierarki.ultg.map((u, i) => <option key={i} value={String(i)}>{u.nama} ({u.upt})</option>)}
+              </select>
+              <button type="button" onClick={addGi} disabled={!newGiNama.trim() || newGiUltgIdx === ''}
+                className="h-9 px-3 bg-pln-blue text-white rounded-lg text-sm hover:bg-pln-blue-dark disabled:opacity-40 flex items-center gap-1"><Plus className="h-3.5 w-3.5" /></button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
       {/* Accordion list */}
       <div className="space-y-2">
-        {(Object.keys(FIELD_LABELS) as StringArrayKey[]).map(key => (
+        {(Object.keys(FIELD_LABELS) as StringArrayKey[])
+          .filter(key => key !== 'lokasi' && key !== 'uptUltg')
+          .map(key => (
           <div key={key} className="border border-pln-border rounded-xl overflow-hidden">
             <button
               type="button"

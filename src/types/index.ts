@@ -12,14 +12,23 @@ export interface InfoBanner {
   aktif: boolean
 }
 
+// ─── Hierarki UPT → ULTG → GI ────────────────────────────────
+export interface UltgNode { nama: string; upt: string }                // ULTG, induk UPT
+export interface GiNode   { nama: string; upt: string; ultg: string }  // GI, referensi penuh (upt+ultg)
+export interface Hierarki {
+  upt:  string[]
+  ultg: UltgNode[]
+  gi:   GiNode[]
+}
+
 export interface DataMaster {
   jenisGangguan: string[]
   tujuan: string[]
   dispatcher: string[]
   indikasi: string[]
-  lokasi: string[]
+  lokasi: string[]        // DERIVE dari hierarki.gi (read-only, untuk kompat dropdown lama)
   tipeJaringan: string[]
-  uptUltg: string[]
+  uptUltg: string[]       // DERIVE dari hierarki.ultg (read-only, untuk kompat)
   jenisAset: string[]
   statusGangguan: string[]
   ttd: string[]
@@ -27,6 +36,7 @@ export interface DataMaster {
   manuverTemplates: ManuverTemplate[]
   arusNominalPenghantar: ArusNominalItem[]
   infoBanner?: InfoBanner
+  hierarki?: Hierarki
 }
 
 export interface RelayItem {
