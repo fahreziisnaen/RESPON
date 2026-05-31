@@ -1,5 +1,5 @@
-import React, { useState } from 'react'
-import { Plus, Trash2, RotateCcw, Save, ChevronDown, ChevronRight, Loader2, CheckCircle2, ExternalLink, Building2, CopyPlus } from 'lucide-react'
+import React, { useState, useEffect } from 'react'
+import { Plus, Trash2, RotateCcw, Save, ChevronDown, ChevronRight, Loader2, CheckCircle2, ExternalLink, Building2, CopyPlus, Pencil, Check, X } from 'lucide-react'
 import { Button } from './ui/Button'
 import type { DataMaster, Hierarki, ReportThresholds } from '../types'
 import { DEFAULT_DATA_MASTER, resetDataMaster } from '../lib/data-master'
@@ -12,7 +12,7 @@ interface DataMasterPageProps {
   token?: string
 }
 
-type StringArrayKey = Exclude<keyof DataMaster, 'manuverTemplates' | 'arusNominalPenghantar' | 'infoBanner' | 'hierarki' | 'reportThresholds'>
+type StringArrayKey = Exclude<keyof DataMaster, 'manuverTemplates' | 'arusNominalPenghantar' | 'infoBanner' | 'hierarki' | 'hierarkiBackup' | 'reportThresholds'>
 
 const FIELD_LABELS: Record<StringArrayKey, string> = {
   jenisGangguan: 'Jenis Gangguan',
@@ -35,6 +35,25 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
   const [newItems, setNewItems] = useState<Partial<Record<StringArrayKey, string>>>({})
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  // Daftar akun (untuk blokir hapus hierarki yang masih dipakai user)
+  const [accounts, setAccounts] = useState<{ gi: string; ultg: string }[]>([])
+  useEffect(() => {
+    if (!token) return
+    fetch('/api/users', { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => r.ok ? r.json() : [])
+      .then((rows: { gi?: string; ultg?: string }[]) =>
+        setAccounts(rows.map(u => ({ gi: u.gi ?? '', ultg: u.ultg ?? '' }))))
+      .catch(() => { /* abaikan; blokir berbasis hierarki tetap jalan */ })
+  }, [token])
+
+  // Apakah UPT / ULTG / GI dipakai oleh akun user?
+  const uptUsedByUser = (upt: string) =>
+    accounts.some(a => a.ultg.split(',').some(s => s.trim().startsWith(`${upt} - `)))
+  const ultgUsedByUser = (upt: string, ultg: string) =>
+    accounts.some(a => a.ultg.split(',').map(s => s.trim()).includes(`${upt} - ${ultg}`))
+  const giUsedByUser = (gi: string) =>
+    accounts.some(a => a.gi.split(',').map(s => s.trim()).includes(gi))
+
   // Scope Data Master: '' = Global Default, selain itu = nama UPT
   const [scope, setScope] = useState('')
   const [scopeLoading, setScopeLoading] = useState(false)
@@ -79,6 +98,52 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
   const [newUltgUpt, setNewUltgUpt] = useState('')
   const [newGiNama, setNewGiNama] = useState('')
   const [newGiUltgIdx, setNewGiUltgIdx] = useState('')
+  // Edit inline hierarki: simpan key/index yang sedang diedit + nilai sementara
+  const [editUpt, setEditUpt] = useState<{ old: string; val: string } | null>(null)
+  const [editUltg, setEditUltg] = useState<{ idx: number; val: string } | null>(null)
+  const [editGi, setEditGi] = useState<{ idx: number; val: string } | null>(null)
+
+  // Rename UPT (cascade ke ultg & gi)
+  const saveEditUpt = () => {
+    if (!editUpt) return
+    const val = editUpt.val.trim()
+    if (!val || val === editUpt.old) { setEditUpt(null); return }
+    if (hierarki.upt.includes(val)) { window.alert('Nama UPT sudah ada.'); return }
+    setHierarki({
+      upt:  hierarki.upt.map(u => u === editUpt.old ? val : u),
+      ultg: hierarki.ultg.map(u => u.upt === editUpt.old ? { ...u, upt: val } : u),
+      gi:   hierarki.gi.map(g => g.upt === editUpt.old ? { ...g, upt: val } : g),
+    })
+    setEditUpt(null)
+  }
+  // Rename ULTG (cascade ke gi)
+  const saveEditUltg = () => {
+    if (!editUltg) return
+    const target = hierarki.ultg[editUltg.idx]
+    const val = editUltg.val.trim()
+    if (!target || !val || val === target.nama) { setEditUltg(null); return }
+    if (hierarki.ultg.some((u, i) => i !== editUltg.idx && u.nama === val && u.upt === target.upt)) {
+      window.alert('ULTG dengan nama itu sudah ada di UPT ini.'); return
+    }
+    setHierarki({
+      ...hierarki,
+      ultg: hierarki.ultg.map((u, i) => i === editUltg.idx ? { ...u, nama: val } : u),
+      gi:   hierarki.gi.map(g => (g.upt === target.upt && g.ultg === target.nama) ? { ...g, ultg: val } : g),
+    })
+    setEditUltg(null)
+  }
+  // Rename GI
+  const saveEditGi = () => {
+    if (!editGi) return
+    const target = hierarki.gi[editGi.idx]
+    const val = editGi.val.trim()
+    if (!target || !val || val === target.nama) { setEditGi(null); return }
+    if (hierarki.gi.some((g, i) => i !== editGi.idx && g.nama === val)) {
+      window.alert('Nama GI sudah ada.'); return
+    }
+    setHierarki({ ...hierarki, gi: hierarki.gi.map((g, i) => i === editGi.idx ? { ...g, nama: val } : g) })
+    setEditGi(null)
+  }
 
   const addUpt = () => {
     const v = newUpt.trim()
@@ -86,11 +151,19 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
     setHierarki({ ...hierarki, upt: [...hierarki.upt, v] })
     setNewUpt('')
   }
-  const removeUpt = (u: string) => setHierarki({
-    upt:  hierarki.upt.filter(x => x !== u),
-    ultg: hierarki.ultg.filter(x => x.upt !== u),
-    gi:   hierarki.gi.filter(g => g.upt !== u),
-  })
+  const removeUpt = (u: string) => {
+    const nUltg = hierarki.ultg.filter(x => x.upt === u).length
+    if (nUltg > 0) {
+      window.alert(`Tidak bisa hapus UPT "${u}".\n\nMasih ada ${nUltg} ULTG di bawahnya. Hapus dulu semua ULTG-nya.`)
+      return
+    }
+    if (uptUsedByUser(u)) {
+      window.alert(`Tidak bisa hapus UPT "${u}".\n\nMasih ada akun user yang terikat ke UPT ini. Pindahkan/hapus akunnya dulu.`)
+      return
+    }
+    if (!window.confirm(`Hapus UPT "${u}"? Data Master khusus UPT ini juga akan ikut terhapus saat disimpan.`)) return
+    setHierarki({ ...hierarki, upt: hierarki.upt.filter(x => x !== u) })
+  }
   const addUltg = () => {
     const nama = newUltgNama.trim()
     if (!nama || !newUltgUpt) return
@@ -98,11 +171,22 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
     setHierarki({ ...hierarki, ultg: [...hierarki.ultg, { nama, upt: newUltgUpt }] })
     setNewUltgNama(''); setNewUltgUpt('')
   }
-  const removeUltg = (u: { nama: string; upt: string }) => setHierarki({
-    ...hierarki,
-    ultg: hierarki.ultg.filter(x => !(x.nama === u.nama && x.upt === u.upt)),
-    gi:   hierarki.gi.filter(g => !(g.upt === u.upt && g.ultg === u.nama)),
-  })
+  const removeUltg = (u: { nama: string; upt: string }) => {
+    const nGi = hierarki.gi.filter(g => g.upt === u.upt && g.ultg === u.nama).length
+    if (nGi > 0) {
+      window.alert(`Tidak bisa hapus ULTG "${u.nama}".\n\nMasih ada ${nGi} GI di bawahnya. Hapus dulu semua GI-nya.`)
+      return
+    }
+    if (ultgUsedByUser(u.upt, u.nama)) {
+      window.alert(`Tidak bisa hapus ULTG "${u.nama}".\n\nMasih ada akun user yang terikat ke ULTG ini. Pindahkan/hapus akunnya dulu.`)
+      return
+    }
+    if (!window.confirm(`Hapus ULTG "${u.nama}" (${u.upt})?`)) return
+    setHierarki({
+      ...hierarki,
+      ultg: hierarki.ultg.filter(x => !(x.nama === u.nama && x.upt === u.upt)),
+    })
+  }
   const addGi = () => {
     const nama = newGiNama.trim()
     const parent = hierarki.ultg[Number(newGiUltgIdx)]
@@ -111,7 +195,16 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
     setHierarki({ ...hierarki, gi: [...hierarki.gi, { nama, upt: parent.upt, ultg: parent.nama }] })
     setNewGiNama(''); setNewGiUltgIdx('')
   }
-  const removeGi = (nama: string) => setHierarki({ ...hierarki, gi: hierarki.gi.filter(g => g.nama !== nama) })
+  const removeGi = (nama: string) => {
+    if (giUsedByUser(nama)) {
+      window.alert(`Tidak bisa hapus GI "${nama}".\n\nMasih ada akun user yang terikat ke GI ini. Pindahkan/hapus akunnya dulu.`)
+      return
+    }
+    const nTmpl = (local.manuverTemplates ?? []).filter(t => t.gi === nama).length
+    const detail = nTmpl ? ` Template manuver GI ini (${nTmpl}) juga akan terhapus saat disimpan.` : ''
+    if (!window.confirm(`Hapus GI "${nama}"?${detail}`)) return
+    setHierarki({ ...hierarki, gi: hierarki.gi.filter(g => g.nama !== nama) })
+  }
 
   // ── Threshold Report ──────────────────────────────────────
   const thr: ReportThresholds = mergeThresholds(local.reportThresholds)
@@ -150,6 +243,8 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
   }
 
   const removeItemAt = (key: StringArrayKey, index: number) => {
+    const item = (local[key] as string[])[index] ?? ''
+    if (!window.confirm(`Hapus "${item || 'item ini'}"?`)) return
     setLocal(prev => ({ ...prev, [key]: (prev[key] as string[]).filter((_, i) => i !== index) }))
   }
 
@@ -247,9 +342,20 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
       {/* Hierarki UPT → ULTG → GI — hanya di scope Global */}
       {scope === '' && (
       <div className="border border-pln-border rounded-xl overflow-hidden">
-        <div className="px-4 py-3 bg-pln-surface">
-          <span className="text-sm font-medium text-gray-800">Hierarki UPT → ULTG → GI</span>
-          <p className="text-[11px] text-gray-400 mt-0.5">Sumber data Lokasi GI & UPT-ULTG. Atur struktur di sini.</p>
+        <div className="px-4 py-3 bg-pln-surface flex items-center justify-between gap-2">
+          <div>
+            <span className="text-sm font-medium text-gray-800">Hierarki UPT → ULTG → GI</span>
+            <p className="text-[11px] text-gray-400 mt-0.5">Sumber data Lokasi GI & UPT-ULTG. Atur struktur di sini.</p>
+          </div>
+          {local.hierarkiBackup && JSON.stringify(local.hierarkiBackup) !== JSON.stringify(hierarki) && (
+            <Button variant="outline" size="sm" icon={<RotateCcw className="h-3.5 w-3.5" />}
+              onClick={() => {
+                if (window.confirm('Pulihkan Hierarki ke versi sebelumnya (sebelum perubahan terakhir disimpan)? Perubahan saat ini akan ditimpa. Tetap perlu klik Simpan untuk menyimpan.')) {
+                  setHierarki(local.hierarkiBackup!)
+                }
+              }}
+              className="flex-shrink-0">Pulihkan</Button>
+          )}
         </div>
         <div className="px-4 pb-4 pt-3 space-y-4 bg-white">
 
@@ -258,10 +364,21 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1.5">UPT</p>
             <div className="flex flex-wrap gap-2 mb-2">
               {hierarki.upt.map(u => (
-                <span key={u} className="inline-flex items-center gap-1.5 bg-pln-blue-50 border border-pln-blue-100 text-sm text-pln-blue px-2.5 py-1 rounded-lg">
-                  {u}
-                  <button type="button" onClick={() => removeUpt(u)} className="text-pln-blue/40 hover:text-red-500"><Trash2 className="h-3 w-3" /></button>
-                </span>
+                editUpt?.old === u ? (
+                  <span key={u} className="inline-flex items-center gap-1 bg-white border border-pln-blue rounded-lg px-1.5 py-0.5">
+                    <input autoFocus value={editUpt.val} onChange={e => setEditUpt({ old: u, val: e.target.value })}
+                      onKeyDown={e => { if (e.key === 'Enter') saveEditUpt(); if (e.key === 'Escape') setEditUpt(null) }}
+                      className="h-7 text-sm px-1.5 border border-pln-border rounded focus:outline-none focus:ring-1 focus:ring-pln-blue" />
+                    <button type="button" onClick={saveEditUpt} className="text-emerald-600 hover:text-emerald-700"><Check className="h-3.5 w-3.5" /></button>
+                    <button type="button" onClick={() => setEditUpt(null)} className="text-gray-400 hover:text-gray-600"><X className="h-3.5 w-3.5" /></button>
+                  </span>
+                ) : (
+                  <span key={u} className="inline-flex items-center gap-1.5 bg-pln-blue-50 border border-pln-blue-100 text-sm text-pln-blue px-2.5 py-1 rounded-lg">
+                    {u}
+                    <button type="button" onClick={() => setEditUpt({ old: u, val: u })} className="text-pln-blue/40 hover:text-pln-blue"><Pencil className="h-3 w-3" /></button>
+                    <button type="button" onClick={() => removeUpt(u)} className="text-pln-blue/40 hover:text-red-500"><Trash2 className="h-3 w-3" /></button>
+                  </span>
+                )
               ))}
               {hierarki.upt.length === 0 && <p className="text-xs text-gray-400 py-1">Belum ada UPT.</p>}
             </div>
@@ -280,8 +397,22 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
             <div className="space-y-1.5 mb-2">
               {hierarki.ultg.map((u, i) => (
                 <div key={i} className="flex items-center gap-2 bg-pln-surface border border-pln-border rounded-lg px-2.5 py-1.5">
-                  <span className="text-sm text-gray-800 flex-1">{u.nama} <span className="text-xs text-gray-400">({u.upt})</span></span>
-                  <button type="button" onClick={() => removeUltg(u)} className="text-gray-300 hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
+                  {editUltg?.idx === i ? (
+                    <>
+                      <input autoFocus value={editUltg.val} onChange={e => setEditUltg({ idx: i, val: e.target.value })}
+                        onKeyDown={e => { if (e.key === 'Enter') saveEditUltg(); if (e.key === 'Escape') setEditUltg(null) }}
+                        className="flex-1 h-8 text-sm px-2 border border-pln-border rounded focus:outline-none focus:ring-1 focus:ring-pln-blue" />
+                      <span className="text-xs text-gray-400 flex-shrink-0">({u.upt})</span>
+                      <button type="button" onClick={saveEditUltg} className="text-emerald-600 hover:text-emerald-700"><Check className="h-3.5 w-3.5" /></button>
+                      <button type="button" onClick={() => setEditUltg(null)} className="text-gray-400 hover:text-gray-600"><X className="h-3.5 w-3.5" /></button>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-sm text-gray-800 flex-1">{u.nama} <span className="text-xs text-gray-400">({u.upt})</span></span>
+                      <button type="button" onClick={() => setEditUltg({ idx: i, val: u.nama })} className="text-gray-300 hover:text-pln-blue"><Pencil className="h-3.5 w-3.5" /></button>
+                      <button type="button" onClick={() => removeUltg(u)} className="text-gray-300 hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
+                    </>
+                  )}
                 </div>
               ))}
               {hierarki.ultg.length === 0 && <p className="text-xs text-gray-400 py-1">Belum ada ULTG.</p>}
@@ -306,10 +437,24 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
             <div className="space-y-1.5 mb-2 max-h-60 overflow-y-auto">
               {hierarki.gi.map((g, i) => (
                 <div key={i} className="flex items-center gap-2 bg-white border border-pln-border rounded-lg px-2.5 py-1.5">
-                  <span className="text-sm text-gray-800 flex-1">{g.nama}
-                    <span className="text-xs text-gray-400"> → {g.ultg ? `${g.ultg} (${g.upt})` : '⚠️ belum diatur'}</span>
-                  </span>
-                  <button type="button" onClick={() => removeGi(g.nama)} className="text-gray-300 hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
+                  {editGi?.idx === i ? (
+                    <>
+                      <input autoFocus value={editGi.val} onChange={e => setEditGi({ idx: i, val: e.target.value })}
+                        onKeyDown={e => { if (e.key === 'Enter') saveEditGi(); if (e.key === 'Escape') setEditGi(null) }}
+                        className="flex-1 h-8 text-sm px-2 border border-pln-border rounded focus:outline-none focus:ring-1 focus:ring-pln-blue" />
+                      <span className="text-xs text-gray-400 flex-shrink-0">→ {g.ultg ? `${g.ultg} (${g.upt})` : '⚠️'}</span>
+                      <button type="button" onClick={saveEditGi} className="text-emerald-600 hover:text-emerald-700"><Check className="h-3.5 w-3.5" /></button>
+                      <button type="button" onClick={() => setEditGi(null)} className="text-gray-400 hover:text-gray-600"><X className="h-3.5 w-3.5" /></button>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-sm text-gray-800 flex-1">{g.nama}
+                        <span className="text-xs text-gray-400"> → {g.ultg ? `${g.ultg} (${g.upt})` : '⚠️ belum diatur'}</span>
+                      </span>
+                      <button type="button" onClick={() => setEditGi({ idx: i, val: g.nama })} className="text-gray-300 hover:text-pln-blue"><Pencil className="h-3.5 w-3.5" /></button>
+                      <button type="button" onClick={() => removeGi(g.nama)} className="text-gray-300 hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
+                    </>
+                  )}
                 </div>
               ))}
               {hierarki.gi.length === 0 && <p className="text-xs text-gray-400 py-1">Belum ada GI.</p>}

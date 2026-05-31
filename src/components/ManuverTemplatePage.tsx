@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react'
 import {
   Plus, Trash2, ChevronDown, ChevronUp, ArrowUp, ArrowDown,
-  Save, MapPin, Filter, Loader2, CheckCircle2,
+  Save, MapPin, Filter, Loader2, CheckCircle2, Pencil, Check,
 } from 'lucide-react'
 import { SearchableSelect } from './ui/SearchableSelect'
 import type { DataMaster, ManuverTemplate, ManuverStep, ArusNominalNomor } from '../types'
@@ -38,6 +38,7 @@ export const ManuverTemplatePage: React.FC<ManuverTemplatePageProps> = ({ data, 
   const [showAddForm, setShowAddForm] = useState(false)
   const [newGi, setNewGi] = useState('')
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null)
+  const [editGiId, setEditGiId] = useState<string | null>(null)   // template yg sedang ubah GI-nya
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
 
@@ -109,10 +110,12 @@ export const ManuverTemplatePage: React.FC<ManuverTemplatePageProps> = ({ data, 
       steps: [...(templates.find(t => t.id === tId)?.steps ?? []), makeStep()],
     })
 
-  const deleteStep = (tId: string, sId: string) =>
+  const deleteStep = (tId: string, sId: string) => {
+    if (!window.confirm('Hapus langkah ini?')) return
     updateTemplate(tId, {
       steps: templates.find(t => t.id === tId)!.steps.filter(s => s.id !== sId),
     })
+  }
 
   const updateStep = (tId: string, sId: string, patch: Partial<ManuverStep>) =>
     updateTemplate(tId, {
@@ -142,6 +145,7 @@ export const ManuverTemplatePage: React.FC<ManuverTemplatePageProps> = ({ data, 
   }
 
   const deleteNomor = (tId: string, idx: number) => {
+    if (!window.confirm('Hapus data arus nominal ini?')) return
     const t = templates.find(t => t.id === tId)!
     updateTemplate(tId, { arusNominals: (t.arusNominals ?? []).filter((_, i) => i !== idx) })
   }
@@ -288,7 +292,16 @@ export const ManuverTemplatePage: React.FC<ManuverTemplatePageProps> = ({ data, 
                     : <ChevronDown className="h-4 w-4 text-gray-400 flex-shrink-0" />}
                   <div className="flex items-center gap-1.5 min-w-0">
                     <MapPin className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
-                    <span className="text-xs text-gray-500 flex-shrink-0">{t.gi || '—'}</span>
+                    {editGiId === t.id ? (
+                      <select autoFocus value={t.gi}
+                        onClick={e => e.stopPropagation()}
+                        onChange={e => updateTemplate(t.id, { gi: e.target.value })}
+                        className="h-7 text-xs px-1.5 border border-pln-blue rounded bg-white focus:outline-none focus:ring-1 focus:ring-pln-blue">
+                        {gisInUltg.map(g => <option key={g} value={g}>{g}</option>)}
+                      </select>
+                    ) : (
+                      <span className="text-xs text-gray-500 flex-shrink-0">{t.gi || '—'}</span>
+                    )}
                     {t.nama && (
                       <>
                         <span className="text-gray-300">·</span>
@@ -302,6 +315,18 @@ export const ManuverTemplatePage: React.FC<ManuverTemplatePageProps> = ({ data, 
                 </button>
 
                 <span className="text-xs text-gray-400 flex-shrink-0">{t.steps.length} step</span>
+
+                {editGiId === t.id ? (
+                  <button type="button" onClick={() => setEditGiId(null)}
+                    className="h-7 w-7 flex items-center justify-center rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors" title="Selesai ubah GI">
+                    <Check className="h-3.5 w-3.5" />
+                  </button>
+                ) : (
+                  <button type="button" onClick={() => { setEditGiId(t.id); setExpanded(prev => new Set([...prev, t.id])) }}
+                    className="h-7 w-7 flex items-center justify-center rounded-lg text-gray-400 hover:bg-pln-blue/10 hover:text-pln-blue transition-colors" title="Edit GI / template">
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                )}
 
                 {isConfirmDelete ? (
                   <div className="flex items-center gap-1.5 animate-fade-in">

@@ -587,6 +587,9 @@ app.get('/api/settings/data_master', requireAnyAuth, h(async (req, res) => {
   result.hierarki = h
   result.lokasi   = (h.gi   ?? []).map(g => g.nama)
   result.uptUltg  = (h.ultg ?? []).map(u => `${u.upt} - ${u.nama}`)
+  // Backup hierarki sebelumnya (untuk tombol Pulihkan)
+  const [[hierBak]] = await pool.execute("SELECT value FROM settings WHERE `key` = 'hierarki_backup'")
+  result.hierarkiBackup = hierBak ? JSON.parse(hierBak.value) : null
 
   // Manuver templates: blob global tunggal, ter-scope alami lewat GI tiap template.
   const [[tmpl]] = await pool.execute("SELECT value FROM settings WHERE `key` = 'manuver_templates'")
@@ -656,6 +659,14 @@ app.put('/api/settings/data_master', requireAdmin, h(async (req, res) => {
   }
   // Hierarki = sumber kebenaran (global-only). Simpan, lalu DERIVE lokasi & uptUltg ke master_data global.
   if (isGlobal && data.hierarki !== undefined) {
+    // Backup otomatis: simpan hierarki LAMA sebelum ditimpa (jaring pengaman delete-by-accident)
+    const [[prevHier]] = await pool.execute("SELECT value FROM settings WHERE `key` = 'hierarki'")
+    if (prevHier && prevHier.value !== JSON.stringify(data.hierarki)) {
+      await pool.execute(
+        "INSERT INTO settings (`key`, value) VALUES ('hierarki_backup', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)",
+        [prevHier.value],
+      )
+    }
     await pool.execute(
       "INSERT INTO settings (`key`, value) VALUES ('hierarki', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)",
       [JSON.stringify(data.hierarki)],
@@ -673,6 +684,42 @@ app.put('/api/settings/data_master', requireAdmin, h(async (req, res) => {
         await pool.execute(
           "INSERT INTO master_data (category, value, sort_order, upt) VALUES (?, ?, ?, '')",
           [category, v, i],
+        )
+      }
+    }
+
+    // ── Cleanup data yatim: UPT/GI yang sudah tidak ada di hierarki ──
+    const validUpts = new Set((h.upt ?? []).map(u => String(u).trim()).filter(Boolean))
+    const validGis  = new Set((h.gi ?? []).map(g => String(g.nama).trim()).filter(Boolean))
+
+    // 1. master_data per-UPT untuk UPT yang sudah dihapus (selain Global '')
+    const [scopedRows] = await pool.execute("SELECT DISTINCT upt FROM master_data WHERE upt <> ''")
+    for (const r of scopedRows) {
+      if (!validUpts.has(r.upt)) {
+        await pool.execute('DELETE FROM master_data WHERE upt = ?', [r.upt])
+      }
+    }
+
+    // 2. settings ber-namespace (info_banner:UPT, report_thresholds:UPT) untuk UPT yang dihapus
+    for (const prefix of ['info_banner:', 'report_thresholds:']) {
+      const [keyRows] = await pool.execute('SELECT `key` FROM settings WHERE `key` LIKE ?', [`${prefix}%`])
+      for (const row of keyRows) {
+        const uptName = row.key.slice(prefix.length)
+        if (!validUpts.has(uptName)) {
+          await pool.execute('DELETE FROM settings WHERE `key` = ?', [row.key])
+        }
+      }
+    }
+
+    // 3. manuver_templates: buang template milik GI yang sudah dihapus
+    const [[tmplRow]] = await pool.execute("SELECT value FROM settings WHERE `key` = 'manuver_templates'")
+    if (tmplRow) {
+      const all = JSON.parse(tmplRow.value)
+      const kept = all.filter(t => validGis.has(String(t.gi ?? '').trim()))
+      if (kept.length !== all.length) {
+        await pool.execute(
+          "INSERT INTO settings (`key`, value) VALUES ('manuver_templates', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)",
+          [JSON.stringify(kept)],
         )
       }
     }

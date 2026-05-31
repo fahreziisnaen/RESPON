@@ -37,6 +37,7 @@ export interface DataMaster {
   arusNominalPenghantar: ArusNominalItem[]
   infoBanner?: InfoBanner
   hierarki?: Hierarki
+  hierarkiBackup?: Hierarki | null   // versi hierarki sebelumnya (untuk Pulihkan)
   reportThresholds?: ReportThresholds
 }
 

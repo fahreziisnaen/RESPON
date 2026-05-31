@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import {
   Plus, Pencil, Trash2, Check, Eye, EyeOff, Users,
-  RefreshCw, ShieldCheck, User, Phone, Hash, Briefcase, Camera,
+  RefreshCw, ShieldCheck, User, Phone, Hash, Briefcase, Camera, Search, X,
 } from 'lucide-react'
 
 function resizeImage(file: File, maxSize = 200): Promise<string> {
@@ -72,6 +72,8 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
 
   const [users, setUsers]           = useState<UserRecord[]>([])
   const [loading, setLoading]       = useState(true)
+  const [search, setSearch]         = useState('')
+  const [roleFilter, setRoleFilter] = useState<UserRole | 'all'>('all')
   const [showAddForm, setShowAddForm] = useState(false)
   const [editingId, setEditingId]   = useState<number | null>(null)
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null)
@@ -182,6 +184,31 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
 
   const inputCls  = 'h-10 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors w-full'
 
+  // ── Statistik per role ──
+  const counts = {
+    all: users.length,
+    superadmin: users.filter(u => normalizeRole(u.role as string) === 'superadmin').length,
+    admin_ultg: users.filter(u => normalizeRole(u.role as string) === 'admin_ultg').length,
+    admin_gi:   users.filter(u => normalizeRole(u.role as string) === 'admin_gi').length,
+  }
+
+  // ── Filter: searchbox + role chip ──
+  const q = search.trim().toLowerCase()
+  const filteredUsers = users.filter(u => {
+    if (roleFilter !== 'all' && normalizeRole(u.role as string) !== roleFilter) return false
+    if (!q) return true
+    const hay = [u.username, u.full_name, u.jabatan, u.no_induk, u.no_hp, u.gi, u.ultg]
+      .filter(Boolean).join(' ').toLowerCase()
+    return hay.includes(q)
+  })
+
+  const ROLE_TABS: { key: UserRole | 'all'; label: string }[] = [
+    { key: 'all', label: 'Semua' },
+    { key: 'superadmin', label: 'Superadmin' },
+    { key: 'admin_ultg', label: 'Admin ULTG' },
+    { key: 'admin_gi', label: 'Admin GI' },
+  ]
+
   return (
     <div className="max-w-4xl mx-auto space-y-4">
 
@@ -192,7 +219,7 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
             <Users className="h-3.5 w-3.5 text-purple-600" />
           </div>
           <div>
-            <p className="text-sm font-semibold text-gray-700">Daftar Pengguna</p>
+            <p className="text-sm font-semibold text-gray-700">Manajemen Pengguna</p>
             <p className="text-xs text-gray-400">{users.length} akun terdaftar</p>
           </div>
         </div>
@@ -207,6 +234,58 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
             <Plus className="h-4 w-4" />
             Tambah User
           </button>
+        </div>
+      </div>
+
+      {/* Stat cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        {([
+          { key: 'all' as const,        label: 'Total',      val: counts.all,        icon: <Users className="h-4 w-4" />,      color: 'text-gray-600 bg-gray-100' },
+          { key: 'superadmin' as const, label: 'Superadmin', val: counts.superadmin, icon: <ShieldCheck className="h-4 w-4" />, color: 'text-purple-600 bg-purple-100' },
+          { key: 'admin_ultg' as const, label: 'Admin ULTG', val: counts.admin_ultg, icon: <User className="h-4 w-4" />,        color: 'text-pln-blue bg-pln-blue-50' },
+          { key: 'admin_gi' as const,   label: 'Admin GI',   val: counts.admin_gi,   icon: <Briefcase className="h-4 w-4" />,   color: 'text-amber-600 bg-amber-100' },
+        ]).map(s => (
+          <button key={s.key} type="button" onClick={() => setRoleFilter(s.key)}
+            className={[
+              'card px-3.5 py-3 flex items-center gap-3 text-left transition-all',
+              roleFilter === s.key ? 'ring-2 ring-pln-blue/40 border-pln-blue/30' : 'hover:border-pln-blue/30',
+            ].join(' ')}>
+            <div className={`h-9 w-9 rounded-xl flex items-center justify-center flex-shrink-0 ${s.color}`}>{s.icon}</div>
+            <div className="min-w-0">
+              <p className="text-lg font-bold text-gray-800 leading-none">{s.val}</p>
+              <p className="text-[11px] text-gray-400 mt-0.5 truncate">{s.label}</p>
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {/* Search + role tabs */}
+      <div className="flex flex-col sm:flex-row gap-2.5">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
+          <input
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Cari nama, username, jabatan, NIP, no. HP, GI/ULTG..."
+            className="h-10 w-full rounded-xl border border-pln-border pl-10 pr-9 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
+          />
+          {search && (
+            <button type="button" onClick={() => setSearch('')}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-300 hover:text-gray-500">
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+        <div className="flex rounded-xl border border-pln-border overflow-hidden text-xs font-semibold flex-shrink-0">
+          {ROLE_TABS.map(t => (
+            <button key={t.key} type="button" onClick={() => setRoleFilter(t.key)}
+              className={[
+                'px-3 py-2 transition-colors whitespace-nowrap',
+                roleFilter === t.key ? 'bg-pln-blue text-white' : 'bg-white text-gray-500 hover:bg-pln-surface',
+              ].join(' ')}>
+              {t.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -351,9 +430,16 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
         <div className="card py-12 text-center text-gray-400 text-sm">
           Belum ada pengguna terdaftar.
         </div>
+      ) : filteredUsers.length === 0 ? (
+        <div className="card py-12 text-center text-gray-400 text-sm flex flex-col items-center gap-2">
+          <Search className="h-8 w-8 text-gray-300" />
+          Tidak ada pengguna yang cocok dengan pencarian/filter.
+          <button type="button" onClick={() => { setSearch(''); setRoleFilter('all') }}
+            className="text-pln-blue text-xs font-semibold hover:underline">Reset filter</button>
+        </div>
       ) : (
         <div className="space-y-3">
-          {users.map(u => {
+          {filteredUsers.map(u => {
             const isEditing       = editingId === u.id
             const isConfirmDelete = deleteConfirmId === u.id
             const isSelf          = u.id === currentUserId
