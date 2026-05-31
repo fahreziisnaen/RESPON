@@ -140,6 +140,28 @@ async function initDB() {
     await addColumnIfMissing('users', 'created_at', 'DATETIME DEFAULT NOW()')
     await addColumnIfMissing('sessions', 'role',    "VARCHAR(20) NOT NULL DEFAULT 'admin_ultg'")
 
+    // ── Data Master per-UPT: kolom scope `upt` (kosong = Global Default) ──
+    await addColumnIfMissing('master_data', 'upt', "VARCHAR(191) NOT NULL DEFAULT ''")
+    // Ganti unique key (category,value) → (upt,category,value) agar value sama boleh ada di UPT berbeda
+    {
+      const indexExists = async name => {
+        const [[{ cnt }]] = await conn.query(
+          `SELECT COUNT(*) AS cnt FROM information_schema.statistics
+           WHERE table_schema = DATABASE() AND table_name = 'master_data' AND index_name = ?`,
+          [name],
+        )
+        return cnt > 0
+      }
+      if (await indexExists('uq_cat_val')) {
+        await conn.query('ALTER TABLE master_data DROP INDEX uq_cat_val')
+        console.log('[migration] master_data: dropped old unique key uq_cat_val')
+      }
+      if (!(await indexExists('uq_upt_cat_val'))) {
+        await conn.query('ALTER TABLE master_data ADD UNIQUE KEY uq_upt_cat_val (upt, category, value(191))')
+        console.log('[migration] master_data: added unique key uq_upt_cat_val')
+      }
+    }
+
     // ── Rename roles (idempotent) ─────────────────────────────
     await conn.query("UPDATE users    SET role = 'admin_ultg'  WHERE role = 'user'")
     await conn.query("UPDATE sessions SET role = 'admin_ultg'  WHERE role = 'user'")
