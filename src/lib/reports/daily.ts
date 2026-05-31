@@ -1,7 +1,7 @@
 import type { ReportBebanRecord, StatusLevel } from '../../types'
 import {
   DEFAULT_THRESHOLDS, classifyPenghantar, classifyKapasitor, isKapasitor,
-  classifyOti, classifyWti, classifyTegangan, extractNominalKv, worstStatus, STATUS_LABEL,
+  classifyOti, classifyWti, classifyTegangan, extractNominalKv, worstStatus, statusLabel,
 } from './thresholds'
 
 /** Format angka gaya Indonesia (desimal koma): 47.8 → "47,8", 190 → "190" */
@@ -33,7 +33,7 @@ export function generateDailyRingkasan(rec: ReportBebanRecord, gi: string, t = D
   if (allKv.length) {
     const lo = Math.min(...allKv), hi = Math.max(...allKv)
     const worst = worstStatus(allKv.map(v => classifyTegangan(v, nominalKv, t)))
-    const kondisi = worst === 'normal' ? 'dalam kondisi normal' : `dalam kondisi ${STATUS_LABEL[worst].toLowerCase()}`
+    const kondisi = worst === 'normal' ? 'dalam kondisi normal' : `dalam kondisi ${statusLabel(worst, 'tegangan').toLowerCase()}`
     out.push(`Tegangan busbar ${kondisi} (${fmtId(lo)}–${fmtId(hi)} kV).`)
   }
 
@@ -66,7 +66,7 @@ export function generateDailyRingkasan(rec: ReportBebanRecord, gi: string, t = D
   if (hottest) {
     const note = hottest.status === 'normal'
       ? ', masih dalam batas operasi normal'
-      : `, berstatus ${STATUS_LABEL[hottest.status].toLowerCase()}`
+      : `, berstatus ${statusLabel(hottest.status, 'suhu').toLowerCase()}`
     out.push(`Suhu tertinggi tercatat pada ${hottest.nama} dengan ${hottest.metric} ${fmtId(hottest.value)}°C${note}.`)
   }
 

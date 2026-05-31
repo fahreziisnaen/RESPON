@@ -415,7 +415,7 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave }) 
             return (
               <>
                 <div>
-                  <p className={grp}>Loading Penghantar (%) — SPLN 17:2014</p>
+                  <p className={grp}>Beban Penghantar (%) — SPLN 17:2014</p>
                   <div className="grid grid-cols-3 gap-2">
                     {N('penghantar', 'waspada', 'Waspada ≥')}
                     {N('penghantar', 'alarm', 'Siaga >')}
@@ -423,7 +423,7 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave }) 
                   </div>
                 </div>
                 <div>
-                  <p className={grp}>Loading Trafo (%) — SPLN 17:2014</p>
+                  <p className={grp}>Beban Trafo (%) — SPLN 17:2014</p>
                   <div className="grid grid-cols-3 gap-2">
                     {N('trafo', 'waspada', 'Waspada ≥')}
                     {N('trafo', 'alarm', 'Siaga >')}
@@ -447,14 +447,14 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave }) 
                   </div>
                 </div>
                 <div>
-                  <p className={grp}>Tegangan (% terhadap nominal)</p>
+                  <p className={grp}>Tegangan Busbar (% terhadap nominal)</p>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {N('teganganPct', 'normalLo', 'Normal dari')}
                     {N('teganganPct', 'normalHi', 'Normal sampai')}
                     {N('teganganPct', 'waspadaLo', 'Waspada dari')}
                     {N('teganganPct', 'waspadaHi', 'Waspada sampai')}
                   </div>
-                  <p className="text-[10px] text-gray-400 mt-1">Di luar rentang Waspada = Trip/Kritis. Nominal otomatis dari nama GI (mis. 150 kV).</p>
+                  <p className="text-[10px] text-gray-400 mt-1">Di luar rentang Waspada = Kritis. Nominal otomatis dari nama GI (mis. 150 kV).</p>
                 </div>
               </>
             )

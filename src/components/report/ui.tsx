@@ -6,7 +6,7 @@ import { format, parseISO } from 'date-fns'
 import { id as idLocale } from 'date-fns/locale'
 import type { ReportComputed } from '../../lib/reports/compute'
 import type { StatusLevel } from '../../types'
-import { STATUS_COLOR, STATUS_LABEL } from '../../lib/reports/thresholds'
+import { STATUS_COLOR, statusLabel, type StatusDomain } from '../../lib/reports/thresholds'
 import { ANALISA_RE } from '../../lib/reports/format'
 
 export const PALETTE = ['#2563eb', '#dc2626', '#16a34a', '#9333ea', '#ea580c', '#0891b2', '#ca8a04', '#db2777']
@@ -21,14 +21,14 @@ export const ST = {
   td: { fontSize: 11, color: '#111827', padding: '5px 8px', borderBottom: '1px solid #f1f5f9' } as CSSProperties,
 }
 
-export function StatusBadge({ status }: { status: StatusLevel }) {
+export function StatusBadge({ status, domain = 'umum' }: { status: StatusLevel; domain?: StatusDomain }) {
   return (
     <span style={{
       display: 'inline-block', background: STATUS_COLOR[status], color: '#fff',
       padding: '2px 10px', borderRadius: 999, fontSize: 10.5, fontWeight: 700,
       lineHeight: 1.5, whiteSpace: 'nowrap', verticalAlign: 'middle',
     }}>
-      {STATUS_LABEL[status]}
+      {statusLabel(status, domain)}
     </span>
   )
 }
@@ -45,14 +45,18 @@ export function AnalisaText({ text }: { text: string }) {
   while ((m = ANALISA_RE.exec(text)) !== null) {
     if (m.index > last) nodes.push(text.slice(last, m.index))
     if (m[2] !== undefined) {
-      // "pada <peralatan> mencapai/sebesar" → tebalkan hanya nama peralatan
+      // "pada <peralatan> mencapai/sebesar/dengan" → tebalkan hanya nama peralatan
       nodes.push(m[1])
       nodes.push(B(m[2]))
       nodes.push(m[3])
     } else if (m[4] !== undefined) {
       nodes.push(B(m[4]))         // persentase
     } else if (m[5] !== undefined) {
-      nodes.push(B(m[5]))         // status
+      nodes.push(B(m[5]))         // tegangan kV
+    } else if (m[6] !== undefined) {
+      nodes.push(B(m[6]))         // suhu °C
+    } else if (m[7] !== undefined) {
+      nodes.push(B(m[7]))         // status
     }
     last = ANALISA_RE.lastIndex
   }

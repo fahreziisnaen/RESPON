@@ -1,6 +1,6 @@
 import type { ReportComputed } from '../../lib/reports/compute'
 import type { ReportThresholds } from '../../types'
-import { DEFAULT_THRESHOLDS, STATUS_COLOR } from '../../lib/reports/thresholds'
+import { DEFAULT_THRESHOLDS, STATUS_COLOR, statusLabel } from '../../lib/reports/thresholds'
 import { ST, StatusBadge, SummaryCard, TrendChart, AnalisaBullets } from './ui'
 
 interface Props {
@@ -21,7 +21,7 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
         <div className="report-section" style={{ ...ST.section, background: '#0f172a', padding: '12px 18px' }}>
           <p style={{ margin: 0, color: '#fff', fontSize: 16, fontWeight: 800 }}>{heading}</p>
           <p style={{ margin: '2px 0 0', color: '#cbd5e1', fontSize: 11 }}>{s.totalRecords} entri · Status {' '}
-            <span style={{ color: STATUS_COLOR[s.overallStatus], fontWeight: 700 }}>{s.overallStatus.toUpperCase()}</span>
+            <span style={{ color: STATUS_COLOR[s.overallStatus], fontWeight: 700 }}>{statusLabel(s.overallStatus, 'umum').toUpperCase()}</span>
           </p>
         </div>
       )}
@@ -30,8 +30,8 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
       <div className="report-section" style={ST.section}>
         <h2 style={ST.h2}>Ringkasan Eksekutif</h2>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
-          <SummaryCard label="Loading Penghantar Tertinggi" value={s.loadingPenghantarTertinggi ? `${s.loadingPenghantarTertinggi.value}%` : '—'} sub={s.loadingPenghantarTertinggi?.nama} />
-          <SummaryCard label="Loading Trafo Tertinggi" value={s.loadingTrafoTertinggi ? `${s.loadingTrafoTertinggi.value}%` : '—'} sub={s.loadingTrafoTertinggi?.nama} />
+          <SummaryCard label="Beban Penghantar Tertinggi" value={s.loadingPenghantarTertinggi ? `${s.loadingPenghantarTertinggi.value}%` : '—'} sub={s.loadingPenghantarTertinggi?.nama} />
+          <SummaryCard label="Beban Trafo Tertinggi" value={s.loadingTrafoTertinggi ? `${s.loadingTrafoTertinggi.value}%` : '—'} sub={s.loadingTrafoTertinggi?.nama} />
           <SummaryCard label="Suhu Tertinggi" value={s.suhuTertinggi ? `${s.suhuTertinggi.value}°C` : '—'} sub={s.suhuTertinggi?.nama} />
           <SummaryCard label="Tegangan Maks / Min" value={`${s.teganganMax} / ${s.teganganMin} kV`} />
           <SummaryCard label="Rata-rata Beban Penghantar" value={`${s.bebanPenghantarAvg}%`} />
@@ -39,16 +39,16 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
         </div>
         <div style={{ display: 'flex', gap: 12, marginTop: 14, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ fontSize: 12.5, fontWeight: 700 }}>Status Keseluruhan:</span>
-          <StatusBadge status={s.overallStatus} />
+          <StatusBadge status={s.overallStatus} domain="umum" />
           <span style={{ fontSize: 11, color: '#6b7280' }}>
-            Pelanggaran ambang — Waspada: {s.counts.waspada} · Alarm: {s.counts.alarm} · Trip: {s.counts.trip}
+            Pelanggaran ambang — Waspada: {s.counts.waspada} · Siaga/Alarm: {s.counts.alarm} · Overload/Trip: {s.counts.trip}
           </span>
         </div>
       </div>
 
       {/* Penghantar */}
       <div className="report-section" style={ST.section}>
-        <h2 style={ST.h2}>Tren Loading Penghantar (%)</h2>
+        <h2 style={ST.h2}>Tren Beban Penghantar (%)</h2>
         <TrendChart series={computed.penghantarSeries} title="penghantar" refLines={[
           { y: t.penghantar.waspada, label: `Waspada ${t.penghantar.waspada}%`, color: STATUS_COLOR.waspada },
           { y: t.penghantar.alarm, label: `Siaga ${t.penghantar.alarm}%`, color: STATUS_COLOR.alarm },
@@ -61,7 +61,7 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
               <tr key={p.nama}>
                 <td style={ST.td}>{p.nama}</td><td style={ST.td}>{p.max}%</td><td style={ST.td}>{p.min}%</td><td style={ST.td}>{p.avg}%</td>
                 <td style={ST.td}>{p.trendPct > 0 ? `+${p.trendPct}%` : `${p.trendPct}%`}</td>
-                <td style={ST.td}><StatusBadge status={p.maxStatus} /></td>
+                <td style={ST.td}><StatusBadge status={p.maxStatus} domain="loading" /></td>
               </tr>
             ))}
           </tbody>
@@ -70,7 +70,7 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
 
       {/* Trafo */}
       <div className="report-section" style={ST.section}>
-        <h2 style={ST.h2}>Tren Loading Trafo (%)</h2>
+        <h2 style={ST.h2}>Tren Beban Trafo (%)</h2>
         <TrendChart series={computed.trafoSeries} title="trafo" refLines={[
           { y: t.trafo.waspada, label: `Waspada ${t.trafo.waspada}%`, color: STATUS_COLOR.waspada },
           { y: t.trafo.alarm, label: `Siaga ${t.trafo.alarm}%`, color: STATUS_COLOR.alarm },
@@ -83,7 +83,7 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
               <tr key={p.nama}>
                 <td style={ST.td}>{p.nama}</td><td style={ST.td}>{p.max}%</td><td style={ST.td}>{p.min}%</td><td style={ST.td}>{p.avg}%</td>
                 <td style={ST.td}>{p.trendPct > 0 ? `+${p.trendPct}%` : `${p.trendPct}%`}</td>
-                <td style={ST.td}><StatusBadge status={p.maxStatus} /></td>
+                <td style={ST.td}><StatusBadge status={p.maxStatus} domain="loading" /></td>
               </tr>
             ))}
           </tbody>
@@ -104,7 +104,7 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
             {computed.tempStats.map(p => (
               <tr key={p.nama}>
                 <td style={ST.td}>{p.nama}</td><td style={ST.td}>{p.otiMax}°C</td><td style={ST.td}>{p.wtiHvMax}°C</td><td style={ST.td}>{p.wtiLvMax}°C</td>
-                <td style={ST.td}><StatusBadge status={p.status} /></td>
+                <td style={ST.td}><StatusBadge status={p.status} domain="suhu" /></td>
               </tr>
             ))}
           </tbody>
@@ -121,7 +121,7 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
             {computed.voltStats.map(p => (
               <tr key={p.nama}>
                 <td style={ST.td}>{p.nama}</td><td style={ST.td}>{p.max} kV</td><td style={ST.td}>{p.min} kV</td><td style={ST.td}>{p.avg} kV</td>
-                <td style={ST.td}><StatusBadge status={p.status} /></td>
+                <td style={ST.td}><StatusBadge status={p.status} domain="tegangan" /></td>
               </tr>
             ))}
           </tbody>
@@ -133,7 +133,7 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
         <h2 style={ST.h2}>Statistik Operasional — Top 5</h2>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
           <div>
-            <p style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 6 }}>Top 5 Loading Penghantar</p>
+            <p style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 6 }}>Top 5 Beban Penghantar</p>
             {computed.top5Penghantar.map((x, i) => (
               <div key={x.nama} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, padding: '4px 0', borderBottom: '1px solid #f1f5f9' }}>
                 <span>{i + 1}. {x.nama}</span><b>{x.value}%</b>
@@ -142,7 +142,7 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
             {!computed.top5Penghantar.length && <p style={{ fontSize: 11, color: '#9ca3af' }}>—</p>}
           </div>
           <div>
-            <p style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 6 }}>Top 5 Loading Trafo</p>
+            <p style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 6 }}>Top 5 Beban Trafo</p>
             {computed.top5Trafo.map((x, i) => (
               <div key={x.nama} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, padding: '4px 0', borderBottom: '1px solid #f1f5f9' }}>
                 <span>{i + 1}. {x.nama}</span><b>{x.value}%</b>

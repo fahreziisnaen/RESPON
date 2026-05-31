@@ -34,9 +34,30 @@ export const STATUS_COLOR: Record<StatusLevel, string> = {
   trip:    '#dc2626', // merah
 }
 
-export const STATUS_LABEL: Record<StatusLevel, string> = {
-  normal: 'Normal', waspada: 'Waspada', alarm: 'Alarm', trip: 'Trip/Kritis',
+/** Domain parameter — istilah status berbeda per jenis besaran */
+export type StatusDomain = 'loading' | 'suhu' | 'tegangan' | 'umum'
+
+/**
+ * Label status per domain (level internal sama, istilah menyesuaikan konteks):
+ *  - loading  : Normal / Waspada / Siaga / Overload  (SPLN 17:2014 & IEC)
+ *  - suhu     : Normal / Waspada / Alarm / Trip       (setpoint relai trafo)
+ *  - tegangan : Normal / Waspada / Kritis             (di luar batas)
+ *  - umum     : Normal / Waspada / Siaga / Kritis     (status gabungan)
+ */
+export const STATUS_LABEL_BY_DOMAIN: Record<StatusDomain, Record<StatusLevel, string>> = {
+  loading:  { normal: 'Normal', waspada: 'Waspada', alarm: 'Siaga', trip: 'Overload' },
+  suhu:     { normal: 'Normal', waspada: 'Waspada', alarm: 'Alarm', trip: 'Trip' },
+  tegangan: { normal: 'Normal', waspada: 'Waspada', alarm: 'Kritis', trip: 'Kritis' },
+  umum:     { normal: 'Normal', waspada: 'Waspada', alarm: 'Siaga', trip: 'Kritis' },
 }
+
+/** Ambil label status sesuai domain (default: umum) */
+export function statusLabel(status: StatusLevel, domain: StatusDomain = 'umum'): string {
+  return STATUS_LABEL_BY_DOMAIN[domain][status]
+}
+
+/** Label generik (kompat lama) — setara domain "umum" */
+export const STATUS_LABEL: Record<StatusLevel, string> = STATUS_LABEL_BY_DOMAIN.umum
 
 export const STATUS_RANK: Record<StatusLevel, number> = {
   normal: 0, waspada: 1, alarm: 2, trip: 3,
