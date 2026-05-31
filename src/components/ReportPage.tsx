@@ -138,7 +138,9 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', thresh
       const blob = await generateReportPdfBlob(docRef.current, setProgress)
       const file = new File([blob], pdfFileName, { type: 'application/pdf' })
       const url = await uploadWithProgress(file, setProgress)
-      onSendViaGateway(waMessage, undefined, undefined, url, pdfFileName)
+      // Gateway butuh URL absolut agar bisa men-download file
+      const absoluteUrl = url.startsWith('http') ? url : `${window.location.origin}${url}`
+      onSendViaGateway(waMessage, undefined, undefined, absoluteUrl, pdfFileName)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal menyiapkan PDF untuk WhatsApp')
     }
