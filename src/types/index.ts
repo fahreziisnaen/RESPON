@@ -421,6 +421,10 @@ export interface ReportBebanRecord {
   suhuTrafo:  { nama: string; oti: number; wtiHv: number; wtiLv: number }[]
   cuaca: string
   instalasi: string
+  pekHariIni: string[]
+  pekBesok: string[]
+  piketGi: string
+  noHp: string
 }
 
 export interface ReportFilter {

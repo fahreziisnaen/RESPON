@@ -819,6 +819,10 @@ app.get('/api/reports/beban', requireAnyAuth, h(async (req, res) => {
       trafo:      (d.trafo      ?? []).filter(t => t.nama?.trim()).map(t => ({ nama: t.nama, arus: num(t.arus), daya: num(t.daya), mvar: num(t.mvar), persen: num(t.persen), tegSekunder: num(t.tegSekunder) })),
       suhuTrafo:  (d.suhuTrafo  ?? []).filter(s => s.nama?.trim()).map(s => ({ nama: s.nama, oti: num(s.suhu1), wtiHv: num(s.suhu2), wtiLv: num(s.suhu3) })),
       cuaca: d.cuaca ?? '', instalasi: d.instalasi ?? '',
+      pekHariIni: Array.isArray(d.pekHariIni) ? d.pekHariIni.filter(x => x && String(x).trim()) : [],
+      pekBesok:   Array.isArray(d.pekBesok)   ? d.pekBesok.filter(x => x && String(x).trim())   : [],
+      piketGi:    d.piketGi ?? '',
+      noHp:       d.noHp ?? '',
     }
   })
   res.json(records)

@@ -32,6 +32,40 @@ export function StatusBadge({ status }: { status: StatusLevel }) {
   )
 }
 
+/**
+ * Render teks Analisa Operasional dengan penebalan otomatis:
+ *  - Status (Normal/Waspada/Alarm/Trip/Kritis, termasuk huruf kapital)
+ *  - Nama peralatan (teks setelah "pada …" sebelum "mencapai")
+ *  - Semua nilai persentase (mis. 36.1%)
+ */
+const ANALISA_RE = /(pada\s+)(.+?)(\s+mencapai)|(\d+(?:[.,]\d+)?\s*%)|(Trip\/Kritis|TRIP\/KRITIS|Normal|Waspada|Siaga|Alarm|Overload|Trip|Kritis|NORMAL|WASPADA|SIAGA|ALARM|OVERLOAD|TRIP|KRITIS)/g
+
+export function AnalisaText({ text }: { text: string }) {
+  const nodes: React.ReactNode[] = []
+  let last = 0
+  let m: RegExpExecArray | null
+  let key = 0
+  const B = (s: string) => <b key={key++} style={{ fontWeight: 700, color: '#0f172a' }}>{s}</b>
+
+  ANALISA_RE.lastIndex = 0
+  while ((m = ANALISA_RE.exec(text)) !== null) {
+    if (m.index > last) nodes.push(text.slice(last, m.index))
+    if (m[2] !== undefined) {
+      // "pada <peralatan> mencapai" → tebalkan hanya nama peralatan
+      nodes.push(m[1])
+      nodes.push(B(m[2]))
+      nodes.push(m[3])
+    } else if (m[4] !== undefined) {
+      nodes.push(B(m[4]))         // persentase
+    } else if (m[5] !== undefined) {
+      nodes.push(B(m[5]))         // status
+    }
+    last = ANALISA_RE.lastIndex
+  }
+  if (last < text.length) nodes.push(text.slice(last))
+  return <>{nodes}</>
+}
+
 export function SummaryCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div style={{ border: '1px solid #e5e7eb', borderRadius: 10, padding: '10px 12px', background: '#f8fafc' }}>

@@ -71,9 +71,9 @@ export function generateRekapNarrative(r: RekapData, scopeName: string): string[
   }
 
   const tp = r.topPenghantar[0]
-  if (tp) out.push(`Loading penghantar tertinggi lintas GI: ${tp.nama} di ${tp.gi} (${tp.value}%).`)
+  if (tp) out.push(`Beban penghantar tertinggi lintas GI: ${tp.nama} di ${tp.gi} (${tp.value}%).`)
   const tt = r.topTrafo[0]
-  if (tt) out.push(`Loading trafo tertinggi lintas GI: ${tt.nama} di ${tt.gi} (${tt.value}%).`)
+  if (tt) out.push(`Beban trafo tertinggi lintas GI: ${tt.nama} di ${tt.gi} (${tt.value}%).`)
 
   return out
 }

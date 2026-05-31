@@ -25,7 +25,7 @@ export function generateNarrative(c: ReportComputed): string[] {
   if (s.loadingPenghantarTertinggi) {
     const top = c.penghantarStats[0]
     out.push(
-      `Loading penghantar tertinggi pada ${top.nama} mencapai ${top.max}% ` +
+      `Beban penghantar tertinggi pada ${top.nama} mencapai ${top.max}% ` +
       `(rata-rata ${top.avg}%, tren ${trendWord(top.trendPct)}), status ${STATUS_LABEL[top.maxStatus]}.`,
     )
   }
@@ -38,7 +38,7 @@ export function generateNarrative(c: ReportComputed): string[] {
   if (s.loadingTrafoTertinggi) {
     const top = c.trafoStats[0]
     out.push(
-      `Loading trafo tertinggi pada ${top.nama} mencapai ${top.max}% ` +
+      `Beban trafo tertinggi pada ${top.nama} mencapai ${top.max}% ` +
       `(rata-rata ${top.avg}%, tren ${trendWord(top.trendPct)}), status ${STATUS_LABEL[top.maxStatus]}.`,
     )
   }

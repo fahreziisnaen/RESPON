@@ -1,0 +1,84 @@
+import type { ReportBebanRecord, StatusLevel } from '../../types'
+import {
+  DEFAULT_THRESHOLDS, classifyPenghantar, classifyKapasitor, isKapasitor,
+  classifyOti, classifyWti, classifyTegangan, extractNominalKv, worstStatus, STATUS_LABEL,
+} from './thresholds'
+
+/** Format angka gaya Indonesia (desimal koma): 47.8 → "47,8", 190 → "190" */
+export const fmtId = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 1 })
+
+/** Status sebuah item penghantar — kapasitor pakai ambang IEC, lainnya SPLN */
+export function classifyPenghantarItem(nama: string, persen: number, t = DEFAULT_THRESHOLDS): StatusLevel {
+  return isKapasitor(nama) ? classifyKapasitor(persen, t) : classifyPenghantar(persen, t)
+}
+
+/** Label sesi dari record (pagi/malam) atau jam */
+export function sesiLabel(rec: ReportBebanRecord): string {
+  if (rec.sesi === 'pagi') return 'Sesi Pagi'
+  if (rec.sesi === 'malam') return 'Sesi Malam'
+  return rec.waktu ? `Pukul ${rec.waktu}` : 'Snapshot'
+}
+
+/**
+ * Ringkasan Operasi untuk laporan HARIAN — narasi rule-based dari satu snapshot
+ * jurnal beban (tanpa tren). Mengembalikan array kalimat.
+ */
+export function generateDailyRingkasan(rec: ReportBebanRecord, gi: string, t = DEFAULT_THRESHOLDS): string[] {
+  const out: string[] = []
+  const nominalKv = extractNominalKv(gi)
+
+  // 1. Tegangan busbar (rentang min–max antar fasa)
+  const allKv: number[] = []
+  for (const b of rec.busbar) for (const v of [b.v1, b.v2, b.v3]) if (v > 0) allKv.push(v)
+  if (allKv.length) {
+    const lo = Math.min(...allKv), hi = Math.max(...allKv)
+    const worst = worstStatus(allKv.map(v => classifyTegangan(v, nominalKv, t)))
+    const kondisi = worst === 'normal' ? 'dalam kondisi normal' : `dalam kondisi ${STATUS_LABEL[worst].toLowerCase()}`
+    out.push(`Tegangan busbar ${kondisi} (${fmtId(lo)}–${fmtId(hi)} kV).`)
+  }
+
+  // 2. Beban penghantar tertinggi (urut: persen, lalu daya)
+  const peng = [...rec.penghantar].filter(p => p.persen > 0 || p.daya > 0)
+    .sort((a, b) => b.persen - a.persen || b.daya - a.daya)[0]
+  if (peng) {
+    out.push(`Beban tertinggi pada penghantar ${peng.nama} sebesar ${fmtId(peng.daya)} MW dengan beban ${fmtId(peng.persen)}%.`)
+  }
+
+  // 3. Beban trafo tertinggi
+  const tr = [...rec.trafo].filter(p => p.persen > 0 || p.daya > 0)
+    .sort((a, b) => b.persen - a.persen || b.daya - a.daya)[0]
+  if (tr) {
+    out.push(`Beban trafo tertinggi pada ${tr.nama} sebesar ${fmtId(tr.daya)} MW dengan beban ${fmtId(tr.persen)}%.`)
+  }
+
+  // 4. Suhu tertinggi (di antara seluruh OTI/WTI HV/WTI LV)
+  let hottest: { nama: string; metric: string; value: number; status: StatusLevel } | null = null
+  for (const s of rec.suhuTrafo) {
+    const cands: [string, number, StatusLevel][] = [
+      ['OTI', s.oti, classifyOti(s.oti, t)],
+      ['WTI HV', s.wtiHv, classifyWti(s.wtiHv, t)],
+      ['WTI LV', s.wtiLv, classifyWti(s.wtiLv, t)],
+    ]
+    for (const [metric, value, status] of cands) {
+      if (value > 0 && (!hottest || value > hottest.value)) hottest = { nama: s.nama, metric, value, status }
+    }
+  }
+  if (hottest) {
+    const note = hottest.status === 'normal'
+      ? ', masih dalam batas operasi normal'
+      : `, berstatus ${STATUS_LABEL[hottest.status].toLowerCase()}`
+    out.push(`Suhu tertinggi tercatat pada ${hottest.nama} dengan ${hottest.metric} ${fmtId(hottest.value)}°C${note}.`)
+  }
+
+  // 5. Instalasi & cuaca
+  const inst = rec.instalasi?.trim()
+  const cuaca = rec.cuaca?.trim()
+  if (inst || cuaca) {
+    const parts: string[] = []
+    if (inst) parts.push(`Instalasi dalam kondisi ${inst.toLowerCase()}`)
+    if (cuaca) parts.push(`cuaca ${cuaca.toLowerCase()}`)
+    out.push(parts.join(' dan ') + '.')
+  }
+
+  return out
+}

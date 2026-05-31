@@ -1,7 +1,7 @@
 import type { ReportPeriode } from '../../types'
 import type { RekapData } from '../../lib/reports/rekap'
 import { ReportCover } from './ReportCover'
-import { ST, StatusBadge } from './ui'
+import { ST, StatusBadge, AnalisaText } from './ui'
 
 const rootStyle = { width: 794, margin: '0 auto', fontFamily: 'Arial, Helvetica, sans-serif', color: '#111827' } as const
 
@@ -72,7 +72,7 @@ export function RekapDocument({ scopeName, periode, from, to, rekap, narrative }
         <h2 style={ST.h2}>Top 5 Lintas GI</h2>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
           <div>
-            <p style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 6 }}>Loading Penghantar Tertinggi</p>
+            <p style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 6 }}>Beban Penghantar Tertinggi</p>
             {rekap.topPenghantar.map((x, i) => (
               <div key={`${x.gi}-${x.nama}`} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, padding: '4px 0', borderBottom: '1px solid #f1f5f9' }}>
                 <span>{i + 1}. {x.nama} <span style={{ color: '#9ca3af' }}>({x.gi})</span></span><b>{x.value}%</b>
@@ -81,7 +81,7 @@ export function RekapDocument({ scopeName, periode, from, to, rekap, narrative }
             {!rekap.topPenghantar.length && <p style={{ fontSize: 11, color: '#9ca3af' }}>—</p>}
           </div>
           <div>
-            <p style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 6 }}>Loading Trafo Tertinggi</p>
+            <p style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 6 }}>Beban Trafo Tertinggi</p>
             {rekap.topTrafo.map((x, i) => (
               <div key={`${x.gi}-${x.nama}`} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, padding: '4px 0', borderBottom: '1px solid #f1f5f9' }}>
                 <span>{i + 1}. {x.nama} <span style={{ color: '#9ca3af' }}>({x.gi})</span></span><b>{x.value}%</b>
@@ -96,7 +96,7 @@ export function RekapDocument({ scopeName, periode, from, to, rekap, narrative }
       <div className="report-section" style={ST.section}>
         <h2 style={ST.h2}>Analisa Rekap</h2>
         {narrative.map((p, i) => (
-          <p key={i} style={{ fontSize: 12, lineHeight: 1.6, color: '#374151', margin: '0 0 7px' }}>{p}</p>
+          <p key={i} style={{ fontSize: 12, lineHeight: 1.6, color: '#374151', margin: '0 0 7px' }}><AnalisaText text={p} /></p>
         ))}
         <p style={{ fontSize: 9.5, color: '#9ca3af', marginTop: 18, textAlign: 'center', borderTop: '1px solid #f1f5f9', paddingTop: 10 }}>
           Dihasilkan otomatis oleh RESPON — rekap berbasis data aktual jurnal beban seluruh GI dalam naungan.

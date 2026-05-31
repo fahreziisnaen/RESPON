@@ -10,11 +10,14 @@ import { computeRekap, generateRekapNarrative, type RekapData } from '../lib/rep
 import { generateNarrative } from '../lib/reports/narrative'
 import { generateRecommendations } from '../lib/reports/recommendation'
 import { generateReportPdf, generateReportPdfBlob } from '../lib/reports/pdf'
+import { generateDailyRingkasan, sesiLabel } from '../lib/reports/daily'
 import { uploadWithProgress } from '../lib/upload'
 import { WhatsAppPreview } from './WhatsAppPreview'
 import { ReportDocument } from './report/ReportDocument'
 import { RekapDocument } from './report/RekapDocument'
+import { DailyDocument } from './report/DailyDocument'
 import { DetailAllDocument, type DetailItem } from './report/DetailAllDocument'
+import { fmtDateLong } from './report/ui'
 
 interface ReportPageProps {
   giOptions: string[]
@@ -27,6 +30,7 @@ interface ReportPageProps {
 }
 
 type ReportMode = 'per-gi' | 'rekap' | 'detail-all'
+type ReportKind = 'harian' | 'periodik'
 
 interface SingleData { computed: ReportComputed; narrative: string[]; recommendations: string[] }
 
@@ -34,6 +38,7 @@ type Result =
   | { kind: 'per-gi'; gi: string; data: SingleData }
   | { kind: 'rekap'; rekap: RekapData; narrative: string[] }
   | { kind: 'detail-all'; items: DetailItem[] }
+  | { kind: 'daily'; gi: string; tanggal: string; records: ReportBebanRecord[] }
 
 function buildSingle(gi: string, records: ReportBebanRecord[], thr: ReportThresholds): SingleData {
   const computed = computeReport(records, gi, thr)
@@ -46,11 +51,13 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', thresh
   const thr = thresholds ?? DEFAULT_THRESHOLDS
   const today = format(new Date(), 'yyyy-MM-dd')
   const multiAllowed = giOptions.length > 1
+  const [reportKind, setReportKind] = useState<ReportKind>('harian')
   const [mode, setMode] = useState<ReportMode>('per-gi')
   const [gi, setGi] = useState(lockedGi ?? giOptions[0] ?? '')
   const [periode, setPeriode] = useState<ReportPeriode>('weekly')
   const [from, setFrom] = useState(format(subDays(new Date(), 6), 'yyyy-MM-dd'))
   const [to, setTo] = useState(today)
+  const [tanggalHarian, setTanggalHarian] = useState(today)
 
   const [loading, setLoading] = useState(false)
   const [generating, setGenerating] = useState(false)
@@ -58,20 +65,31 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', thresh
   const [error, setError] = useState('')
   const [result, setResult] = useState<Result | null>(null)
   const [waPreparing, setWaPreparing] = useState(false)
+  const [waPhase, setWaPhase] = useState<'pdf' | 'upload' | 'opening'>('pdf')
 
   const docRef = useRef<HTMLDivElement>(null)
 
   const periodeLabel = periode === 'weekly' ? 'Mingguan' : 'Bulanan'
 
-  // Nama file PDF sesuai mode & periode
+  // Nama file PDF sesuai jenis laporan
   const pdfFileName = useMemo(() => {
+    if (reportKind === 'harian') {
+      return `Jurnal_Beban_Harian_${gi.replace(/\s+/g, '_')}_${tanggalHarian}.pdf`
+    }
     const tag = mode === 'per-gi' ? gi : mode === 'rekap' ? `Rekap_${scopeName}` : `Detail_${scopeName}`
     return `Laporan_Beban_${tag.replace(/\s+/g, '_')}_${from}_sd_${to}.pdf`
-  }, [mode, gi, scopeName, from, to])
+  }, [reportKind, mode, gi, scopeName, from, to, tanggalHarian])
 
-  // Teks WhatsApp — diambil dari bagian Analisa Operasional (narasi)
+  // Teks WhatsApp — Periodik: dari Analisa Operasional · Harian: dari Ringkasan Operasi
   const waMessage = useMemo(() => {
     if (!result) return ''
+    if (result.kind === 'daily') {
+      const blocks = result.records.map(rec => {
+        const lines = generateDailyRingkasan(rec, result.gi, thr)
+        return `*Ringkasan Operasi — ${sesiLabel(rec)}:*\n${lines.join('\n')}`
+      }).join('\n\n')
+      return `*JURNAL BEBAN ${result.gi.toUpperCase()}*\n📅 ${fmtDateLong(result.tanggal)}\n\n${blocks}\n\n📎 Detail tabel lengkap ada pada PDF terlampir.`
+    }
     const head = (scope: string) =>
       `*LAPORAN BEBAN — ${scope}*\n📅 Periode ${periodeLabel}: ${from} s/d ${to}`
     const footer = '\n\n📎 Laporan lengkap (grafik & tabel) ada pada PDF terlampir.'
@@ -83,7 +101,7 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', thresh
     }
     const body = result.items.map(it => `*${it.gi}*\n${it.narrative.join('\n')}`).join('\n\n')
     return `${head(`Detail ${scopeName}`)}\n\n*Analisa Operasional per GI:*\n${body}${footer}`
-  }, [result, periodeLabel, from, to, scopeName])
+  }, [result, periodeLabel, from, to, scopeName, thr])
 
   const setPeriodeAndRange = (p: ReportPeriode) => {
     setPeriode(p)
@@ -95,6 +113,13 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', thresh
   const handleGenerate = async () => {
     setError(''); setResult(null); setLoading(true)
     try {
+      if (reportKind === 'harian') {
+        if (!gi) { setError('Pilih GI dulu'); return }
+        const records = await fetchReportBeban(gi, tanggalHarian, tanggalHarian)
+        if (!records.length) { setError('Tidak ada jurnal beban pada tanggal & GI ini.'); return }
+        setResult({ kind: 'daily', gi, tanggal: tanggalHarian, records })
+        return
+      }
       if (mode === 'per-gi') {
         if (!gi) { setError('Pilih GI dulu'); return }
         const records = await fetchReportBeban(gi, from, to)
@@ -132,12 +157,17 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', thresh
 
   // Generate PDF → unggah → buka pemilih penerima WA (PDF + teks analisa)
   const handleSendWa = async () => {
-    if (!docRef.current || !result || !onSendViaGateway) return
-    setWaPreparing(true); setError(''); setProgress(0)
+    if (!docRef.current || !result || !onSendViaGateway || waPreparing) return
+    setWaPreparing(true); setError(''); setProgress(0); setWaPhase('pdf')
     try {
+      // Fase 1 — membuat PDF dari preview
       const blob = await generateReportPdfBlob(docRef.current, setProgress)
+      // Fase 2 — unggah PDF ke server
+      setWaPhase('upload'); setProgress(0)
       const file = new File([blob], pdfFileName, { type: 'application/pdf' })
       const url = await uploadWithProgress(file, setProgress)
+      // Fase 3 — buka pemilih penerima
+      setWaPhase('opening'); setProgress(100)
       // Gateway butuh URL absolut agar bisa men-download file
       const absoluteUrl = url.startsWith('http') ? url : `${window.location.origin}${url}`
       onSendViaGateway(waMessage, undefined, undefined, absoluteUrl, pdfFileName)
@@ -146,6 +176,12 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', thresh
     }
     setWaPreparing(false); setProgress(0)
   }
+
+  const waPhaseLabel = waPhase === 'pdf'
+    ? 'Membuat PDF laporan…'
+    : waPhase === 'upload'
+    ? 'Mengunggah PDF ke server…'
+    : 'Membuka daftar penerima…'
 
   return (
     <div className="space-y-4">
@@ -156,61 +192,94 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', thresh
         </div>
         <div className="card-section-body">
 
-          {/* Mode (hanya jika punya >1 GI) */}
-          {multiAllowed && (
-            <div className="mb-3">
-              <label className="field-label">Jenis Laporan</label>
-              <div className="flex rounded-xl border border-pln-border overflow-hidden text-xs font-semibold">
-                {([['per-gi', 'Per GI'], ['rekap', 'Rekap Semua GI'], ['detail-all', 'Detail Semua GI']] as [ReportMode, string][]).map(([m, label]) => (
-                  <button key={m} type="button" onClick={() => { setMode(m); setResult(null) }}
-                    className={`flex-1 py-2 transition-colors ${mode === m ? 'bg-pln-blue text-white' : 'bg-white text-gray-500 hover:bg-pln-surface'}`}>
-                    {label}
-                  </button>
-                ))}
-              </div>
+          {/* Jenis laporan — Harian (snapshot) vs Periodik (tren) */}
+          <div className="mb-3">
+            <label className="field-label">Jenis Laporan</label>
+            <div className="flex rounded-xl border border-pln-border overflow-hidden text-sm font-semibold">
+              {([['harian', 'Harian'], ['periodik', 'Periodik (Tren)']] as [ReportKind, string][]).map(([k, label]) => (
+                <button key={k} type="button" onClick={() => { setReportKind(k); setResult(null) }}
+                  className={`flex-1 py-2 transition-colors ${reportKind === k ? 'bg-pln-blue text-white' : 'bg-white text-gray-500 hover:bg-pln-surface'}`}>
+                  {label}
+                </button>
+              ))}
             </div>
-          )}
+          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {mode === 'per-gi' && (
+          {/* ── HARIAN: pilih GI + 1 tanggal ── */}
+          {reportKind === 'harian' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="field-label">GI</label>
                 <SearchableSelect value={gi} onChange={setGi}
                   options={[{ value: '', label: '— Pilih GI —' }, ...giOptions.map(g => ({ value: g, label: g }))]}
                   disabled={!!lockedGi} placeholder="Pilih GI..." />
               </div>
-            )}
-            {mode !== 'per-gi' && (
               <div>
-                <label className="field-label">Cakupan</label>
-                <div className="h-9 rounded-xl border border-pln-border px-3 flex items-center text-sm bg-pln-surface text-gray-600">
-                  {scopeName} · {giOptions.length} GI
+                <label className="field-label">Tanggal</label>
+                <input type="date" value={tanggalHarian} max={today} onChange={e => setTanggalHarian(e.target.value)} className={inputCls} />
+              </div>
+            </div>
+          )}
+
+          {/* ── PERIODIK: mode + periode + rentang ── */}
+          {reportKind === 'periodik' && (
+            <>
+              {multiAllowed && (
+                <div className="mb-3">
+                  <label className="field-label">Cakupan Laporan</label>
+                  <div className="flex rounded-xl border border-pln-border overflow-hidden text-xs font-semibold">
+                    {([['per-gi', 'Per GI'], ['rekap', 'Rekap Semua GI'], ['detail-all', 'Detail Semua GI']] as [ReportMode, string][]).map(([m, label]) => (
+                      <button key={m} type="button" onClick={() => { setMode(m); setResult(null) }}
+                        className={`flex-1 py-2 transition-colors ${mode === m ? 'bg-pln-blue text-white' : 'bg-white text-gray-500 hover:bg-pln-surface'}`}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {mode === 'per-gi' && (
+                  <div>
+                    <label className="field-label">GI</label>
+                    <SearchableSelect value={gi} onChange={setGi}
+                      options={[{ value: '', label: '— Pilih GI —' }, ...giOptions.map(g => ({ value: g, label: g }))]}
+                      disabled={!!lockedGi} placeholder="Pilih GI..." />
+                  </div>
+                )}
+                {mode !== 'per-gi' && (
+                  <div>
+                    <label className="field-label">Cakupan</label>
+                    <div className="h-9 rounded-xl border border-pln-border px-3 flex items-center text-sm bg-pln-surface text-gray-600">
+                      {scopeName} · {giOptions.length} GI
+                    </div>
+                  </div>
+                )}
+                <div>
+                  <label className="field-label">Periode</label>
+                  <div className="flex rounded-xl border border-pln-border overflow-hidden text-sm font-semibold">
+                    {(['weekly', 'monthly'] as ReportPeriode[]).map(p => (
+                      <button key={p} type="button" onClick={() => setPeriodeAndRange(p)}
+                        className={`flex-1 py-2 transition-colors ${periode === p ? 'bg-pln-blue text-white' : 'bg-white text-gray-500 hover:bg-pln-surface'}`}>
+                        {p === 'weekly' ? 'Mingguan' : 'Bulanan'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <label className="field-label">Dari Tanggal</label>
+                  <input type="date" value={from} max={to} onChange={e => setFrom(e.target.value)} className={inputCls} />
+                </div>
+                <div>
+                  <label className="field-label">Sampai Tanggal</label>
+                  <input type="date" value={to} min={from} max={today} onChange={e => setTo(e.target.value)} className={inputCls} />
                 </div>
               </div>
-            )}
-            <div>
-              <label className="field-label">Periode</label>
-              <div className="flex rounded-xl border border-pln-border overflow-hidden text-sm font-semibold">
-                {(['weekly', 'monthly'] as ReportPeriode[]).map(p => (
-                  <button key={p} type="button" onClick={() => setPeriodeAndRange(p)}
-                    className={`flex-1 py-2 transition-colors ${periode === p ? 'bg-pln-blue text-white' : 'bg-white text-gray-500 hover:bg-pln-surface'}`}>
-                    {p === 'weekly' ? 'Mingguan' : 'Bulanan'}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <label className="field-label">Dari Tanggal</label>
-              <input type="date" value={from} max={to} onChange={e => setFrom(e.target.value)} className={inputCls} />
-            </div>
-            <div>
-              <label className="field-label">Sampai Tanggal</label>
-              <input type="date" value={to} min={from} max={today} onChange={e => setTo(e.target.value)} className={inputCls} />
-            </div>
-          </div>
+            </>
+          )}
 
           <div className="flex flex-wrap gap-2 mt-3">
-            <button type="button" onClick={handleGenerate} disabled={loading || (mode === 'per-gi' && !gi)}
+            <button type="button" onClick={handleGenerate} disabled={loading || ((reportKind === 'harian' || mode === 'per-gi') && !gi)}
               className="h-10 px-4 rounded-xl bg-pln-blue text-white text-sm font-semibold flex items-center gap-2 hover:bg-pln-blue-dark disabled:opacity-40">
               {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Memuat...</> : <><CalendarDays className="h-4 w-4" /> Tampilkan Report</>}
             </button>
@@ -230,6 +299,9 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', thresh
         <div className="overflow-x-auto bg-gray-100 rounded-2xl p-4">
           <p className="text-xs text-gray-400 mb-2">Preview</p>
           <div ref={docRef}>
+            {result.kind === 'daily' && (
+              <DailyDocument gi={result.gi} tanggal={result.tanggal} records={result.records} thresholds={thr} />
+            )}
             {result.kind === 'per-gi' && (
               <ReportDocument gi={result.gi} periode={periode} from={from} to={to}
                 computed={result.data.computed} narrative={result.data.narrative} recommendations={result.data.recommendations} thresholds={thr} />
@@ -247,7 +319,7 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', thresh
 
       {/* Kirim ke WhatsApp — PDF + teks Analisa Operasional */}
       {result && onSendViaGateway && (
-        <div className="card-section">
+        <div className="card-section relative">
           <WhatsAppPreview
             message={waMessage}
             title="Kirim Laporan ke WhatsApp"
@@ -259,13 +331,35 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', thresh
             <div className="flex items-center gap-2 text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
               <span className="text-base">📄</span>
               <span className="flex-1 truncate">{pdfFileName} akan dilampirkan sebagai PDF.</span>
-              {waPreparing && (
-                <span className="flex items-center gap-1.5 text-gray-500 font-medium">
-                  <Loader2 className="h-3 w-3 animate-spin" /> Menyiapkan {progress}%
-                </span>
-              )}
             </div>
           </div>
+
+          {/* Overlay progress — blokir interaksi & tampilkan tahapan dengan jelas */}
+          {waPreparing && (
+            <div className="absolute inset-0 z-20 rounded-2xl bg-white/95 backdrop-blur-sm flex flex-col items-center justify-center px-6 text-center">
+              <Loader2 className="h-8 w-8 text-pln-blue animate-spin mb-3" />
+              <p className="text-sm font-semibold text-gray-800">Menyiapkan laporan untuk WhatsApp</p>
+              <p className="text-xs text-gray-500 mt-1">{waPhaseLabel}</p>
+
+              {/* Progress bar */}
+              <div className="w-full max-w-xs mt-4">
+                <div className="flex items-center justify-between text-[11px] font-medium text-gray-500 mb-1">
+                  <span>
+                    {waPhase === 'pdf' ? 'Langkah 1/2 — PDF' : waPhase === 'upload' ? 'Langkah 2/2 — Unggah' : 'Selesai'}
+                  </span>
+                  <span className="tabular-nums">{progress}%</span>
+                </div>
+                <div className="h-2.5 rounded-full bg-gray-200 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-pln-blue transition-all duration-150"
+                    style={{ width: `${progress}%` }}
+                  />
+                </div>
+              </div>
+
+              <p className="text-[11px] text-gray-400 mt-3">Mohon tunggu, jangan tutup atau pindah halaman…</p>
+            </div>
+          )}
         </div>
       )}
     </div>
