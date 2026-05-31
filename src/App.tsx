@@ -20,6 +20,7 @@ import { LaporanBebanPage } from './components/LaporanBebanPage'
 import { LaporanPekerjaanPage } from './components/LaporanPekerjaanPage'
 import { TrendingPage } from './components/TrendingPage'
 import { TemuanPage } from './components/TemuanPage'
+import { ReportPage } from './components/ReportPage'
 import { useWaGateway } from './hooks/useWaGateway'
 import { useAuth } from './hooks/useAuth'
 import { useSettings } from './hooks/useSettings'
@@ -29,7 +30,7 @@ import type {
   JurnalGangguanFormData, LaporanPekerjaanFormData, JurnalBebanFormData, ManuverFormData, LaporanFormData, TemuanFormData,
 } from './types'
 
-type PageType = 'dashboard' | 'deklarasi' | 'laporan' | 'manuver' | 'riwayat' | 'akun' | 'jurnal_gangguan' | 'laporan_beban' | 'laporan_pekerjaan' | 'temuan' | 'user_management' | 'data_master' | 'manuver_template' | 'trending'
+type PageType = 'dashboard' | 'deklarasi' | 'laporan' | 'manuver' | 'riwayat' | 'akun' | 'jurnal_gangguan' | 'laporan_beban' | 'laporan_pekerjaan' | 'temuan' | 'report' | 'user_management' | 'data_master' | 'manuver_template' | 'trending'
 
 const PAGE_META: Record<PageType, { title: string; subtitle: string; icon: React.ElementType; color: string }> = {
   dashboard: { title: 'Dashboard', subtitle: 'Selamat datang di RESPON', icon: LayoutGrid, color: 'text-pln-blue' },
@@ -46,6 +47,7 @@ const PAGE_META: Record<PageType, { title: string; subtitle: string; icon: React
   manuver_template: { title: 'Template Manuver', subtitle: 'Kelola template langkah manuver GI', icon: Zap, color: 'text-amber-500' },
   trending: { title: 'Trending', subtitle: 'Tren aktivitas & beban gardu induk', icon: TrendingUp, color: 'text-emerald-600' },
   temuan: { title: 'Temuan Anomali / Alarm GI', subtitle: 'Laporan temuan anomali dan tindak lanjut', icon: AlertTriangle, color: 'text-red-500' },
+  report: { title: 'Generate Laporan', subtitle: 'Laporan mingguan & bulanan beban GI (PDF)', icon: FileText, color: 'text-emerald-600' },
 }
 
 const NAV_ITEMS: { id: PageType; label: string; icon: React.ElementType }[] = [
@@ -57,6 +59,7 @@ const NAV_ITEMS: { id: PageType; label: string; icon: React.ElementType }[] = [
   { id: 'laporan_pekerjaan', label: 'Laporan Progress Pekerjaan ULTG & GI', icon: FileText },
   { id: 'laporan_beban', label: 'Jurnal Beban GI', icon: Database },
   { id: 'temuan', label: 'Temuan Anomali / Alarm GI', icon: AlertTriangle },
+  { id: 'report', label: 'Generate Laporan', icon: FileText },
   { id: 'riwayat', label: 'Riwayat Report ULTG & GI', icon: Database },
   { id: 'trending', label: 'Trending', icon: TrendingUp },
 ]
@@ -72,6 +75,11 @@ export default function App() {
   const subordinateGiList = !isAdmin && !isAdminGi && session?.subordinateGis
     ? session.subordinateGis.split(',').map(s => s.trim()).filter(Boolean)
     : undefined
+  // GI yang boleh diakses untuk Report (sesuai role)
+  const reportGiOptions = isAdmin ? (dataMaster.lokasi ?? [])
+    : isAdminGi ? (giList ?? [])
+    : (subordinateGiList ?? [])
+  const reportLockedGi = isAdminGi && giList?.length === 1 ? giList[0] : undefined
 
   const [currentPage, setCurrentPage] = useState<PageType>(
     () => (sessionStorage.getItem('pln_current_page') as PageType) ?? 'dashboard'
@@ -233,6 +241,7 @@ export default function App() {
     { id: 'laporan_pekerjaan' as PageType, title: 'Laporan Progress Pekerjaan ULTG & GI', desc: 'Laporan proses pekerjaan per bidang harian dan kritikal.', btn: 'Buat Laporan', sub: 'Harpro/Hargi/Harjar/K3', icon: FileText, iBg: 'bg-indigo-100', iColor: 'text-indigo-600', bCls: 'bg-indigo-600 hover:bg-indigo-700 text-white', onClick: () => navigate('laporan_pekerjaan') },
     { id: 'laporan_beban' as PageType, title: 'Jurnal Beban GI', desc: 'Jurnal beban tegangan busbar, penghantar, trafo, dan suhu trafo GI.', btn: 'Buat Jurnal', sub: 'Tegangan & beban GI', icon: Database, iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('laporan_beban') },
     { id: 'temuan' as PageType, title: 'Temuan Anomali / Alarm GI', desc: 'Laporan temuan anomali dan tindak lanjut perbaikan.', btn: 'Buat Laporan', sub: 'Temuan & tindak lanjut', icon: AlertTriangle, iBg: 'bg-red-100', iColor: 'text-red-500', bCls: 'bg-red-500 hover:bg-red-600 text-white', onClick: () => navigate('temuan') },
+    { id: 'report' as PageType, title: 'Generate Laporan', desc: 'Laporan mingguan & bulanan beban GI dalam PDF profesional.', btn: 'Buat Report', sub: 'PDF mingguan & bulanan', icon: FileText, iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('report') },
     { id: 'riwayat' as PageType, title: 'Riwayat Report ULTG & GI', desc: 'Lihat dan kelola riwayat semua laporan yang tersimpan.', btn: 'Lihat Riwayat', sub: 'Arsip laporan', icon: Database, iBg: 'bg-purple-100', iColor: 'text-purple-600', bCls: 'bg-purple-600 hover:bg-purple-700 text-white', onClick: () => navigate('riwayat') },
     { id: 'trending' as PageType, title: 'Trending', desc: 'Tren aktivitas dan beban gardu induk — busbar, penghantar, trafo & suhu.', btn: 'Lihat Trending', sub: 'Grafik mingguan & bulanan', icon: TrendingUp, iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('trending') },
   ]
@@ -243,6 +252,7 @@ export default function App() {
     { id: 'jurnal_gangguan' as PageType, title: 'Jurnal Gangguan GI', desc: 'Catat jurnal kejadian gangguan di gardu induk.', btn: 'Buat Jurnal', sub: 'Counter PMT & relay', icon: History, iBg: 'bg-red-100', iColor: 'text-red-600', bCls: 'bg-red-600 hover:bg-red-700 text-white', onClick: () => navigate('jurnal_gangguan') },
     { id: 'laporan_pekerjaan' as PageType, title: 'Laporan Progress Pekerjaan ULTG & GI', desc: 'Laporan proses pekerjaan harian dan kritikal GI.', btn: 'Buat Laporan', sub: 'Harian / kritikal', icon: FileText, iBg: 'bg-indigo-100', iColor: 'text-indigo-600', bCls: 'bg-indigo-600 hover:bg-indigo-700 text-white', onClick: () => navigate('laporan_pekerjaan') },
     { id: 'temuan' as PageType, title: 'Temuan Anomali / Alarm GI', desc: 'Laporan temuan anomali dan tindak lanjut perbaikan.', btn: 'Buat Laporan', sub: 'Temuan & tindak lanjut', icon: AlertTriangle, iBg: 'bg-red-100', iColor: 'text-red-500', bCls: 'bg-red-500 hover:bg-red-600 text-white', onClick: () => navigate('temuan') },
+    { id: 'report' as PageType, title: 'Generate Laporan', desc: 'Laporan mingguan & bulanan beban GI dalam PDF profesional.', btn: 'Buat Report', sub: 'PDF mingguan & bulanan', icon: FileText, iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('report') },
     { id: 'riwayat' as PageType, title: 'Riwayat GI', desc: 'Lihat dan kelola riwayat catatan GI yang tersimpan.', btn: 'Lihat Riwayat', sub: 'Arsip catatan GI', icon: Database, iBg: 'bg-purple-100', iColor: 'text-purple-600', bCls: 'bg-purple-600 hover:bg-purple-700 text-white', onClick: () => navigate('riwayat') },
     { id: 'trending' as PageType, title: 'Trending', desc: 'Tren beban GI — busbar, penghantar, trafo & suhu trafo.', btn: 'Lihat Trending', sub: 'Grafik mingguan & bulanan', icon: TrendingUp, iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('trending') },
   ] : []
@@ -729,6 +739,10 @@ export default function App() {
                 editingData={editingRecord?.type === 'temuan' ? editingRecord.data as TemuanFormData : undefined}
                 onEditComplete={handleEditComplete}
               />
+            )}
+
+            {currentPage === 'report' && (
+              <ReportPage giOptions={reportGiOptions} lockedGi={reportLockedGi} />
             )}
 
             {currentPage === 'user_management' && (

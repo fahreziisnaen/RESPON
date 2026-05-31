@@ -773,6 +773,48 @@ app.get('/api/trending/beban', requireAnyAuth, h(async (req, res) => {
   res.json(result)
 }))
 
+// ── Report (Jurnal Beban) ─────────────────────────────────────
+app.get('/api/reports/beban', requireAnyAuth, h(async (req, res) => {
+  const session = req.authSession
+  const gi = req.query.gi
+  const from = req.query.from
+  const to   = req.query.to
+  if (!gi || !from || !to) {
+    return res.status(400).json({ error: 'gi, from, dan to wajib diisi' })
+  }
+
+  // ── RBAC: pastikan user boleh akses GI ini ──
+  if (session.role === 'admin_gi') {
+    const giList = session.gi ? session.gi.split(',').map(s => s.trim()).filter(Boolean) : []
+    if (!giList.includes(gi)) return res.status(403).json({ error: 'Forbidden: bukan GI Anda' })
+  } else if (session.role === 'admin_ultg') {
+    const subs = (session.subordinateGis || '').split(',').map(s => s.trim()).filter(Boolean)
+    if (!subs.includes(gi)) return res.status(403).json({ error: 'Forbidden: GI di luar ULTG Anda' })
+  }
+  // superadmin: bebas
+
+  const [rows] = await pool.execute(
+    "SELECT id, tanggal, waktu, data_json FROM gangguan WHERE type = 'laporan_beban' AND lokasi = ? AND tanggal BETWEEN ? AND ? ORDER BY tanggal ASC, waktu ASC",
+    [gi, from, to],
+  )
+
+  const num = v => parseFloat(v) || 0
+  const records = rows.map(r => {
+    const d = JSON.parse(r.data_json)
+    const hour = r.waktu ? parseInt(String(r.waktu).split(':')[0]) : -1
+    const sesi = hour >= 5 && hour < 13 ? 'pagi' : hour >= 13 && hour < 23 ? 'malam' : null
+    return {
+      id: r.id, tanggal: r.tanggal, waktu: r.waktu, sesi,
+      busbar:     (d.busbar     ?? []).filter(b => b.nama?.trim()).map(b => ({ nama: b.nama, v1: num(b.v1), v2: num(b.v2), v3: num(b.v3) })),
+      penghantar: (d.penghantar ?? []).filter(p => p.nama?.trim()).map(p => ({ nama: p.nama, arus: num(p.arus), daya: num(p.daya), mvar: num(p.mvar), persen: num(p.persen) })),
+      trafo:      (d.trafo      ?? []).filter(t => t.nama?.trim()).map(t => ({ nama: t.nama, arus: num(t.arus), daya: num(t.daya), mvar: num(t.mvar), persen: num(t.persen), tegSekunder: num(t.tegSekunder) })),
+      suhuTrafo:  (d.suhuTrafo  ?? []).filter(s => s.nama?.trim()).map(s => ({ nama: s.nama, oti: num(s.suhu1), wtiHv: num(s.suhu2), wtiLv: num(s.suhu3) })),
+      cuaca: d.cuaca ?? '', instalasi: d.instalasi ?? '',
+    }
+  })
+  res.json(records)
+}))
+
 // ── User Management (admin only) ──────────────────────────────
 app.get('/api/users', requireAdmin, h(async (_req, res) => {
   const [rows] = await pool.execute(

@@ -390,3 +390,40 @@ export interface SendOutcome {
   result: WaSendResult | null
   status: 'pending' | 'sending' | 'done' | 'error'
 }
+
+// ─── Report (Jurnal Beban) ───────────────────────────────────
+
+export type ReportPeriode = 'weekly' | 'monthly'
+
+/** Status 4-level untuk pewarnaan */
+export type StatusLevel = 'normal' | 'waspada' | 'alarm' | 'trip'
+
+/** Threshold report — angka batas (default di lib/reports/thresholds.ts) */
+export interface ReportThresholds {
+  penghantar: { waspada: number; trip: number }            // % : >waspada=waspada, >trip=trip
+  trafo:      { waspada: number; alarm: number; trip: number } // %
+  teganganPct: { normalLo: number; normalHi: number; waspadaLo: number; waspadaHi: number } // % nominal
+  oti:  { waspada: number; alarm: number; trip: number }    // °C
+  wti:  { waspada: number; alarm: number; trip: number }    // °C
+}
+
+/** Satu record beban terparse dari API report */
+export interface ReportBebanRecord {
+  id: number
+  tanggal: string
+  waktu: string
+  sesi: 'pagi' | 'malam' | null
+  busbar:     { nama: string; v1: number; v2: number; v3: number }[]
+  penghantar: { nama: string; arus: number; daya: number; mvar: number; persen: number }[]
+  trafo:      { nama: string; arus: number; daya: number; mvar: number; persen: number; tegSekunder: number }[]
+  suhuTrafo:  { nama: string; oti: number; wtiHv: number; wtiLv: number }[]
+  cuaca: string
+  instalasi: string
+}
+
+export interface ReportFilter {
+  gi: string
+  periode: ReportPeriode
+  from: string   // yyyy-MM-dd
+  to: string     // yyyy-MM-dd
+}
