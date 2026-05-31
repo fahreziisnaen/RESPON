@@ -15,8 +15,24 @@ const isBayTemplate = (nama: string) =>
   /\b(TL|TR)\s*Bay\b/i.test(nama) ||
   (/\bBay\b/i.test(nama) && /\bKapasitor\b/i.test(nama))
 
-function makeStep(): ManuverStep {
-  return { id: crypto.randomUUID(), namaAlat: '', aksi: 'Lepas' }
+function makeStep(namaAlat = ''): ManuverStep {
+  return { id: crypto.randomUUID(), namaAlat, aksi: 'Lepas' }
+}
+
+// Prefill langkah Pembebasan berdasarkan awalan judul template.
+// Mengembalikan { jenis, langkah } atau null jika judul tidak cocok.
+function prefillFor(nama: string): { jenis: string; langkah: string[] } | null {
+  const n = nama.trim()
+  if (/^TL\s*Bay\b/i.test(n)) {
+    return { jenis: 'TL Bay', langkah: ['PMT TL Bay 150 kV', 'PMS Bus TL Bay 150 kV', 'PMS Line TL Bay 150 kV'] }
+  }
+  if (/^TR\s*Bay\b/i.test(n)) {
+    return { jenis: 'TR Bay', langkah: ['PMT 20 kV TR Bay Trafo', 'PMT 150 kV TR Bay Trafo', 'PMS Bus 150 kV TR Bay Trafo', 'PMS 20 kV TR Bay Trafo'] }
+  }
+  if (/^Bay\s*Bus\b/i.test(n)) {
+    return { jenis: 'Bay Bus', langkah: ['PMT 150 kV', 'PMS Bus A 150 kV', 'PMS Bus B 150 kV'] }
+  }
+  return null
 }
 
 function makeTemplate(gi: string): ManuverTemplate {
@@ -352,6 +368,17 @@ export const ManuverTemplatePage: React.FC<ManuverTemplatePageProps> = ({ data, 
                     placeholder="Nama template, e.g. Pembebasan Tegangan BUSBAR B 150KV"
                     className="h-10 w-full rounded-xl border border-pln-border bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
                   />
+                  {(() => {
+                    const pf = prefillFor(t.nama)
+                    if (!pf || t.steps.length > 0) return null
+                    return (
+                      <button type="button"
+                        onClick={() => updateTemplate(t.id, { steps: pf.langkah.map(l => makeStep(l)) })}
+                        className="mt-2 inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-pln-blue/10 border border-pln-blue/20 text-pln-blue text-xs font-semibold hover:bg-pln-blue/20 transition-colors">
+                        <Plus className="h-3.5 w-3.5" /> Isi langkah otomatis ({pf.jenis})
+                      </button>
+                    )
+                  })()}
                 </div>
               )}
 
