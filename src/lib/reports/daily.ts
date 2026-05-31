@@ -19,8 +19,10 @@ export function fmtJam(waktu: string): string {
   return m ? m[1] : waktu
 }
 
-/** Label snapshot beban — semua sesi disebut "Beban Puncak" */
-export function sesiLabel(_rec: ReportBebanRecord): string {
+/** Label snapshot beban — "Beban Puncak Pagi/Malam" sesuai sesi */
+export function sesiLabel(rec: ReportBebanRecord): string {
+  if (rec.sesi === 'pagi') return 'Beban Puncak Pagi'
+  if (rec.sesi === 'malam') return 'Beban Puncak Malam'
   return 'Beban Puncak'
 }
 

@@ -104,8 +104,16 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave }) 
     setNewItems(prev => ({ ...prev, [key]: '' }))
   }
 
-  const removeItem = (key: StringArrayKey, item: string) => {
-    setLocal(prev => ({ ...prev, [key]: (prev[key] as string[]).filter(i => i !== item) }))
+  const updateItemAt = (key: StringArrayKey, index: number, val: string) => {
+    setLocal(prev => {
+      const arr = [...(prev[key] as string[])]
+      arr[index] = val
+      return { ...prev, [key]: arr }
+    })
+  }
+
+  const removeItemAt = (key: StringArrayKey, index: number) => {
+    setLocal(prev => ({ ...prev, [key]: (prev[key] as string[]).filter((_, i) => i !== index) }))
   }
 
   const handleReset = () => {
@@ -267,21 +275,23 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave }) 
 
             {expanded.has(key) && (
               <div className="px-4 pb-3 pt-2 space-y-2 bg-white">
-                <div className="flex flex-wrap gap-2">
-                  {(local[key] as string[]).map(item => (
-                    <span
-                      key={item}
-                      className="inline-flex items-center gap-1.5 bg-white border border-pln-border text-sm text-gray-700 px-2.5 py-1 rounded-lg"
-                    >
-                      {item}
+                <div className="space-y-1.5">
+                  {(local[key] as string[]).map((item, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={item}
+                        onChange={e => updateItemAt(key, idx, e.target.value)}
+                        className="flex-1 h-9 rounded-lg border border-pln-border px-3 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent"
+                      />
                       <button
                         type="button"
-                        onClick={() => removeItem(key, item)}
-                        className="text-gray-300 hover:text-red-500 transition-colors"
+                        onClick={() => removeItemAt(key, idx)}
+                        className="h-9 w-9 flex items-center justify-center rounded-lg border border-pln-border text-gray-300 hover:text-red-500 hover:border-red-200 transition-colors flex-shrink-0"
                       >
-                        <Trash2 className="h-3 w-3" />
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
-                    </span>
+                    </div>
                   ))}
                   {(local[key] as string[]).length === 0 && (
                     <p className="text-xs text-gray-400 py-1">Belum ada item. Tambahkan di bawah.</p>

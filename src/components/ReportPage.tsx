@@ -360,8 +360,8 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
               <RekapDocument scopeName={scopeName} periode={periode} from={result.tanggal} to={result.tanggal}
                 rekap={result.rekap} narrative={result.narrative} periodeLabel="Harian"
                 coverTitle="Rekap Jurnal Beban Harian"
-                coverSubtitle={uptName ? `UPT ${uptName}` : undefined}
-                coverScopeLine={ultgName ? `ULTG ${ultgName}` : undefined} />
+                coverSubtitle={uptName || undefined}
+                coverScopeLine={ultgName || undefined} />
             )}
             {result.kind === 'daily-detail' && (
               <DailyDetailDocument scopeName={scopeName} uptName={uptName} ultgName={ultgName}

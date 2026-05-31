@@ -173,8 +173,8 @@ export function DailyDetailDocument({ scopeName, uptName, ultgName, tanggal, ite
   return (
     <div id="report-root" style={rootStyle}>
       <ReportCover periodeLabel="Harian" title="Detail Jurnal Beban Harian"
-        subtitle={uptName ? `UPT ${uptName}` : scopeName}
-        scopeLine={ultgName ? `ULTG ${ultgName}` : `Detail ${items.length} GI`}
+        subtitle={uptName || scopeName}
+        scopeLine={ultgName || `Detail ${items.length} GI`}
         from={tanggal} to={tanggal}
         note={`${items.length} GI · ${totalSesi} sesi`} />
       {items.map(it => (
