@@ -3,9 +3,16 @@ import { DEFAULT_THRESHOLDS, STATUS_COLOR, classifyTrafo, classifyOti, classifyW
 import { generateDailyRingkasan, classifyPenghantarItem, sesiLabel, fmtJam } from '../../lib/reports/daily'
 import { ReportCover } from './ReportCover'
 import { ST, fmtDateLong, AnalisaBullets } from './ui'
-const C = ({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) => (
+const C  = ({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) => (
   <td style={{ ...ST.td, ...style }}><div style={ST.tdInner}>{children}</div></td>
 )
+const CR = ({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) => (
+  <td style={{ ...ST.td, ...style }}><div style={{ ...ST.tdInner, justifyContent: 'flex-end' }}>{children}</div></td>
+)
+
+// Nama kolom: lebar tetap agar data kolom mulai di posisi sama di semua tabel
+const thN = { ...ST.th, width: 200 } as const
+const thD = { ...ST.th, textAlign: 'right' as const }
 
 const rootStyle = { width: 794, margin: '0 auto', fontFamily: 'Arial, Helvetica, sans-serif', color: '#111827' } as const
 
@@ -18,12 +25,11 @@ interface Props {
 
 const fmt = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 1 })
 
-/** Sel angka dengan warna sesuai status */
 function StatCell({ value, status, suffix = '' }: { value: number; status: StatusLevel; suffix?: string }) {
   return (
-    <C style={{ fontWeight: status === 'normal' ? 400 : 700, color: status === 'normal' ? '#111827' : STATUS_COLOR[status] }}>
+    <CR style={{ fontWeight: status === 'normal' ? 400 : 700, color: status === 'normal' ? '#111827' : STATUS_COLOR[status] }}>
       {fmt(value)}{suffix}
-    </C>
+    </CR>
   )
 }
 
@@ -53,12 +59,12 @@ function RecordBlock({ gi, rec, t }: { gi: string; rec: ReportBebanRecord; t: Re
         <>
           <SectionTitle>1. Tegangan Busbar</SectionTitle>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr><th style={ST.th}>Busbar</th><th style={ST.th}>R (kV)</th><th style={ST.th}>S (kV)</th><th style={ST.th}>T (kV)</th></tr></thead>
+            <thead><tr><th style={thN}>Busbar</th><th style={thD}>R (kV)</th><th style={thD}>S (kV)</th><th style={thD}>T (kV)</th></tr></thead>
             <tbody>
               {rec.busbar.map((b, i) => (
                 <tr key={i}>
                   <C style={{ fontWeight: 600 }}>{b.nama}</C>
-                  <C>{fmt(b.v1)}</C><C>{fmt(b.v2)}</C><C>{fmt(b.v3)}</C>
+                  <CR>{fmt(b.v1)}</CR><CR>{fmt(b.v2)}</CR><CR>{fmt(b.v3)}</CR>
                 </tr>
               ))}
             </tbody>
@@ -71,12 +77,12 @@ function RecordBlock({ gi, rec, t }: { gi: string; rec: ReportBebanRecord; t: Re
         <>
           <SectionTitle>2. Beban Penghantar</SectionTitle>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr><th style={ST.th}>Bay</th><th style={ST.th}>Arus (A)</th><th style={ST.th}>P (MW)</th><th style={ST.th}>Q (MVAR)</th><th style={ST.th}>Beban (%)</th></tr></thead>
+            <thead><tr><th style={thN}>Bay</th><th style={thD}>Arus (A)</th><th style={thD}>P (MW)</th><th style={thD}>Q (MVAR)</th><th style={thD}>Beban (%)</th></tr></thead>
             <tbody>
               {rec.penghantar.map((p, i) => (
                 <tr key={i}>
-                  <td style={{ ...ST.td, fontWeight: 600 }}>{p.nama}</td>
-                  <td style={ST.td}>{fmt(p.arus)}</td><td style={ST.td}>{fmt(p.daya)}</td><td style={ST.td}>{fmt(p.mvar)}</td>
+                  <C style={{ fontWeight: 600 }}>{p.nama}</C>
+                  <CR>{fmt(p.arus)}</CR><CR>{fmt(p.daya)}</CR><CR>{fmt(p.mvar)}</CR>
                   <StatCell value={p.persen} status={classifyPenghantarItem(p.nama, p.persen, t)} />
                 </tr>
               ))}
@@ -90,14 +96,14 @@ function RecordBlock({ gi, rec, t }: { gi: string; rec: ReportBebanRecord; t: Re
         <>
           <SectionTitle>3. Beban Transformator</SectionTitle>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr><th style={ST.th}>Trafo</th><th style={ST.th}>Arus (A)</th><th style={ST.th}>P (MW)</th><th style={ST.th}>Q (MVAR)</th><th style={ST.th}>Beban (%)</th><th style={ST.th}>Tegangan 20 kV</th></tr></thead>
+            <thead><tr><th style={thN}>Trafo</th><th style={thD}>Arus (A)</th><th style={thD}>P (MW)</th><th style={thD}>Q (MVAR)</th><th style={thD}>Beban (%)</th><th style={thD}>Tegangan 20 kV</th></tr></thead>
             <tbody>
               {rec.trafo.map((p, i) => (
                 <tr key={i}>
                   <C style={{ fontWeight: 600 }}>{p.nama}</C>
-                  <C>{fmt(p.arus)}</C><C>{fmt(p.daya)}</C><C>{fmt(p.mvar)}</C>
+                  <CR>{fmt(p.arus)}</CR><CR>{fmt(p.daya)}</CR><CR>{fmt(p.mvar)}</CR>
                   <StatCell value={p.persen} status={classifyTrafo(p.persen, t)} />
-                  <C>{fmt(p.tegSekunder)}</C>
+                  <CR>{fmt(p.tegSekunder)}</CR>
                 </tr>
               ))}
             </tbody>
@@ -110,7 +116,7 @@ function RecordBlock({ gi, rec, t }: { gi: string; rec: ReportBebanRecord; t: Re
         <>
           <SectionTitle>4. Suhu Transformator</SectionTitle>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr><th style={ST.th}>Trafo</th><th style={ST.th}>OTI (°C)</th><th style={ST.th}>WTI HV (°C)</th><th style={ST.th}>WTI LV (°C)</th></tr></thead>
+            <thead><tr><th style={thN}>Trafo</th><th style={thD}>OTI (°C)</th><th style={thD}>WTI HV (°C)</th><th style={thD}>WTI LV (°C)</th></tr></thead>
             <tbody>
               {rec.suhuTrafo.map((s, i) => (
                 <tr key={i}>
