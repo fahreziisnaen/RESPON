@@ -17,11 +17,9 @@ export const fmtDateLong = (s: string) => { try { return format(parseISO(s), 'd 
 export const ST = {
   section: { background: '#fff', borderRadius: 12, padding: 18, marginBottom: 14, border: '1px solid #e5e7eb' } as CSSProperties,
   h2: { fontSize: 14, fontWeight: 800, color: '#0f172a', margin: '0 0 12px', borderLeft: '4px solid #2563eb', paddingLeft: 10 } as CSSProperties,
-  th: { textAlign: 'left', fontSize: 10.5, color: '#6b7280', padding: '6px 8px', borderBottom: '2px solid #e5e7eb', verticalAlign: 'middle', lineHeight: '20px' } as CSSProperties,
-  // lineHeight tetap (20px) → semua konten dlm baris punya tinggi line-box sama → rata tengah di html2canvas
-  td: { fontSize: 11, color: '#111827', padding: '6px 8px', borderBottom: '1px solid #f1f5f9', verticalAlign: 'middle', lineHeight: '20px' } as CSSProperties,
-  // tdInner dipertahankan utk kompat, tapi sekarang block biasa (bukan flex)
-  tdInner: { display: 'block' } as CSSProperties,
+  th: { textAlign: 'left', fontSize: 10.5, color: '#6b7280', padding: '6px 8px', borderBottom: '2px solid #e5e7eb', verticalAlign: 'middle' } as CSSProperties,
+  td: { fontSize: 11, color: '#111827', padding: '6px 8px', borderBottom: '1px solid #f1f5f9', verticalAlign: 'middle' } as CSSProperties,
+  tdInner: {} as CSSProperties,
 }
 
 export function StatusBadge({ status, domain = 'umum' }: { status: StatusLevel; domain?: StatusDomain }) {

@@ -4,7 +4,7 @@ import { DEFAULT_THRESHOLDS, STATUS_COLOR, statusLabel } from '../../lib/reports
 import { ST, StatusBadge, SummaryCard, TrendChart, AnalisaBullets } from './ui'
 // Cell wrapper — html2canvas-safe vertical centering
 const C = ({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) => (
-  <td style={{ ...ST.td, ...style }}><div style={ST.tdInner}>{children}</div></td>
+  <td style={{ ...ST.td, ...style }}>{children}</td>
 )
 
 interface Props {
