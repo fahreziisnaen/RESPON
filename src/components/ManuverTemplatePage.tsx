@@ -27,11 +27,15 @@ function makeStep(namaAlat = ''): ManuverStep {
 function prefillFor(nama: string): { jenis: string; langkah: string[] } | null {
   const n = nama.trim()
 
-  // ── TL Bay ──────────────────────────────────────────────────
+  // ── TL Bay — butuh kV dulu ──────────────────────────────────
   if (/^TL\s*Bay\b/i.test(n)) {
-    const kvM = n.match(/(\d+)\s*kV/i)
-    const kv  = kvM ? `${kvM[1]} kV` : '150 kV'
-    const ref = `TL Bay ${kv}`       // "TL Bay 150 kV" — tanpa nama jalur
+    // Ambil kV + apapun di belakangnya: "TL Bay 120 kV SUTT Surabaya Selatan"
+    const m = n.match(/TL\s*Bay\s+(\d+)\s*kV\s*(.*)/i)
+    if (!m) return null   // belum ada kV — jangan tampilkan tombol
+    const kv     = `${m[1]} kV`
+    const suffix = m[2].trim()
+    // ref = judul lengkap: "TL Bay 120 kV SUTT Surabaya Selatan"
+    const ref = suffix ? `TL Bay ${kv} ${suffix}` : `TL Bay ${kv}`
     return {
       jenis: 'TL Bay',
       langkah: [
@@ -42,14 +46,14 @@ function prefillFor(nama: string): { jenis: string; langkah: string[] } | null {
     }
   }
 
-  // ── TR Bay ───────────────────────────────────────────────────
+  // ── TR Bay — butuh voltage (single atau dual) ────────────────
   if (/^TR\s*Bay\b/i.test(n)) {
-    // Dual voltage: "TR Bay 150/20 kV Trafo 2"
+    // Dual: "TR Bay 150/20 kV Trafo 2"
     const dualM = n.match(/(\d+)\s*\/\s*(\d+)\s*kV\s*(.*)/i)
     if (dualM) {
       const hv     = `${dualM[1]} kV`
       const lv     = `${dualM[2]} kV`
-      const suffix = dualM[3].trim() || 'Trafo'   // "Trafo 2" atau fallback "Trafo"
+      const suffix = dualM[3].trim() || 'Trafo'
       return {
         jenis: 'TR Bay',
         langkah: [
@@ -60,10 +64,11 @@ function prefillFor(nama: string): { jenis: string; langkah: string[] } | null {
         ],
       }
     }
-    // Single voltage: "TR Bay 150 kV Trafo"
-    const singM  = n.match(/TR\s*Bay\s+(\d+)\s*kV\s*(.*)/i)
-    const kv     = singM ? `${singM[1]} kV` : '150 kV'
-    const suffix = singM ? (singM[2].trim() || 'Trafo') : 'Trafo'
+    // Single: "TR Bay 150 kV Trafo"
+    const singM = n.match(/TR\s*Bay\s+(\d+)\s*kV\s*(.*)/i)
+    if (!singM) return null   // belum ada kV
+    const kv     = `${singM[1]} kV`
+    const suffix = singM[2].trim() || 'Trafo'
     return {
       jenis: 'TR Bay',
       langkah: [
@@ -74,10 +79,11 @@ function prefillFor(nama: string): { jenis: string; langkah: string[] } | null {
     }
   }
 
-  // ── Bay Bus ──────────────────────────────────────────────────
+  // ── Bay Bus — butuh kV dulu ──────────────────────────────────
   if (/^Bay\s*Bus\b/i.test(n)) {
     const kvM = n.match(/(\d+)\s*kV/i)
-    const kv  = kvM ? `${kvM[1]} kV` : '150 kV'
+    if (!kvM) return null   // belum ada kV
+    const kv = `${kvM[1]} kV`
     return {
       jenis: 'Bay Bus',
       langkah: [
@@ -110,9 +116,21 @@ export const ManuverTemplatePage: React.FC<ManuverTemplatePageProps> = ({ data, 
   const [showAddForm, setShowAddForm] = useState(false)
   const [newGi, setNewGi] = useState('')
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null)
-  const [editGiId, setEditGiId] = useState<string | null>(null)   // template yg sedang ubah GI-nya
+  const [editGiId, setEditGiId] = useState<string | null>(null)
+  const [prefillReady, setPrefillReady] = useState<Set<string>>(new Set())
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+
+  // Cek prefill setelah judul di-submit (Enter / blur)
+  const checkPrefill = (id: string, nama: string, stepsLen: number) => {
+    const pf = prefillFor(nama)
+    setPrefillReady(prev => {
+      const next = new Set(prev)
+      if (pf && stepsLen === 0) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }
 
   // ── Kaskade UPT → ULTG → GI dari hierarki ──
   const hierarki = data.hierarki ?? { upt: [], ultg: [], gi: [] }
@@ -420,16 +438,31 @@ export const ManuverTemplatePage: React.FC<ManuverTemplatePageProps> = ({ data, 
                 <div className="px-4 pt-3 pb-0">
                   <input
                     value={t.nama}
-                    onChange={e => updateTemplate(t.id, { nama: e.target.value })}
-                    placeholder="Nama template, e.g. Pembebasan Tegangan BUSBAR B 150KV"
+                    onChange={e => {
+                      updateTemplate(t.id, { nama: e.target.value })
+                      // Hapus saran lama saat judul berubah lagi
+                      setPrefillReady(prev => { const n = new Set(prev); n.delete(t.id); return n })
+                    }}
+                    onBlur={e => checkPrefill(t.id, e.target.value, t.steps.length)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        checkPrefill(t.id, t.nama, t.steps.length)
+                      }
+                    }}
+                    placeholder="Nama template, e.g. TL Bay 150 kV SUTT Waru"
                     className="h-10 w-full rounded-xl border border-pln-border bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
                   />
                   {(() => {
+                    if (!prefillReady.has(t.id) || t.steps.length > 0) return null
                     const pf = prefillFor(t.nama)
-                    if (!pf || t.steps.length > 0) return null
+                    if (!pf) return null
                     return (
                       <button type="button"
-                        onClick={() => updateTemplate(t.id, { steps: pf.langkah.map(l => makeStep(l)) })}
+                        onClick={() => {
+                          updateTemplate(t.id, { steps: pf.langkah.map(l => makeStep(l)) })
+                          setPrefillReady(prev => { const n = new Set(prev); n.delete(t.id); return n })
+                        }}
                         className="mt-2 inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-pln-blue/10 border border-pln-blue/20 text-pln-blue text-xs font-semibold hover:bg-pln-blue/20 transition-colors">
                         <Plus className="h-3.5 w-3.5" /> Isi langkah otomatis ({pf.jenis})
                       </button>
