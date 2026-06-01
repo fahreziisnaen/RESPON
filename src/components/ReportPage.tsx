@@ -6,7 +6,7 @@ import { SearchableSelect } from './ui/SearchableSelect'
 import { fetchReportBeban, fetchReportBebanBatch } from '../lib/report-api'
 import { computeReport, type ReportComputed } from '../lib/reports/compute'
 import { DEFAULT_THRESHOLDS } from '../lib/reports/thresholds'
-import { computeRekap, generateRekapNarrative, generateRekapRecommendations, type RekapData } from '../lib/reports/rekap'
+import { computeRekap, generateRekapNarrative, generateRekapRecommendations, generateRekapDailyWaMessage, type RekapData } from '../lib/reports/rekap'
 import { generateNarrative } from '../lib/reports/narrative'
 import { generateRecommendations } from '../lib/reports/recommendation'
 import { generateReportPdf, generateReportPdfBlob } from '../lib/reports/pdf'
@@ -41,7 +41,7 @@ type Result =
   | { kind: 'per-gi'; gi: string; data: SingleData }
   | { kind: 'rekap'; rekap: RekapData; narrative: string[]; recommendations: string[] }
   | { kind: 'detail-all'; items: DetailItem[] }
-  | { kind: 'daily'; gi: string; tanggal: string; records: ReportBebanRecord[] }
+  | { kind: 'daily'; gi: string; tanggal: string; records: ReportBebanRecord[]; recommendations: string[] }
   | { kind: 'daily-rekap'; tanggal: string; rekap: RekapData; narrative: string[]; recommendations: string[] }
   | { kind: 'daily-detail'; tanggal: string; items: DailyItem[] }
 
@@ -104,11 +104,10 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
   const waMessage = useMemo(() => {
     if (!result) return ''
     if (result.kind === 'daily') {
-      return generateDailyWaMessage(result.gi, result.tanggal, result.records, thr, ultgName)
+      return generateDailyWaMessage(result.gi, result.tanggal, result.records, thr, ultgName, result.recommendations)
     }
     if (result.kind === 'daily-rekap') {
-      const rekomStr = result.recommendations.length ? `\n\n*Rekomendasi:*\n${waBullets(result.recommendations)}` : ''
-      return `*REKAP JURNAL BEBAN — ${scopeName}*\n📅 ${fmtDateLong(result.tanggal)}\n\n*Ringkasan Operasi:*\n${waBullets(result.narrative)}${rekomStr}\n\n📎 Detail tabel lengkap ada pada PDF terlampir.`
+      return generateRekapDailyWaMessage(result.rekap, result.tanggal, result.recommendations, scopeName, ultgName)
     }
     if (result.kind === 'daily-detail') {
       const body = result.items.map(it => {
@@ -160,7 +159,7 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
               : `Tidak ada jurnal beban sesi ${sesiFilter} pada tanggal & GI ini.`)
             return
           }
-          setResult({ kind: 'daily', gi, tanggal: tanggalHarian, records })
+          setResult({ kind: 'daily', gi, tanggal: tanggalHarian, records, recommendations: buildSingle(gi, records, thr).recommendations })
         } else {
           const allBatch = await fetchReportBebanBatch(giOptions, tanggalHarian, tanggalHarian)
           const batch = allBatch

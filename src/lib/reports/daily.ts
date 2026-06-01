@@ -117,6 +117,7 @@ export function generateDailyWaMessage(
   records: ReportBebanRecord[],
   t: ReportThresholds,
   ultgName?: string,
+  recommendations?: string[],
 ): string {
   const parts: string[] = []
   const nominalKv = extractNominalKv(gi)
@@ -209,10 +210,18 @@ export function generateDailyWaMessage(
   parts.push(`- Rencana Besok : ${pekBesok.length ? pekBesok.join('; ') : 'Tidak Ada'}`)
   parts.push('')
 
+  // ── C. Rekomendasi ──
+  if (recommendations && recommendations.length) {
+    parts.push('*C. Rekomendasi*')
+    for (const rec of recommendations) parts.push(`- ${rec}`)
+    parts.push('')
+  }
+
   parts.push('📎 _Detail tabel lengkap ada pada PDF terlampir._')
   parts.push('')
   parts.push('_Terimakasih_')
   if (ultgName) parts.push(`_${ultgName}_`)
+  parts.push(`_${gi}_`)
 
   return parts.join('\n')
 }

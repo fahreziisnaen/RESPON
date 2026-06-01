@@ -1,6 +1,11 @@
+import { format, parseISO } from 'date-fns'
+import { id as idLocale } from 'date-fns/locale'
 import type { StatusLevel } from '../../types'
 import type { ReportComputed } from './compute'
-import { worstStatus, STATUS_LABEL } from './thresholds'
+import { worstStatus, STATUS_LABEL, statusLabel } from './thresholds'
+import { fmtId } from './daily'
+
+const fmtDateLong = (s: string) => { try { return format(parseISO(s), 'd MMMM yyyy', { locale: idLocale }) } catch { return s } }
 
 export interface RekapRow {
   gi: string
@@ -111,4 +116,100 @@ export function generateRekapNarrative(r: RekapData, scopeName: string): string[
   if (tt) out.push(`Beban trafo tertinggi lintas GI: *${tt.nama}* di *${tt.gi}* (${tt.value}%).`)
 
   return out
+}
+
+/**
+ * Format WA terstruktur untuk Rekap Semua GI — harian.
+ * Satu pesan per hari, data tertinggi/terburuk lintas semua GI.
+ */
+export function generateRekapDailyWaMessage(
+  rekap: RekapData,
+  tanggal: string,
+  recommendations: string[],
+  scopeName: string,
+  ultgName?: string,
+): string {
+  const parts: string[] = []
+
+  // ── Header ──
+  parts.push(`*REKAP JURNAL BEBAN — ${scopeName.toUpperCase()}*`)
+  parts.push(`📅 ${fmtDateLong(tanggal)}`)
+  parts.push(`${rekap.giCount} GI · ${rekap.totalEntries} entri`)
+  parts.push('')
+
+  // ── A. Beban Puncak ──
+  parts.push('*A. Beban Puncak*')
+  parts.push('')
+
+  // 1. Tegangan Busbar — per GI
+  const rowsWithKv = rekap.rows.filter(r => r.teganganMax > 0)
+  if (rowsWithKv.length) {
+    parts.push('*1. Tegangan Busbar*')
+    for (const r of rowsWithKv) {
+      const kondisi = r.teganganStatus === 'normal' ? 'Normal' : statusLabel(r.teganganStatus, 'tegangan')
+      const range = r.teganganMin === r.teganganMax
+        ? `${fmtId(r.teganganMax)} kV`
+        : `${fmtId(r.teganganMin)}–${fmtId(r.teganganMax)} kV`
+      parts.push(`- ${r.gi} : *${kondisi}* (${range})`)
+    }
+    parts.push('')
+  }
+
+  // 2. Beban Penghantar — semua GI, non-normal diberi label status
+  const rowsWithPeng = rekap.rows.filter(r => r.penghantar)
+  if (rowsWithPeng.length) {
+    parts.push('*2. Beban Penghantar*')
+    for (const r of rowsWithPeng) {
+      const p = r.penghantar!
+      const stLabel = p.status !== 'normal' ? ` — *${statusLabel(p.status, 'loading')}*` : ''
+      parts.push(`- ${r.gi} : *${p.nama}* (*${fmtId(p.value)}%*)${stLabel}`)
+    }
+    parts.push('')
+  }
+
+  // 3. Beban Trafo — semua GI, non-normal diberi label status
+  const rowsWithTrafo = rekap.rows.filter(r => r.trafo)
+  if (rowsWithTrafo.length) {
+    parts.push('*3. Beban Trafo*')
+    for (const r of rowsWithTrafo) {
+      const t = r.trafo!
+      const stLabel = t.status !== 'normal' ? ` — *${statusLabel(t.status, 'loading')}*` : ''
+      parts.push(`- ${r.gi} : *${t.nama}* (*${fmtId(t.value)}%*)${stLabel}`)
+    }
+    parts.push('')
+  }
+
+  // 4. Kondisi Suhu — semua GI, non-normal diberi label status
+  const rowsWithSuhu = rekap.rows.filter(r => r.suhu && r.suhu.value > 0)
+  if (rowsWithSuhu.length) {
+    parts.push('*4. Kondisi Suhu*')
+    for (const r of rowsWithSuhu) {
+      const s = r.suhu!
+      const stLabel = s.status !== 'normal' ? ` — *${statusLabel(s.status, 'suhu')}*` : ''
+      parts.push(`- ${r.gi} : *${s.nama}* *${fmtId(s.value)}°C*${stLabel}`)
+    }
+    parts.push('')
+  }
+
+  // 5. Status per GI
+  parts.push('*5. Status per GI*')
+  for (const r of rekap.rows) {
+    const st = r.overall === 'normal' ? 'Normal' : statusLabel(r.overall, 'umum')
+    parts.push(`- ${r.gi} : *${st}*`)
+  }
+  parts.push('')
+
+  // ── B. Rekomendasi ──
+  if (recommendations.length) {
+    parts.push('*B. Rekomendasi*')
+    for (const rec of recommendations) parts.push(`- ${rec}`)
+    parts.push('')
+  }
+
+  parts.push('📎 _Detail tabel lengkap ada pada PDF terlampir._')
+  parts.push('')
+  parts.push('_Terimakasih_')
+  if (ultgName) parts.push(`_${ultgName}_`)
+
+  return parts.join('\n')
 }
