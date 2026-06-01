@@ -1,7 +1,7 @@
 import type { ReportComputed } from '../../lib/reports/compute'
 import type { ReportThresholds } from '../../types'
 import { DEFAULT_THRESHOLDS, STATUS_COLOR, statusLabel } from '../../lib/reports/thresholds'
-import { ST, H2, StatusBadge, SummaryCard, TrendChart, AnalisaBullets } from './ui'
+import { ST, H2, StatusBadge, SummaryCard, TrendChart, AnalisaBullets, AnalisaText } from './ui'
 const C = ({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) => (
   <td style={{ ...ST.td, ...style }}><div style={ST.tdInner}>{children}</div></td>
 )
@@ -186,7 +186,7 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
         <H2 style={{ marginTop: 16 }}>Rekomendasi</H2>
         <ul style={{ margin: 0, paddingLeft: 18 }}>
           {recommendations.map((r, i) => (
-            <li key={i} style={{ fontSize: 12, lineHeight: 1.6, color: '#374151', marginBottom: 4 }}>{r}</li>
+            <li key={i} style={{ fontSize: 12, lineHeight: 1.6, color: '#374151', marginBottom: 4 }}><AnalisaText text={r} /></li>
           ))}
         </ul>
         <p style={{ fontSize: 9.5, color: '#9ca3af', marginTop: 18, textAlign: 'center', borderTop: '1px solid #f1f5f9', paddingTop: 10 }}>
