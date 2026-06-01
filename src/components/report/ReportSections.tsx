@@ -2,6 +2,10 @@ import type { ReportComputed } from '../../lib/reports/compute'
 import type { ReportThresholds } from '../../types'
 import { DEFAULT_THRESHOLDS, STATUS_COLOR, statusLabel } from '../../lib/reports/thresholds'
 import { ST, StatusBadge, SummaryCard, TrendChart, AnalisaBullets } from './ui'
+// Cell wrapper — html2canvas-safe vertical centering
+const C = ({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) => (
+  <td style={{ ...ST.td, ...style }}><div style={ST.tdInner}>{children}</div></td>
+)
 
 interface Props {
   computed: ReportComputed
@@ -59,9 +63,9 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
           <tbody>
             {computed.penghantarStats.map(p => (
               <tr key={p.nama}>
-                <td style={ST.td}>{p.nama}</td><td style={ST.td}>{p.max}%</td><td style={ST.td}>{p.min}%</td><td style={ST.td}>{p.avg}%</td>
-                <td style={ST.td}>{p.trendPct > 0 ? `+${p.trendPct}%` : `${p.trendPct}%`}</td>
-                <td style={ST.td}><StatusBadge status={p.maxStatus} domain="loading" /></td>
+                <C>{p.nama}</C><C>{p.max}%</C><C>{p.min}%</C><C>{p.avg}%</C>
+                <C>{p.trendPct > 0 ? `+${p.trendPct}%` : `${p.trendPct}%`}</C>
+                <C><StatusBadge status={p.maxStatus} domain="loading" /></C>
               </tr>
             ))}
           </tbody>
@@ -81,9 +85,9 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
           <tbody>
             {computed.trafoStats.map(p => (
               <tr key={p.nama}>
-                <td style={ST.td}>{p.nama}</td><td style={ST.td}>{p.max}%</td><td style={ST.td}>{p.min}%</td><td style={ST.td}>{p.avg}%</td>
-                <td style={ST.td}>{p.trendPct > 0 ? `+${p.trendPct}%` : `${p.trendPct}%`}</td>
-                <td style={ST.td}><StatusBadge status={p.maxStatus} domain="loading" /></td>
+                <C>{p.nama}</C><C>{p.max}%</C><C>{p.min}%</C><C>{p.avg}%</C>
+                <C>{p.trendPct > 0 ? `+${p.trendPct}%` : `${p.trendPct}%`}</C>
+                <C><StatusBadge status={p.maxStatus} domain="loading" /></C>
               </tr>
             ))}
           </tbody>
@@ -103,8 +107,8 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
           <tbody>
             {computed.tempStats.map(p => (
               <tr key={p.nama}>
-                <td style={ST.td}>{p.nama}</td><td style={ST.td}>{p.otiMax}°C</td><td style={ST.td}>{p.wtiHvMax}°C</td><td style={ST.td}>{p.wtiLvMax}°C</td>
-                <td style={ST.td}><StatusBadge status={p.status} domain="suhu" /></td>
+                <C>{p.nama}</C><C>{p.otiMax}°C</C><C>{p.wtiHvMax}°C</C><C>{p.wtiLvMax}°C</C>
+                <C><StatusBadge status={p.status} domain="suhu" /></C>
               </tr>
             ))}
           </tbody>
@@ -120,8 +124,8 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
           <tbody>
             {computed.voltStats.map(p => (
               <tr key={p.nama}>
-                <td style={ST.td}>{p.nama}</td><td style={ST.td}>{p.max} kV</td><td style={ST.td}>{p.min} kV</td><td style={ST.td}>{p.avg} kV</td>
-                <td style={ST.td}><StatusBadge status={p.status} domain="tegangan" /></td>
+                <C>{p.nama}</C><C>{p.max} kV</C><C>{p.min} kV</C><C>{p.avg} kV</C>
+                <C><StatusBadge status={p.status} domain="tegangan" /></C>
               </tr>
             ))}
           </tbody>

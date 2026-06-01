@@ -17,16 +17,20 @@ export const fmtDateLong = (s: string) => { try { return format(parseISO(s), 'd 
 export const ST = {
   section: { background: '#fff', borderRadius: 12, padding: 18, marginBottom: 14, border: '1px solid #e5e7eb' } as CSSProperties,
   h2: { fontSize: 14, fontWeight: 800, color: '#0f172a', margin: '0 0 12px', borderLeft: '4px solid #2563eb', paddingLeft: 10 } as CSSProperties,
-  th: { textAlign: 'left', fontSize: 10.5, color: '#6b7280', padding: '5px 8px', borderBottom: '2px solid #e5e7eb' } as CSSProperties,
-  td: { fontSize: 11, color: '#111827', padding: '5px 8px', borderBottom: '1px solid #f1f5f9' } as CSSProperties,
+  th: { textAlign: 'left', fontSize: 10.5, color: '#6b7280', padding: '5px 8px', borderBottom: '2px solid #e5e7eb', verticalAlign: 'middle' } as CSSProperties,
+  // padding 0, tinggi diatur oleh inner div (html2canvas-safe)
+  td: { fontSize: 11, color: '#111827', padding: '0 8px', borderBottom: '1px solid #f1f5f9', verticalAlign: 'middle' } as CSSProperties,
+  // wrapper dalam setiap <td>: flex agar konten rata tengah vertikal
+  tdInner: { display: 'flex', alignItems: 'center', minHeight: 26, padding: '3px 0' } as CSSProperties,
 }
 
 export function StatusBadge({ status, domain = 'umum' }: { status: StatusLevel; domain?: StatusDomain }) {
   return (
     <span style={{
-      display: 'inline-block', background: STATUS_COLOR[status], color: '#fff',
-      padding: '2px 10px', borderRadius: 999, fontSize: 10.5, fontWeight: 700,
-      lineHeight: 1.5, whiteSpace: 'nowrap', verticalAlign: 'middle',
+      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+      background: STATUS_COLOR[status], color: '#fff',
+      padding: '3px 10px', borderRadius: 999, fontSize: 10.5, fontWeight: 700,
+      lineHeight: 1, whiteSpace: 'nowrap', verticalAlign: 'middle',
     }}>
       {statusLabel(status, domain)}
     </span>

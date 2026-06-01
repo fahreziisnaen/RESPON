@@ -2,6 +2,9 @@ import type { ReportPeriode } from '../../types'
 import type { RekapData } from '../../lib/reports/rekap'
 import { ReportCover } from './ReportCover'
 import { ST, StatusBadge, AnalisaBullets } from './ui'
+const C = ({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) => (
+  <td style={{ ...ST.td, ...style }}><div style={ST.tdInner}>{children}</div></td>
+)
 
 const rootStyle = { width: 794, margin: '0 auto', fontFamily: 'Arial, Helvetica, sans-serif', color: '#111827' } as const
 
@@ -59,13 +62,13 @@ export function RekapDocument({ scopeName, periode, from, to, rekap, narrative, 
           <tbody>
             {rekap.rows.map(r => (
               <tr key={r.gi}>
-                <td style={{ ...ST.td, fontWeight: 600 }}>{r.gi}</td>
-                <td style={ST.td}>{r.entries}</td>
-                <td style={ST.td}>{r.penghantar ? `${r.penghantar.value}%` : '—'}</td>
-                <td style={ST.td}>{r.trafo ? `${r.trafo.value}%` : '—'}</td>
-                <td style={ST.td}>{r.suhu ? `${r.suhu.value}°C` : '—'}</td>
-                <td style={ST.td}>{r.teganganMax ? `${r.teganganMin}–${r.teganganMax} kV` : '—'}</td>
-                <td style={ST.td}><StatusBadge status={r.overall} /></td>
+                <C style={{ fontWeight: 600 }}>{r.gi}</C>
+                <C>{r.entries}</C>
+                <C>{r.penghantar ? `${r.penghantar.value}%` : '—'}</C>
+                <C>{r.trafo ? `${r.trafo.value}%` : '—'}</C>
+                <C>{r.suhu ? `${r.suhu.value}°C` : '—'}</C>
+                <C>{r.teganganMax ? `${r.teganganMin}–${r.teganganMax} kV` : '—'}</C>
+                <C><StatusBadge status={r.overall} /></C>
               </tr>
             ))}
           </tbody>

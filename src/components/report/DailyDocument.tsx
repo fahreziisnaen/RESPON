@@ -3,6 +3,9 @@ import { DEFAULT_THRESHOLDS, STATUS_COLOR, classifyTrafo, classifyOti, classifyW
 import { generateDailyRingkasan, classifyPenghantarItem, sesiLabel, fmtJam } from '../../lib/reports/daily'
 import { ReportCover } from './ReportCover'
 import { ST, fmtDateLong, AnalisaBullets } from './ui'
+const C = ({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) => (
+  <td style={{ ...ST.td, ...style }}><div style={ST.tdInner}>{children}</div></td>
+)
 
 const rootStyle = { width: 794, margin: '0 auto', fontFamily: 'Arial, Helvetica, sans-serif', color: '#111827' } as const
 
@@ -18,9 +21,9 @@ const fmt = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 1 
 /** Sel angka dengan warna sesuai status */
 function StatCell({ value, status, suffix = '' }: { value: number; status: StatusLevel; suffix?: string }) {
   return (
-    <td style={{ ...ST.td, fontWeight: status === 'normal' ? 400 : 700, color: status === 'normal' ? '#111827' : STATUS_COLOR[status] }}>
+    <C style={{ fontWeight: status === 'normal' ? 400 : 700, color: status === 'normal' ? '#111827' : STATUS_COLOR[status] }}>
       {fmt(value)}{suffix}
-    </td>
+    </C>
   )
 }
 
@@ -54,8 +57,8 @@ function RecordBlock({ gi, rec, t }: { gi: string; rec: ReportBebanRecord; t: Re
             <tbody>
               {rec.busbar.map((b, i) => (
                 <tr key={i}>
-                  <td style={{ ...ST.td, fontWeight: 600 }}>{b.nama}</td>
-                  <td style={ST.td}>{fmt(b.v1)}</td><td style={ST.td}>{fmt(b.v2)}</td><td style={ST.td}>{fmt(b.v3)}</td>
+                  <C style={{ fontWeight: 600 }}>{b.nama}</C>
+                  <C>{fmt(b.v1)}</C><C>{fmt(b.v2)}</C><C>{fmt(b.v3)}</C>
                 </tr>
               ))}
             </tbody>
@@ -91,10 +94,10 @@ function RecordBlock({ gi, rec, t }: { gi: string; rec: ReportBebanRecord; t: Re
             <tbody>
               {rec.trafo.map((p, i) => (
                 <tr key={i}>
-                  <td style={{ ...ST.td, fontWeight: 600 }}>{p.nama}</td>
-                  <td style={ST.td}>{fmt(p.arus)}</td><td style={ST.td}>{fmt(p.daya)}</td><td style={ST.td}>{fmt(p.mvar)}</td>
+                  <C style={{ fontWeight: 600 }}>{p.nama}</C>
+                  <C>{fmt(p.arus)}</C><C>{fmt(p.daya)}</C><C>{fmt(p.mvar)}</C>
                   <StatCell value={p.persen} status={classifyTrafo(p.persen, t)} />
-                  <td style={ST.td}>{fmt(p.tegSekunder)}</td>
+                  <C>{fmt(p.tegSekunder)}</C>
                 </tr>
               ))}
             </tbody>
@@ -111,7 +114,7 @@ function RecordBlock({ gi, rec, t }: { gi: string; rec: ReportBebanRecord; t: Re
             <tbody>
               {rec.suhuTrafo.map((s, i) => (
                 <tr key={i}>
-                  <td style={{ ...ST.td, fontWeight: 600 }}>{s.nama}</td>
+                  <C style={{ fontWeight: 600 }}>{s.nama}</C>
                   <StatCell value={s.oti} status={classifyOti(s.oti, t)} />
                   <StatCell value={s.wtiHv} status={classifyWti(s.wtiHv, t)} />
                   <StatCell value={s.wtiLv} status={classifyWti(s.wtiLv, t)} />
@@ -127,10 +130,10 @@ function RecordBlock({ gi, rec, t }: { gi: string; rec: ReportBebanRecord; t: Re
       <table style={{ width: '100%', borderCollapse: 'collapse' }}>
         <thead><tr><th style={{ ...ST.th, width: 180 }}>Keterangan</th><th style={ST.th}>Uraian</th></tr></thead>
         <tbody>
-          <tr><td style={{ ...ST.td, fontWeight: 600 }}>Pekerjaan Hari Ini</td><td style={ST.td}>{rec.pekHariIni.length ? rec.pekHariIni.join('; ') : 'Tidak Ada'}</td></tr>
-          <tr><td style={{ ...ST.td, fontWeight: 600 }}>Pekerjaan Besok</td><td style={ST.td}>{rec.pekBesok.length ? rec.pekBesok.join('; ') : 'Tidak Ada'}</td></tr>
-          <tr><td style={{ ...ST.td, fontWeight: 600 }}>Petugas Piket</td><td style={ST.td}>{rec.piketGi || '—'}</td></tr>
-          <tr><td style={{ ...ST.td, fontWeight: 600 }}>Kontak</td><td style={ST.td}>{rec.noHp || '—'}</td></tr>
+          <tr><C style={{ fontWeight: 600 }}>Pekerjaan Hari Ini</C><C>{rec.pekHariIni.length ? rec.pekHariIni.join('; ') : 'Tidak Ada'}</C></tr>
+          <tr><C style={{ fontWeight: 600 }}>Pekerjaan Besok</C><C>{rec.pekBesok.length ? rec.pekBesok.join('; ') : 'Tidak Ada'}</C></tr>
+          <tr><C style={{ fontWeight: 600 }}>Petugas Piket</C><C>{rec.piketGi || '—'}</C></tr>
+          <tr><C style={{ fontWeight: 600 }}>Kontak</C><C>{rec.noHp || '—'}</C></tr>
         </tbody>
       </table>
 
