@@ -58,6 +58,41 @@ export function computeRekap(items: { gi: string; computed: ReportComputed }[]):
   }
 }
 
+export function generateRekapRecommendations(r: RekapData): string[] {
+  const recs: string[] = []
+
+  const tripGi = r.rows.filter(x => x.overall === 'trip')
+  if (tripGi.length) {
+    recs.push(`GI dengan kondisi kritis (Overload/Trip): ${tripGi.map(x => x.gi).join(', ')}. Lakukan evaluasi segera dan koordinasikan dengan dispatcher.`)
+  }
+
+  const alarmGi = r.rows.filter(x => x.overall === 'alarm')
+  if (alarmGi.length) {
+    recs.push(`GI dalam kondisi Siaga/Alarm: ${alarmGi.map(x => x.gi).join(', ')}. Monitor ketat dan siapkan rencana antisipasi beban puncak.`)
+  }
+
+  const waspGi = r.rows.filter(x => x.overall === 'waspada')
+  if (waspGi.length) {
+    recs.push(`GI dalam kondisi Waspada: ${waspGi.map(x => x.gi).join(', ')}. Tingkatkan frekuensi pemantauan.`)
+  }
+
+  const tp = r.topPenghantar.filter(p => p.status !== 'normal')
+  if (tp.length) {
+    recs.push(`Penghantar pembebanan di atas normal: ${tp.map(p => `${p.nama} (${p.gi}) ${p.value}%`).join(', ')}. Evaluasi kapasitas dan pertimbangkan manuver beban.`)
+  }
+
+  const tt = r.topTrafo.filter(t => t.status !== 'normal')
+  if (tt.length) {
+    recs.push(`Trafo pembebanan di atas normal: ${tt.map(t => `${t.nama} (${t.gi}) ${t.value}%`).join(', ')}. Optimalkan distribusi beban antar trafo.`)
+  }
+
+  if (recs.length === 0) {
+    recs.push('Kondisi seluruh GI dalam rentang normal. Lanjutkan monitoring rutin sesuai jadwal operasi.')
+  }
+
+  return recs
+}
+
 export function generateRekapNarrative(r: RekapData, scopeName: string): string[] {
   if (!r.giCount) return ['Tidak ada data jurnal beban pada periode ini.']
   const out: string[] = []

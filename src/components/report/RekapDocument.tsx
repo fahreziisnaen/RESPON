@@ -15,13 +15,14 @@ interface Props {
   to: string
   rekap: RekapData
   narrative: string[]
+  recommendations: string[]
   periodeLabel?: string    // override label (mis. "Harian"); default dari periode
   coverTitle?: string      // override judul utama cover
   coverSubtitle?: string   // override subtitle cover (mis. "UPT Surabaya")
   coverScopeLine?: string  // override baris scope (mis. "ULTG Surabaya Selatan")
 }
 
-export function RekapDocument({ scopeName, periode, from, to, rekap, narrative, periodeLabel: labelOverride, coverTitle, coverSubtitle, coverScopeLine }: Props) {
+export function RekapDocument({ scopeName, periode, from, to, rekap, narrative, recommendations, periodeLabel: labelOverride, coverTitle, coverSubtitle, coverScopeLine }: Props) {
   const periodeLabel = labelOverride ?? (periode === 'weekly' ? 'Mingguan' : 'Bulanan')
 
   return (
@@ -100,10 +101,16 @@ export function RekapDocument({ scopeName, periode, from, to, rekap, narrative, 
         </div>
       </div>
 
-      {/* Analisa rekap */}
+      {/* Analisa & Rekomendasi */}
       <div className="report-section" style={ST.section}>
-        <H2>Analisa Rekap</H2>
+        <H2>Analisa Operasional</H2>
         <AnalisaBullets lines={narrative} />
+        <H2 style={{ marginTop: 16 }}>Rekomendasi</H2>
+        <ul style={{ margin: 0, paddingLeft: 18 }}>
+          {recommendations.map((r, i) => (
+            <li key={i} style={{ fontSize: 12, lineHeight: 1.6, color: '#374151', marginBottom: 4 }}>{r}</li>
+          ))}
+        </ul>
         <p style={{ fontSize: 9.5, color: '#9ca3af', marginTop: 18, textAlign: 'center', borderTop: '1px solid #f1f5f9', paddingTop: 10 }}>
           Dihasilkan otomatis oleh RESPON — rekap berbasis data aktual jurnal beban seluruh GI dalam naungan.
         </p>

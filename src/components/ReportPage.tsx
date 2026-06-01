@@ -6,7 +6,7 @@ import { SearchableSelect } from './ui/SearchableSelect'
 import { fetchReportBeban, fetchReportBebanBatch } from '../lib/report-api'
 import { computeReport, type ReportComputed } from '../lib/reports/compute'
 import { DEFAULT_THRESHOLDS } from '../lib/reports/thresholds'
-import { computeRekap, generateRekapNarrative, type RekapData } from '../lib/reports/rekap'
+import { computeRekap, generateRekapNarrative, generateRekapRecommendations, type RekapData } from '../lib/reports/rekap'
 import { generateNarrative } from '../lib/reports/narrative'
 import { generateRecommendations } from '../lib/reports/recommendation'
 import { generateReportPdf, generateReportPdfBlob } from '../lib/reports/pdf'
@@ -39,10 +39,10 @@ interface SingleData { computed: ReportComputed; narrative: string[]; recommenda
 
 type Result =
   | { kind: 'per-gi'; gi: string; data: SingleData }
-  | { kind: 'rekap'; rekap: RekapData; narrative: string[] }
+  | { kind: 'rekap'; rekap: RekapData; narrative: string[]; recommendations: string[] }
   | { kind: 'detail-all'; items: DetailItem[] }
   | { kind: 'daily'; gi: string; tanggal: string; records: ReportBebanRecord[] }
-  | { kind: 'daily-rekap'; tanggal: string; rekap: RekapData; narrative: string[] }
+  | { kind: 'daily-rekap'; tanggal: string; rekap: RekapData; narrative: string[]; recommendations: string[] }
   | { kind: 'daily-detail'; tanggal: string; items: DailyItem[] }
 
 function buildSingle(gi: string, records: ReportBebanRecord[], thr: ReportThresholds): SingleData {
@@ -166,7 +166,7 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
           if (mode === 'rekap') {
             const items = batch.map(({ gi, records }) => ({ gi, computed: computeReport(records, gi, thr) }))
             const rekap = computeRekap(items)
-            setResult({ kind: 'daily-rekap', tanggal: tanggalHarian, rekap, narrative: generateRekapNarrative(rekap, scopeName) })
+            setResult({ kind: 'daily-rekap', tanggal: tanggalHarian, rekap, narrative: generateRekapNarrative(rekap, scopeName), recommendations: generateRekapRecommendations(rekap) })
           } else {
             setResult({ kind: 'daily-detail', tanggal: tanggalHarian, items: batch })
           }
@@ -195,7 +195,7 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
         })
         if (mode === 'rekap') {
           const rekap = computeRekap(items.map(i => ({ gi: i.gi, computed: i.computed })))
-          setResult({ kind: 'rekap', rekap, narrative: generateRekapNarrative(rekap, scopeName) })
+          setResult({ kind: 'rekap', rekap, narrative: generateRekapNarrative(rekap, scopeName), recommendations: generateRekapRecommendations(rekap) })
         } else {
           setResult({ kind: 'detail-all', items })
         }
@@ -402,7 +402,7 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
             )}
             {result.kind === 'daily-rekap' && (
               <RekapDocument scopeName={scopeName} periode={periode} from={result.tanggal} to={result.tanggal}
-                rekap={result.rekap} narrative={result.narrative} periodeLabel="Harian"
+                rekap={result.rekap} narrative={result.narrative} recommendations={result.recommendations} periodeLabel="Harian"
                 coverTitle="Rekap Jurnal Beban Harian"
                 coverSubtitle={uptName || undefined}
                 coverScopeLine={ultgName || undefined} />
@@ -417,7 +417,7 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
             )}
             {result.kind === 'rekap' && (
               <RekapDocument scopeName={scopeName} periode={periode} from={from} to={to}
-                rekap={result.rekap} narrative={result.narrative} />
+                rekap={result.rekap} narrative={result.narrative} recommendations={result.recommendations} />
             )}
             {result.kind === 'detail-all' && (
               <DetailAllDocument scopeName={scopeName} periode={periode} from={from} to={to} items={result.items} thresholds={thr} />
