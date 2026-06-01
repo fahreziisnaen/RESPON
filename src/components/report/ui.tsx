@@ -16,20 +16,30 @@ export const fmtDateLong = (s: string) => { try { return format(parseISO(s), 'd 
 
 export const ST = {
   section: { background: '#fff', borderRadius: 12, padding: 18, marginBottom: 14, border: '1px solid #e5e7eb' } as CSSProperties,
-  // flex + alignItems center → teks judul sejajar tengah dgn garis biru (html2canvas render presisi)
-  h2: { display: 'flex', alignItems: 'center', fontSize: 14, fontWeight: 800, color: '#0f172a', margin: '0 0 12px', borderLeft: '4px solid #2563eb', paddingLeft: 10, minHeight: 18 } as CSSProperties,
+  // h2 dipakai lewat komponen <H2> (garis biru = span eksplisit, lihat di bawah)
+  h2: { display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 12px' } as CSSProperties,
   th: { textAlign: 'left', fontSize: 10.5, color: '#6b7280', padding: '6px 8px', borderBottom: '2px solid #e5e7eb', verticalAlign: 'middle' } as CSSProperties,
   td: { fontSize: 11, color: '#111827', padding: '0', borderBottom: '1px solid #f1f5f9', verticalAlign: 'middle' } as CSSProperties,
   tdInner: { display: 'flex', alignItems: 'center', minHeight: 30, padding: '4px 8px' } as CSSProperties,
 }
 
+/** Judul section: garis biru (span eksplisit) + teks, di-tengahkan flex → html2canvas presisi. */
+export function H2({ children, style }: { children: React.ReactNode; style?: CSSProperties }) {
+  return (
+    <div style={{ ...ST.h2, ...style }}>
+      <span style={{ width: 4, height: 15, background: '#2563eb', borderRadius: 1, flexShrink: 0 }} />
+      <span style={{ fontSize: 14, fontWeight: 800, color: '#0f172a', lineHeight: 1 }}>{children}</span>
+    </div>
+  )
+}
+
 export function StatusBadge({ status, domain = 'umum' }: { status: StatusLevel; domain?: StatusDomain }) {
   return (
     <span style={{
-      display: 'inline-block',
+      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
       background: STATUS_COLOR[status], color: '#fff',
-      // centering teks via line-height = tinggi pill → html2canvas render presisi (bukan padding/flex)
-      height: 20, lineHeight: '20px', padding: '0 11px',
+      // centering teks via flex (sama spt tdInner) → html2canvas render presisi
+      height: 20, lineHeight: 1, padding: '0 11px',
       borderRadius: 999, fontSize: 10.5, fontWeight: 700,
       whiteSpace: 'nowrap', verticalAlign: 'middle',
     }}>

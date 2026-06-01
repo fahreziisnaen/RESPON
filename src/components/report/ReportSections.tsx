@@ -1,7 +1,7 @@
 import type { ReportComputed } from '../../lib/reports/compute'
 import type { ReportThresholds } from '../../types'
 import { DEFAULT_THRESHOLDS, STATUS_COLOR, statusLabel } from '../../lib/reports/thresholds'
-import { ST, StatusBadge, SummaryCard, TrendChart, AnalisaBullets } from './ui'
+import { ST, H2, StatusBadge, SummaryCard, TrendChart, AnalisaBullets } from './ui'
 // Cell wrapper — html2canvas-safe vertical centering
 const C = ({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) => (
   <td style={{ ...ST.td, ...style }}><div style={ST.tdInner}>{children}</div></td>
@@ -32,7 +32,7 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
 
       {/* Ringkasan */}
       <div className="report-section" style={ST.section}>
-        <h2 style={ST.h2}>Ringkasan Eksekutif</h2>
+        <H2>Ringkasan Eksekutif</H2>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
           <SummaryCard label="Beban Penghantar Tertinggi" value={s.loadingPenghantarTertinggi ? `${s.loadingPenghantarTertinggi.value}%` : '—'} sub={s.loadingPenghantarTertinggi?.nama} />
           <SummaryCard label="Beban Trafo Tertinggi" value={s.loadingTrafoTertinggi ? `${s.loadingTrafoTertinggi.value}%` : '—'} sub={s.loadingTrafoTertinggi?.nama} />
@@ -52,7 +52,7 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
 
       {/* Penghantar */}
       <div className="report-section" style={ST.section}>
-        <h2 style={ST.h2}>Tren Beban Penghantar (%)</h2>
+        <H2>Tren Beban Penghantar (%)</H2>
         <TrendChart series={computed.penghantarSeries} title="penghantar" refLines={[
           { y: t.penghantar.waspada, label: `Waspada ${t.penghantar.waspada}%`, color: STATUS_COLOR.waspada },
           { y: t.penghantar.alarm, label: `Siaga ${t.penghantar.alarm}%`, color: STATUS_COLOR.alarm },
@@ -74,7 +74,7 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
 
       {/* Trafo */}
       <div className="report-section" style={ST.section}>
-        <h2 style={ST.h2}>Tren Beban Trafo (%)</h2>
+        <H2>Tren Beban Trafo (%)</H2>
         <TrendChart series={computed.trafoSeries} title="trafo" refLines={[
           { y: t.trafo.waspada, label: `Waspada ${t.trafo.waspada}%`, color: STATUS_COLOR.waspada },
           { y: t.trafo.alarm, label: `Siaga ${t.trafo.alarm}%`, color: STATUS_COLOR.alarm },
@@ -96,7 +96,7 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
 
       {/* Suhu */}
       <div className="report-section" style={ST.section}>
-        <h2 style={ST.h2}>Tren Suhu Trafo — OTI (°C)</h2>
+        <H2>Tren Suhu Trafo — OTI (°C)</H2>
         <TrendChart series={computed.suhuSeries} title="suhu" refLines={[
           { y: t.oti.waspada, label: `Waspada ${t.oti.waspada}°`, color: STATUS_COLOR.waspada },
           { y: t.oti.alarm, label: `Alarm ${t.oti.alarm}°`, color: STATUS_COLOR.alarm },
@@ -117,7 +117,7 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
 
       {/* Tegangan */}
       <div className="report-section" style={ST.section}>
-        <h2 style={ST.h2}>Tren Tegangan Busbar (kV)</h2>
+        <H2>Tren Tegangan Busbar (kV)</H2>
         <TrendChart series={computed.teganganSeries} title="tegangan" />
         <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 10 }}>
           <thead><tr><th style={ST.th}>Busbar</th><th style={ST.th}>Maks</th><th style={ST.th}>Min</th><th style={ST.th}>Rata²</th><th style={ST.th}>Status</th></tr></thead>
@@ -134,7 +134,7 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
 
       {/* Top 5 */}
       <div className="report-section" style={ST.section}>
-        <h2 style={ST.h2}>Statistik Operasional — Top 5</h2>
+        <H2>Statistik Operasional — Top 5</H2>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
           <div>
             <p style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 6 }}>Top 5 Beban Penghantar</p>
@@ -159,9 +159,9 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
 
       {/* Analisa & Rekomendasi */}
       <div className="report-section" style={ST.section}>
-        <h2 style={ST.h2}>Analisa Operasional</h2>
+        <H2>Analisa Operasional</H2>
         <AnalisaBullets lines={narrative} />
-        <h2 style={{ ...ST.h2, marginTop: 16 }}>Rekomendasi</h2>
+        <H2 style={{ marginTop: 16 }}>Rekomendasi</H2>
         <ul style={{ margin: 0, paddingLeft: 18 }}>
           {recommendations.map((r, i) => (
             <li key={i} style={{ fontSize: 12, lineHeight: 1.6, color: '#374151', marginBottom: 4 }}>{r}</li>

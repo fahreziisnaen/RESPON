@@ -1,7 +1,7 @@
 import type { ReportPeriode } from '../../types'
 import type { RekapData } from '../../lib/reports/rekap'
 import { ReportCover } from './ReportCover'
-import { ST, StatusBadge, AnalisaBullets } from './ui'
+import { ST, H2, StatusBadge, AnalisaBullets } from './ui'
 const C = ({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) => (
   <td style={{ ...ST.td, ...style }}><div style={ST.tdInner}>{children}</div></td>
 )
@@ -33,7 +33,7 @@ export function RekapDocument({ scopeName, periode, from, to, rekap, narrative, 
 
       {/* Ringkasan rekap */}
       <div className="report-section" style={ST.section}>
-        <h2 style={ST.h2}>Ringkasan Rekap</h2>
+        <H2>Ringkasan Rekap</H2>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
           <div style={{ border: '1px solid #e5e7eb', borderRadius: 10, padding: '10px 12px', background: '#f8fafc' }}>
             <p style={{ fontSize: 10.5, color: '#6b7280', margin: 0 }}>Jumlah GI</p>
@@ -52,7 +52,7 @@ export function RekapDocument({ scopeName, periode, from, to, rekap, narrative, 
 
       {/* Tabel perbandingan per GI */}
       <div className="report-section" style={ST.section}>
-        <h2 style={ST.h2}>Perbandingan Antar GI</h2>
+        <H2>Perbandingan Antar GI</H2>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead><tr>
             <th style={ST.th}>GI</th><th style={ST.th}>Entri</th>
@@ -77,7 +77,7 @@ export function RekapDocument({ scopeName, periode, from, to, rekap, narrative, 
 
       {/* Top lintas GI */}
       <div className="report-section" style={ST.section}>
-        <h2 style={ST.h2}>Top 5 Lintas GI</h2>
+        <H2>Top 5 Lintas GI</H2>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
           <div>
             <p style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 6 }}>Beban Penghantar Tertinggi</p>
@@ -102,7 +102,7 @@ export function RekapDocument({ scopeName, periode, from, to, rekap, narrative, 
 
       {/* Analisa rekap */}
       <div className="report-section" style={ST.section}>
-        <h2 style={ST.h2}>Analisa Rekap</h2>
+        <H2>Analisa Rekap</H2>
         <AnalisaBullets lines={narrative} />
         <p style={{ fontSize: 9.5, color: '#9ca3af', marginTop: 18, textAlign: 'center', borderTop: '1px solid #f1f5f9', paddingTop: 10 }}>
           Dihasilkan otomatis oleh RESPON — rekap berbasis data aktual jurnal beban seluruh GI dalam naungan.
