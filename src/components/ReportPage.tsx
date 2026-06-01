@@ -112,12 +112,17 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
       `*LAPORAN BEBAN — ${scope}*\n📅 Periode ${periodeLabel}: ${from} s/d ${to}`
     const footer = '\n\n📎 Laporan lengkap (grafik & tabel) ada pada PDF terlampir.'
     if (result.kind === 'per-gi') {
-      return `${head(result.gi)}\n\n*Analisa Operasional:*\n${waBullets(result.data.narrative)}${footer}`
+      const rec = result.data.recommendations
+      const rekomStr = rec.length ? `\n\n*Rekomendasi:*\n${waBullets(rec)}` : ''
+      return `${head(result.gi)}\n\n*Analisa Operasional:*\n${waBullets(result.data.narrative)}${rekomStr}${footer}`
     }
     if (result.kind === 'rekap') {
       return `${head(`Rekap ${scopeName}`)}\n\n*Analisa Operasional:*\n${waBullets(result.narrative)}${footer}`
     }
-    const body = result.items.map(it => `*${it.gi}*\n${waBullets(it.narrative)}`).join('\n\n')
+    const body = result.items.map(it => {
+      const rekomStr = it.recommendations.length ? `\n*Rekomendasi:*\n${waBullets(it.recommendations)}` : ''
+      return `*${it.gi}*\n${waBullets(it.narrative)}${rekomStr}`
+    }).join('\n\n')
     return `${head(`Detail ${scopeName}`)}\n\n*Analisa Operasional per GI:*\n${body}${footer}`
   }, [result, periodeLabel, from, to, scopeName, thr])
 
