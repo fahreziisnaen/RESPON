@@ -20,6 +20,14 @@ async function inlineImages(clone: HTMLElement): Promise<void> {
   }))
 }
 
+function getAuthHeader(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem('pln_auth_v2') ?? sessionStorage.getItem('pln_auth_v2')
+    const token = raw ? (JSON.parse(raw) as { token?: string }).token : undefined
+    return token ? { Authorization: `Bearer ${token}` } : {}
+  } catch { return {} }
+}
+
 async function buildHtml(rootEl: HTMLElement): Promise<string> {
   const clone = rootEl.cloneNode(true) as HTMLElement
   await inlineImages(clone)
@@ -40,8 +48,7 @@ async function buildHtml(rootEl: HTMLElement): Promise<string> {
 async function fetchPdf(html: string, filename: string): Promise<Blob> {
   const resp = await fetch('/api/reports/pdf', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
     body: JSON.stringify({ html, filename }),
   })
   if (!resp.ok) {

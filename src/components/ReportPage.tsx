@@ -63,6 +63,7 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
   const [from, setFrom] = useState(format(subDays(new Date(), 6), 'yyyy-MM-dd'))
   const [to, setTo] = useState(today)
   const [tanggalHarian, setTanggalHarian] = useState(today)
+  const [sesiFilter, setSesiFilter] = useState<'semua' | 'pagi' | 'malam'>('semua')
 
   const [loading, setLoading] = useState(false)
   const [generating, setGenerating] = useState(false)
@@ -137,14 +138,31 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
     setError(''); setResult(null); setLoading(true)
     try {
       if (reportKind === 'harian') {
+        const filterSesi = <T extends { sesi: 'pagi' | 'malam' | null }>(recs: T[]) =>
+          sesiFilter === 'semua' ? recs : recs.filter(r => r.sesi === sesiFilter)
+
         if (mode === 'per-gi') {
           if (!gi) { setError('Pilih GI dulu'); return }
-          const records = await fetchReportBeban(gi, tanggalHarian, tanggalHarian)
-          if (!records.length) { setError('Tidak ada jurnal beban pada tanggal & GI ini.'); return }
+          const all = await fetchReportBeban(gi, tanggalHarian, tanggalHarian)
+          const records = filterSesi(all)
+          if (!records.length) {
+            setError(sesiFilter === 'semua'
+              ? 'Tidak ada jurnal beban pada tanggal & GI ini.'
+              : `Tidak ada jurnal beban sesi ${sesiFilter} pada tanggal & GI ini.`)
+            return
+          }
           setResult({ kind: 'daily', gi, tanggal: tanggalHarian, records })
         } else {
-          const batch = await fetchReportBebanBatch(giOptions, tanggalHarian, tanggalHarian)
-          if (!batch.length) { setError('Tidak ada jurnal beban pada tanggal ini di GI manapun.'); return }
+          const allBatch = await fetchReportBebanBatch(giOptions, tanggalHarian, tanggalHarian)
+          const batch = allBatch
+            .map(({ gi, records }) => ({ gi, records: filterSesi(records) }))
+            .filter(({ records }) => records.length > 0)
+          if (!batch.length) {
+            setError(sesiFilter === 'semua'
+              ? 'Tidak ada jurnal beban pada tanggal ini di GI manapun.'
+              : `Tidak ada jurnal beban sesi ${sesiFilter} pada tanggal ini di GI manapun.`)
+            return
+          }
           if (mode === 'rekap') {
             const items = batch.map(({ gi, records }) => ({ gi, computed: computeReport(records, gi, thr) }))
             const rekap = computeRekap(items)
@@ -155,14 +173,22 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
         }
         return
       }
+      const applyFilter = <T extends { sesi: 'pagi' | 'malam' | null }>(recs: T[]) =>
+        sesiFilter === 'semua' ? recs : recs.filter(r => r.sesi === sesiFilter)
+      const sesiErrSuffix = sesiFilter !== 'semua' ? ` sesi ${sesiFilter}` : ''
+
       if (mode === 'per-gi') {
         if (!gi) { setError('Pilih GI dulu'); return }
-        const records = await fetchReportBeban(gi, from, to)
-        if (!records.length) { setError('Tidak ada data jurnal beban pada periode & GI ini.'); return }
+        const all = await fetchReportBeban(gi, from, to)
+        const records = applyFilter(all)
+        if (!records.length) { setError(`Tidak ada data jurnal beban${sesiErrSuffix} pada periode & GI ini.`); return }
         setResult({ kind: 'per-gi', gi, data: buildSingle(gi, records, thr) })
       } else {
-        const batch = await fetchReportBebanBatch(giOptions, from, to)
-        if (!batch.length) { setError('Tidak ada data jurnal beban pada periode ini di GI manapun.'); return }
+        const allBatch = await fetchReportBebanBatch(giOptions, from, to)
+        const batch = allBatch
+          .map(({ gi, records }) => ({ gi, records: applyFilter(records) }))
+          .filter(({ records }) => records.length > 0)
+        if (!batch.length) { setError(`Tidak ada data jurnal beban${sesiErrSuffix} pada periode ini di GI manapun.`); return }
         const items: DetailItem[] = batch.map(({ gi, records }) => {
           const d = buildSingle(gi, records, thr)
           return { gi, computed: d.computed, narrative: d.narrative, recommendations: d.recommendations }
@@ -336,6 +362,19 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
               </div>
             </>
           )}
+
+          {/* ── Filter Sesi — berlaku untuk semua jenis laporan ── */}
+          <div className="mt-3">
+            <label className="field-label">Sesi</label>
+            <div className="grid grid-cols-3 rounded-xl border border-pln-border overflow-hidden text-xs font-semibold">
+              {([['semua', 'Semua Sesi'], ['pagi', 'Pagi'], ['malam', 'Malam']] as ['semua' | 'pagi' | 'malam', string][]).map(([s, label]) => (
+                <button key={s} type="button" onClick={() => { setSesiFilter(s); setResult(null) }}
+                  className={`py-2 transition-colors ${sesiFilter === s ? 'bg-pln-blue text-white' : 'bg-white text-gray-500 hover:bg-pln-surface'}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
 
           <div className="flex flex-wrap gap-2 mt-3">
             <button type="button" onClick={handleGenerate} disabled={loading || (mode === 'per-gi' && !gi)}
