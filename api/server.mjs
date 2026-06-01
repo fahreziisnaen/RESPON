@@ -1,6 +1,7 @@
 import express          from 'express'
 import mysql            from 'mysql2/promise'
 import multer           from 'multer'
+import puppeteer        from 'puppeteer-core'
 import { createHash, randomUUID } from 'crypto'
 import { dirname, join, extname } from 'path'
 import { fileURLToPath }  from 'url'
@@ -482,7 +483,7 @@ const requireAdmin = h(async (req, res, next) => {
 
 // ── Express App ───────────────────────────────────────────────
 const app = express()
-app.use(express.json({ limit: '2mb' }))
+app.use(express.json({ limit: '8mb' }))
 app.use('/api/uploads', express.static(UPLOADS_DIR))
 
 // ── Health ────────────────────────────────────────────────────
@@ -504,6 +505,45 @@ app.delete('/api/uploads/:filename', requireAnyAuth, (req, res) => {
     res.json({ ok: true })
   })
 })
+
+// ── PDF Generation (Puppeteer) ────────────────────────────────
+let pdfBrowser = null
+async function getPdfBrowser() {
+  if (!pdfBrowser || !pdfBrowser.connected) {
+    pdfBrowser = await puppeteer.launch({
+      executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || '/usr/bin/chromium-browser',
+      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+      headless: true,
+    })
+  }
+  return pdfBrowser
+}
+
+app.post('/api/reports/pdf', requireAnyAuth, h(async (req, res) => {
+  const { html, filename } = req.body ?? {}
+  if (!html) return res.status(400).json({ error: 'html wajib diisi' })
+
+  const browser = await getPdfBrowser()
+  const page = await browser.newPage()
+  try {
+    await page.setViewport({ width: 794, height: 1122 })
+    await page.setContent(html, { waitUntil: 'load', timeout: 30000 })
+    const pdf = await page.pdf({
+      format: 'A4',
+      printBackground: true,
+      margin: { top: '10mm', bottom: '10mm', left: '0', right: '0' },
+    })
+    const safeName = (filename || 'laporan.pdf').replace(/[^a-zA-Z0-9._-]/g, '_')
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="${safeName}"`,
+      'Content-Length': pdf.length,
+    })
+    res.send(Buffer.from(pdf))
+  } finally {
+    await page.close()
+  }
+}))
 
 // ── Auth ──────────────────────────────────────────────────────
 app.post('/api/auth/login', h(async (req, res) => {

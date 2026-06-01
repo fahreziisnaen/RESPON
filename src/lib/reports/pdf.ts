@@ -1,88 +1,85 @@
-import jsPDF from 'jspdf'
-import html2canvas from 'html2canvas'
-
-/**
- * Generate PDF:
- *  - `.report-cover` → halaman 1 (sendiri, di-tengah)
- *  - `.report-section` → mengalir mulai halaman 2, dipadatkan beberapa section per halaman,
- *    pindah halaman hanya bila section berikutnya tidak muat.
- * Async & non-blocking; lapor progress.
- */
-async function buildReportPdf(
-  rootEl: HTMLElement,
-  onProgress?: (percent: number) => void,
-): Promise<jsPDF> {
-  const pdf = new jsPDF('p', 'mm', 'a4')
-  const pageW = pdf.internal.pageSize.getWidth()
-  const pageH = pdf.internal.pageSize.getHeight()
-  const margin = 10
-  const usableW = pageW - margin * 2
-  const usableH = pageH - margin * 2
-  const gap = 5
-
-  const cover = rootEl.querySelector<HTMLElement>('.report-cover')
-  const sections = Array.from(rootEl.querySelectorAll<HTMLElement>('.report-section'))
-  const total = (cover ? 1 : 0) + sections.length
-  let done = 0
-  const tick = () => { done++; onProgress?.(Math.round((done / total) * 100)) }
-
-  const snap = async (el: HTMLElement) => {
-    const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false })
-    return { img: canvas.toDataURL('image/jpeg', 0.95), ratio: canvas.height / canvas.width }
-  }
-
-  // ── Cover = halaman 1 (di-tengah vertikal) ──
-  if (cover) {
-    const { img, ratio } = await snap(cover)
-    let w = usableW, h = w * ratio
-    if (h > usableH) { h = usableH; w = h / ratio }
-    const x = (pageW - w) / 2
-    const y = Math.max(margin, (pageH - h) / 2)
-    pdf.addImage(img, 'JPEG', x, y, w, h)
-    tick()
-    await new Promise(r => setTimeout(r, 0))
-  }
-
-  // ── Sections mengalir mulai halaman 2 ──
-  let y = margin
-  let started = false
-  for (const sec of sections) {
-    const { img, ratio } = await snap(sec)
-    let w = usableW
-    let h = w * ratio
-    // section terlalu tinggi utk 1 halaman → kecilkan agar muat
-    if (h > usableH) { h = usableH; w = h / ratio }
-
-    if (!started) {
-      pdf.addPage(); y = margin; started = true
-    } else if (y + h > pageH - margin) {
-      pdf.addPage(); y = margin
+async function inlineImages(clone: HTMLElement): Promise<void> {
+  const imgs = Array.from(clone.querySelectorAll('img'))
+  await Promise.all(imgs.map(async img => {
+    const src = img.getAttribute('src')
+    if (!src || src.startsWith('data:')) return
+    const absUrl = src.startsWith('http') ? src : `${window.location.origin}${src}`
+    try {
+      const resp = await fetch(absUrl)
+      const blob = await resp.blob()
+      const b64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(reader.result as string)
+        reader.onerror = reject
+        reader.readAsDataURL(blob)
+      })
+      img.setAttribute('src', b64)
+    } catch {
+      img.setAttribute('src', absUrl)
     }
-    const x = (pageW - w) / 2
-    pdf.addImage(img, 'JPEG', x, y, w, h)
-    y += h + gap
-    tick()
-    await new Promise(r => setTimeout(r, 0))
-  }
-
-  return pdf
+  }))
 }
 
-/** Generate PDF lalu unduh ke perangkat. */
+async function buildHtml(rootEl: HTMLElement): Promise<string> {
+  const clone = rootEl.cloneNode(true) as HTMLElement
+  await inlineImages(clone)
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 0 10px; background: #fff; font-family: Arial, Helvetica, sans-serif; }
+    .report-section { break-inside: avoid; page-break-inside: avoid; }
+  </style>
+</head>
+<body>${clone.outerHTML}</body>
+</html>`
+}
+
+async function fetchPdf(html: string, filename: string): Promise<Blob> {
+  const resp = await fetch('/api/reports/pdf', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ html, filename }),
+  })
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({ error: resp.statusText }))
+    throw new Error(err.error ?? 'Gagal membuat PDF')
+  }
+  return resp.blob()
+}
+
 export async function generateReportPdf(
   rootEl: HTMLElement,
   filename: string,
   onProgress?: (percent: number) => void,
 ): Promise<void> {
-  const pdf = await buildReportPdf(rootEl, onProgress)
-  pdf.save(filename)
+  onProgress?.(20)
+  const html = await buildHtml(rootEl)
+  onProgress?.(40)
+  const blob = await fetchPdf(html, filename)
+  onProgress?.(95)
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+  onProgress?.(100)
 }
 
-/** Generate PDF dan kembalikan sebagai Blob (untuk diunggah / dikirim ke WhatsApp). */
 export async function generateReportPdfBlob(
   rootEl: HTMLElement,
   onProgress?: (percent: number) => void,
 ): Promise<Blob> {
-  const pdf = await buildReportPdf(rootEl, onProgress)
-  return pdf.output('blob')
+  onProgress?.(20)
+  const html = await buildHtml(rootEl)
+  onProgress?.(40)
+  const blob = await fetchPdf(html, 'laporan.pdf')
+  onProgress?.(100)
+  return blob
 }

@@ -2,7 +2,6 @@ import type { ReportComputed } from '../../lib/reports/compute'
 import type { ReportThresholds } from '../../types'
 import { DEFAULT_THRESHOLDS, STATUS_COLOR, statusLabel } from '../../lib/reports/thresholds'
 import { ST, H2, StatusBadge, SummaryCard, TrendChart, AnalisaBullets } from './ui'
-// Cell wrapper — html2canvas-safe vertical centering
 const C = ({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) => (
   <td style={{ ...ST.td, ...style }}><div style={ST.tdInner}>{children}</div></td>
 )
