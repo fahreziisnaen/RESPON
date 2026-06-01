@@ -100,7 +100,8 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
       return `*JURNAL BEBAN ${result.gi.toUpperCase()}*\n📅 ${fmtDateLong(result.tanggal)}${jamLine}\n\n${blocks}\n\n📎 Detail tabel lengkap ada pada PDF terlampir.`
     }
     if (result.kind === 'daily-rekap') {
-      return `*REKAP JURNAL BEBAN — ${scopeName}*\n📅 ${fmtDateLong(result.tanggal)}\n\n*Ringkasan Operasi:*\n${waBullets(result.narrative)}\n\n📎 Detail tabel lengkap ada pada PDF terlampir.`
+      const rekomStr = result.recommendations.length ? `\n\n*Rekomendasi:*\n${waBullets(result.recommendations)}` : ''
+      return `*REKAP JURNAL BEBAN — ${scopeName}*\n📅 ${fmtDateLong(result.tanggal)}\n\n*Ringkasan Operasi:*\n${waBullets(result.narrative)}${rekomStr}\n\n📎 Detail tabel lengkap ada pada PDF terlampir.`
     }
     if (result.kind === 'daily-detail') {
       const body = result.items.map(it => {
@@ -118,7 +119,8 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
       return `${head(result.gi)}\n\n*Analisa Operasional:*\n${waBullets(result.data.narrative)}${rekomStr}${footer}`
     }
     if (result.kind === 'rekap') {
-      return `${head(`Rekap ${scopeName}`)}\n\n*Analisa Operasional:*\n${waBullets(result.narrative)}${footer}`
+      const rekomStr = result.recommendations.length ? `\n\n*Rekomendasi:*\n${waBullets(result.recommendations)}` : ''
+      return `${head(`Rekap ${scopeName}`)}\n\n*Analisa Operasional:*\n${waBullets(result.narrative)}${rekomStr}${footer}`
     }
     const body = result.items.map(it => {
       const rekomStr = it.recommendations.length ? `\n*Rekomendasi:*\n${waBullets(it.recommendations)}` : ''
