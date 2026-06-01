@@ -402,7 +402,7 @@ export function generateLaporanPekerjaan(d: LaporanPekerjaanFormData): string {
   const progressLines = validItems
     .map((item, idx) => {
       const persen = String(item.persentase).trim()
-      const suffix = persen === '100' ? ' ✅' : persen ? ` *${persen}%* 🔄` : ''
+      const suffix = persen === '100' ? ' ✅' : persen ? ` 🔄 *${persen}%*` : ''
       return `${idx + 1}. ${item.pekerjaan}${suffix}`
     }).join('\n')
 
