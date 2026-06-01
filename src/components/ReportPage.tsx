@@ -434,10 +434,13 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
             )}
             {result.kind === 'rekap' && (
               <RekapDocument scopeName={scopeName} periode={periode} from={from} to={to}
-                rekap={result.rekap} narrative={result.narrative} recommendations={result.recommendations} />
+                rekap={result.rekap} narrative={result.narrative} recommendations={result.recommendations}
+                coverSubtitle={uptName || undefined}
+                coverScopeLine={ultgName || undefined} />
             )}
             {result.kind === 'detail-all' && (
-              <DetailAllDocument scopeName={scopeName} periode={periode} from={from} to={to} items={result.items} thresholds={thr} />
+              <DetailAllDocument scopeName={scopeName} uptName={uptName} ultgName={ultgName}
+                periode={periode} from={from} to={to} items={result.items} thresholds={thr} />
             )}
           </div>
           </div>

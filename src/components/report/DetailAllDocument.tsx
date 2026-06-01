@@ -14,6 +14,8 @@ export interface DetailItem {
 
 interface Props {
   scopeName: string
+  uptName?: string
+  ultgName?: string
   periode: ReportPeriode
   from: string
   to: string
@@ -21,13 +23,15 @@ interface Props {
   thresholds?: ReportThresholds
 }
 
-export function DetailAllDocument({ scopeName, periode, from, to, items, thresholds }: Props) {
+export function DetailAllDocument({ scopeName, uptName, ultgName, periode, from, to, items, thresholds }: Props) {
   const periodeLabel = periode === 'weekly' ? 'Mingguan' : 'Bulanan'
   const totalEntries = items.reduce((s, i) => s + i.computed.summary.totalRecords, 0)
   return (
     <div id="report-root" style={rootStyle}>
-      <ReportCover periodeLabel={periodeLabel} subtitle={scopeName}
-        scopeLine={`Detail Lengkap ${items.length} GI`} from={from} to={to}
+      <ReportCover periodeLabel={periodeLabel}
+        subtitle={uptName || scopeName}
+        scopeLine={ultgName || `Detail Lengkap ${items.length} GI`}
+        from={from} to={to}
         note={`${items.length} GI · ${totalEntries} entri`} />
       {items.map(it => (
         <ReportSections key={it.gi} heading={it.gi}

@@ -17,7 +17,7 @@ export const fmtDateLong = (s: string) => { try { return format(parseISO(s), 'd 
 export const ST = {
   section: { background: '#fff', borderRadius: 12, padding: 18, marginBottom: 14, border: '1px solid #e5e7eb' } as CSSProperties,
   h2: { display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 12px' } as CSSProperties,
-  th: { textAlign: 'left', fontSize: 10.5, color: '#6b7280', padding: '6px 8px', borderBottom: '2px solid #e5e7eb', verticalAlign: 'middle' } as CSSProperties,
+  th: { textAlign: 'left', fontSize: 10.5, color: '#6b7280', padding: '6px 8px', borderBottom: '2px solid #e5e7eb', verticalAlign: 'middle', whiteSpace: 'nowrap' } as CSSProperties,
   td: { fontSize: 11, color: '#111827', padding: '0', borderBottom: '1px solid #f1f5f9', verticalAlign: 'middle' } as CSSProperties,
   tdInner: { display: 'flex', alignItems: 'center', minHeight: 30, padding: '4px 8px' } as CSSProperties,
 }

@@ -22,8 +22,15 @@
   }
 
   input[type='date'],
-  input[type='time'] {
+  input[type='time'],
+  input[type='datetime-local'] {
     @apply text-gray-900;
+    /* iOS Safari: hapus appearance bawaan agar width: 100% dipatuhi */
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
   }
 
   ::-webkit-scrollbar { width: 4px; height: 4px; }
