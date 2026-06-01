@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo } from 'react'
+import { useState, useRef, useMemo, useEffect } from 'react'
 import { format, subDays, startOfMonth } from 'date-fns'
 import { FileBarChart, Download, Loader2, CalendarDays } from 'lucide-react'
 import type { ReportPeriode, ReportBebanRecord, ReportThresholds } from '../types'
@@ -74,6 +74,19 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
   const [waPhase, setWaPhase] = useState<'pdf' | 'upload' | 'opening'>('pdf')
 
   const docRef = useRef<HTMLDivElement>(null)
+  const previewOuterRef = useRef<HTMLDivElement>(null)
+  const [previewScale, setPreviewScale] = useState(1)
+
+  useEffect(() => {
+    const el = previewOuterRef.current
+    if (!el) return
+    const obs = new ResizeObserver(([entry]) => {
+      const availW = entry.contentRect.width - 32  // kurangi padding p-4 (16px × 2)
+      setPreviewScale(Math.min(1, availW / 794))
+    })
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [])
 
   const periodeLabel = periode === 'weekly' ? 'Mingguan' : 'Bulanan'
 
@@ -395,9 +408,11 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
       </div>
 
       {/* Preview */}
-      {result && (
-        <div className="overflow-x-auto bg-gray-100 rounded-2xl p-4">
+      <div ref={previewOuterRef} className={`bg-gray-100 rounded-2xl p-4${result ? '' : ' hidden'}`}>
+        {result && (
+        <>
           <p className="text-xs text-gray-400 mb-2">Preview</p>
+          <div style={{ zoom: previewScale < 1 ? previewScale : undefined }}>
           <div ref={docRef}>
             {result.kind === 'daily' && (
               <DailyDocument gi={result.gi} tanggal={result.tanggal} records={result.records} thresholds={thr} />
@@ -425,8 +440,10 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
               <DetailAllDocument scopeName={scopeName} periode={periode} from={from} to={to} items={result.items} thresholds={thr} />
             )}
           </div>
-        </div>
-      )}
+          </div>
+        </>
+        )}
+      </div>
 
       {/* Kirim ke WhatsApp — PDF + teks Analisa Operasional */}
       {result && onSendViaGateway && (
