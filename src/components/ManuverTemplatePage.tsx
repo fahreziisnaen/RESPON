@@ -19,19 +19,75 @@ function makeStep(namaAlat = ''): ManuverStep {
   return { id: crypto.randomUUID(), namaAlat, aksi: 'Lepas' }
 }
 
-// Prefill langkah Pembebasan berdasarkan awalan judul template.
-// Mengembalikan { jenis, langkah } atau null jika judul tidak cocok.
+// Prefill langkah Pembebasan dari judul — kV & suffix diambil dari nama.
+// Format yang dikenali:
+//   TL Bay {kV} {nama jalur}   → mis. "TL Bay 150 kV SUTT Waru"
+//   TR Bay {HV}/{LV} kV {aset} → mis. "TR Bay 150/20 kV Trafo 2"
+//   Bay Bus {ket} {kV}         → mis. "Bay Bus Kopel 150 kV"
 function prefillFor(nama: string): { jenis: string; langkah: string[] } | null {
   const n = nama.trim()
+
+  // ── TL Bay ──────────────────────────────────────────────────
   if (/^TL\s*Bay\b/i.test(n)) {
-    return { jenis: 'TL Bay', langkah: ['PMT TL Bay 150 kV', 'PMS Bus TL Bay 150 kV', 'PMS Line TL Bay 150 kV'] }
+    const kvM = n.match(/(\d+)\s*kV/i)
+    const kv  = kvM ? `${kvM[1]} kV` : '150 kV'
+    const ref = `TL Bay ${kv}`       // "TL Bay 150 kV" — tanpa nama jalur
+    return {
+      jenis: 'TL Bay',
+      langkah: [
+        `PMT ${ref}`,
+        `PMS Bus ${ref}`,
+        `PMS Line ${ref}`,
+      ],
+    }
   }
+
+  // ── TR Bay ───────────────────────────────────────────────────
   if (/^TR\s*Bay\b/i.test(n)) {
-    return { jenis: 'TR Bay', langkah: ['PMT 20 kV TR Bay Trafo', 'PMT 150 kV TR Bay Trafo', 'PMS Bus 150 kV TR Bay Trafo', 'PMS 20 kV TR Bay Trafo'] }
+    // Dual voltage: "TR Bay 150/20 kV Trafo 2"
+    const dualM = n.match(/(\d+)\s*\/\s*(\d+)\s*kV\s*(.*)/i)
+    if (dualM) {
+      const hv     = `${dualM[1]} kV`
+      const lv     = `${dualM[2]} kV`
+      const suffix = dualM[3].trim() || 'Trafo'   // "Trafo 2" atau fallback "Trafo"
+      return {
+        jenis: 'TR Bay',
+        langkah: [
+          `PMT ${lv} TR Bay ${suffix}`,
+          `PMT ${hv} TR Bay ${suffix}`,
+          `PMS Bus ${hv} TR Bay ${suffix}`,
+          `PMS ${lv} TR Bay ${suffix}`,
+        ],
+      }
+    }
+    // Single voltage: "TR Bay 150 kV Trafo"
+    const singM  = n.match(/TR\s*Bay\s+(\d+)\s*kV\s*(.*)/i)
+    const kv     = singM ? `${singM[1]} kV` : '150 kV'
+    const suffix = singM ? (singM[2].trim() || 'Trafo') : 'Trafo'
+    return {
+      jenis: 'TR Bay',
+      langkah: [
+        `PMT ${kv} TR Bay ${suffix}`,
+        `PMS Bus ${kv} TR Bay ${suffix}`,
+        `PMS ${kv} TR Bay ${suffix}`,
+      ],
+    }
   }
+
+  // ── Bay Bus ──────────────────────────────────────────────────
   if (/^Bay\s*Bus\b/i.test(n)) {
-    return { jenis: 'Bay Bus', langkah: ['PMT 150 kV', 'PMS Bus A 150 kV', 'PMS Bus B 150 kV'] }
+    const kvM = n.match(/(\d+)\s*kV/i)
+    const kv  = kvM ? `${kvM[1]} kV` : '150 kV'
+    return {
+      jenis: 'Bay Bus',
+      langkah: [
+        `PMT ${kv}`,
+        `PMS Bus A ${kv}`,
+        `PMS Bus B ${kv}`,
+      ],
+    }
   }
+
   return null
 }
 
