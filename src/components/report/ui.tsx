@@ -16,8 +16,9 @@ export const fmtDateLong = (s: string) => { try { return format(parseISO(s), 'd 
 
 export const ST = {
   section: { background: '#fff', borderRadius: 12, padding: 18, marginBottom: 14, border: '1px solid #e5e7eb' } as CSSProperties,
-  h2: { fontSize: 14, fontWeight: 800, color: '#0f172a', margin: '0 0 12px', borderLeft: '4px solid #2563eb', paddingLeft: 10 } as CSSProperties,
-  th: { textAlign: 'left', fontSize: 10.5, color: '#6b7280', padding: '0', borderBottom: '2px solid #e5e7eb', verticalAlign: 'middle' } as CSSProperties,
+  // flex + alignItems center → teks judul sejajar tengah dgn garis biru (html2canvas render presisi)
+  h2: { display: 'flex', alignItems: 'center', fontSize: 14, fontWeight: 800, color: '#0f172a', margin: '0 0 12px', borderLeft: '4px solid #2563eb', paddingLeft: 10, minHeight: 18 } as CSSProperties,
+  th: { textAlign: 'left', fontSize: 10.5, color: '#6b7280', padding: '6px 8px', borderBottom: '2px solid #e5e7eb', verticalAlign: 'middle' } as CSSProperties,
   td: { fontSize: 11, color: '#111827', padding: '0', borderBottom: '1px solid #f1f5f9', verticalAlign: 'middle' } as CSSProperties,
   tdInner: { display: 'flex', alignItems: 'center', minHeight: 30, padding: '4px 8px' } as CSSProperties,
 }
@@ -27,9 +28,10 @@ export function StatusBadge({ status, domain = 'umum' }: { status: StatusLevel; 
     <span style={{
       display: 'inline-block',
       background: STATUS_COLOR[status], color: '#fff',
-      // padding-top lebih besar → dorong teks ke bawah (html2canvas merender teks naik ke atas)
-      padding: '4px 11px 2px', borderRadius: 999, fontSize: 10.5, fontWeight: 700,
-      lineHeight: 1, whiteSpace: 'nowrap', verticalAlign: 'middle',
+      // centering teks via line-height = tinggi pill → html2canvas render presisi (bukan padding/flex)
+      height: 20, lineHeight: '20px', padding: '0 11px',
+      borderRadius: 999, fontSize: 10.5, fontWeight: 700,
+      whiteSpace: 'nowrap', verticalAlign: 'middle',
     }}>
       {statusLabel(status, domain)}
     </span>
