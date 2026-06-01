@@ -57,23 +57,25 @@ export function AnalisaText({ text }: { text: string }) {
   ANALISA_RE.lastIndex = 0
   while ((m = ANALISA_RE.exec(text)) !== null) {
     if (m.index > last) nodes.push(text.slice(last, m.index))
-    if (m[2] !== undefined) {
+    if (m[1] !== undefined) {
+      nodes.push(B(m[1].slice(1, -1)))  // *nama* eksplisit — strip * lalu bold
+    } else if (m[3] !== undefined) {
       // "pada <peralatan> mencapai/sebesar/dengan" → tebalkan hanya nama peralatan
-      nodes.push(m[1])
-      nodes.push(B(m[2]))
-      nodes.push(m[3])
-    } else if (m[4] !== undefined) {
-      nodes.push(B(m[4]))         // persentase
+      nodes.push(m[2])
+      nodes.push(B(m[3]))
+      nodes.push(m[4])
     } else if (m[5] !== undefined) {
-      nodes.push(B(m[5]))         // daya MW
+      nodes.push(B(m[5]))         // persentase
     } else if (m[6] !== undefined) {
-      nodes.push(B(m[6]))         // suhu berlabel (OTI/WTI HV/WTI LV …°C)
+      nodes.push(B(m[6]))         // daya MW
     } else if (m[7] !== undefined) {
-      nodes.push(B(m[7]))         // tegangan kV
+      nodes.push(B(m[7]))         // suhu berlabel (OTI/WTI HV/WTI LV …°C)
     } else if (m[8] !== undefined) {
-      nodes.push(B(m[8]))         // suhu °C polos
+      nodes.push(B(m[8]))         // tegangan kV
     } else if (m[9] !== undefined) {
-      nodes.push(B(m[9]))         // status
+      nodes.push(B(m[9]))         // suhu °C polos
+    } else if (m[10] !== undefined) {
+      nodes.push(B(m[10]))        // status
     }
     last = ANALISA_RE.lastIndex
   }

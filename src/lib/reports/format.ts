@@ -15,17 +15,21 @@
  * Grup: 1=p1 "pada " · 2=nama · 3=terminator · 4=persen · 5=MW · 6=suhu-berlabel · 7=kV · 8=°C · 9=status
  */
 export const ANALISA_RE =
-  /(pada\s+)(.+?)(\s+(?:mencapai|sebesar|dengan))|(-?\d+(?:[.,]\d+)?\s*%)|(-?\d+(?:[.,]\d+)?\s*MW)|((?:OTI|WTI HV|WTI LV)\s*-?\d+(?:[.,]\d+)?\s*°C)|(\d+(?:[.,]\d+)?(?:\s*[–-]\s*\d+(?:[.,]\d+)?)?\s*kV)|(-?\d+(?:[.,]\d+)?\s*°C)|(Trip\/Kritis|TRIP\/KRITIS|Normal|Waspada|Siaga|Alarm|Overload|Trip|Kritis|NORMAL|WASPADA|SIAGA|ALARM|OVERLOAD|TRIP|KRITIS|normal|waspada|siaga|alarm|overload|trip|kritis)/g
+  /(\*[^*]+\*)|(pada\s+)(.+?)(\s+(?:mencapai|sebesar|dengan))|(-?\d+(?:[.,]\d+)?\s*%)|(-?\d+(?:[.,]\d+)?\s*MW)|((?:OTI|WTI HV|WTI LV)\s*-?\d+(?:[.,]\d+)?\s*°C)|(\d+(?:[.,]\d+)?(?:\s*[–-]\s*\d+(?:[.,]\d+)?)?\s*kV)|(-?\d+(?:[.,]\d+)?\s*°C)|(Trip\/Kritis|TRIP\/KRITIS|Normal|Waspada|Siaga|Alarm|Overload|Trip|Kritis|NORMAL|WASPADA|SIAGA|ALARM|OVERLOAD|TRIP|KRITIS|normal|waspada|siaga|alarm|overload|trip|kritis)/g
 
-/** Bungkus bagian penting dengan *bold* gaya WhatsApp. */
+/**
+ * Bungkus bagian penting dengan *bold* gaya WhatsApp.
+ * Grup: 1=*marked* · 2=p1"pada" · 3=nama · 4=term · 5=% · 6=MW · 7=suhu · 8=kV · 9=°C · 10=status
+ */
 export function boldifyWa(text: string): string {
-  return text.replace(ANALISA_RE, (full, p1, name, p3, pct, mw, suhu, kv, degc, status) => {
-    if (name !== undefined) return `${p1}*${name}*${p3}`
-    if (pct !== undefined) return `*${pct}*`
-    if (mw !== undefined) return `*${mw}*`
-    if (suhu !== undefined) return `*${suhu}*`
-    if (kv !== undefined) return `*${kv}*`
-    if (degc !== undefined) return `*${degc}*`
+  return text.replace(ANALISA_RE, (full, marked, p1, name, p3, pct, mw, suhu, kv, degc, status) => {
+    if (marked !== undefined) return marked        // sudah *ditandai* — biarkan
+    if (name  !== undefined) return `${p1}*${name}*${p3}`
+    if (pct   !== undefined) return `*${pct}*`
+    if (mw    !== undefined) return `*${mw}*`
+    if (suhu  !== undefined) return `*${suhu}*`
+    if (kv    !== undefined) return `*${kv}*`
+    if (degc  !== undefined) return `*${degc}*`
     if (status !== undefined) return `*${status}*`
     return full
   })

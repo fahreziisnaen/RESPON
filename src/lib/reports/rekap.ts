@@ -63,27 +63,27 @@ export function generateRekapRecommendations(r: RekapData): string[] {
 
   const tripGi = r.rows.filter(x => x.overall === 'trip')
   if (tripGi.length) {
-    recs.push(`GI dengan kondisi kritis (Overload/Trip): ${tripGi.map(x => x.gi).join(', ')}. Lakukan evaluasi segera dan koordinasikan dengan dispatcher.`)
+    recs.push(`GI dengan kondisi kritis (Overload/Trip): *${tripGi.map(x => x.gi).join(', ')}*. Lakukan evaluasi segera dan koordinasikan dengan dispatcher.`)
   }
 
   const alarmGi = r.rows.filter(x => x.overall === 'alarm')
   if (alarmGi.length) {
-    recs.push(`GI dalam kondisi Siaga/Alarm: ${alarmGi.map(x => x.gi).join(', ')}. Monitor ketat dan siapkan rencana antisipasi beban puncak.`)
+    recs.push(`GI dalam kondisi Siaga/Alarm: *${alarmGi.map(x => x.gi).join(', ')}*. Monitor ketat dan siapkan rencana antisipasi beban puncak.`)
   }
 
   const waspGi = r.rows.filter(x => x.overall === 'waspada')
   if (waspGi.length) {
-    recs.push(`GI dalam kondisi Waspada: ${waspGi.map(x => x.gi).join(', ')}. Tingkatkan frekuensi pemantauan.`)
+    recs.push(`GI dalam kondisi Waspada: *${waspGi.map(x => x.gi).join(', ')}*. Tingkatkan frekuensi pemantauan.`)
   }
 
   const tp = r.topPenghantar.filter(p => p.status !== 'normal')
   if (tp.length) {
-    recs.push(`Penghantar pembebanan di atas normal: ${tp.map(p => `${p.nama} (${p.gi}) ${p.value}%`).join(', ')}. Evaluasi kapasitas dan pertimbangkan manuver beban.`)
+    recs.push(`Penghantar pembebanan di atas normal: ${tp.map(p => `*${p.nama}* (*${p.gi}*) ${p.value}%`).join(', ')}. Evaluasi kapasitas dan pertimbangkan manuver beban.`)
   }
 
   const tt = r.topTrafo.filter(t => t.status !== 'normal')
   if (tt.length) {
-    recs.push(`Trafo pembebanan di atas normal: ${tt.map(t => `${t.nama} (${t.gi}) ${t.value}%`).join(', ')}. Optimalkan distribusi beban antar trafo.`)
+    recs.push(`Trafo pembebanan di atas normal: ${tt.map(t => `*${t.nama}* (*${t.gi}*) ${t.value}%`).join(', ')}. Optimalkan distribusi beban antar trafo.`)
   }
 
   if (recs.length === 0) {
@@ -106,9 +106,9 @@ export function generateRekapNarrative(r: RekapData, scopeName: string): string[
   }
 
   const tp = r.topPenghantar[0]
-  if (tp) out.push(`Beban penghantar tertinggi lintas GI: ${tp.nama} di ${tp.gi} (${tp.value}%).`)
+  if (tp) out.push(`Beban penghantar tertinggi lintas GI: *${tp.nama}* di *${tp.gi}* (${tp.value}%).`)
   const tt = r.topTrafo[0]
-  if (tt) out.push(`Beban trafo tertinggi lintas GI: ${tt.nama} di ${tt.gi} (${tt.value}%).`)
+  if (tt) out.push(`Beban trafo tertinggi lintas GI: *${tt.nama}* di *${tt.gi}* (${tt.value}%).`)
 
   return out
 }
