@@ -10,7 +10,7 @@ import { computeRekap, generateRekapNarrative, generateRekapRecommendations, typ
 import { generateNarrative } from '../lib/reports/narrative'
 import { generateRecommendations } from '../lib/reports/recommendation'
 import { generateReportPdf, generateReportPdfBlob } from '../lib/reports/pdf'
-import { generateDailyRingkasan, sesiLabel, fmtJam } from '../lib/reports/daily'
+import { generateDailyRingkasan, generateDailyWaMessage, sesiLabel, fmtJam } from '../lib/reports/daily'
 import { waBullets } from '../lib/reports/format'
 import { uploadWithProgress } from '../lib/upload'
 import { WhatsAppPreview } from './WhatsAppPreview'
@@ -104,13 +104,7 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
   const waMessage = useMemo(() => {
     if (!result) return ''
     if (result.kind === 'daily') {
-      const jamList = result.records.map(r => fmtJam(r.waktu)).filter(Boolean).join(', ')
-      const blocks = result.records.map(rec => {
-        const lines = generateDailyRingkasan(rec, result.gi, thr)
-        return `*Ringkasan Operasi — ${sesiLabel(rec)}:*\n${waBullets(lines)}`
-      }).join('\n\n')
-      const jamLine = jamList ? `\n🕒 ${jamList} WIB` : ''
-      return `*JURNAL BEBAN ${result.gi.toUpperCase()}*\n📅 ${fmtDateLong(result.tanggal)}${jamLine}\n\n${blocks}\n\n📎 Detail tabel lengkap ada pada PDF terlampir.`
+      return generateDailyWaMessage(result.gi, result.tanggal, result.records, thr, ultgName)
     }
     if (result.kind === 'daily-rekap') {
       const rekomStr = result.recommendations.length ? `\n\n*Rekomendasi:*\n${waBullets(result.recommendations)}` : ''

@@ -1,8 +1,12 @@
-import type { ReportBebanRecord, StatusLevel } from '../../types'
+import { format, parseISO } from 'date-fns'
+import { id as idLocale } from 'date-fns/locale'
+import type { ReportBebanRecord, StatusLevel, ReportThresholds } from '../../types'
 import {
   DEFAULT_THRESHOLDS, classifyPenghantar, classifyKapasitor, isKapasitor,
   classifyOti, classifyWti, classifyTegangan, extractNominalKv, worstStatus, statusLabel,
 } from './thresholds'
+
+const fmtDateLong = (s: string) => { try { return format(parseISO(s), 'd MMMM yyyy', { locale: idLocale }) } catch { return s } }
 
 /** Format angka gaya Indonesia (desimal koma): 47.8 → "47,8", 190 → "190" */
 export const fmtId = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 1 })
@@ -100,4 +104,115 @@ export function generateDailyRingkasan(rec: ReportBebanRecord, gi: string, t = D
   }
 
   return out
+}
+
+/**
+ * Generate teks WhatsApp terstruktur untuk laporan harian.
+ * Satu pesan per hari — jika ada 2 sesi, semua jam ditampilkan di header,
+ * data sections menampilkan nilai tertinggi/terburuk lintas semua sesi.
+ */
+export function generateDailyWaMessage(
+  gi: string,
+  tanggal: string,
+  records: ReportBebanRecord[],
+  t: ReportThresholds,
+  ultgName?: string,
+): string {
+  const parts: string[] = []
+  const nominalKv = extractNominalKv(gi)
+
+  // ── Header ──
+  parts.push(`*JURNAL BEBAN ${gi.toUpperCase()}*`)
+  parts.push(`📅 ${fmtDateLong(tanggal)}`)
+  const jam = records.map(r => fmtJam(r.waktu)).filter(Boolean)
+  if (jam.length) parts.push(`🕒 ${jam.join(', ')} WIB`)
+  parts.push('')
+
+  // ── A. Beban Puncak ──
+  parts.push('*A. Beban Puncak*')
+  parts.push('')
+
+  // 1. Tegangan Busbar — rentang lintas semua sesi
+  const allKv: number[] = []
+  for (const rec of records) for (const b of rec.busbar) for (const v of [b.v1, b.v2, b.v3]) if (v > 0) allKv.push(v)
+  if (allKv.length) {
+    const lo = Math.min(...allKv), hi = Math.max(...allKv)
+    const worst = worstStatus(allKv.map(v => classifyTegangan(v, nominalKv, t)))
+    const kondisi = worst === 'normal' ? 'Normal' : statusLabel(worst, 'tegangan')
+    parts.push('*1. Tegangan Busbar*')
+    parts.push(`- Kondisi : *${kondisi}* (${fmtId(lo)}–${fmtId(hi)} kV)`)
+    parts.push('')
+  }
+
+  // 2. Beban Penghantar — tertinggi lintas semua sesi
+  const allPeng = records.flatMap(r => r.penghantar.filter(p => !isKapasitor(p.nama) && (p.persen > 0 || p.daya > 0)))
+    .sort((a, b) => b.persen - a.persen)[0]
+  if (allPeng) {
+    parts.push('*2. Beban Penghantar*')
+    parts.push(`- Tertinggi : *${allPeng.nama}*`)
+    parts.push(`- Besaran : *${fmtId(allPeng.daya)} MW*`)
+    parts.push(`- Beban : *${fmtId(allPeng.persen)}%*`)
+    parts.push('')
+  }
+
+  // 3. Beban Trafo — tertinggi lintas semua sesi
+  const allTrafo = records.flatMap(r => r.trafo.filter(p => p.persen > 0 || p.daya > 0))
+    .sort((a, b) => b.persen - a.persen)[0]
+  if (allTrafo) {
+    parts.push('*3. Beban Trafo*')
+    parts.push(`- Tertinggi : *${allTrafo.nama}*`)
+    parts.push(`- Besaran : *${fmtId(allTrafo.daya)} MW*`)
+    parts.push(`- Beban : *${fmtId(allTrafo.persen)}%*`)
+    parts.push('')
+  }
+
+  // 4. Kondisi Suhu — tertinggi lintas semua sesi
+  let hottest: { nama: string; metric: string; value: number; status: StatusLevel } | null = null
+  for (const rec of records) {
+    for (const s of rec.suhuTrafo) {
+      const cands: [string, number, StatusLevel][] = [
+        ['OTI', s.oti, classifyOti(s.oti, t)],
+        ['WTI HV', s.wtiHv, classifyWti(s.wtiHv, t)],
+        ['WTI LV', s.wtiLv, classifyWti(s.wtiLv, t)],
+      ]
+      for (const [metric, value, status] of cands) {
+        if (value > 0 && (!hottest || value > hottest.value)) hottest = { nama: s.nama, metric, value, status }
+      }
+    }
+  }
+  if (hottest) {
+    const kondisi = hottest.status === 'normal' ? 'Normal' : statusLabel(hottest.status, 'suhu')
+    parts.push('*4. Kondisi Suhu*')
+    parts.push(`- Tertinggi : *${hottest.nama}*, ${hottest.metric} *${fmtId(hottest.value)}°C*`)
+    parts.push(`- Kondisi : *${kondisi}*`)
+    parts.push('')
+  }
+
+  // 5. Kondisi Sekitar GI — ambil dari sesi terakhir
+  const last = records[records.length - 1]
+  const inst  = last.instalasi?.trim()
+  const cuaca = last.cuaca?.trim()
+  const piket = last.piketGi?.trim()
+  if (inst || cuaca || piket) {
+    parts.push('*5. Kondisi Sekitar GI*')
+    if (inst)  parts.push(`- Instalasi : ${inst}`)
+    if (cuaca) parts.push(`- Cuaca : ${cuaca}`)
+    if (piket) parts.push(`- Piket : ${piket}`)
+    parts.push('')
+  }
+
+  // ── B. Pekerjaan — gabungkan + deduplikasi lintas sesi ──
+  const pekHariIni = [...new Set(records.flatMap(r => r.pekHariIni ?? []).filter(Boolean))]
+  const pekBesok   = [...new Set(records.flatMap(r => r.pekBesok   ?? []).filter(Boolean))]
+  parts.push('*B. Pekerjaan*')
+  if (pekHariIni.length) parts.push(`- Hari Ini : ${pekHariIni.join('; ')}`)
+  parts.push(`- Rencana Besok : ${pekBesok.length ? pekBesok.join('; ') : 'Tidak Ada'}`)
+  parts.push('')
+
+  parts.push('📎 _Detail tabel lengkap ada pada PDF terlampir._')
+  parts.push('')
+  parts.push('_Terimakasih_')
+  if (ultgName) parts.push(`_${ultgName}_`)
+
+  return parts.join('\n')
 }
