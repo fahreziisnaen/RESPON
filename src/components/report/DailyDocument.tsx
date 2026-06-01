@@ -4,7 +4,7 @@ import { generateDailyRingkasan, classifyPenghantarItem, sesiLabel, fmtJam } fro
 import { ReportCover } from './ReportCover'
 import { ST, fmtDateLong, AnalisaBullets } from './ui'
 const C = ({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) => (
-  <td style={{ ...ST.td, ...style }}>{children}</td>
+  <td style={{ ...ST.td, ...style }}><div style={ST.tdInner}>{children}</div></td>
 )
 
 const rootStyle = { width: 794, margin: '0 auto', fontFamily: 'Arial, Helvetica, sans-serif', color: '#111827' } as const
