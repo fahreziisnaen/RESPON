@@ -12,7 +12,7 @@ export interface RekapRow {
   entries: number
   penghantar: { nama: string; value: number; status: StatusLevel } | null
   trafo: { nama: string; value: number; status: StatusLevel } | null
-  suhu: { nama: string; value: number; status: StatusLevel } | null
+  suhu: { nama: string; metric: string; value: number; status: StatusLevel } | null
   teganganMin: number
   teganganMax: number
   teganganStatus: StatusLevel
@@ -34,12 +34,22 @@ export function computeRekap(items: { gi: string; computed: ReportComputed }[]):
     const t = c.trafoStats[0] ?? null
     const suhuTop = [...c.tempStats].sort((a, b) =>
       Math.max(b.otiMax, b.wtiHvMax, b.wtiLvMax) - Math.max(a.otiMax, a.wtiHvMax, a.wtiLvMax))[0] ?? null
+    let suhuField: RekapRow['suhu'] = null
+    if (suhuTop) {
+      const cands = [
+        { metric: 'OTI',    value: suhuTop.otiMax   },
+        { metric: 'WTI HV', value: suhuTop.wtiHvMax },
+        { metric: 'WTI LV', value: suhuTop.wtiLvMax },
+      ].filter(c => c.value > 0).sort((a, b) => b.value - a.value)
+      const top = cands[0]
+      if (top) suhuField = { nama: suhuTop.nama, metric: top.metric, value: top.value, status: suhuTop.status }
+    }
     return {
       gi,
       entries: c.summary.totalRecords,
       penghantar: p ? { nama: p.nama, value: p.max, status: p.maxStatus } : null,
       trafo: t ? { nama: t.nama, value: t.max, status: t.maxStatus } : null,
-      suhu: suhuTop ? { nama: suhuTop.nama, value: Math.max(suhuTop.otiMax, suhuTop.wtiHvMax, suhuTop.wtiLvMax), status: suhuTop.status } : null,
+      suhu: suhuField,
       teganganMin: c.summary.teganganMin,
       teganganMax: c.summary.teganganMax,
       teganganStatus: worstStatus(c.voltStats.map(v => v.status)),
@@ -186,7 +196,7 @@ export function generateRekapDailyWaMessage(
     for (const r of rowsWithSuhu) {
       const s = r.suhu!
       const stLabel = s.status !== 'normal' ? ` — *${statusLabel(s.status, 'suhu')}*` : ''
-      parts.push(`- ${r.gi} : *${s.nama}* *${fmtId(s.value)}°C*${stLabel}`)
+      parts.push(`- ${r.gi} : *${s.nama}*, ${s.metric} *${fmtId(s.value)}°C*${stLabel}`)
     }
     parts.push('')
   }
