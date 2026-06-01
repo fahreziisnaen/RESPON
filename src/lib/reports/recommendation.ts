@@ -17,6 +17,17 @@ export function generateRecommendations(c: ReportComputed): string[] {
     }
   }
 
+  // Another Bay (kapasitor + non-TL Bay)
+  for (const p of c.anotherBayStats) {
+    if (p.maxStatus === 'trip') {
+      recs.push(`Another Bay ${p.nama} pernah melebihi batas (${p.max}%). Evaluasi kapasitas dan periksa kondisi bay segera.`)
+    } else if (p.maxStatus === 'alarm') {
+      recs.push(`Another Bay ${p.nama} mencapai level alarm (${p.max}%). Monitor secara ketat dan siapkan langkah antisipasi.`)
+    } else if (p.maxStatus === 'waspada') {
+      recs.push(`Monitor Another Bay ${p.nama} (puncak ${p.max}%). Beban mendekati ambang waspada.`)
+    }
+  }
+
   // Trafo
   for (const t of c.trafoStats) {
     if (t.maxStatus === 'trip') {

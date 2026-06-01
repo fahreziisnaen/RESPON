@@ -44,11 +44,23 @@ export function generateDailyRingkasan(rec: ReportBebanRecord, gi: string, t = D
     out.push(`Tegangan busbar ${kondisi} (${fmtId(lo)}–${fmtId(hi)} kV).`)
   }
 
-  // 2. Beban penghantar tertinggi (urut: persen, lalu daya)
-  const peng = [...rec.penghantar].filter(p => p.persen > 0 || p.daya > 0)
+  // 2. Beban penghantar tertinggi — hanya TL Bay (non-kapasitor)
+  const peng = [...rec.penghantar].filter(p => !isKapasitor(p.nama) && (p.persen > 0 || p.daya > 0))
     .sort((a, b) => b.persen - a.persen || b.daya - a.daya)[0]
   if (peng) {
     out.push(`Beban tertinggi pada penghantar ${peng.nama} sebesar ${fmtId(peng.daya)} MW dengan beban ${fmtId(peng.persen)}%.`)
+  }
+
+  // 2b. Beban Another Bay tertinggi (kapasitor + anotherBay[]; backward compat)
+  const abList = [
+    ...(rec.anotherBay ?? []),
+    ...rec.penghantar.filter(p => isKapasitor(p.nama)),
+  ].filter(p => p.persen > 0 || p.daya > 0).sort((a, b) => b.persen - a.persen || b.daya - a.daya)
+  const ab = abList[0]
+  if (ab) {
+    const st = classifyKapasitor(ab.persen, t)
+    const note = st === 'normal' ? '' : `, berstatus ${statusLabel(st, 'loading').toLowerCase()}`
+    out.push(`Beban Another Bay tertinggi pada ${ab.nama} sebesar ${fmtId(ab.persen)}%${note}.`)
   }
 
   // 3. Beban trafo tertinggi

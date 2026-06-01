@@ -34,7 +34,20 @@ export function generateNarrative(c: ReportComputed): string[] {
     out.push(`Terdapat ${pWaspada.length} penghantar dengan pembebanan di atas normal: ${pWaspada.map(p => `${p.nama} (${p.max}%)`).join(', ')}.`)
   }
 
-  // 3. Trafo
+  // 3. Another Bay (kapasitor + non-TL Bay)
+  if (c.anotherBayStats.length > 0) {
+    const topAb = c.anotherBayStats[0]
+    out.push(
+      `Beban Another Bay tertinggi pada ${topAb.nama} mencapai ${topAb.max}% ` +
+      `(rata-rata ${topAb.avg}%, tren ${trendWord(topAb.trendPct)}), status ${statusLabel(topAb.maxStatus, 'loading')}.`,
+    )
+    const abIssue = c.anotherBayStats.filter(p => p.maxStatus !== 'normal')
+    if (abIssue.length > 1) {
+      out.push(`Terdapat ${abIssue.length} bay di Another Bay dengan pembebanan di atas normal: ${abIssue.map(p => `${p.nama} (${p.max}%)`).join(', ')}.`)
+    }
+  }
+
+  // 4. Trafo
   if (s.loadingTrafoTertinggi) {
     const top = c.trafoStats[0]
     out.push(

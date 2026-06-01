@@ -40,7 +40,7 @@ async function buildHtml(rootEl: HTMLElement): Promise<string> {
     body { margin: 0; padding: 0 10px; background: #fff; font-family: Arial, Helvetica, sans-serif; }
     .report-cover {
       page-break-after: always; break-after: page;
-      height: 297mm;
+      height: 277mm;
       display: flex !important; flex-direction: column !important;
       align-items: center !important; justify-content: center !important;
       padding: 40px !important;
