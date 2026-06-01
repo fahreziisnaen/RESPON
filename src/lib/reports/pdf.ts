@@ -38,6 +38,7 @@ async function buildHtml(rootEl: HTMLElement): Promise<string> {
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; padding: 0 10px; background: #fff; font-family: Arial, Helvetica, sans-serif; }
+    .report-cover { page-break-after: always; break-after: page; }
     .report-section { break-inside: avoid; page-break-inside: avoid; }
   </style>
 </head>
