@@ -94,9 +94,12 @@ export function LaporanBebanPage({
   const singleGi = lockedGis?.length === 1 ? lockedGis[0] : undefined
   const [form, setForm] = useState<JurnalBebanFormData>(() => editingData ?? initForm(dataMaster, lockedGis))
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  // id record yg sudah pernah tersimpan (insert baru) → operasi berikutnya jadi update, cegah dobel
+  const [savedId, setSavedId] = useState<number | null>(null)
+  const currentId = editingId ?? savedId
 
   useEffect(() => {
-    if (editingData) { setForm(editingData); setSaveStatus('idle') }
+    if (editingData) { setForm(editingData); setSaveStatus('idle'); setSavedId(null) }
   }, [editingData])
 
   const set = (patch: Partial<JurnalBebanFormData>) => setForm(prev => ({ ...prev, ...patch }))
@@ -207,20 +210,21 @@ export function LaporanBebanPage({
 
   const handleSave = async () => {
     setSaveStatus('saving')
-    const rec = editingId
-      ? await updateRecord(editingId, buildParams(form))
+    const rec = currentId
+      ? await updateRecord(currentId, buildParams(form))
       : await saveRecord(buildParams(form))
     setSaveStatus(rec ? 'saved' : 'error')
+    if (rec && !currentId) setSavedId(rec.id)
     if (rec && !editingId) setTimeout(() => setSaveStatus('idle'), 3000)
     if (rec && editingId) onEditComplete?.()
   }
 
   const handleSendViaGateway = async (message: string) => {
     if (saveStatus !== 'saved') {
-      const rec = editingId
-        ? await updateRecord(editingId, buildParams(form))
+      const rec = currentId
+        ? await updateRecord(currentId, buildParams(form))
         : await saveRecord(buildParams(form))
-      if (rec) { setSaveStatus('saved'); if (editingId) onEditComplete?.() }
+      if (rec) { setSaveStatus('saved'); if (!currentId) setSavedId(rec.id); if (editingId) onEditComplete?.() }
     }
     onSendViaGateway(message)
   }
@@ -229,6 +233,7 @@ export function LaporanBebanPage({
   const handleReset = () => {
     setForm(initForm(dataMaster, lockedGis))
     setSaveStatus('idle')
+    setSavedId(null)
   }
 
   return (

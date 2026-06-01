@@ -52,6 +52,9 @@ const DEFAULT_FORM: ManuverFormData = {
 export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSendViaGateway, lockedGis, editingId, editingData, onEditComplete }: ManuverFormProps) {
   const singleGi = lockedGis?.length === 1 ? lockedGis[0] : undefined
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  // id record yg sudah tersimpan → operasi berikutnya jadi update, cegah dobel
+  const [savedId, setSavedId] = useState<number | null>(null)
+  const currentId = editingId ?? savedId
   const [form, setForm] = useState<ManuverFormData>(() =>
     editingData ? { ...editingData, _message: undefined } as ManuverFormData
     : { ...DEFAULT_FORM, gi: lockedGis?.[0] ?? DEFAULT_FORM.gi, manualSteps: [] }
@@ -64,6 +67,7 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
       const { _message: _, ...rest } = editingData as ManuverFormData & { _message?: unknown }
       setForm(rest as ManuverFormData)
       setSaveStatus('idle')
+      setSavedId(null)
     }
     if (!editingData) editApplied.current = false
   }, [editingData])
@@ -178,22 +182,23 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
   const handleSave = useCallback(async () => {
     if (!selectedTemplate || !preview) return
     setSaveStatus('saving')
-    const result = editingId
-      ? await updateRecord(editingId, buildParams(form, preview))
+    const result = currentId
+      ? await updateRecord(currentId, buildParams(form, preview))
       : await saveRecord(buildParams(form, preview))
     setSaveStatus(result ? 'saved' : 'error')
+    if (result && !currentId) setSavedId(result.id)
     if (result && editingId) onEditComplete?.()
-  }, [selectedTemplate, preview, form, editingId, onEditComplete])
+  }, [selectedTemplate, preview, form, currentId, editingId, onEditComplete])
 
   const handleSendViaGateway = useCallback(async () => {
     if (saveStatus !== 'saved') {
-      const result = editingId
-        ? await updateRecord(editingId, buildParams(form, preview))
+      const result = currentId
+        ? await updateRecord(currentId, buildParams(form, preview))
         : await saveRecord(buildParams(form, preview))
-      if (result) { setSaveStatus('saved'); if (editingId) onEditComplete?.() }
+      if (result) { setSaveStatus('saved'); if (!currentId) setSavedId(result.id); if (editingId) onEditComplete?.() }
     }
     onSendViaGateway(preview)
-  }, [saveStatus, form, preview, editingId, onSendViaGateway, onEditComplete])
+  }, [saveStatus, form, preview, currentId, editingId, onSendViaGateway, onEditComplete])
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

@@ -74,9 +74,12 @@ export function LaporanPekerjaanPage({
   })
 
   useEffect(() => {
-    if (editingData) { setForm(editingData); setSaveStatus('idle') }
+    if (editingData) { setForm(editingData); setSaveStatus('idle'); setSavedId(null) }
   }, [editingData])
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  // id record yg sudah tersimpan → operasi berikutnya jadi update, cegah dobel
+  const [savedId, setSavedId] = useState<number | null>(null)
+  const currentId = editingId ?? savedId
   const [uploading, setUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState<{ index: number; total: number; percent: number } | null>(null)
   const [gridModalOpen, setGridModalOpen] = useState(false)
@@ -152,22 +155,23 @@ export function LaporanPekerjaanPage({
     const canSave = showBidang ? (!!form.uptUltg && !!form.bidangLaporan) : (!!form.uptUltg && !!form.lokasi)
     if (!canSave) return
     setSaveStatus('saving')
-    const result = editingId
-      ? await updateRecord(editingId, buildParams(form))
+    const result = currentId
+      ? await updateRecord(currentId, buildParams(form))
       : await saveRecord(buildParams(form))
     setSaveStatus(result ? 'saved' : 'error')
+    if (result && !currentId) setSavedId(result.id)
     if (result && editingId) onEditComplete?.()
-  }, [form, showBidang, editingId, onEditComplete])
+  }, [form, showBidang, currentId, editingId, onEditComplete])
 
   const handleSendViaGateway = useCallback(async (message: string, imageUrl?: string) => {
     if (saveStatus !== 'saved') {
-      const result = editingId
-        ? await updateRecord(editingId, buildParams(form))
+      const result = currentId
+        ? await updateRecord(currentId, buildParams(form))
         : await saveRecord(buildParams(form))
-      if (result) { setSaveStatus('saved'); if (editingId) onEditComplete?.() }
+      if (result) { setSaveStatus('saved'); if (!currentId) setSavedId(result.id); if (editingId) onEditComplete?.() }
     }
     onSendViaGateway(message, imageUrl)
-  }, [saveStatus, form, editingId, onSendViaGateway, onEditComplete])
+  }, [saveStatus, form, currentId, editingId, onSendViaGateway, onEditComplete])
 
   const inputCls = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors'
 

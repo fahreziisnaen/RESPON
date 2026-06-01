@@ -120,6 +120,9 @@ export function JurnalGangguanPage({
     editingData ?? { ...DEFAULT_FORM, gi: lockedGis?.[0] ?? '', faultLocatorGi: lockedGis?.[0] ?? '' }
   )
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  // id record yg sudah tersimpan → operasi berikutnya jadi update, cegah dobel
+  const [savedId, setSavedId] = useState<number | null>(null)
+  const currentId = editingId ?? savedId
   const [uploading, setUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState<{ index: number; total: number; percent: number } | null>(null)
   const [gridModalOpen, setGridModalOpen] = useState(false)
@@ -127,7 +130,7 @@ export function JurnalGangguanPage({
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    if (editingData) { setForm(editingData); setSaveStatus('idle') }
+    if (editingData) { setForm(editingData); setSaveStatus('idle'); setSavedId(null) }
   }, [editingData])
 
   const set = (patch: Partial<JurnalGangguanFormData>) =>
@@ -174,22 +177,23 @@ export function JurnalGangguanPage({
   const handleSave = useCallback(async () => {
     if (!form.gi || !form.tanggal) return
     setSaveStatus('saving')
-    const result = editingId
-      ? await updateRecord(editingId, buildParams(form))
+    const result = currentId
+      ? await updateRecord(currentId, buildParams(form))
       : await saveRecord(buildParams(form))
     setSaveStatus(result ? 'saved' : 'error')
+    if (result && !currentId) setSavedId(result.id)
     if (result && editingId) onEditComplete?.()
-  }, [form, editingId, onEditComplete])
+  }, [form, currentId, editingId, onEditComplete])
 
   const handleSendViaGateway = useCallback(async () => {
     if (saveStatus !== 'saved') {
-      const result = editingId
-        ? await updateRecord(editingId, buildParams(form))
+      const result = currentId
+        ? await updateRecord(currentId, buildParams(form))
         : await saveRecord(buildParams(form))
-      if (result) { setSaveStatus('saved'); if (editingId) onEditComplete?.() }
+      if (result) { setSaveStatus('saved'); if (!currentId) setSavedId(result.id); if (editingId) onEditComplete?.() }
     }
     onSendViaGateway(preview)
-  }, [saveStatus, form, editingId, preview, onSendViaGateway, onEditComplete])
+  }, [saveStatus, form, currentId, editingId, preview, onSendViaGateway, onEditComplete])
 
   const inputCls   = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full min-w-0 transition-colors'
   const textareaCls = 'rounded-xl border border-pln-border px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors resize-none'

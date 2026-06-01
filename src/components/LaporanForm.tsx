@@ -162,6 +162,9 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
   editingId, editingData, onEditComplete,
 }) => {
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  // id record yg sudah tersimpan → operasi berikutnya jadi update, cegah dobel
+  const [savedId, setSavedId] = useState<number | null>(null)
+  const currentId = editingId ?? savedId
   const [collapsedSections, setCollapsedSections] = useState<Set<number>>(new Set())
 
   // Global prefill mode toggle
@@ -197,7 +200,7 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
 
   // Restore form when editing
   useEffect(() => {
-    if (editingData) { reset(editingData); setSaveStatus('idle') }
+    if (editingData) { reset(editingData); setSaveStatus('idle'); setSavedId(null) }
   }, [editingData, reset])
 
   // ─── Prefill from Deklarasi (global, section 0) ───────────────
@@ -445,23 +448,24 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
 
   const onSave = useCallback(async (data: LaporanFormData) => {
     setSaveStatus('saving')
-    const result = editingId
-      ? await updateRecord(editingId, buildParams(data))
+    const result = currentId
+      ? await updateRecord(currentId, buildParams(data))
       : await saveRecord(buildParams(data))
     setSaveStatus(result ? 'saved' : 'error')
+    if (result && !currentId) setSavedId(result.id)
     if (result && editingId) onEditComplete?.()
-  }, [editingId, onEditComplete])
+  }, [currentId, editingId, onEditComplete])
 
   const handleSendViaGateway = useCallback(async (msg: string) => {
     if (saveStatus !== 'saved') {
       const data = watch() as LaporanFormData
-      const result = editingId
-        ? await updateRecord(editingId, buildParams(data))
+      const result = currentId
+        ? await updateRecord(currentId, buildParams(data))
         : await saveRecord(buildParams(data))
-      if (result) { setSaveStatus('saved'); if (editingId) onEditComplete?.() }
+      if (result) { setSaveStatus('saved'); if (!currentId) setSavedId(result.id); if (editingId) onEditComplete?.() }
     }
     onSendViaGateway(msg)
-  }, [saveStatus, watch, editingId, onSendViaGateway, onEditComplete])
+  }, [saveStatus, watch, currentId, editingId, onSendViaGateway, onEditComplete])
 
   // ─── Render ───────────────────────────────────────────────────
 
@@ -978,7 +982,7 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
               variant="outline"
               size="lg"
               icon={<RefreshCw className="h-4 w-4" />}
-              onClick={() => { reset(defaultValues); setSaveStatus('idle') }}
+              onClick={() => { reset(defaultValues); setSaveStatus('idle'); setSavedId(null) }}
             >
               Reset
             </Button>

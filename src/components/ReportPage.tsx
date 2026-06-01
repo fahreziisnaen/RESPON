@@ -246,10 +246,10 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
               {multiAllowed && (
                 <div className="mb-3">
                   <label className="field-label">Cakupan Laporan</label>
-                  <div className="flex rounded-xl border border-pln-border overflow-hidden text-xs font-semibold">
+                  <div className="grid grid-cols-3 rounded-xl border border-pln-border overflow-hidden text-[11px] sm:text-xs font-semibold">
                     {([['per-gi', 'Per GI'], ['rekap', 'Rekap Semua GI'], ['detail-all', 'Detail Semua GI']] as [ReportMode, string][]).map(([m, label]) => (
                       <button key={m} type="button" onClick={() => { setMode(m); setResult(null) }}
-                        className={`flex-1 py-2 transition-colors ${mode === m ? 'bg-pln-blue text-white' : 'bg-white text-gray-500 hover:bg-pln-surface'}`}>
+                        className={`py-2 px-1 text-center leading-tight transition-colors ${mode === m ? 'bg-pln-blue text-white' : 'bg-white text-gray-500 hover:bg-pln-surface'}`}>
                         {label}
                       </button>
                     ))}
@@ -286,10 +286,10 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
               {multiAllowed && (
                 <div className="mb-3">
                   <label className="field-label">Cakupan Laporan</label>
-                  <div className="flex rounded-xl border border-pln-border overflow-hidden text-xs font-semibold">
+                  <div className="grid grid-cols-3 rounded-xl border border-pln-border overflow-hidden text-[11px] sm:text-xs font-semibold">
                     {([['per-gi', 'Per GI'], ['rekap', 'Rekap Semua GI'], ['detail-all', 'Detail Semua GI']] as [ReportMode, string][]).map(([m, label]) => (
                       <button key={m} type="button" onClick={() => { setMode(m); setResult(null) }}
-                        className={`flex-1 py-2 transition-colors ${mode === m ? 'bg-pln-blue text-white' : 'bg-white text-gray-500 hover:bg-pln-surface'}`}>
+                        className={`py-2 px-1 text-center leading-tight transition-colors ${mode === m ? 'bg-pln-blue text-white' : 'bg-white text-gray-500 hover:bg-pln-surface'}`}>
                         {label}
                       </button>
                     ))}
@@ -338,7 +338,7 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
           )}
 
           <div className="flex flex-wrap gap-2 mt-3">
-            <button type="button" onClick={handleGenerate} disabled={loading || ((reportKind === 'harian' || mode === 'per-gi') && !gi)}
+            <button type="button" onClick={handleGenerate} disabled={loading || (mode === 'per-gi' && !gi)}
               className="h-10 px-4 rounded-xl bg-pln-blue text-white text-sm font-semibold flex items-center gap-2 hover:bg-pln-blue-dark disabled:opacity-40">
               {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Memuat...</> : <><CalendarDays className="h-4 w-4" /> Tampilkan Report</>}
             </button>

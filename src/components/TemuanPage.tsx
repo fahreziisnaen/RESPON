@@ -52,10 +52,13 @@ export function TemuanPage({
   })
 
   useEffect(() => {
-    if (editingData) { setForm(editingData); setSaveStatus('idle') }
+    if (editingData) { setForm(editingData); setSaveStatus('idle'); setSavedId(null) }
   }, [editingData])
 
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  // id record yg sudah tersimpan → operasi berikutnya jadi update, cegah dobel
+  const [savedId, setSavedId] = useState<number | null>(null)
+  const currentId = editingId ?? savedId
   const [uploading, setUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState<{ index: number; total: number; percent: number } | null>(null)
   const [gridModalOpen, setGridModalOpen] = useState(false)
@@ -145,22 +148,23 @@ export function TemuanPage({
 
   const handleSave = useCallback(async () => {
     setSaveStatus('saving')
-    const result = editingId
-      ? await updateRecord(editingId, buildParams(form))
+    const result = currentId
+      ? await updateRecord(currentId, buildParams(form))
       : await saveRecord(buildParams(form))
     setSaveStatus(result ? 'saved' : 'error')
+    if (result && !currentId) setSavedId(result.id)
     if (result && editingId) onEditComplete?.()
-  }, [form, editingId, onEditComplete])
+  }, [form, currentId, editingId, onEditComplete])
 
   const handleSendViaGateway = useCallback(async () => {
     if (saveStatus !== 'saved') {
-      const result = editingId
-        ? await updateRecord(editingId, buildParams(form))
+      const result = currentId
+        ? await updateRecord(currentId, buildParams(form))
         : await saveRecord(buildParams(form))
-      if (result) { setSaveStatus('saved'); if (editingId) onEditComplete?.() }
+      if (result) { setSaveStatus('saved'); if (!currentId) setSavedId(result.id); if (editingId) onEditComplete?.() }
     }
     onSendViaGateway(preview, form.photoGridUrl || undefined, form.videoUrl || undefined)
-  }, [saveStatus, form, preview, editingId, onSendViaGateway, onEditComplete])
+  }, [saveStatus, form, preview, currentId, editingId, onSendViaGateway, onEditComplete])
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">

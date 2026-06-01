@@ -16,14 +16,12 @@ export const fmtDateLong = (s: string) => { try { return format(parseISO(s), 'd 
 
 export const ST = {
   section: { background: '#fff', borderRadius: 12, padding: 18, marginBottom: 14, border: '1px solid #e5e7eb' } as CSSProperties,
-  // h2 dipakai lewat komponen <H2> (garis biru = span eksplisit, lihat di bawah)
   h2: { display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 12px' } as CSSProperties,
   th: { textAlign: 'left', fontSize: 10.5, color: '#6b7280', padding: '6px 8px', borderBottom: '2px solid #e5e7eb', verticalAlign: 'middle' } as CSSProperties,
   td: { fontSize: 11, color: '#111827', padding: '0', borderBottom: '1px solid #f1f5f9', verticalAlign: 'middle' } as CSSProperties,
   tdInner: { display: 'flex', alignItems: 'center', minHeight: 30, padding: '4px 8px' } as CSSProperties,
 }
 
-/** Judul section: garis biru (span eksplisit) + teks, di-tengahkan flex → html2canvas presisi. */
 export function H2({ children, style }: { children: React.ReactNode; style?: CSSProperties }) {
   return (
     <div style={{ ...ST.h2, ...style }}>
@@ -36,12 +34,12 @@ export function H2({ children, style }: { children: React.ReactNode; style?: CSS
 export function StatusBadge({ status, domain = 'umum' }: { status: StatusLevel; domain?: StatusDomain }) {
   return (
     <span style={{
-      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+      display: 'inline-block',
       background: STATUS_COLOR[status], color: '#fff',
-      // centering teks via flex (sama spt tdInner) → html2canvas render presisi
-      height: 20, lineHeight: 1, padding: '0 11px',
+      padding: '3px 11px',
       borderRadius: 999, fontSize: 10.5, fontWeight: 700,
       whiteSpace: 'nowrap', verticalAlign: 'middle',
+      lineHeight: 1.3,
     }}>
       {statusLabel(status, domain)}
     </span>
