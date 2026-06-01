@@ -71,6 +71,29 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
         </table>
       </div>
 
+      {/* Another Bay */}
+      {computed.anotherBayStats.length > 0 && (
+        <div className="report-section" style={ST.section}>
+          <H2>Tren Beban Another Bay (%)</H2>
+          <TrendChart series={computed.anotherBaySeries} title="another bay" refLines={[
+            { y: t.kapasitor?.waspada ?? 80, label: `Waspada ${t.kapasitor?.waspada ?? 80}%`, color: STATUS_COLOR.waspada },
+            { y: t.kapasitor?.alarm   ?? 100, label: `Alarm ${t.kapasitor?.alarm ?? 100}%`,  color: STATUS_COLOR.alarm },
+          ]} />
+          <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 10 }}>
+            <thead><tr><th style={ST.th}>Bay</th><th style={ST.th}>Maks</th><th style={ST.th}>Min</th><th style={ST.th}>Rata²</th><th style={ST.th}>Tren</th><th style={ST.th}>Status</th></tr></thead>
+            <tbody>
+              {computed.anotherBayStats.map(p => (
+                <tr key={p.nama}>
+                  <C>{p.nama}</C><C>{p.max}%</C><C>{p.min}%</C><C>{p.avg}%</C>
+                  <C>{p.trendPct > 0 ? `+${p.trendPct}%` : `${p.trendPct}%`}</C>
+                  <C><StatusBadge status={p.maxStatus} domain="loading" /></C>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
       {/* Trafo */}
       <div className="report-section" style={ST.section}>
         <H2>Tren Beban Trafo (%)</H2>

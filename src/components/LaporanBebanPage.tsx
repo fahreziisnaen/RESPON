@@ -60,6 +60,7 @@ function initForm(dataMaster: DataMaster, lockedGis?: string[]): JurnalBebanForm
     jam: nowTimeStr(),
     busbar: [makeBusbar()],
     penghantar: [makePenghantar()],
+    anotherBay: [],
     trafo: [makeTrafo()],
     suhuTrafo: [makeSuhu()],
     cuaca: '',
@@ -99,7 +100,16 @@ export function LaporanBebanPage({
   const currentId = editingId ?? savedId
 
   useEffect(() => {
-    if (editingData) { setForm(editingData); setSaveStatus('idle'); setSavedId(null) }
+    if (editingData) {
+      // Backward compat: data lama mungkin simpan kapasitor di penghantar[] — pisahkan ke anotherBay
+      const migratedPenghantar = editingData.penghantar.filter(p => !/kapasitor|kondensator|\bkap\b|\bkb\b/i.test(p.nama))
+      const migratedAnotherBay = [
+        ...(editingData.anotherBay ?? []),
+        ...editingData.penghantar.filter(p => /kapasitor|kondensator|\bkap\b|\bkb\b/i.test(p.nama)),
+      ]
+      setForm({ ...editingData, penghantar: migratedPenghantar, anotherBay: migratedAnotherBay })
+      setSaveStatus('idle'); setSavedId(null)
+    }
   }, [editingData])
 
   const set = (patch: Partial<JurnalBebanFormData>) => setForm(prev => ({ ...prev, ...patch }))
@@ -131,6 +141,23 @@ export function LaporanBebanPage({
     })
   }
 
+  // ── Another Bay ──────────────────────────────────────────────
+  const addAnotherBay = () => set({ anotherBay: [...(form.anotherBay ?? []), makePenghantar()] })
+  const removeAnotherBay = (id: string) => set({ anotherBay: (form.anotherBay ?? []).filter(p => p.id !== id) })
+  const updateAnotherBay = (id: string, patch: Partial<PengantarItem>) => {
+    set({
+      anotherBay: (form.anotherBay ?? []).map(p => {
+        if (p.id !== id) return p
+        const next = { ...p, ...patch }
+        if (patch.arus !== undefined || patch.nama !== undefined) {
+          const fromTemplate = anotherBayOptions.find(o => o.nama === next.nama)
+          if (fromTemplate?.arusNominal) next.persen = calcPersen(next.arus, fromTemplate.arusNominal)
+        }
+        return next
+      }),
+    })
+  }
+
   const arusNominalListId = 'arus-nominal-datalist-' + form.lokasi.replace(/\s/g, '_')
   const arusNominalForGi = useMemo(
     () => (dataMaster.arusNominalPenghantar ?? []).filter(an => an.gi === form.lokasi),
@@ -141,10 +168,22 @@ export function LaporanBebanPage({
 
   const tlBayOptions = useMemo<BayOption[]>(
     () => (dataMaster.manuverTemplates ?? [])
-      .filter(t => (t.gi ?? '') === form.lokasi && (
-        /TL\s*Bay/i.test(t.nama) ||
-        (/\bBay\b/i.test(t.nama) && /\bKapasitor\b/i.test(t.nama))
-      ))
+      .filter(t => (t.gi ?? '') === form.lokasi && /TL\s*Bay/i.test(t.nama))
+      .flatMap(t => {
+        const nomors = (t.arusNominals ?? []).filter(an => an.nomor.trim())
+        if (nomors.length === 0) return [{ label: t.nama, nama: t.nama, arusNominal: '' }]
+        return nomors.map(an => ({
+          label: `${t.nama} ${an.nomor}${an.nilai ? ` (${an.nilai} A)` : ''}`,
+          nama: `${t.nama} ${an.nomor}`,
+          arusNominal: an.nilai,
+        }))
+      }),
+    [dataMaster.manuverTemplates, form.lokasi],
+  )
+
+  const anotherBayOptions = useMemo<BayOption[]>(
+    () => (dataMaster.manuverTemplates ?? [])
+      .filter(t => (t.gi ?? '') === form.lokasi && !/TL\s*Bay/i.test(t.nama) && !/TR\s*Bay/i.test(t.nama))
       .flatMap(t => {
         const nomors = (t.arusNominals ?? []).filter(an => an.nomor.trim())
         if (nomors.length === 0) return [{ label: t.nama, nama: t.nama, arusNominal: '' }]
@@ -272,6 +311,7 @@ export function LaporanBebanPage({
                     onChange={v => set({
                       lokasi: v,
                       penghantar: form.penghantar.map(p => ({ ...p, nama: '' })),
+                      anotherBay: (form.anotherBay ?? []).map(p => ({ ...p, nama: '' })),
                       trafo: form.trafo.map(t => ({ ...t, nama: '' })),
                     })}
                     options={lockedGis ?? dataMaster.lokasi}
@@ -362,13 +402,13 @@ export function LaporanBebanPage({
           {arusNominalForGi.map(an => <option key={an.id} value={an.nama} />)}
         </datalist>
 
-        {/* Beban Penghantar & Another Bay */}
+        {/* Beban Penghantar */}
         <div className="card-section">
           <div className="card-section-header">
             <div className="section-dot bg-orange-50">
               <Activity className="h-3.5 w-3.5 text-orange-500" />
             </div>
-            <span className="text-sm font-semibold text-gray-700">Beban Penghantar & Another Bay</span>
+            <span className="text-sm font-semibold text-gray-700">Beban Penghantar</span>
             <button type="button" onClick={addPenghantar}
               className="ml-auto flex items-center gap-1 text-xs font-semibold text-pln-blue hover:text-pln-blue-dark">
               <Plus className="h-3.5 w-3.5" /> Tambah
@@ -424,16 +464,90 @@ export function LaporanBebanPage({
                       <div>
                         <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">
                           Beban (%)
-                          {arusNominal && (
-                            <span className="ml-1 text-pln-blue font-normal">In={arusNominal}A</span>
-                          )}
+                          {arusNominal && <span className="ml-1 text-pln-blue font-normal">In={arusNominal}A</span>}
                         </label>
                         <input type="number" step="0.01"
                           className={inputCls + (arusNominal ? ' bg-gray-50 cursor-not-allowed text-pln-blue font-medium' : '')}
-                          placeholder="0.00"
-                          value={p.persen}
-                          readOnly={!!arusNominal}
+                          placeholder="0.00" value={p.persen} readOnly={!!arusNominal}
                           onChange={e => !arusNominal && updatePenghantar(p.id, { persen: e.target.value })} />
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Beban Another Bay */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-sky-50">
+              <Activity className="h-3.5 w-3.5 text-sky-500" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Beban Another Bay</span>
+            <button type="button" onClick={addAnotherBay}
+              className="ml-auto flex items-center gap-1 text-xs font-semibold text-pln-blue hover:text-pln-blue-dark">
+              <Plus className="h-3.5 w-3.5" /> Tambah
+            </button>
+          </div>
+          <div className="card-section-body">
+            <div className="space-y-2">
+              {(form.anotherBay ?? []).length === 0 && (
+                <p className="text-xs text-gray-400 text-center py-2">Belum ada data. Klik Tambah untuk menambahkan.</p>
+              )}
+              {(form.anotherBay ?? []).map((p, idx) => {
+                const fromTemplate = anotherBayOptions.find(o => o.nama === p.nama)
+                const arusNominal = fromTemplate?.arusNominal || ''
+                return (
+                  <div key={p.id} className="border border-pln-border rounded-xl p-2.5 bg-gray-50/60">
+                    <div className="flex gap-2 mb-2">
+                      {anotherBayOptions.length > 0 ? (
+                        <SearchableSelect
+                          value={p.nama}
+                          onChange={v => updateAnotherBay(p.id, { nama: v })}
+                          options={anotherBayOptions.map(o => ({ value: o.nama, label: o.label }))}
+                          placeholder="Pilih Another Bay..."
+                          className="!h-9 flex-1"
+                        />
+                      ) : (
+                        <input
+                          className={inputCls + ' flex-1'}
+                          placeholder={`Nama Another Bay ${idx + 1}`}
+                          value={p.nama}
+                          onChange={e => updateAnotherBay(p.id, { nama: e.target.value })}
+                        />
+                      )}
+                      <button type="button" onClick={() => removeAnotherBay(p.id)}
+                        className="flex-shrink-0 h-9 w-9 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 flex items-center justify-center transition-colors">
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                      <div>
+                        <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Arus (A)</label>
+                        <input type="number" step="0.01" className={inputCls} placeholder="0.00"
+                          value={p.arus} onChange={e => updateAnotherBay(p.id, { arus: e.target.value })} />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Daya (MW)</label>
+                        <input type="number" step="0.01" className={inputCls} placeholder="0.00"
+                          value={p.daya} onChange={e => updateAnotherBay(p.id, { daya: e.target.value })} />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">MVAR</label>
+                        <input type="number" step="0.01" className={inputCls} placeholder="0.00"
+                          value={p.mvar} onChange={e => updateAnotherBay(p.id, { mvar: e.target.value })} />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">
+                          Beban (%)
+                          {arusNominal && <span className="ml-1 text-pln-blue font-normal">In={arusNominal}A</span>}
+                        </label>
+                        <input type="number" step="0.01"
+                          className={inputCls + (arusNominal ? ' bg-gray-50 cursor-not-allowed text-pln-blue font-medium' : '')}
+                          placeholder="0.00" value={p.persen} readOnly={!!arusNominal}
+                          onChange={e => !arusNominal && updateAnotherBay(p.id, { persen: e.target.value })} />
                       </div>
                     </div>
                   </div>

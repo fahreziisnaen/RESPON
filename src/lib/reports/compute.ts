@@ -39,12 +39,14 @@ export interface ReportSummary {
 export interface ReportComputed {
   summary: ReportSummary
   penghantarStats: EquipStat[]
+  anotherBayStats: EquipStat[]
   trafoStats: EquipStat[]
   voltStats: VoltStat[]
   tempStats: TempStat[]
   top5Penghantar: { nama: string; value: number }[]
   top5Trafo: { nama: string; value: number }[]
   penghantarSeries: ChartSeries
+  anotherBaySeries: ChartSeries
   trafoSeries: ChartSeries
   suhuSeries: ChartSeries
   teganganSeries: ChartSeries
@@ -78,15 +80,31 @@ export function computeReport(
   const counts = { waspada: 0, alarm: 0, trip: 0 }
   const bump = (s: StatusLevel) => { if (s === 'waspada') counts.waspada++; else if (s === 'alarm') counts.alarm++; else if (s === 'trip') counts.trip++ }
 
-  // ── Penghantar stats ──
-  const pNames = uniqNames(records, r => r.penghantar)
+  // ── Penghantar stats (hanya TL Bay — non-kapasitor) ──
+  // Backward compat: record lama mungkin simpan kapasitor di penghantar[]; pisahkan di sini.
+  const pNames = uniqNames(records, r => r.penghantar.filter(p => !isKapasitor(p.nama)))
   const penghantarStats: EquipStat[] = pNames.map(nama => {
     const vals = records.flatMap(r => r.penghantar.filter(p => p.nama === nama).map(p => p.persen))
     const mx = vals.length ? Math.max(...vals) : 0
-    // Bay kapasitor (jika dicatat di seksi penghantar) pakai threshold kapasitor 80/100/130
-    const cls = isKapasitor(nama) ? classifyKapasitor : classifyPenghantar
-    const st = cls(mx, thresholds)
-    vals.forEach(v => bump(cls(v, thresholds)))
+    const st = classifyPenghantar(mx, thresholds)
+    vals.forEach(v => bump(classifyPenghantar(v, thresholds)))
+    return { nama, max: round(mx), min: round(vals.length ? Math.min(...vals) : 0), avg: round(avg(vals)), maxStatus: st, trendPct: trend(vals) }
+  }).sort((a, b) => b.max - a.max)
+
+  // ── Another Bay stats (kapasitor + items dari anotherBay[]) ──
+  // Gabungkan: anotherBay[] baru + kapasitor lama dari penghantar[] (backward compat)
+  const abNames = uniqNames(records, r => [
+    ...(r.anotherBay ?? []),
+    ...r.penghantar.filter(p => isKapasitor(p.nama)),
+  ])
+  const anotherBayStats: EquipStat[] = abNames.map(nama => {
+    const vals = records.flatMap(r => [
+      ...(r.anotherBay ?? []).filter(p => p.nama === nama),
+      ...r.penghantar.filter(p => p.nama === nama && isKapasitor(p.nama)),
+    ].map(p => p.persen))
+    const mx = vals.length ? Math.max(...vals) : 0
+    const st = classifyKapasitor(mx, thresholds)
+    vals.forEach(v => bump(classifyKapasitor(v, thresholds)))
     return { nama, max: round(mx), min: round(vals.length ? Math.min(...vals) : 0), avg: round(avg(vals)), maxStatus: st, trendPct: trend(vals) }
   }).sort((a, b) => b.max - a.max)
 
@@ -140,7 +158,11 @@ export function computeReport(
       return point
     }),
   })
-  const penghantarSeries = buildSeries(pNames, (r, n) => r.penghantar.filter(p => p.nama === n).map(p => p.persen))
+  const penghantarSeries = buildSeries(pNames, (r, n) => r.penghantar.filter(p => p.nama === n && !isKapasitor(p.nama)).map(p => p.persen))
+  const anotherBaySeries = buildSeries(abNames, (r, n) => [
+    ...(r.anotherBay ?? []).filter(p => p.nama === n),
+    ...r.penghantar.filter(p => p.nama === n && isKapasitor(p.nama)),
+  ].map(p => p.persen))
   const trafoSeries      = buildSeries(tNames, (r, n) => r.trafo.filter(t => t.nama === n).map(t => t.persen))
   const suhuSeries       = buildSeries(sNames, (r, n) => r.suhuTrafo.filter(s => s.nama === n).map(s => s.oti))
   const teganganSeries   = buildSeries(bNames, (r, n) => r.busbar.filter(b => b.nama === n).map(b => avg([b.v1, b.v2, b.v3].filter(x => x > 0))))
@@ -172,9 +194,9 @@ export function computeReport(
   }
 
   return {
-    summary, penghantarStats, trafoStats, voltStats, tempStats,
+    summary, penghantarStats, anotherBayStats, trafoStats, voltStats, tempStats,
     top5Penghantar: penghantarStats.slice(0, 5).map(s => ({ nama: s.nama, value: s.max })),
     top5Trafo: trafoStats.slice(0, 5).map(s => ({ nama: s.nama, value: s.max })),
-    penghantarSeries, trafoSeries, suhuSeries, teganganSeries,
+    penghantarSeries, anotherBaySeries, trafoSeries, suhuSeries, teganganSeries,
   }
 }

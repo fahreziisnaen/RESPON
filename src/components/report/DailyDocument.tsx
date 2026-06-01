@@ -1,5 +1,5 @@
 import type { ReportBebanRecord, ReportThresholds, StatusLevel } from '../../types'
-import { DEFAULT_THRESHOLDS, STATUS_COLOR, classifyTrafo, classifyOti, classifyWti } from '../../lib/reports/thresholds'
+import { DEFAULT_THRESHOLDS, STATUS_COLOR, classifyTrafo, classifyOti, classifyWti, isKapasitor } from '../../lib/reports/thresholds'
 import { generateDailyRingkasan, classifyPenghantarItem, sesiLabel, fmtJam } from '../../lib/reports/daily'
 import { ReportCover } from './ReportCover'
 import { ST, fmtDateLong, AnalisaBullets } from './ui'
@@ -39,6 +39,12 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 
 function RecordBlock({ gi, rec, t }: { gi: string; rec: ReportBebanRecord; t: ReportThresholds }) {
   const ringkasan = generateDailyRingkasan(rec, gi, t)
+  // Backward compat: kapasitor lama mungkin tersimpan di penghantar[] — pisahkan di sini
+  const penghantarList = rec.penghantar.filter(p => !isKapasitor(p.nama))
+  const anotherBayList = [
+    ...(rec.anotherBay ?? []),
+    ...rec.penghantar.filter(p => isKapasitor(p.nama)),
+  ]
   return (
     <div className="report-section" style={ST.section}>
       {/* Header */}
@@ -73,13 +79,13 @@ function RecordBlock({ gi, rec, t }: { gi: string; rec: ReportBebanRecord; t: Re
       )}
 
       {/* 2. Beban Penghantar */}
-      {rec.penghantar.length > 0 && (
+      {penghantarList.length > 0 && (
         <>
           <SectionTitle>2. Beban Penghantar</SectionTitle>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr><th style={thN}>Bay</th><th style={thD}>Arus (A)</th><th style={thD}>P (MW)</th><th style={thD}>Q (MVAR)</th><th style={thD}>Beban (%)</th></tr></thead>
             <tbody>
-              {rec.penghantar.map((p, i) => (
+              {penghantarList.map((p, i) => (
                 <tr key={i}>
                   <C style={{ fontWeight: 600 }}>{p.nama}</C>
                   <CR>{fmt(p.arus)}</CR><CR>{fmt(p.daya)}</CR><CR>{fmt(p.mvar)}</CR>
@@ -91,10 +97,29 @@ function RecordBlock({ gi, rec, t }: { gi: string; rec: ReportBebanRecord; t: Re
         </>
       )}
 
-      {/* 3. Beban Transformator */}
+      {/* 3. Beban Another Bay */}
+      {anotherBayList.length > 0 && (
+        <>
+          <SectionTitle>3. Beban Another Bay</SectionTitle>
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead><tr><th style={thN}>Bay</th><th style={thD}>Arus (A)</th><th style={thD}>P (MW)</th><th style={thD}>Q (MVAR)</th><th style={thD}>Beban (%)</th></tr></thead>
+            <tbody>
+              {anotherBayList.map((p, i) => (
+                <tr key={i}>
+                  <C style={{ fontWeight: 600 }}>{p.nama}</C>
+                  <CR>{fmt(p.arus)}</CR><CR>{fmt(p.daya)}</CR><CR>{fmt(p.mvar)}</CR>
+                  <StatCell value={p.persen} status={classifyPenghantarItem(p.nama, p.persen, t)} />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+
+      {/* 4. Beban Transformator */}
       {rec.trafo.length > 0 && (
         <>
-          <SectionTitle>3. Beban Transformator</SectionTitle>
+          <SectionTitle>4. Beban Transformator</SectionTitle>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr><th style={thN}>Trafo</th><th style={thD}>Arus (A)</th><th style={thD}>P (MW)</th><th style={thD}>Q (MVAR)</th><th style={thD}>Beban (%)</th><th style={thD}>Tegangan 20 kV</th></tr></thead>
             <tbody>
@@ -111,10 +136,10 @@ function RecordBlock({ gi, rec, t }: { gi: string; rec: ReportBebanRecord; t: Re
         </>
       )}
 
-      {/* 4. Suhu Transformator */}
+      {/* 5. Suhu Transformator */}
       {rec.suhuTrafo.length > 0 && (
         <>
-          <SectionTitle>4. Suhu Transformator</SectionTitle>
+          <SectionTitle>5. Suhu Transformator</SectionTitle>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr><th style={thN}>Trafo</th><th style={thD}>OTI (°C)</th><th style={thD}>WTI HV (°C)</th><th style={thD}>WTI LV (°C)</th></tr></thead>
             <tbody>
@@ -131,8 +156,8 @@ function RecordBlock({ gi, rec, t }: { gi: string; rec: ReportBebanRecord; t: Re
         </>
       )}
 
-      {/* 5. Informasi Operasi */}
-      <SectionTitle>5. Informasi Operasi</SectionTitle>
+      {/* 6. Informasi Operasi */}
+      <SectionTitle>6. Informasi Operasi</SectionTitle>
       <table style={{ width: '100%', borderCollapse: 'collapse' }}>
         <thead><tr><th style={{ ...ST.th, width: 180 }}>Keterangan</th><th style={ST.th}>Uraian</th></tr></thead>
         <tbody>

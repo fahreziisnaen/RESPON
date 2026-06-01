@@ -305,6 +305,7 @@ export interface JurnalBebanFormData {
   jam: string
   busbar: BusbarItem[]
   penghantar: PengantarItem[]
+  anotherBay: PengantarItem[]
   trafo: TrafoBebanItem[]
   suhuTrafo: SuhuTrafoItem[]
   cuaca: string
@@ -418,6 +419,7 @@ export interface ReportBebanRecord {
   sesi: 'pagi' | 'malam' | null
   busbar:     { nama: string; v1: number; v2: number; v3: number }[]
   penghantar: { nama: string; arus: number; daya: number; mvar: number; persen: number }[]
+  anotherBay: { nama: string; arus: number; daya: number; mvar: number; persen: number }[]
   trafo:      { nama: string; arus: number; daya: number; mvar: number; persen: number; tegSekunder: number }[]
   suhuTrafo:  { nama: string; oti: number; wtiHv: number; wtiLv: number }[]
   cuaca: string

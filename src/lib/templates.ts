@@ -456,6 +456,10 @@ export function generateJurnalBeban(d: JurnalBebanFormData): string {
   const pengantarLines = d.penghantar.filter(p => p.nama.trim())
     .map(p => `${p.nama} | ${p.arus} A | ${p.daya} MW | ${p.mvar} MVAR | *${p.persen}%*`).join('\n')
 
+  const anotherBayLines = (d.anotherBay ?? []).filter((p: { nama: string }) => p.nama.trim())
+    .map((p: { nama: string; arus: string; daya: string; mvar: string; persen: string }) =>
+      `${p.nama} | ${p.arus} A | ${p.daya} MW | ${p.mvar} MVAR | *${p.persen}%*`).join('\n')
+
   const trafoLines = d.trafo.filter(t => t.nama.trim())
     .map(t => `${t.nama} | ${t.arus} A | ${t.daya} MW | ${t.mvar} MVAR | *${t.persen}%* | ${t.tegSekunder} kV`).join('\n')
 
@@ -469,8 +473,10 @@ export function generateJurnalBeban(d: JurnalBebanFormData): string {
     '*⚡ Tegangan Busbar*',
     busbarLines || '—',
     '',
-    '*🔌 Beban Penghantar & Another Bay*',
+    '*🔌 Beban Penghantar*',
     pengantarLines || '—',
+    '',
+    ...(anotherBayLines ? ['*⚡ Beban Another Bay*', anotherBayLines, ''] : []),
     '',
     '*🔋 Beban Trafo*',
     trafoLines || '—',
