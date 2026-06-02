@@ -1134,6 +1134,16 @@ app.delete('/api/users/:id', requireAdmin, h(async (req, res) => {
 }))
 
 // ── WhatsApp Gateway Proxy ────────────────────────────────────
+
+// Konversi URL relatif (/api/uploads/...) ke URL absolut agar gateway eksternal bisa download.
+// Mendukung reverse-proxy (x-forwarded-proto / x-forwarded-host).
+function resolveMediaUrl(urlPath, req) {
+  if (!urlPath || urlPath.startsWith('http')) return urlPath
+  const proto = (req.headers['x-forwarded-proto'] ?? '').split(',')[0].trim() || req.protocol || 'https'
+  const host  = req.headers['x-forwarded-host'] || req.headers.host
+  return `${proto}://${host}${urlPath}`
+}
+
 app.post('/api/proxy/test', requireAnyAuth, h(async (req, res) => {
   const { url, apiKey } = req.body ?? {}
   if (!url) return res.status(400).json({ ok: false, error: 'url wajib diisi' })
@@ -1185,7 +1195,7 @@ app.post('/api/proxy/send-image', requireAnyAuth, h(async (req, res) => {
   }
 
   const base    = gatewayBase(url)
-  const payload = { message: caption ?? '', image: imageUrl, id: destination }
+  const payload = { message: caption ?? '', image: resolveMediaUrl(imageUrl, req), id: destination }
   if (from?.trim()) payload.from = from.trim()
 
   try {
@@ -1213,7 +1223,7 @@ app.post('/api/proxy/send-video', requireAnyAuth, h(async (req, res) => {
   }
 
   const base    = gatewayBase(url)
-  const payload = { message: caption ?? '', video: videoUrl, id: destination }
+  const payload = { message: caption ?? '', video: resolveMediaUrl(videoUrl, req), id: destination }
   if (from?.trim()) payload.from = from.trim()
 
   try {
@@ -1241,7 +1251,7 @@ app.post('/api/proxy/send-document', requireAnyAuth, h(async (req, res) => {
   }
 
   const base    = gatewayBase(url)
-  const payload = { message: caption ?? '', document: documentUrl, fileName: fileName ?? 'document.pdf', id: destination }
+  const payload = { message: caption ?? '', document: resolveMediaUrl(documentUrl, req), fileName: fileName ?? 'document.pdf', id: destination }
   if (from?.trim()) payload.from = from.trim()
 
   try {
