@@ -15,7 +15,7 @@ interface ManuverFormProps {
   dataMaster: DataMaster
   gatewayOnline: boolean | null
   gatewayConfigured: boolean
-  onSendViaGateway: (message: string) => void
+  onSendViaGateway: (message: string, imageUrl?: string) => void
   lockedGis?: string[]
   editingId?: number
   editingData?: ManuverFormData
@@ -197,7 +197,7 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
         : await saveRecord(buildParams(form, preview))
       if (result) { setSaveStatus('saved'); if (!currentId) setSavedId(result.id); if (editingId) onEditComplete?.() }
     }
-    onSendViaGateway(preview)
+    onSendViaGateway(preview, form.photoGridUrl || undefined)
   }, [saveStatus, form, preview, currentId, editingId, onSendViaGateway, onEditComplete])
 
   return (

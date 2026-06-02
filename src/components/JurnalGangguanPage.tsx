@@ -23,7 +23,7 @@ interface JurnalGangguanPageProps {
   dataMaster: DataMaster
   gatewayOnline: boolean | null
   gatewayConfigured: boolean
-  onSendViaGateway: (message: string) => void
+  onSendViaGateway: (message: string, imageUrl?: string) => void
   lockedGis?: string[]
   editingId?: number
   editingData?: JurnalGangguanFormData
@@ -192,7 +192,7 @@ export function JurnalGangguanPage({
         : await saveRecord(buildParams(form))
       if (result) { setSaveStatus('saved'); if (!currentId) setSavedId(result.id); if (editingId) onEditComplete?.() }
     }
-    onSendViaGateway(preview)
+    onSendViaGateway(preview, form.photoGridUrl || undefined)
   }, [saveStatus, form, currentId, editingId, preview, onSendViaGateway, onEditComplete])
 
   const inputCls   = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full min-w-0 transition-colors'
