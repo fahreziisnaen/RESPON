@@ -248,7 +248,6 @@ function UpBay({ x, item }: { x: number; item: FlowItem }) {
   const col = bayLineColor(item.persen, item.daya)
   const isIn = item.daya < 0  // arus masuk ke busbar (negatif)
   const nameShort = item.nama.length > 15 ? item.nama.slice(0, 14) + '…' : item.nama
-  const pmtY = BUS_Y - 58
 
   // Panah: masuk = mengarah ke bawah (ke busbar), keluar = mengarah ke atas
   const arrowY = 62
@@ -258,12 +257,8 @@ function UpBay({ x, item }: { x: number; item: FlowItem }) {
 
   return (
     <g>
-      {/* Garis dari ujung atas ke PMT */}
-      <line x1={x} y1={72} x2={x} y2={pmtY} stroke={col} strokeWidth={2} />
-      {/* PMT (kotak kecil) */}
-      <rect x={x - 7} y={pmtY} width={14} height={12} fill="white" stroke={col} strokeWidth={1.5} rx={1} />
-      {/* Garis dari PMT ke busbar */}
-      <line x1={x} y1={pmtY + 12} x2={x} y2={BUS_Y} stroke={col} strokeWidth={2} />
+      {/* Garis lurus dari ujung atas ke busbar */}
+      <line x1={x} y1={72} x2={x} y2={BUS_Y} stroke={col} strokeWidth={2} />
       {/* Ujung atas (endpoint) */}
       <line x1={x - 16} y1={72} x2={x + 16} y2={72} stroke={col} strokeWidth={2.5} />
       {/* Panah arah */}
@@ -397,12 +392,55 @@ function SldGiDiagram({ gi }: { gi: GiFlow }) {
 
 // ─── Global SLD ───────────────────────────────────────────────────────────────
 
-const NODE_W  = 200
-const NODE_H  = 60
-const H_GAP   = 160   // horizontal gap between nodes
-const V_GAP   = 200   // vertical gap between rows
-const COLS    = 3     // max columns per row
-const G_MARG  = 60
+// Canvas sesuai proporsi referensi ULTG Surabaya Selatan
+const GCVS_W = 1100
+const GCVS_H = 740
+const GND_W  = 170   // lebar node GI
+const GND_H  = 44    // tinggi node GI
+const GTRF_R = 13    // radius lingkaran trafo
+
+/**
+ * Posisi tiap GI berdasarkan referensi ULTG SBS (cx,cy = tengah busbar).
+ * Urutan kw dari paling spesifik ke paling umum.
+ */
+const GI_LAYOUT: { kw: string[]; cx: number; cy: number }[] = [
+  { kw: ['darmo'],                      cx: 290,  cy: 105 },
+  { kw: ['gunungsari', 'gnsr', 'gnsri'], cx: 545,  cy: 195 },
+  { kw: ['babadan', 'bbdan', 'bedan'],  cx: 100,  cy: 270 },
+  { kw: ['waru'],                       cx: 640,  cy: 320 },
+  { kw: ['buduran', 'bdran'],           cx: 100,  cy: 425 },  // 150kV
+  { kw: ['sidoarjo', 'sdrjo'],          cx: 470,  cy: 455 },
+  { kw: ['sedati', 'sdati'],            cx: 100,  cy: 575 },
+]
+
+/** External nodes yang ditampilkan sebagai kotak putus-putus */
+const EXT_NODES: { kw: string[]; label: string; cx: number; cy: number }[] = [
+  { kw: ['sby barat', 'sbybarat'],  label: 'SBY BARAT',   cx: 290,  cy: 35  },
+  { kw: ['sawahan'],                label: 'SAWAHAN',      cx: 790,  cy: 105 },
+  { kw: ['sukolilo'],               label: 'SUKOLILO',     cx: 900,  cy: 320 },
+  { kw: ['karang pilang', 'kttpilang'], label: 'KTT\nKARPIL', cx: 800, cy: 455 },
+  { kw: ['haril', 'kttharil'],      label: 'KTT\nHARIL',  cx: 640,  cy: 545 },
+  { kw: ['rnkut', 'rangkut'],       label: 'RNKUT',        cx: 900,  cy: 480 },
+  { kw: ['sby selatan', 'sbyselatan'], label: 'SBY\nSELATAN', cx: 900, cy: 575 },
+  { kw: ['jts', 'joyoboyo'],        label: 'KTT JTS',     cx: 290,  cy: 265 },
+  { kw: ['mpion', 'kampion'],       label: 'KTT\nMPION',  cx: 290,  cy: 660 },
+]
+
+function findGiPos(giName: string): { cx: number; cy: number } | null {
+  const lower = giName.toLowerCase()
+  for (const e of GI_LAYOUT) {
+    if (e.kw.some(k => lower.includes(k))) return { cx: e.cx, cy: e.cy }
+  }
+  return null
+}
+
+function findExtPos(extLabel: string): { cx: number; cy: number; label: string } | null {
+  const lower = extLabel.toLowerCase()
+  for (const e of EXT_NODES) {
+    if (e.kw.some(k => lower.includes(k))) return { cx: e.cx, cy: e.cy, label: e.label }
+  }
+  return null
+}
 
 /** Ekstrak kata kunci lokasi dari nama GI: "GIS 150kV Waru" → ["waru"] */
 function giKeywords(giName: string): string[] {
@@ -421,13 +459,20 @@ function phtMatchesGi(phtName: string, giName: string): boolean {
   return giKeywords(giName).some(kw => phtLow.includes(kw))
 }
 
+/** Routing orthogonal antara dua titik (Z-shape atau L-shape) */
+function routePath(x1: number, y1: number, x2: number, y2: number): string {
+  if (Math.abs(x1 - x2) < 15) return `M${x1} ${y1} L${x2} ${y2}`
+  if (Math.abs(y1 - y2) < 15) return `M${x1} ${y1} L${x2} ${y2}`
+  const my = (y1 + y2) / 2
+  return `M${x1} ${y1} L${x1} ${my} L${x2} ${my} L${x2} ${y2}`
+}
+
 interface GlobalConn {
-  gi1: string; gi2: string       // kedua ujung (keduanya ada di dataset)
-  daya: number; persen: number   // dari sisi gi1
-  label: string
+  gi1: string; gi2: string
+  daya: number; persen: number
 }
 interface ExtConn {
-  gi1: string; extLabel: string  // salah satu ujung di luar dataset
+  gi1: string; extLabel: string; extPos: { cx: number; cy: number; label: string } | null
   daya: number; persen: number
 }
 
@@ -445,15 +490,15 @@ function buildConnections(gis: GiFlow[]): { internal: GlobalConn[]; external: Ex
         const key = [gi.gi, matched.gi].sort().join('↔')
         if (seen.has(key)) continue
         seen.add(key)
-        internal.push({ gi1: gi.gi, gi2: matched.gi, daya: pht.daya, persen: pht.persen, label: pht.nama })
+        internal.push({ gi1: gi.gi, gi2: matched.gi, daya: pht.daya, persen: pht.persen })
       } else {
-        // Koneksi eksternal (GI di luar scope/dataset)
         const extKey = `${gi.gi}|${pht.nama}`
         if (seen.has(extKey)) continue
         seen.add(extKey)
-        // Ambil nama singkat: "TL Bay 150kV SUTT Waru-Sedati#1" → "Sedati"
-        const shortLabel = pht.nama.replace(/^.*?(?:SUTT|SKTT|SUTM|Bay)\s*/i, '').replace(/#\d+$/, '').trim() || pht.nama
-        external.push({ gi1: gi.gi, extLabel: shortLabel, daya: pht.daya, persen: pht.persen })
+        const shortLabel = pht.nama
+          .replace(/^.*?(?:SUTT|SKTT|SUTM|TL\s*Bay\s*\d+\s*kV\s*)/i, '')
+          .replace(/#\d+$/, '').trim() || pht.nama
+        external.push({ gi1: gi.gi, extLabel: shortLabel, extPos: findExtPos(shortLabel), daya: pht.daya, persen: pht.persen })
       }
     }
   }
@@ -464,159 +509,191 @@ function connColor(persen: number): string {
   if (persen >= 100) return '#dc2626'
   if (persen >= 80)  return '#ea580c'
   if (persen >= 60)  return '#d97706'
-  return '#0369a1'
+  return '#dc2626'   // merah = 150kV (sesuai referensi)
+}
+
+/** Trafo satu kolom vertikal di bawah busbar */
+function GiTrafoSvg({ x, trafos, busBottom }: { x: number; trafos: FlowItem[]; busBottom: number }) {
+  const maxShow = Math.min(trafos.length, 5)
+  const spacing = Math.min(52, (GND_W - 20) / Math.max(maxShow, 1))
+  const startX  = x - GND_W / 2 + spacing / 2 + 10
+
+  return (
+    <>
+      {trafos.slice(0, maxShow).map((t, i) => {
+        const tx    = startX + i * spacing
+        const ty    = busBottom + 18
+        const tcol  = bayLineColor(t.persen, t.daya)
+        const isRev = t.daya < 0
+        return (
+          <g key={t.nama}>
+            <line x1={tx} y1={busBottom} x2={tx} y2={ty} stroke="#6d28d9" strokeWidth={1.5} />
+            <circle cx={tx} cy={ty + GTRF_R}     r={GTRF_R} fill="white" stroke="#6d28d9" strokeWidth={1.5} />
+            <circle cx={tx} cy={ty + GTRF_R * 2.5} r={GTRF_R} fill="white" stroke="#6d28d9" strokeWidth={1.5} />
+            <line x1={tx} y1={ty + GTRF_R * 3.5} x2={tx} y2={ty + GTRF_R * 3.5 + 12} stroke="#6d28d9" strokeWidth={1.5} />
+            {!isRev
+              ? <polygon points={`${tx},${ty+GTRF_R*3.5+16} ${tx-4},${ty+GTRF_R*3.5+8} ${tx+4},${ty+GTRF_R*3.5+8}`} fill={tcol} />
+              : <polygon points={`${tx},${ty-4} ${tx-4},${ty+4} ${tx+4},${ty+4}`} fill={tcol} />}
+            <text x={tx} y={ty + GTRF_R * 3.5 + 28} textAnchor="middle" fontSize={7} fill={tcol} fontWeight="700">
+              {t.daya !== 0 ? `${fmtMw(t.daya)}` : '—'}
+            </text>
+          </g>
+        )
+      })}
+    </>
+  )
 }
 
 function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
   if (gis.length === 0) return null
 
-  const cols   = Math.min(COLS, gis.length)
-  const rows   = Math.ceil(gis.length / cols)
-  const svgW   = cols * (NODE_W + H_GAP) + G_MARG * 2 - H_GAP
-  const svgH   = rows * (NODE_H + V_GAP) + G_MARG * 2 - V_GAP + 100
-
-  // Posisi setiap node: center-x, center-y dari busbar
-  const pos: Record<string, { x: number; y: number }> = {}
-  gis.forEach((gi, idx) => {
-    const col = idx % cols
-    const row = Math.floor(idx / cols)
-    pos[gi.gi] = {
-      x: G_MARG + col * (NODE_W + H_GAP) + NODE_W / 2,
-      y: G_MARG + row * (NODE_H + V_GAP) + NODE_H / 2,
+  // ── Assign posisi ke setiap GI ──────────────────────────────────────────────
+  const pos: Record<string, { cx: number; cy: number }> = {}
+  let gridX = 20, gridY = 60
+  for (const gi of gis) {
+    const found = findGiPos(gi.gi)
+    if (found) {
+      pos[gi.gi] = found
+    } else {
+      // GI tidak dikenal: taruh di baris grid di bawah canvas
+      pos[gi.gi] = { cx: gridX + GND_W / 2, cy: GCVS_H - 60 }
+      gridX += GND_W + 20
+      if (gridX > GCVS_W - GND_W) { gridX = 20; gridY -= 80 }
     }
-  })
+  }
 
   const { internal, external } = buildConnections(gis)
-
-  // Trafo per GI
-  const trafoByGi: Record<string, FlowItem[]> = {}
-  for (const gi of gis) trafoByGi[gi.gi] = gi.trafo
+  const stColors = { trip: '#dc2626', alarm: '#ea580c', waspada: '#d97706', normal: '#16a34a' }
 
   return (
     <div className="card overflow-hidden">
       <div className="px-4 py-2.5 bg-pln-surface border-b border-pln-border flex items-center gap-2">
         <Zap className="h-3.5 w-3.5 text-pln-blue" />
-        <span className="text-sm font-bold text-gray-800">Diagram Global — {gis.length} GI</span>
-        <span className="text-[10px] text-gray-400 ml-1">Koneksi terdeteksi otomatis dari nama penghantar</span>
+        <span className="text-sm font-bold text-gray-800">Single Line Diagram Global — {gis.length} GI</span>
+        <span className="text-[10px] text-gray-400 ml-1">Layout berdasarkan ULTG Surabaya Selatan</span>
       </div>
-      <div className="overflow-auto bg-white p-2">
-        <svg viewBox={`0 0 ${svgW} ${svgH}`} width={svgW} height={svgH}
-          style={{ minWidth: svgW, display: 'block' }}>
+      <div className="overflow-auto bg-white">
+        <svg viewBox={`0 0 ${GCVS_W} ${GCVS_H}`} width={GCVS_W} height={GCVS_H}
+          style={{ minWidth: GCVS_W, display: 'block' }}>
 
-          {/* ── Garis koneksi internal (antar GI dalam scope) ── */}
+          {/* ── Garis koneksi internal ── */}
           {internal.map((conn, i) => {
-            const p1 = pos[conn.gi1]
-            const p2 = pos[conn.gi2]
+            const p1 = pos[conn.gi1]; const p2 = pos[conn.gi2]
             if (!p1 || !p2) return null
-            const col = connColor(conn.persen)
-            const mx  = (p1.x + p2.x) / 2
-            const my  = (p1.y + p2.y) / 2
+            const col   = connColor(conn.persen)
+            const path  = routePath(p1.cx, p1.cy, p2.cx, p2.cy)
 
-            // Arah panah: dari gi1 ke gi2 jika daya > 0, sebaliknya jika < 0
-            const isOut = conn.daya >= 0   // keluar dari gi1 menuju gi2
-            const dx = p2.x - p1.x
-            const dy = p2.y - p1.y
-            const len = Math.sqrt(dx * dx + dy * dy) || 1
-            const ux = dx / len; const uy = dy / len
-            const arrowScale = 8
-            const ax = mx + (isOut ? ux : -ux) * arrowScale
-            const ay = my + (isOut ? uy : -uy) * arrowScale
-            const pts = `${ax},${ay} ${mx - uy * 5 - ux * arrowScale},${my + ux * 5 - uy * arrowScale} ${mx + uy * 5 - ux * arrowScale},${my - ux * 5 - uy * arrowScale}`
+            // Arah panah berdasarkan nilai daya (bukan referensi gambar):
+            //   daya > 0 → power keluar dari gi1 menuju gi2  → panah ke arah gi2
+            //   daya < 0 → power masuk ke gi1 dari gi2       → panah ke arah gi1
+            const isOut = conn.daya >= 0
+            const ddx = p2.cx - p1.cx; const ddy = p2.cy - p1.cy
+            const isVert = Math.abs(ddx) < 15
+
+            // Titik & arah panah di tengah jalur orthogonal
+            let arX: number, arY: number, dirX: number, dirY: number
+            if (isVert) {
+              // Jalur vertikal: panah di tengah garis vertikal
+              arX = p1.cx; arY = (p1.cy + p2.cy) / 2
+              dirX = 0; dirY = isOut ? Math.sign(ddy) : -Math.sign(ddy)
+            } else if (Math.abs(ddy) < 15) {
+              // Jalur horizontal: panah di tengah
+              arX = (p1.cx + p2.cx) / 2; arY = p1.cy
+              dirX = isOut ? Math.sign(ddx) : -Math.sign(ddx); dirY = 0
+            } else {
+              // Z-shape: panah di segmen horizontal (midY)
+              const midY = (p1.cy + p2.cy) / 2
+              arX = (p1.cx + p2.cx) / 2; arY = midY
+              dirX = isOut ? Math.sign(ddx) : -Math.sign(ddx); dirY = 0
+            }
+
+            const S = 8  // ukuran panah
+            const px = -dirY; const py = dirX  // perpendicular
+            const pts = `${arX+dirX*S},${arY+dirY*S} ${arX-dirX*S+px*5},${arY-dirY*S+py*5} ${arX-dirX*S-px*5},${arY-dirY*S-py*5}`
+            const mx = arX; const my = arY
 
             return (
               <g key={i}>
-                <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y}
-                  stroke={col} strokeWidth={conn.persen >= 80 ? 3 : 2}
-                  strokeDasharray={conn.persen < 40 ? '6 3' : undefined} />
+                <path d={path} stroke={col} strokeWidth={conn.persen >= 80 ? 3 : 2} fill="none" />
                 <polygon points={pts} fill={col} />
-                {/* Label MW */}
-                <rect x={mx - 26} y={my - 9} width={52} height={16} rx={4} fill="white" opacity={0.9} />
-                <text x={mx} y={my + 4} textAnchor="middle" fontSize={8.5} fontWeight="700" fill={col}>
-                  {fmtMw(conn.daya)} MW  {conn.persen > 0 ? `${conn.persen.toFixed(0)}%` : ''}
+                <rect x={mx-28} y={my-9} width={56} height={17} rx={4} fill="white" opacity={0.92} />
+                <text x={mx} y={my+4} textAnchor="middle" fontSize={8} fontWeight="700" fill={col}>
+                  {fmtMw(conn.daya)}MW {conn.persen>0?`${conn.persen.toFixed(0)}%`:''}
                 </text>
               </g>
             )
           })}
 
+          {/* ── External nodes (kotak putus-putus) + koneksi ── */}
+          {external.map((ext, i) => {
+            const src = pos[ext.gi1]
+            if (!src) return null
+            const col = connColor(ext.persen)
+
+            if (ext.extPos) {
+              // Tampilkan sebagai kotak external + garis
+              const { cx, cy, label } = ext.extPos
+              const lines = label.split('\n')
+              const bw = 80; const bh = lines.length > 1 ? 34 : 22
+              const path = routePath(src.cx, src.cy, cx, cy)
+              const mx = (src.cx + cx) / 2; const my = (src.cy + cy) / 2
+              return (
+                <g key={i}>
+                  <path d={path} stroke={col} strokeWidth={1.5} fill="none" strokeDasharray="5 3" />
+                  {/* Arrow */}
+                  <polygon points={`${mx},${my+6} ${mx-4},${my-2} ${mx+4},${my-2}`} fill={col} opacity={0.7} />
+                  {/* External node box */}
+                  <rect x={cx-bw/2} y={cy-bh/2} width={bw} height={bh} rx={4}
+                    fill="#f0f9ff" stroke="#93c5fd" strokeWidth={1.5} strokeDasharray="4 2" />
+                  {lines.map((ln, li) => (
+                    <text key={li} x={cx} y={cy - (lines.length-1)*7 + li*14}
+                      textAnchor="middle" fontSize={8.5} fontWeight="700" fill="#1e40af">{ln}</text>
+                  ))}
+                  {/* MW label */}
+                  <text x={(src.cx+cx)/2+4} y={(src.cy+cy)/2-4} fontSize={7.5} fill={col} fontWeight="600">
+                    {fmtMw(ext.daya)}MW
+                  </text>
+                </g>
+              )
+            }
+            return null
+          })}
+
           {/* ── Node GI ── */}
           {gis.map(gi => {
-            const { x, y } = pos[gi.gi]
-            const nx = x - NODE_W / 2
-            const ny = y - NODE_H / 2
-            const st = overallStatus(gi)
-            const stCol = { trip: '#dc2626', alarm: '#ea580c', waspada: '#d97706', normal: '#16a34a' }[st]
-            const busKv = gi.busbar[0]?.kv ?? 0
-            const nameShort = gi.gi.length > 22 ? gi.gi.slice(0, 21) + '…' : gi.gi
-
-            // Trafo di bawah node
-            const trafos = trafoByGi[gi.gi] ?? []
-            const trafoY = ny + NODE_H + 30
+            const { cx, cy } = pos[gi.gi]
+            const nx   = cx - GND_W / 2
+            const ny   = cy - GND_H / 2
+            const bBot = cy + GND_H / 2
+            const st   = overallStatus(gi)
+            const busKv    = gi.busbar[0]?.kv ?? 0
+            const busColor = busKv >= 100 ? '#dc2626' : busKv >= 50 ? '#0369a1' : '#dc2626'
+            const nameShort = gi.gi.replace(/^GIS?\s+\d+\s*kV\s*/i, '').replace(/^GIS?\s+/i, '')
 
             return (
               <g key={gi.gi}>
-                {/* Node box */}
-                <rect x={nx} y={ny} width={NODE_W} height={NODE_H} rx={8}
-                  fill="white" stroke="#e2e8f0" strokeWidth={1.5} />
-                {/* Busbar line */}
-                <line x1={nx + 12} y1={y} x2={nx + NODE_W - 12} y2={y}
-                  stroke="#1e40af" strokeWidth={5} strokeLinecap="round" />
-                {/* Status dot */}
-                <circle cx={nx + NODE_W - 14} cy={ny + 14} r={5} fill={stCol} />
-                {/* GI name */}
-                <text x={nx + 10} y={ny + 17} fontSize={9.5} fontWeight="700" fill="#1f2937">{nameShort}</text>
-                {/* kV label */}
-                {busKv > 0 && (
-                  <text x={nx + 10} y={y + 14} fontSize={8} fill="#6b7280">{busKv} kV</text>
-                )}
-                {/* Tanggal/waktu */}
-                <text x={nx + NODE_W - 10} y={ny + NODE_H - 8} textAnchor="end" fontSize={7.5} fill="#9ca3af">
-                  {gi.tanggal} {gi.waktu}
+                {/* Node background */}
+                <rect x={nx} y={ny} width={GND_W} height={GND_H} rx={6}
+                  fill="white" stroke="#cbd5e1" strokeWidth={1.5} />
+                {/* Busbar (tebal, warna sesuai tegangan) */}
+                <line x1={nx+10} y1={cy} x2={nx+GND_W-10} y2={cy}
+                  stroke={busColor} strokeWidth={6} strokeLinecap="round" />
+                {/* Status indicator */}
+                <circle cx={nx+GND_W-12} cy={ny+12} r={5} fill={stColors[st]} />
+                {/* Nama GI */}
+                <text x={cx} y={ny+14} textAnchor="middle" fontSize={9} fontWeight="800" fill="#1e293b">
+                  {nameShort.length > 18 ? nameShort.slice(0, 17)+'…' : nameShort}
+                </text>
+                {/* kV + waktu */}
+                <text x={nx+8} y={bBot-5} fontSize={7.5} fill={busColor} fontWeight="600">
+                  {busKv>0?`${busKv} kV`:'150 kV'}
+                </text>
+                <text x={nx+GND_W-8} y={bBot-5} textAnchor="end" fontSize={7} fill="#94a3b8">
+                  {gi.waktu}
                 </text>
 
                 {/* Trafo di bawah node */}
-                {trafos.slice(0, 2).map((t, ti) => {
-                  const tx = nx + 36 + ti * 72
-                  const tcol = bayLineColor(t.persen, t.daya)
-                  const isRev = t.daya < 0
-                  const tShort = t.nama.replace(/TRF#?|TRAFO\s*/i, 'T').slice(0, 8)
-                  return (
-                    <g key={t.nama}>
-                      {/* Line from busbar to trafo */}
-                      <line x1={tx} y1={ny + NODE_H} x2={tx} y2={trafoY} stroke="#6d28d9" strokeWidth={1.5} />
-                      {/* Trafo symbol */}
-                      <circle cx={tx} cy={trafoY + 10} r={10} fill="white" stroke="#6d28d9" strokeWidth={1.5} />
-                      <circle cx={tx} cy={trafoY + 26} r={10} fill="white" stroke="#6d28d9" strokeWidth={1.5} />
-                      {/* Arrow */}
-                      {!isRev
-                        ? <polygon points={`${tx},${trafoY+42} ${tx-4},${trafoY+35} ${tx+4},${trafoY+35}`} fill={tcol} />
-                        : <polygon points={`${tx},${trafoY-4} ${tx-4},${trafoY+4} ${tx+4},${trafoY+4}`} fill={tcol} />
-                      }
-                      {/* Label */}
-                      <text x={tx} y={trafoY + 56} textAnchor="middle" fontSize={7.5} fill="#374151" fontWeight="600">{tShort}</text>
-                      <text x={tx} y={trafoY + 66} textAnchor="middle" fontSize={7} fill={tcol}>
-                        {fmtMw(t.daya)}MW
-                      </text>
-                    </g>
-                  )
-                })}
-
-                {/* Koneksi eksternal (garis pendek ke luar node) */}
-                {external.filter(e => e.gi1 === gi.gi).map((ext, ei) => {
-                  const side = (ei % 2 === 0) ? -1 : 1   // kiri atau kanan
-                  const ex1 = side < 0 ? nx : nx + NODE_W
-                  const ex2 = ex1 + side * 40
-                  const ey  = y - 10 + ei * 14
-                  const ecol = connColor(ext.persen)
-                  return (
-                    <g key={ext.extLabel + ei}>
-                      <line x1={ex1} y1={ey} x2={ex2} y2={ey} stroke={ecol} strokeWidth={1.5} strokeDasharray="4 2" />
-                      <text x={ex2 + side * 2} y={ey + 4} fontSize={7.5} fill={ecol}
-                        textAnchor={side < 0 ? 'end' : 'start'}>
-                        {ext.extLabel.slice(0, 12)}
-                      </text>
-                    </g>
-                  )
-                })}
+                <GiTrafoSvg x={cx} trafos={gi.trafo} busBottom={bBot} />
               </g>
             )
           })}
@@ -760,7 +837,6 @@ export function AliranDayaPage({ lockedGis }: AliranDayaPageProps) {
           <span className="flex items-center gap-1.5"><span className="inline-block w-3 h-3 rounded-full bg-orange-500" /> Alarm ≥80%</span>
           <span className="flex items-center gap-1.5"><span className="inline-block w-3 h-3 rounded-full bg-red-600" /> Overload ≥100%</span>
           <span className="flex items-center gap-1.5"><span className="inline-block w-3 h-1 bg-violet-700 mt-1" /> Trafo</span>
-          <span className="flex items-center gap-1.5"><span className="text-[10px] font-bold border border-gray-400 px-1">CB</span> PMT</span>
         </div>
       )}
 
