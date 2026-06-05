@@ -24,7 +24,7 @@ interface GatewaySettingsModalProps {
   onSaveRecipients: (list: GatewayRecipient[]) => void | Promise<void>
 }
 
-interface AiConfig { apiKey: string; quality: 'low' | 'medium' | 'high' }
+interface AiConfig { apiKey: string; quality: 'low' | 'medium' | 'high'; textModel: string }
 
 const TYPE_META: Record<RecipientType, { label: string; icon: React.ElementType; color: string; hint: string }> = {
   alias:   { label: 'Alias',   icon: Hash,  color: 'text-purple-600 bg-purple-50 border-purple-200', hint: 'Nama alias grup (e.g. alert-it)' },
@@ -44,7 +44,7 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
   const [localCfg, setLocalCfg] = useState<GatewayConfig>(config)
   const [localRec, setLocalRec] = useState<GatewayRecipient[]>(recipients)
   const [showKey, setShowKey] = useState(false)
-  const [aiCfg, setAiCfg] = useState<AiConfig>({ apiKey: '', quality: 'medium' })
+  const [aiCfg, setAiCfg] = useState<AiConfig>({ apiKey: '', quality: 'medium', textModel: 'gpt-5.5' })
   const [showAiKey, setShowAiKey] = useState(false)
   const [testResult, setTestResult] = useState<boolean | null>(null)
   const [testing, setTesting] = useState(false)
@@ -82,7 +82,7 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
       resetForm()
       // Muat konfigurasi AI (lazy, hanya saat modal dibuka)
       fetchSetting<AiConfig>('ai_config', token).then(v => {
-        if (v) setAiCfg({ apiKey: v.apiKey ?? '', quality: v.quality ?? 'medium' })
+        if (v) setAiCfg({ apiKey: v.apiKey ?? '', quality: v.quality ?? 'medium', textModel: v.textModel || 'gpt-5.5' })
       })
     }
   }, [open, config, recipients, token])
@@ -493,6 +493,20 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
               ))}
             </div>
             <p className="text-xs text-gray-400 mt-1.5">Makin tinggi makin bagus & makin mahal. Disarankan "Sedang".</p>
+          </div>
+
+          <div>
+            <label className="field-label">Model Prompt Builder (GPT)</label>
+            <input
+              type="text"
+              placeholder="gpt-5.5"
+              value={aiCfg.textModel}
+              onChange={e => setAiCfg(prev => ({ ...prev, textModel: e.target.value }))}
+              className="field-input font-mono"
+            />
+            <p className="text-xs text-gray-400 mt-1.5">
+              Model GPT yang menganalisis template & menulis ulang prompt (alur: GPT → Prompt Builder → gpt-image-1). Default <code>gpt-5.5</code>. Ganti dengan nama model lain bila perlu (mis. <code>gpt-4o</code>).
+            </p>
           </div>
         </div>
       )}

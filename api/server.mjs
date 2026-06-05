@@ -308,7 +308,7 @@ async function initDB() {
         { id: '3', name: 'Grup Gangguan PLN',      destination: 'gangguan-pln',    type: 'alias' },
       ],
       gateway_config:    { url: '', apiKey: '', from: '' },
-      ai_config:         { apiKey: '', quality: 'medium' },
+      ai_config:         { apiKey: '', quality: 'medium', textModel: 'gpt-5.5' },
       manuver_templates: [],
     }
     for (const [key, value] of Object.entries(SETTINGS_SEEDS)) {
@@ -648,46 +648,73 @@ app.post('/api/flyer/ai', requireAnyAuth, h(async (req, res) => {
     } catch { /* skip foto bermasalah */ }
   }
 
-  const prompt = buildAiFlyerPrompt(p, hasTemplate, photos.length > 0)
+  const draftPrompt = buildAiFlyerPrompt(p, hasTemplate, photos.length > 0)
+  const textModel = (cfg.textModel && String(cfg.textModel).trim()) || 'gpt-5.5'
 
-  let result
+  // ── Step 1: Prompt Builder — LLM (vision) lihat template + draft → prompt optimal ──
+  let finalPrompt = draftPrompt
+  try {
+    const builderContent = [{
+      type: 'text',
+      text: `You are an expert prompt engineer for the image model gpt-image-1. The attached image is the reference PLN flyer TEMPLATE that must be replicated. Rewrite the DRAFT below into ONE cohesive, highly-detailed English image-generation prompt that makes gpt-image-1 reproduce the template's exact layout, composition, spacing, alignment, hierarchy, colors and typography, while REPLACING all text with the given data and using the provided real photos. Keep every Indonesian word and number EXACTLY. Output ONLY the final prompt text — no preamble, no quotes, no explanations.\n\nDRAFT:\n${draftPrompt}`,
+    }]
+    if (hasTemplate) {
+      builderContent.push({ type: 'image_url', image_url: { url: `data:${inputImages[0].type};base64,${inputImages[0].buf.toString('base64')}` } })
+    }
+    const r1 = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${cfg.apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: textModel, messages: [{ role: 'user', content: builderContent }] }),
+    })
+    const d1 = await r1.json()
+    if (!r1.ok) throw new Error(d1?.error?.message || `OpenAI error ${r1.status}`)
+    const built = d1?.choices?.[0]?.message?.content
+    if (built && String(built).trim()) finalPrompt = String(built).trim()
+  } catch (e) {
+    console.error('[flyer/ai] Prompt builder gagal, pakai draft:', e?.message || e)
+    // tetap lanjut dengan draftPrompt
+  }
+
+  // ── Step 2: gpt-image-1 — template + foto sebagai referensi gambar ──
+  let b64
   try {
     if (inputImages.length) {
       const fd = new FormData()
       fd.append('model', 'gpt-image-1')
-      fd.append('prompt', prompt)
+      fd.append('prompt', finalPrompt)
       fd.append('size', size)
       fd.append('quality', quality)
       for (const im of inputImages) fd.append('image[]', new Blob([im.buf], { type: im.type }), im.name)
-      const resp = await fetch('https://api.openai.com/v1/images/edits', {
+      const r2 = await fetch('https://api.openai.com/v1/images/edits', {
         method: 'POST',
         headers: { Authorization: `Bearer ${cfg.apiKey}` },
         body: fd,
       })
-      result = await resp.json()
-      if (!resp.ok) throw new Error(result?.error?.message || `OpenAI error ${resp.status}`)
+      const d2 = await r2.json()
+      if (!r2.ok) throw new Error(d2?.error?.message || `OpenAI error ${r2.status}`)
+      b64 = d2?.data?.[0]?.b64_json
     } else {
-      const resp = await fetch('https://api.openai.com/v1/images/generations', {
+      const r2 = await fetch('https://api.openai.com/v1/images/generations', {
         method: 'POST',
         headers: { Authorization: `Bearer ${cfg.apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: 'gpt-image-1', prompt, size, quality, n: 1 }),
+        body: JSON.stringify({ model: 'gpt-image-1', prompt: finalPrompt, size, quality, n: 1 }),
       })
-      result = await resp.json()
-      if (!resp.ok) throw new Error(result?.error?.message || `OpenAI error ${resp.status}`)
+      const d2 = await r2.json()
+      if (!r2.ok) throw new Error(d2?.error?.message || `OpenAI error ${r2.status}`)
+      b64 = d2?.data?.[0]?.b64_json
     }
   } catch (e) {
     console.error('[flyer/ai] OpenAI gagal:', e?.message || e)
     return res.status(502).json({ error: e?.message || 'Gagal memanggil OpenAI' })
   }
 
-  const b64 = result?.data?.[0]?.b64_json
   if (!b64) {
-    console.error('[flyer/ai] Respons OpenAI tanpa gambar:', JSON.stringify(result)?.slice(0, 500))
+    console.error('[flyer/ai] gpt-image-1 tidak mengembalikan gambar')
     return res.status(502).json({ error: 'OpenAI tidak mengembalikan gambar.' })
   }
   const filename = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}_aiflyer.png`
   writeFileSync(join(UPLOADS_DIR, filename), Buffer.from(b64, 'base64'))
-  res.json({ url: `/api/uploads/${filename}` })
+  res.json({ url: `/api/uploads/${filename}`, prompt: finalPrompt })
 }))
 
 // ── Auth ──────────────────────────────────────────────────────
