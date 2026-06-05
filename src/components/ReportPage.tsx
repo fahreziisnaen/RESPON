@@ -1,6 +1,6 @@
 import { useState, useRef, useMemo, useEffect } from 'react'
 import { format, subDays, startOfMonth } from 'date-fns'
-import { FileBarChart, Download, Loader2, CalendarDays } from 'lucide-react'
+import { FileBarChart, Download, Loader2, CalendarDays, Database, ClipboardList } from 'lucide-react'
 import type { ReportPeriode, ReportBebanRecord, ReportThresholds } from '../types'
 import { SearchableSelect } from './ui/SearchableSelect'
 import { fetchReportBeban, fetchReportBebanBatch } from '../lib/report-api'
@@ -18,6 +18,7 @@ import { ReportDocument } from './report/ReportDocument'
 import { RekapDocument } from './report/RekapDocument'
 import { DailyDocument, DailyDetailDocument, type DailyItem } from './report/DailyDocument'
 import { DetailAllDocument, type DetailItem } from './report/DetailAllDocument'
+import { PekerjaanFlyerReport } from './report/PekerjaanFlyerReport'
 import { fmtDateLong } from './report/ui'
 
 interface ReportPageProps {
@@ -56,6 +57,7 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
   const thr = thresholds ?? DEFAULT_THRESHOLDS
   const today = format(new Date(), 'yyyy-MM-dd')
   const multiAllowed = giOptions.length > 1
+  const [category, setCategory] = useState<'beban' | 'pekerjaan'>('beban')
   const [reportKind, setReportKind] = useState<ReportKind>('harian')
   const [mode, setMode] = useState<ReportMode>('per-gi')
   const [gi, setGi] = useState(lockedGi ?? giOptions[0] ?? '')
@@ -258,12 +260,43 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
     ? 'Mengunggah PDF ke server…'
     : 'Membuka daftar penerima…'
 
+  const categoryToggle = (
+    <div className="card-section">
+      <div className="card-section-body">
+        <label className="field-label">Kategori Laporan</label>
+        <div className="flex rounded-xl border border-pln-border overflow-hidden text-sm font-semibold">
+          {([['beban', 'Beban GI', Database], ['pekerjaan', 'Progress Pekerjaan', ClipboardList]] as [typeof category, string, typeof Database][]).map(([c, label, Icon]) => (
+            <button key={c} type="button" onClick={() => setCategory(c)}
+              className={`flex-1 py-2 flex items-center justify-center gap-1.5 transition-colors ${category === c ? 'bg-pln-blue text-white' : 'bg-white text-gray-500 hover:bg-pln-surface'}`}>
+              <Icon className="h-3.5 w-3.5" /> {label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+
+  if (category === 'pekerjaan') {
+    return (
+      <div className="space-y-4">
+        {categoryToggle}
+        <PekerjaanFlyerReport
+          lockedGis={lockedGi ? [lockedGi] : undefined}
+          gatewayOnline={gatewayOnline}
+          gatewayConfigured={gatewayConfigured}
+          onSendViaGateway={onSendViaGateway}
+        />
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-4">
+      {categoryToggle}
       <div className="card-section">
         <div className="card-section-header">
           <div className="section-dot bg-emerald-50"><FileBarChart className="h-3.5 w-3.5 text-emerald-600" /></div>
-          <span className="text-sm font-semibold text-gray-700">Generate Laporan</span>
+          <span className="text-sm font-semibold text-gray-700">Generate Laporan Beban</span>
         </div>
         <div className="card-section-body">
 

@@ -50,7 +50,7 @@ const PAGE_META: Record<PageType, { title: string; subtitle: string; icon: React
   trending: { title: 'Trending', subtitle: 'Tren aktivitas & beban gardu induk', icon: TrendingUp, color: 'text-emerald-600' },
   aliran_daya: { title: 'Aliran Daya GI', subtitle: 'Visualisasi arah aliran daya berdasarkan jurnal beban terakhir', icon: Zap, color: 'text-sky-600' },
   temuan: { title: 'Temuan Anomali / Alarm GI', subtitle: 'Laporan temuan anomali dan tindak lanjut', icon: AlertTriangle, color: 'text-red-500' },
-  report: { title: 'Generate Laporan', subtitle: 'Laporan mingguan & bulanan beban GI (PDF)', icon: FileText, color: 'text-emerald-600' },
+  report: { title: 'Generate Laporan', subtitle: 'Laporan beban GI (PDF) & flyer progress pekerjaan (gambar)', icon: FileText, color: 'text-emerald-600' },
 }
 
 const NAV_ITEMS: { id: PageType; label: string; icon: React.ElementType }[] = [
