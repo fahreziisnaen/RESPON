@@ -893,7 +893,7 @@ app.post('/api/gangguan', requireAnyAuth, h(async (req, res) => {
   // Cek duplikat: type + tanggal + waktu + lokasi + jenis_gangguan harus unik
   // jenis_gangguan membedakan manuver Pembebasan vs Penormalan (keduanya valid di hari yang sama)
   // Normalise waktu: NULL dan '' keduanya dianggap "tanpa waktu" agar perbandingan konsisten
-  if (p.tanggal && p.lokasi) {
+  if (p.tanggal) {
     const waktuVal = p.waktu || null
     const [[dup]] = await pool.execute(
       `SELECT id, created_at FROM gangguan

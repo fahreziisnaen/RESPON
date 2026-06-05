@@ -62,7 +62,7 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
           <tbody>
             {computed.penghantarStats.map(p => (
               <tr key={p.nama}>
-                <C>{p.nama}</C><C>{p.max}%</C><C>{p.dayaAtMax} MW</C><C>{p.min}%</C><C>{p.avg}%</C>
+                <C>{p.nama}</C><C>{p.max}%</C><C>{p.dayaAtMax ? `${p.dayaAtMax} MW` : '—'}</C><C>{p.min}%</C><C>{p.avg}%</C>
                 <C>{p.trendPct > 0 ? `+${p.trendPct}%` : `${p.trendPct}%`}</C>
                 <C><StatusBadge status={p.maxStatus} domain="loading" /></C>
               </tr>
@@ -84,7 +84,7 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
             <tbody>
               {computed.anotherBayStats.map(p => (
                 <tr key={p.nama}>
-                  <C>{p.nama}</C><C>{p.max}%</C><C>{p.dayaAtMax} MW</C><C>{p.min}%</C><C>{p.avg}%</C>
+                  <C>{p.nama}</C><C>{p.max}%</C><C>{p.dayaAtMax ? `${p.dayaAtMax} MW` : '—'}</C><C>{p.min}%</C><C>{p.avg}%</C>
                   <C>{p.trendPct > 0 ? `+${p.trendPct}%` : `${p.trendPct}%`}</C>
                   <C><StatusBadge status={p.maxStatus} domain="loading" /></C>
                 </tr>
@@ -107,7 +107,7 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
           <tbody>
             {computed.trafoStats.map(p => (
               <tr key={p.nama}>
-                <C>{p.nama}</C><C>{p.max}%</C><C>{p.dayaAtMax} MW</C><C>{p.min}%</C><C>{p.avg}%</C>
+                <C>{p.nama}</C><C>{p.max}%</C><C>{p.dayaAtMax ? `${p.dayaAtMax} MW` : '—'}</C><C>{p.min}%</C><C>{p.avg}%</C>
                 <C>{p.trendPct > 0 ? `+${p.trendPct}%` : `${p.trendPct}%`}</C>
                 <C><StatusBadge status={p.maxStatus} domain="loading" /></C>
               </tr>

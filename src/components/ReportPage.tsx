@@ -42,7 +42,7 @@ type Result =
   | { kind: 'rekap'; rekap: RekapData; narrative: string[]; recommendations: string[] }
   | { kind: 'detail-all'; items: DetailItem[] }
   | { kind: 'daily'; gi: string; tanggal: string; records: ReportBebanRecord[]; recommendations: string[] }
-  | { kind: 'daily-rekap'; tanggal: string; rekap: RekapData; narrative: string[]; recommendations: string[] }
+  | { kind: 'daily-rekap'; tanggal: string; waktu?: string; rekap: RekapData; narrative: string[]; recommendations: string[] }
   | { kind: 'daily-detail'; tanggal: string; items: DailyItem[] }
 
 function buildSingle(gi: string, records: ReportBebanRecord[], thr: ReportThresholds): SingleData {
@@ -107,7 +107,7 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
       return generateDailyWaMessage(result.gi, result.tanggal, result.records, thr, ultgName, result.recommendations)
     }
     if (result.kind === 'daily-rekap') {
-      return generateRekapDailyWaMessage(result.rekap, result.tanggal, result.recommendations, scopeName, ultgName)
+      return generateRekapDailyWaMessage(result.rekap, result.tanggal, result.recommendations, scopeName, ultgName, result.waktu)
     }
     if (result.kind === 'daily-detail') {
       const body = result.items.map(it => {
@@ -174,7 +174,13 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
           if (mode === 'rekap') {
             const items = batch.map(({ gi, records }) => ({ gi, computed: computeReport(records, gi, thr) }))
             const rekap = computeRekap(items)
-            setResult({ kind: 'daily-rekap', tanggal: tanggalHarian, rekap, narrative: generateRekapNarrative(rekap, scopeName), recommendations: generateRekapRecommendations(rekap) })
+            // Jam representatif: waktu yang paling sering muncul lintas semua record
+            const freq = new Map<string, number>()
+            for (const { records } of batch)
+              for (const r of records)
+                if (r.waktu) freq.set(r.waktu, (freq.get(r.waktu) ?? 0) + 1)
+            const waktuRep = [...freq.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]?.slice(0, 5)
+            setResult({ kind: 'daily-rekap', tanggal: tanggalHarian, waktu: waktuRep, rekap, narrative: generateRekapNarrative(rekap, scopeName), recommendations: generateRekapRecommendations(rekap) })
           } else {
             setResult({ kind: 'daily-detail', tanggal: tanggalHarian, items: batch })
           }

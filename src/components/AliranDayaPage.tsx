@@ -509,7 +509,7 @@ function connColor(persen: number): string {
   if (persen >= 100) return '#dc2626'
   if (persen >= 80)  return '#ea580c'
   if (persen >= 60)  return '#d97706'
-  return '#dc2626'   // merah = 150kV (sesuai referensi)
+  return '#0369a1'   // biru = pembebanan normal (<60%)
 }
 
 /** Trafo satu kolom vertikal di bawah busbar */

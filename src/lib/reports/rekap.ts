@@ -2,7 +2,7 @@ import { format, parseISO } from 'date-fns'
 import { id as idLocale } from 'date-fns/locale'
 import type { StatusLevel } from '../../types'
 import type { ReportComputed } from './compute'
-import { worstStatus, STATUS_LABEL, statusLabel } from './thresholds'
+import { worstStatus, STATUS_LABEL } from './thresholds'
 import { fmtId } from './daily'
 
 const fmtDateLong = (s: string) => { try { return format(parseISO(s), 'd MMMM yyyy', { locale: idLocale }) } catch { return s } }
@@ -128,9 +128,15 @@ export function generateRekapNarrative(r: RekapData, scopeName: string): string[
   return out
 }
 
+const stEmoji = (s: StatusLevel): string =>
+  s === 'trip' ? '🛑' : s === 'alarm' ? '🔴' : s === 'waspada' ? '⚠️' : ''
+
+/** Daya MW dengan tanda eksplisit: + = keluar (export), − = masuk (import). */
+const dayaSigned = (d: number): string => `${d > 0 ? '+' : ''}${fmtId(d)} MW`
+
 /**
- * Format WA terstruktur untuk Rekap Semua GI — harian.
- * Satu pesan per hari, data tertinggi/terburuk lintas semua GI.
+ * Format WA ringkas untuk Rekap Semua GI — harian.
+ * Status GI dikelompokkan + sorotan tertinggi lintas GI (bukan daftar penuh per kategori).
  */
 export function generateRekapDailyWaMessage(
   rekap: RekapData,
@@ -138,89 +144,61 @@ export function generateRekapDailyWaMessage(
   recommendations: string[],
   scopeName: string,
   ultgName?: string,
+  waktu?: string,
 ): string {
   const parts: string[] = []
 
   // ── Header ──
-  parts.push(`*REKAP JURNAL BEBAN — ${scopeName.toUpperCase()}*`)
-  parts.push(`📅 ${fmtDateLong(tanggal)}`)
+  parts.push(`*REKAP BEBAN — ${scopeName.toUpperCase()}*`)
+  parts.push(`📅 ${fmtDateLong(tanggal)}${waktu ? ` · ${waktu} WIB` : ''}`)
   parts.push(`${rekap.giCount} GI · ${rekap.totalEntries} data`)
   parts.push('')
 
-  // ── A. Beban Puncak ──
-  parts.push('*A. Beban Puncak*')
+  // ── Status GI (dikelompokkan per level) ──
+  const byStatus = (lvl: StatusLevel) => rekap.rows.filter(r => r.overall === lvl).map(r => r.gi)
+  const normal = byStatus('normal'), waspada = byStatus('waspada'), alarm = byStatus('alarm'), trip = byStatus('trip')
+  parts.push('*Status GI:*')
+  parts.push(`✅ Normal: ${normal.length ? normal.join(', ') : '—'}`)
+  parts.push(`⚠️ Waspada: ${waspada.length ? waspada.join(', ') : '—'}`)
+  parts.push(`🔴 Alarm: ${alarm.length ? alarm.join(', ') : '—'}`)
+  if (trip.length) parts.push(`🛑 Overload: ${trip.join(', ')}`)
   parts.push('')
 
-  // 1. Tegangan Busbar — per GI
-  const rowsWithKv = rekap.rows.filter(r => r.teganganMax > 0)
-  if (rowsWithKv.length) {
-    parts.push('*1. Tegangan Busbar*')
-    for (const r of rowsWithKv) {
-      const kondisi = r.teganganStatus === 'normal' ? 'Normal' : statusLabel(r.teganganStatus, 'tegangan')
-      const range = r.teganganMin === r.teganganMax
-        ? `${fmtId(r.teganganMax)} kV`
-        : `${fmtId(r.teganganMin)}–${fmtId(r.teganganMax)} kV`
-      parts.push(`- ${r.gi} : *${kondisi}* (${range})`)
+  // ── Tertinggi Hari Ini (lintas GI) ──
+  const tp = rekap.topPenghantar[0]
+  const tt = rekap.topTrafo[0]
+  const suhuTop = rekap.rows.filter(r => r.suhu && r.suhu.value > 0)
+    .sort((a, b) => b.suhu!.value - a.suhu!.value)[0]
+  if (tp || tt || suhuTop) {
+    parts.push('*Tertinggi Hari Ini:*')
+    if (tp) {
+      const dayaStr = tp.daya ? ` / ${dayaSigned(tp.daya)}` : ''
+      const em = stEmoji(tp.status)
+      parts.push(`📊 ${tp.nama} (${tp.gi}) — ${fmtId(tp.value)}%${dayaStr}${em ? ` ${em}` : ''}`)
+    }
+    if (tt) {
+      const dayaStr = tt.daya ? ` / ${dayaSigned(tt.daya)}` : ''
+      const em = stEmoji(tt.status)
+      parts.push(`🔋 ${tt.nama} (${tt.gi}) — ${fmtId(tt.value)}%${dayaStr}${em ? ` ${em}` : ''}`)
+    }
+    if (suhuTop) {
+      const s = suhuTop.suhu!
+      const em = stEmoji(s.status)
+      parts.push(`🌡️ ${s.nama} (${suhuTop.gi}) — ${s.metric} ${fmtId(s.value)}°C${em ? ` ${em}` : ''}`)
     }
     parts.push('')
   }
 
-  // 2. Beban Penghantar — semua GI, non-normal diberi label status
-  const rowsWithPeng = rekap.rows.filter(r => r.penghantar)
-  if (rowsWithPeng.length) {
-    parts.push('*2. Beban Penghantar*')
-    for (const r of rowsWithPeng) {
-      const p = r.penghantar!
-      const stLabel = p.status !== 'normal' ? ` — *${statusLabel(p.status, 'loading')}*` : ''
-      const dayaStr = p.daya ? ` / *${fmtId(p.daya)} MW*` : ''
-      parts.push(`- ${r.gi} : *${p.nama}* (*${fmtId(p.value)}%*${dayaStr})${stLabel}`)
-    }
-    parts.push('')
-  }
-
-  // 3. Beban Trafo — semua GI, non-normal diberi label status
-  const rowsWithTrafo = rekap.rows.filter(r => r.trafo)
-  if (rowsWithTrafo.length) {
-    parts.push('*3. Beban Trafo*')
-    for (const r of rowsWithTrafo) {
-      const t = r.trafo!
-      const stLabel = t.status !== 'normal' ? ` — *${statusLabel(t.status, 'loading')}*` : ''
-      const dayaStr = t.daya ? ` / *${fmtId(t.daya)} MW*` : ''
-      parts.push(`- ${r.gi} : *${t.nama}* (*${fmtId(t.value)}%*${dayaStr})${stLabel}`)
-    }
-    parts.push('')
-  }
-
-  // 4. Kondisi Suhu — semua GI, non-normal diberi label status
-  const rowsWithSuhu = rekap.rows.filter(r => r.suhu && r.suhu.value > 0)
-  if (rowsWithSuhu.length) {
-    parts.push('*4. Kondisi Suhu*')
-    for (const r of rowsWithSuhu) {
-      const s = r.suhu!
-      const stLabel = s.status !== 'normal' ? ` — *${statusLabel(s.status, 'suhu')}*` : ''
-      parts.push(`- ${r.gi} : *${s.nama}*, ${s.metric} *${fmtId(s.value)}°C*${stLabel}`)
-    }
-    parts.push('')
-  }
-
-  // 5. Status per GI
-  parts.push('*5. Status per GI*')
-  for (const r of rekap.rows) {
-    const st = r.overall === 'normal' ? 'Normal' : statusLabel(r.overall, 'umum')
-    parts.push(`- ${r.gi} : *${st}*`)
-  }
-  parts.push('')
-
-  // ── B. Rekomendasi ──
+  // ── Rekomendasi ──
   if (recommendations.length) {
-    parts.push('*B. Rekomendasi*')
+    parts.push('*Rekomendasi:*')
     for (const rec of recommendations) parts.push(`- ${rec}`)
     parts.push('')
   }
 
-  parts.push('📎 _Detail tabel lengkap ada pada PDF terlampir._')
+  parts.push('📎 Detail di PDF terlampir')
   parts.push('')
-  parts.push('_Terimakasih_')
+  parts.push('Terimakasih')
   if (ultgName) parts.push(`_${ultgName}_`)
 
   return parts.join('\n')
