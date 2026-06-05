@@ -978,6 +978,37 @@ app.get('/api/trending/activity', requireAnyAuth, h(async (req, res) => {
   res.json(rows)
 }))
 
+// ── Aliran Daya: record jurnal_beban terbaru per GI ─────────────────────────
+app.get('/api/beban/latest', requireAnyAuth, h(async (req, res) => {
+  const session = req.authSession
+  const giFilter = session.role === 'admin_gi' && session.gi
+    ? session.gi.split(',').map(s => s.trim()).filter(Boolean)
+    : null
+
+  const filterClause = giFilter ? `AND lokasi IN (${giFilter.map(() => '?').join(',')})` : ''
+
+  const [rows] = await pool.execute(
+    `SELECT g.id, g.lokasi, g.tanggal, g.waktu, g.data_json
+     FROM gangguan g
+     INNER JOIN (
+       SELECT lokasi, MAX(id) AS max_id
+       FROM gangguan
+       WHERE type = 'jurnal_beban' ${filterClause}
+       GROUP BY lokasi
+     ) latest ON g.id = latest.max_id
+     ORDER BY g.lokasi`,
+    giFilter ?? [],
+  )
+
+  res.json(rows.map(r => ({
+    id: r.id,
+    gi: r.lokasi,
+    tanggal: r.tanggal,
+    waktu: r.waktu,
+    data: JSON.parse(r.data_json),
+  })))
+}))
+
 app.get('/api/trending/beban', requireAnyAuth, h(async (req, res) => {
   const todayStr = new Date().toISOString().split('T')[0]
   const fromStr = req.query.from || todayStr

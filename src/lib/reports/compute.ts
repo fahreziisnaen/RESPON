@@ -7,6 +7,7 @@ import {
 export interface EquipStat {
   nama: string
   max: number; min: number; avg: number
+  dayaAtMax: number  // MW saat beban % tertinggi
   maxStatus: StatusLevel
   trendPct: number   // perubahan rata-rata paruh-akhir vs paruh-awal (%)
 }
@@ -84,11 +85,13 @@ export function computeReport(
   // Backward compat: record lama mungkin simpan kapasitor di penghantar[]; pisahkan di sini.
   const pNames = uniqNames(records, r => r.penghantar.filter(p => !isKapasitor(p.nama)))
   const penghantarStats: EquipStat[] = pNames.map(nama => {
-    const vals = records.flatMap(r => r.penghantar.filter(p => p.nama === nama).map(p => p.persen))
+    const items = records.flatMap(r => r.penghantar.filter(p => p.nama === nama && !isKapasitor(p.nama)))
+    const vals = items.map(p => p.persen)
     const mx = vals.length ? Math.max(...vals) : 0
+    const mxIdx = vals.indexOf(mx)
     const st = classifyPenghantar(mx, thresholds)
     vals.forEach(v => bump(classifyPenghantar(v, thresholds)))
-    return { nama, max: round(mx), min: round(vals.length ? Math.min(...vals) : 0), avg: round(avg(vals)), maxStatus: st, trendPct: trend(vals) }
+    return { nama, max: round(mx), min: round(vals.length ? Math.min(...vals) : 0), avg: round(avg(vals)), dayaAtMax: mxIdx >= 0 ? round(items[mxIdx].daya, 2) : 0, maxStatus: st, trendPct: trend(vals) }
   }).sort((a, b) => b.max - a.max)
 
   // ── Another Bay stats (kapasitor + items dari anotherBay[]) ──
@@ -98,25 +101,29 @@ export function computeReport(
     ...r.penghantar.filter(p => isKapasitor(p.nama)),
   ])
   const anotherBayStats: EquipStat[] = abNames.map(nama => {
-    const vals = records.flatMap(r => [
+    const items = records.flatMap(r => [
       ...(r.anotherBay ?? []).filter(p => p.nama === nama),
       ...r.penghantar.filter(p => p.nama === nama && isKapasitor(p.nama)),
-    ].map(p => p.persen))
+    ])
+    const vals = items.map(p => p.persen)
     const mx = vals.length ? Math.max(...vals) : 0
+    const mxIdx = vals.indexOf(mx)
     const st = classifyKapasitor(mx, thresholds)
     vals.forEach(v => bump(classifyKapasitor(v, thresholds)))
-    return { nama, max: round(mx), min: round(vals.length ? Math.min(...vals) : 0), avg: round(avg(vals)), maxStatus: st, trendPct: trend(vals) }
+    return { nama, max: round(mx), min: round(vals.length ? Math.min(...vals) : 0), avg: round(avg(vals)), dayaAtMax: mxIdx >= 0 ? round(items[mxIdx].daya, 2) : 0, maxStatus: st, trendPct: trend(vals) }
   }).sort((a, b) => b.max - a.max)
 
   // ── Trafo stats ──
   const tNames = uniqNames(records, r => r.trafo)
   const trafoStats: EquipStat[] = tNames.map(nama => {
-    const vals = records.flatMap(r => r.trafo.filter(t => t.nama === nama).map(t => t.persen))
+    const items = records.flatMap(r => r.trafo.filter(t => t.nama === nama))
+    const vals = items.map(t => t.persen)
     const mx = vals.length ? Math.max(...vals) : 0
+    const mxIdx = vals.indexOf(mx)
     const cls = isKapasitor(nama) ? classifyKapasitor : classifyTrafo
     const st = cls(mx, thresholds)
     vals.forEach(v => bump(cls(v, thresholds)))
-    return { nama, max: round(mx), min: round(vals.length ? Math.min(...vals) : 0), avg: round(avg(vals)), maxStatus: st, trendPct: trend(vals) }
+    return { nama, max: round(mx), min: round(vals.length ? Math.min(...vals) : 0), avg: round(avg(vals)), dayaAtMax: mxIdx >= 0 ? round(items[mxIdx].daya, 2) : 0, maxStatus: st, trendPct: trend(vals) }
   }).sort((a, b) => b.max - a.max)
 
   // ── Tegangan (busbar) ──

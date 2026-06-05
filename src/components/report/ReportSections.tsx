@@ -58,11 +58,11 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
           { y: t.penghantar.trip, label: `Overload ${t.penghantar.trip}%`, color: STATUS_COLOR.trip },
         ]} />
         <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 10 }}>
-          <thead><tr><th style={ST.th}>Penghantar</th><th style={ST.th}>Maks</th><th style={ST.th}>Min</th><th style={ST.th}>Rata²</th><th style={ST.th}>Tren</th><th style={ST.th}>Status</th></tr></thead>
+          <thead><tr><th style={ST.th}>Penghantar</th><th style={ST.th}>Maks</th><th style={ST.th}>Daya Maks</th><th style={ST.th}>Min</th><th style={ST.th}>Rata²</th><th style={ST.th}>Tren</th><th style={ST.th}>Status</th></tr></thead>
           <tbody>
             {computed.penghantarStats.map(p => (
               <tr key={p.nama}>
-                <C>{p.nama}</C><C>{p.max}%</C><C>{p.min}%</C><C>{p.avg}%</C>
+                <C>{p.nama}</C><C>{p.max}%</C><C>{p.dayaAtMax} MW</C><C>{p.min}%</C><C>{p.avg}%</C>
                 <C>{p.trendPct > 0 ? `+${p.trendPct}%` : `${p.trendPct}%`}</C>
                 <C><StatusBadge status={p.maxStatus} domain="loading" /></C>
               </tr>
@@ -80,11 +80,11 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
             { y: t.kapasitor?.alarm   ?? 100, label: `Alarm ${t.kapasitor?.alarm ?? 100}%`,  color: STATUS_COLOR.alarm },
           ]} />
           <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 10 }}>
-            <thead><tr><th style={ST.th}>Bay</th><th style={ST.th}>Maks</th><th style={ST.th}>Min</th><th style={ST.th}>Rata²</th><th style={ST.th}>Tren</th><th style={ST.th}>Status</th></tr></thead>
+            <thead><tr><th style={ST.th}>Bay</th><th style={ST.th}>Maks</th><th style={ST.th}>Daya Maks</th><th style={ST.th}>Min</th><th style={ST.th}>Rata²</th><th style={ST.th}>Tren</th><th style={ST.th}>Status</th></tr></thead>
             <tbody>
               {computed.anotherBayStats.map(p => (
                 <tr key={p.nama}>
-                  <C>{p.nama}</C><C>{p.max}%</C><C>{p.min}%</C><C>{p.avg}%</C>
+                  <C>{p.nama}</C><C>{p.max}%</C><C>{p.dayaAtMax} MW</C><C>{p.min}%</C><C>{p.avg}%</C>
                   <C>{p.trendPct > 0 ? `+${p.trendPct}%` : `${p.trendPct}%`}</C>
                   <C><StatusBadge status={p.maxStatus} domain="loading" /></C>
                 </tr>
@@ -103,11 +103,11 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
           { y: t.trafo.trip, label: `Overload ${t.trafo.trip}%`, color: STATUS_COLOR.trip },
         ]} />
         <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 10 }}>
-          <thead><tr><th style={ST.th}>Trafo</th><th style={ST.th}>Maks</th><th style={ST.th}>Min</th><th style={ST.th}>Rata²</th><th style={ST.th}>Tren</th><th style={ST.th}>Status</th></tr></thead>
+          <thead><tr><th style={ST.th}>Trafo</th><th style={ST.th}>Maks</th><th style={ST.th}>Daya Maks</th><th style={ST.th}>Min</th><th style={ST.th}>Rata²</th><th style={ST.th}>Tren</th><th style={ST.th}>Status</th></tr></thead>
           <tbody>
             {computed.trafoStats.map(p => (
               <tr key={p.nama}>
-                <C>{p.nama}</C><C>{p.max}%</C><C>{p.min}%</C><C>{p.avg}%</C>
+                <C>{p.nama}</C><C>{p.max}%</C><C>{p.dayaAtMax} MW</C><C>{p.min}%</C><C>{p.avg}%</C>
                 <C>{p.trendPct > 0 ? `+${p.trendPct}%` : `${p.trendPct}%`}</C>
                 <C><StatusBadge status={p.maxStatus} domain="loading" /></C>
               </tr>
