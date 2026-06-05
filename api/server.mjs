@@ -993,7 +993,7 @@ app.get('/api/beban/latest', requireAnyAuth, h(async (req, res) => {
      INNER JOIN (
        SELECT lokasi, MAX(id) AS max_id
        FROM gangguan
-       WHERE type = 'jurnal_beban' ${filterClause}
+       WHERE type = 'laporan_beban' ${filterClause}
        GROUP BY lokasi
      ) latest ON g.id = latest.max_id
      ORDER BY g.lokasi`,
