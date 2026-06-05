@@ -9,6 +9,7 @@ import { mkdirSync, existsSync, unlink, readdirSync, statSync, writeFileSync, re
 
 const __dirname   = dirname(fileURLToPath(import.meta.url))
 const UPLOADS_DIR = process.env.UPLOADS_DIR ?? join(__dirname, 'uploads')
+const FLYER_TEMPLATE = join(__dirname, 'assets', 'template-ai.jpg')  // referensi layout flyer untuk AI
 const PORT        = parseInt(process.env.PORT ?? '8080')
 const MAX_UPLOAD  = parseInt(process.env.MAX_UPLOAD_BYTES ?? String(10 * 1024 * 1024))
 
@@ -553,7 +554,7 @@ async function getAiConfig() {
   try { return JSON.parse(row.value) } catch { return null }
 }
 
-function buildAiFlyerPrompt(p) {
+function buildAiFlyerPrompt(p, hasTemplate, hasPhotos) {
   const items = (p.items || []).filter(i => i && String(i.pekerjaan || '').trim())
   const total = items.length ? Math.round(items.reduce((s, i) => s + Number(i.persentase || 0), 0) / items.length) : 0
   const steps = items.map((i, idx) => {
@@ -561,43 +562,41 @@ function buildAiFlyerPrompt(p) {
     return `${idx + 1}. ${i.pekerjaan} — ${pct >= 100 ? 'Completed (green checkmark)' : `${pct}% in progress`}`
   }).join('\n')
   const footer = total >= 100 ? 'ALHAMDULILLAH PEKERJAAN AMAN DAN LANCAR' : 'PEKERJAAN BERLANGSUNG — UTAMAKAN K3'
-  const unitBox = [p.uptUltg || '', p.bidangLaporan ? `Bidang ${p.bidangLaporan}` : ''].filter(Boolean).join('\n') || '-'
-  const hasPhotos = Array.isArray(p.photoUrls) && p.photoUrls.length > 0
+  const unitBox = [p.uptUltg || '', p.bidangLaporan ? `BID. ${String(p.bidangLaporan).toUpperCase()}` : ''].filter(Boolean).join('\n') || '-'
 
   return `Create a highly professional corporate maintenance progress flyer for PLN (Perusahaan Listrik Negara Indonesia).
 
-DESIGN OBJECTIVE:
-The flyer must look like it was designed by a professional graphic designer for an official PLN maintenance activity report, suitable for management reporting, executive updates, WhatsApp publication, and social media distribution.
+IMPORTANT:
+${hasTemplate
+  ? '- The FIRST provided image is the official PLN flyer TEMPLATE. Replicate its visual layout, composition, spacing, alignment, hierarchy, proportions, color usage, and overall design language AS CLOSELY AS POSSIBLE.\n- Use the template ONLY as a design/layout reference. Do NOT copy its text or its photos — REPLACE every text field and every photo with the new data and reference photos given below.'
+  : '- Replicate a professional PLN corporate flyer layout with strong grid, spacing, alignment, hierarchy and proportions.'}
+- Keep the same professional corporate appearance and the same visual structure / grid system.
+- Use PLN corporate branding colors. Use clean modern typography. Realistic corporate infographic styling.
+- Maintain the same placement style for logo, title, progress information, maintenance details, status indicators, and footer sections.
+- High readability. Print-ready quality. Professional Indonesian utility company design.
+- Portrait orientation (match the reference template proportions). Ultra sharp text rendering. High resolution.
 
-STYLE:
-- Corporate PLN visual identity
-- Clean modern infographic design
-- Professional engineering report style
-- High readability, premium layout, consistent spacing, strong visual hierarchy
-- Modern industrial aesthetic, real-world maintenance documentation
-- No AI-art feeling, no fantasy elements, no excessive decoration
+TEMPLATE LAYOUT TO REPLICATE:
+- Top-left: PLN lightning-bolt logo with wordmark "PLN UIT JBM".
+- Top-right (dark blue band): right-aligned unit information box.
+- Title block (left): small uppercase kicker, very large bold dark-navy headline, a YELLOW highlight banner line, then a blue location sub-line.
+- Right of the title: a date & time panel with calendar and clock icons.
+- Upper area: large maintenance activity photo(s).
+- Lower-left: vertical maintenance info panel — rows, each with a round blue icon (Pekerjaan, No WP, Jam, Personil, a big Total Progress number, Kondisi Cuaca).
+- Lower-right: a "PROGRESS PEKERJAAN" card with a blue header bar and a numbered checklist; each completed step shows a green circular checkmark on the right.
+- Bottom: a 3-photo gallery strip and a NOTE box.
+- Footer: a full-width dark blue banner with a shield icon and a centered closing statement.
 
-COLOR PALETTE:
-- PLN Blue (#005BAA), Dark Navy, White, PLN Yellow accents, Green completion indicators
+COLOR PALETTE: PLN Blue (#0b4da2 / #005BAA), dark navy, white, yellow accents, green completion indicators.
 
-CANVAS:
-- Vertical flyer, ratio 4:5, high resolution, social media ready
-
-HEADER SECTION:
-Top left: PLN logo with the text "PLN UIT JBM".
-Top right: a unit information box containing exactly these lines:
+DATA TO PLACE — Indonesian text, keep EXACTLY as written, correct spelling, no typos, no overlapping text:
+HEADER UNIT BOX (top-right):
 ${unitBox}
+TITLE (large bold headline): "${p.namaPekerjaan || '-'}"
+LOCATION SUB-LINE: "${p.lokasi || '-'}"
+DATE: ${p.timestamp || '-'}    TIME: ${p.waktuLaporan ? `${p.waktuLaporan} WIB` : '-'}
 
-TITLE (render with strong hierarchy, large bold headline, keep the Indonesian text EXACTLY):
-"${p.namaPekerjaan || '-'}"
-Highlighted subtitle / location banner: "${p.lokasi || '-'}"
-
-DATE & TIME PANEL (professional corporate styling):
-- Calendar icon — date: ${p.timestamp || '-'}
-- Clock icon — time: ${p.waktuLaporan ? `${p.waktuLaporan} WIB` : '-'}
-
-MAIN CONTENT LAYOUT — use a balanced grid system.
-LEFT SIDE — maintenance information panel; each item is a clean white card with a modern flat icon and clean typography:
+INFO PANEL (lower-left):
 - Pekerjaan: ${p.namaPekerjaan || '-'}
 - No Working Permit: ${p.nomorWP || '-'}
 - Jam: ${p.waktuLaporan ? `${p.waktuLaporan} WIB` : '-'}
@@ -605,39 +604,19 @@ LEFT SIDE — maintenance information panel; each item is a clean white card wit
 - Total Progress: ${total}%
 - Kondisi Cuaca: ${p.cuaca || '-'}
 
-RIGHT SIDE — large maintenance activity photo.
-${hasPhotos
-  ? 'IMPORTANT: Real reference photos are provided as input images. Use those exact real photos for the large activity photo and the bottom gallery strip. Do NOT invent or replace them with fictional imagery.'
-  : `PHOTO REQUIREMENTS (documentary, realistic):
-- Realistic PLN technicians in orange coverall uniforms and safety helmets
-- Working on a relay protection panel inside an electrical substation / GIS maintenance environment
-- Industrial cabinet, authentic field documentation style, sharp focus, professional lighting`}
-
-PROGRESS SECTION:
-Title: "PROGRESS PEKERJAAN"
-Display a checklist card with these items (green checkmark for completed, percentage badge otherwise), professional list layout, perfect alignment and equal spacing:
+PROGRESS PEKERJAAN checklist (numbered; green checkmark when completed):
 ${steps || '-'}
 
-BOTTOM SECTION:
-A gallery strip of maintenance documentation photos${hasPhotos ? ' (use the provided reference photos)' : ''}.
+NOTE BOX: ${p.keterangan || '-'}
 
-NOTE BOX:
-NOTE:
-${p.keterangan || '-'}
+FOOTER BANNER TEXT: "${footer}"
 
-FOOTER BANNER:
-A large professional blue banner with a shield icon and success indicator, containing the text:
-"${footer}"
+PHOTOS:
+${hasPhotos
+  ? 'Real field photos are provided as additional input images (after the template). Place those exact real photos into the photo areas (large hero photo + bottom 3-photo gallery strip). Do NOT invent or alter them.'
+  : 'Generate realistic documentary photos of PLN technicians wearing orange coverall uniforms and safety helmets, working on a relay protection panel inside a GIS / electrical substation; industrial cabinet, sharp focus, professional lighting.'}
 
-TYPOGRAPHY:
-- Professional sans-serif, strong title hierarchy, large bold headlines, consistent font sizing
-- No distorted text, no overlapping text, NO spelling errors
-- Sharp, readable Indonesian text — keep all Indonesian words and numbers EXACTLY as written above
-
-QUALITY REQUIREMENTS:
-Must resemble a professional PLN maintenance report / corporate engineering infographic / executive summary flyer / high-end industrial maintenance documentation.
-Avoid: generic AI poster, random decorations, cartoon appearance, unbalanced layout, text misalignment, low-quality typography.
-The final result should look like a flyer created by an experienced corporate graphic designer working for PLN.`
+Avoid: generic AI poster, random decorations, cartoon appearance, unbalanced layout, text misalignment, misspelled text, low-quality typography. The final result must look like a flyer created by an experienced corporate graphic designer working for PLN.`
 }
 
 app.post('/api/flyer/ai', requireAnyAuth, h(async (req, res) => {
@@ -647,32 +626,39 @@ app.post('/api/flyer/ai', requireAnyAuth, h(async (req, res) => {
 
   const quality = ['low', 'medium', 'high', 'auto'].includes(cfg.quality) ? cfg.quality : 'medium'
   const size = '1024x1536'
-  const prompt = buildAiFlyerPrompt(p)
   const photos = Array.isArray(p.photoUrls) ? p.photoUrls.slice(0, 4) : []
+
+  // Kumpulkan gambar input: template (referensi layout) lebih dulu, lalu foto asli
+  const inputImages = []
+  let hasTemplate = false
+  try {
+    inputImages.push({ buf: readFileSync(FLYER_TEMPLATE), type: 'image/jpeg', name: 'template.jpg' })
+    hasTemplate = true
+  } catch { /* template tidak tersedia → lanjut tanpa referensi */ }
+  for (const url of photos) {
+    try {
+      const local = String(url).match(/\/api\/uploads\/([^/?#]+)$/)
+      if (local) {
+        inputImages.push({ buf: readFileSync(join(UPLOADS_DIR, local[1])), type: 'image/jpeg', name: local[1] })
+      } else {
+        const r = await fetch(url)
+        if (!r.ok) continue
+        inputImages.push({ buf: Buffer.from(await r.arrayBuffer()), type: r.headers.get('content-type') || 'image/jpeg', name: 'photo.jpg' })
+      }
+    } catch { /* skip foto bermasalah */ }
+  }
+
+  const prompt = buildAiFlyerPrompt(p, hasTemplate, photos.length > 0)
 
   let result
   try {
-    if (photos.length) {
+    if (inputImages.length) {
       const fd = new FormData()
       fd.append('model', 'gpt-image-1')
       fd.append('prompt', prompt)
       fd.append('size', size)
       fd.append('quality', quality)
-      for (const url of photos) {
-        try {
-          const local = String(url).match(/\/api\/uploads\/([^/?#]+)$/)
-          let buf, type = 'image/jpeg', name = 'photo.jpg'
-          if (local) {
-            buf = readFileSync(join(UPLOADS_DIR, local[1])); name = local[1]
-          } else {
-            const r = await fetch(url)
-            if (!r.ok) continue
-            buf = Buffer.from(await r.arrayBuffer())
-            type = r.headers.get('content-type') || type
-          }
-          fd.append('image[]', new Blob([buf], { type }), name)
-        } catch { /* skip foto bermasalah */ }
-      }
+      for (const im of inputImages) fd.append('image[]', new Blob([im.buf], { type: im.type }), im.name)
       const resp = await fetch('https://api.openai.com/v1/images/edits', {
         method: 'POST',
         headers: { Authorization: `Bearer ${cfg.apiKey}` },

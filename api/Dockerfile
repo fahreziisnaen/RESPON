@@ -17,6 +17,7 @@ RUN apk add --no-cache \
 WORKDIR /app
 COPY --from=builder /build/node_modules ./node_modules
 COPY --from=builder /build/server.mjs   ./
+COPY assets ./assets
 ENV PORT=8080
 ENV UPLOADS_DIR=/app/uploads
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
