@@ -30,7 +30,7 @@ export function RekapDocument({ scopeName, periode, from, to, rekap, narrative, 
       <ReportCover periodeLabel={periodeLabel} title={coverTitle}
         subtitle={coverSubtitle ?? scopeName}
         scopeLine={coverScopeLine ?? `Rekap ${rekap.giCount} GI`} from={from} to={to}
-        note={`${rekap.giCount} GI · ${rekap.totalEntries} entri`} />
+        note={`${rekap.giCount} GI · ${rekap.totalEntries} data`} />
 
       {/* Ringkasan rekap */}
       <div className="report-section" style={ST.section}>
@@ -41,7 +41,7 @@ export function RekapDocument({ scopeName, periode, from, to, rekap, narrative, 
             <p style={{ fontSize: 17, fontWeight: 800, margin: '3px 0 0' }}>{rekap.giCount}</p>
           </div>
           <div style={{ border: '1px solid #e5e7eb', borderRadius: 10, padding: '10px 12px', background: '#f8fafc' }}>
-            <p style={{ fontSize: 10.5, color: '#6b7280', margin: 0 }}>Total Entri</p>
+            <p style={{ fontSize: 10.5, color: '#6b7280', margin: 0 }}>Total Data</p>
             <p style={{ fontSize: 17, fontWeight: 800, margin: '3px 0 0' }}>{rekap.totalEntries}</p>
           </div>
           <div style={{ border: '1px solid #e5e7eb', borderRadius: 10, padding: '10px 12px', background: '#f8fafc' }}>
@@ -56,7 +56,7 @@ export function RekapDocument({ scopeName, periode, from, to, rekap, narrative, 
         <H2>Perbandingan Antar GI</H2>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead><tr>
-            <th style={ST.th}>GI</th><th style={ST.th}>Entri</th>
+            <th style={ST.th}>GI</th><th style={ST.th}>Data</th>
             <th style={ST.th}>Penghantar Maks</th><th style={ST.th}>Daya Peng.</th>
             <th style={ST.th}>Trafo Maks</th><th style={ST.th}>Daya Trafo</th>
             <th style={ST.th}>Suhu Maks</th><th style={ST.th}>Tegangan</th><th style={ST.th}>Status</th>

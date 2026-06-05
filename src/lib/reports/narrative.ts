@@ -17,7 +17,7 @@ export function generateNarrative(c: ReportComputed): string[] {
 
   // 1. Status umum
   out.push(
-    `Selama periode laporan tercatat ${s.totalRecords} entri jurnal beban. ` +
+    `Selama periode laporan tercatat ${s.totalRecords} data jurnal beban. ` +
     `Kondisi sistem secara keseluruhan berstatus ${statusLabel(s.overallStatus, 'umum').toUpperCase()}.`,
   )
 

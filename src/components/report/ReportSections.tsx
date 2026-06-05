@@ -23,7 +23,7 @@ export function ReportSections({ computed, narrative, recommendations, heading, 
       {heading && (
         <div className="report-section" style={{ ...ST.section, background: '#0f172a', padding: '12px 18px' }}>
           <p style={{ margin: 0, color: '#fff', fontSize: 16, fontWeight: 800 }}>{heading}</p>
-          <p style={{ margin: '2px 0 0', color: '#cbd5e1', fontSize: 11 }}>{s.totalRecords} entri · Status {' '}
+          <p style={{ margin: '2px 0 0', color: '#cbd5e1', fontSize: 11 }}>{s.totalRecords} data · Status {' '}
             <span style={{ color: STATUS_COLOR[s.overallStatus], fontWeight: 700 }}>{statusLabel(s.overallStatus, 'umum').toUpperCase()}</span>
           </p>
         </div>

@@ -111,7 +111,7 @@ export function generateRekapRecommendations(r: RekapData): string[] {
 export function generateRekapNarrative(r: RekapData, scopeName: string): string[] {
   if (!r.giCount) return ['Tidak ada data jurnal beban pada periode ini.']
   const out: string[] = []
-  out.push(`Rekap mencakup ${r.giCount} GI di ${scopeName} dengan total ${r.totalEntries} entri jurnal beban. Kondisi keseluruhan berstatus ${STATUS_LABEL[r.worst].toUpperCase()}.`)
+  out.push(`Rekap mencakup ${r.giCount} GI di ${scopeName} dengan total ${r.totalEntries} data jurnal beban. Kondisi keseluruhan berstatus ${STATUS_LABEL[r.worst].toUpperCase()}.`)
 
   const perhatian = r.rows.filter(x => x.overall !== 'normal')
   if (perhatian.length) {
@@ -144,7 +144,7 @@ export function generateRekapDailyWaMessage(
   // ── Header ──
   parts.push(`*REKAP JURNAL BEBAN — ${scopeName.toUpperCase()}*`)
   parts.push(`📅 ${fmtDateLong(tanggal)}`)
-  parts.push(`${rekap.giCount} GI · ${rekap.totalEntries} entri`)
+  parts.push(`${rekap.giCount} GI · ${rekap.totalEntries} data`)
   parts.push('')
 
   // ── A. Beban Puncak ──

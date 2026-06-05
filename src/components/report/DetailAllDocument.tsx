@@ -32,7 +32,7 @@ export function DetailAllDocument({ scopeName, uptName, ultgName, periode, from,
         subtitle={uptName || scopeName}
         scopeLine={ultgName || `Detail Lengkap ${items.length} GI`}
         from={from} to={to}
-        note={`${items.length} GI · ${totalEntries} entri`} />
+        note={`${items.length} GI · ${totalEntries} data`} />
       {items.map(it => (
         <ReportSections key={it.gi} heading={it.gi}
           computed={it.computed} narrative={it.narrative} recommendations={it.recommendations} thresholds={thresholds} />

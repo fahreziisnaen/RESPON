@@ -20,7 +20,7 @@ export function ReportDocument({ gi, periode, from, to, computed, narrative, rec
   const periodeLabel = periode === 'weekly' ? 'Mingguan' : 'Bulanan'
   return (
     <div id="report-root" style={rootStyle}>
-      <ReportCover periodeLabel={periodeLabel} subtitle={gi} from={from} to={to} note={`${computed.summary.totalRecords} entri`} />
+      <ReportCover periodeLabel={periodeLabel} subtitle={gi} from={from} to={to} note={`${computed.summary.totalRecords} data`} />
       <ReportSections computed={computed} narrative={narrative} recommendations={recommendations} thresholds={thresholds} />
     </div>
   )
