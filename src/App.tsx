@@ -124,8 +124,13 @@ export default function App() {
   // setTimeout allows mobile keyboard to fully dismiss before scrolling
   useEffect(() => {
     if (isAuthenticated) {
-      setCurrentPage('dashboard')
-      sessionStorage.setItem('pln_current_page', 'dashboard')
+      // Sesi dipulihkan (refresh): sessionStorage masih ada → pertahankan halaman
+      // Login baru (setelah logout): sessionStorage sudah kosong → mulai dari dashboard
+      const saved = sessionStorage.getItem('pln_current_page') as PageType | null
+      if (!saved) {
+        setCurrentPage('dashboard')
+        sessionStorage.setItem('pln_current_page', 'dashboard')
+      }
       setTimeout(() => window.scrollTo({ top: 0, behavior: 'instant' }), 300)
     } else {
       sessionStorage.removeItem('pln_current_page')

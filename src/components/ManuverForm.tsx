@@ -1,9 +1,10 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { format } from 'date-fns'
-import { Zap, Users, Briefcase, FileText, Save, CheckCircle2, Plus, Loader2, Trash2, Pencil, Upload, Image, LayoutGrid } from 'lucide-react'
+import { Zap, Users, Briefcase, FileText, Save, CheckCircle2, Plus, Loader2, Trash2, Pencil, Upload, Image, LayoutGrid, RotateCcw } from 'lucide-react'
+import { readDraft, useFormDraft } from '../hooks/useFormDraft'
 import type { DataMaster, ManuverFormData, ManuverJenis, ManualStep, ManuverAksi } from '../types'
 import { generateManuver } from '../lib/templates'
-import { saveRecord, updateRecord } from '../lib/gangguan-api'
+import { saveRecord, updateRecord, isConflict, resolveConflict } from '../lib/gangguan-api'
 import { uploadWithProgress } from '../lib/upload'
 import { WhatsAppPreview } from './WhatsAppPreview'
 import { PhotoGridModal } from './PhotoGridModal'
@@ -55,10 +56,14 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
   // id record yg sudah tersimpan → operasi berikutnya jadi update, cegah dobel
   const [savedId, setSavedId] = useState<number | null>(null)
   const currentId = editingId ?? savedId
+  const saveInProgress = useRef(false)
+  const DRAFT_KEY = `draft_manuver_${singleGi ?? 'all'}`
+  const defaultForm: ManuverFormData = { ...DEFAULT_FORM, gi: lockedGis?.[0] ?? DEFAULT_FORM.gi, manualSteps: [] }
   const [form, setForm] = useState<ManuverFormData>(() =>
     editingData ? { ...editingData, _message: undefined } as ManuverFormData
-    : { ...DEFAULT_FORM, gi: lockedGis?.[0] ?? DEFAULT_FORM.gi, manualSteps: [] }
+    : readDraft<ManuverFormData>(DRAFT_KEY) ?? defaultForm
   )
+  const { hasDraft, clearDraft } = useFormDraft(DRAFT_KEY, form, !editingData)
   const editApplied = useRef(false)
 
   useEffect(() => {
@@ -179,26 +184,40 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
     },
   })
 
-  const handleSave = useCallback(async () => {
-    if (!selectedTemplate || !preview) return
-    setSaveStatus('saving')
-    const result = currentId
-      ? await updateRecord(currentId, buildParams(form, preview))
-      : await saveRecord(buildParams(form, preview))
-    setSaveStatus(result ? 'saved' : 'error')
-    if (result && !currentId) setSavedId(result.id)
-    if (result && editingId) onEditComplete?.()
+  const doSave = useCallback(async (): Promise<boolean> => {
+    if (!selectedTemplate || !preview) return false
+    if (saveInProgress.current) return false
+    saveInProgress.current = true
+    try {
+      const params = buildParams(form, preview)
+      const result = currentId ? await updateRecord(currentId, params) : await saveRecord(params)
+      if (isConflict(result)) {
+        setSaveStatus('idle')
+        const resolved = await resolveConflict(result, params)
+        if (resolved) { setSavedId(resolved.existingId); setSaveStatus('saved'); clearDraft(); if (editingId) onEditComplete?.(); return true }
+        return false
+      }
+      setSaveStatus(result ? 'saved' : 'error')
+      if (result) { clearDraft(); if (!currentId) setSavedId(result.id); if (editingId) onEditComplete?.() }
+      return !!result
+    } finally {
+      saveInProgress.current = false
+    }
   }, [selectedTemplate, preview, form, currentId, editingId, onEditComplete])
+
+  const handleSave = useCallback(async () => {
+    setSaveStatus('saving')
+    await doSave()
+  }, [doSave])
 
   const handleSendViaGateway = useCallback(async () => {
     if (saveStatus !== 'saved') {
-      const result = currentId
-        ? await updateRecord(currentId, buildParams(form, preview))
-        : await saveRecord(buildParams(form, preview))
-      if (result) { setSaveStatus('saved'); if (!currentId) setSavedId(result.id); if (editingId) onEditComplete?.() }
+      setSaveStatus('saving')
+      const ok = await doSave()
+      if (!ok) return
     }
     onSendViaGateway(preview, form.photoGridUrl || undefined)
-  }, [saveStatus, form, preview, currentId, editingId, onSendViaGateway, onEditComplete])
+  }, [saveStatus, doSave, preview, form.photoGridUrl, onSendViaGateway])
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -211,6 +230,15 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
             <Pencil className="h-4 w-4 text-amber-600 flex-shrink-0" />
             <span className="text-amber-700 font-medium flex-1">Mode Edit — Catatan #{editingId}</span>
             <button type="button" onClick={onEditComplete} className="text-amber-500 hover:text-amber-700 text-xs font-semibold">Batal</button>
+          </div>
+        )}
+
+        {hasDraft && !editingId && (
+          <div className="bg-sky-50 border border-sky-200 rounded-xl px-4 py-2.5 flex items-center gap-2 text-sm">
+            <RotateCcw className="h-4 w-4 text-sky-600 flex-shrink-0" />
+            <span className="text-sky-700 flex-1">Draft dipulihkan dari sesi sebelumnya.</span>
+            <button type="button" onClick={() => { clearDraft(); setForm(defaultForm) }}
+              className="text-sky-500 hover:text-sky-700 text-xs font-semibold">Hapus</button>
           </div>
         )}
 

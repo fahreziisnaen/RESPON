@@ -890,6 +890,28 @@ app.post('/api/gangguan', requireAnyAuth, h(async (req, res) => {
     return res.status(403).json({ error: 'Forbidden: lokasi bukan milik GI Anda' })
   }
 
+  // Cek duplikat: type + tanggal + waktu + lokasi + jenis_gangguan harus unik
+  // jenis_gangguan membedakan manuver Pembebasan vs Penormalan (keduanya valid di hari yang sama)
+  // Normalise waktu: NULL dan '' keduanya dianggap "tanpa waktu" agar perbandingan konsisten
+  if (p.tanggal && p.lokasi) {
+    const waktuVal = p.waktu || null
+    const [[dup]] = await pool.execute(
+      `SELECT id, created_at FROM gangguan
+       WHERE type = ? AND tanggal = ? AND (waktu = ? OR (waktu IS NULL AND ? IS NULL))
+         AND lokasi = ? AND jenis_gangguan = ?
+       ORDER BY id DESC LIMIT 1`,
+      [p.type, p.tanggal, waktuVal, waktuVal, p.lokasi, p.jenis_gangguan ?? ''],
+    )
+    if (dup) {
+      return res.status(409).json({
+        conflict: true,
+        existingId: dup.id,
+        existingCreatedAt: dup.created_at,
+        message: `Data dengan tanggal, jam, dan lokasi yang sama sudah ada (ID #${dup.id})`,
+      })
+    }
+  }
+
   const [result] = await pool.execute(
     'INSERT INTO gangguan (type, jenis_deklarasi, tanggal, waktu, lokasi, jenis_gangguan, data_json) VALUES (?, ?, ?, ?, ?, ?, ?)',
     [p.type, p.jenis_deklarasi, p.tanggal, p.waktu, p.lokasi, p.jenis_gangguan, p.data_json],

@@ -1,15 +1,16 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { format } from 'date-fns'
 import {
-  ClipboardList, Plus, Trash2, Upload, Image, Save, CheckCircle2, Loader2, LayoutGrid, Pencil, CloudRain, Users,
+  ClipboardList, Plus, Trash2, Upload, Image, Save, CheckCircle2, Loader2, LayoutGrid, Pencil, CloudRain, Users, RotateCcw,
 } from 'lucide-react'
+import { readDraft, useFormDraft } from '../hooks/useFormDraft'
 import type {
   DataMaster, LaporanPekerjaanFormData, PekerjaanItem,
 } from '../types'
 import { BIDANG_LIST } from '../types'
 import { SearchableSelect } from './ui/SearchableSelect'
 import { generateLaporanPekerjaan } from '../lib/templates'
-import { saveRecord, updateRecord } from '../lib/gangguan-api'
+import { saveRecord, updateRecord, isConflict, resolveConflict } from '../lib/gangguan-api'
 import { uploadWithProgress } from '../lib/upload'
 import { WhatsAppPreview } from './WhatsAppPreview'
 import { PhotoGridModal } from './PhotoGridModal'
@@ -54,24 +55,16 @@ export function LaporanPekerjaanPage({
   onEditComplete,
 }: LaporanPekerjaanPageProps) {
   const singleGi = lockedGis?.length === 1 ? lockedGis[0] : undefined
-  const [form, setForm] = useState<LaporanPekerjaanFormData>(() => editingData ?? {
-    tipe: 'harian',
-    uptUltg: '',
-    bidangLaporan: '',
-    timestamp: nowTimestamp(),
-    lokasi: lockedGis?.[0] ?? '',
-    namaPekerjaan: '',
-    nomorWP: '',
-    waktuLaporan: '',
-    pPekerjaan: '',
-    pK3: '',
-    piketGi: '',
-    items: [makeItem()],
-    cuaca: '',
-    photoUrls: [],
-    photoGridUrl: '',
-    keterangan: '',
-  })
+  const DRAFT_KEY = `draft_laporan_pekerjaan_${singleGi ?? 'all'}`
+  const defaultForm: LaporanPekerjaanFormData = {
+    tipe: 'harian', uptUltg: '', bidangLaporan: '', timestamp: nowTimestamp(),
+    lokasi: lockedGis?.[0] ?? '', namaPekerjaan: '', nomorWP: '', waktuLaporan: '',
+    pPekerjaan: '', pK3: '', piketGi: '', items: [makeItem()], cuaca: '',
+    photoUrls: [], photoGridUrl: '', keterangan: '',
+  }
+  const [form, setForm] = useState<LaporanPekerjaanFormData>(() =>
+    editingData ?? readDraft<LaporanPekerjaanFormData>(DRAFT_KEY) ?? defaultForm
+  )
 
   useEffect(() => {
     if (editingData) { setForm(editingData); setSaveStatus('idle'); setSavedId(null) }
@@ -80,6 +73,8 @@ export function LaporanPekerjaanPage({
   // id record yg sudah tersimpan → operasi berikutnya jadi update, cegah dobel
   const [savedId, setSavedId] = useState<number | null>(null)
   const currentId = editingId ?? savedId
+  const saveInProgress = useRef(false)
+  const { hasDraft, clearDraft } = useFormDraft(DRAFT_KEY, form, !editingData)
   const [uploading, setUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState<{ index: number; total: number; percent: number } | null>(null)
   const [gridModalOpen, setGridModalOpen] = useState(false)
@@ -151,27 +146,41 @@ export function LaporanPekerjaanPage({
     },
   })
 
-  const handleSave = useCallback(async () => {
+  const doSave = useCallback(async (): Promise<boolean> => {
     const canSave = showBidang ? (!!form.uptUltg && !!form.bidangLaporan) : (!!form.uptUltg && !!form.lokasi)
-    if (!canSave) return
-    setSaveStatus('saving')
-    const result = currentId
-      ? await updateRecord(currentId, buildParams(form))
-      : await saveRecord(buildParams(form))
-    setSaveStatus(result ? 'saved' : 'error')
-    if (result && !currentId) setSavedId(result.id)
-    if (result && editingId) onEditComplete?.()
+    if (!canSave) return false
+    if (saveInProgress.current) return false
+    saveInProgress.current = true
+    try {
+      const params = buildParams(form)
+      const result = currentId ? await updateRecord(currentId, params) : await saveRecord(params)
+      if (isConflict(result)) {
+        setSaveStatus('idle')
+        const resolved = await resolveConflict(result, params)
+        if (resolved) { setSavedId(resolved.existingId); setSaveStatus('saved'); clearDraft(); if (editingId) onEditComplete?.(); return true }
+        return false
+      }
+      setSaveStatus(result ? 'saved' : 'error')
+      if (result) { clearDraft(); if (!currentId) setSavedId(result.id); if (editingId) onEditComplete?.() }
+      return !!result
+    } finally {
+      saveInProgress.current = false
+    }
   }, [form, showBidang, currentId, editingId, onEditComplete])
+
+  const handleSave = useCallback(async () => {
+    setSaveStatus('saving')
+    await doSave()
+  }, [doSave])
 
   const handleSendViaGateway = useCallback(async (message: string, imageUrl?: string) => {
     if (saveStatus !== 'saved') {
-      const result = currentId
-        ? await updateRecord(currentId, buildParams(form))
-        : await saveRecord(buildParams(form))
-      if (result) { setSaveStatus('saved'); if (!currentId) setSavedId(result.id); if (editingId) onEditComplete?.() }
+      setSaveStatus('saving')
+      const ok = await doSave()
+      if (!ok) return
     }
     onSendViaGateway(message, imageUrl)
-  }, [saveStatus, form, currentId, editingId, onSendViaGateway, onEditComplete])
+  }, [saveStatus, doSave, onSendViaGateway])
 
   const inputCls = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors'
 
@@ -186,6 +195,15 @@ export function LaporanPekerjaanPage({
             <Pencil className="h-4 w-4 text-amber-600 flex-shrink-0" />
             <span className="text-amber-700 font-medium flex-1">Mode Edit — Catatan #{editingId}</span>
             <button type="button" onClick={onEditComplete} className="text-amber-500 hover:text-amber-700 text-xs font-semibold">Batal</button>
+          </div>
+        )}
+
+        {hasDraft && !editingId && (
+          <div className="bg-sky-50 border border-sky-200 rounded-xl px-4 py-2.5 flex items-center gap-2 text-sm">
+            <RotateCcw className="h-4 w-4 text-sky-600 flex-shrink-0" />
+            <span className="text-sky-700 flex-1">Draft dipulihkan dari sesi sebelumnya.</span>
+            <button type="button" onClick={() => { clearDraft(); setForm(defaultForm) }}
+              className="text-sky-500 hover:text-sky-700 text-xs font-semibold">Hapus</button>
           </div>
         )}
 

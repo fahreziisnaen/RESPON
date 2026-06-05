@@ -9,7 +9,7 @@ import { Textarea } from './ui/Textarea'
 import { Button } from './ui/Button'
 import { WhatsAppPreview } from './WhatsAppPreview'
 import { generateDeklarasi, TWO_ENDPOINT_ASSETS } from '../lib/templates'
-import { saveGangguan, updateGangguan } from '../lib/gangguan-api'
+import { saveGangguan, updateGangguan, isConflict } from '../lib/gangguan-api'
 import type { DataMaster, DeklarasiFormData } from '../types'
 
 const schema = z.object({
@@ -162,6 +162,7 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
   editingId, editingData, onEditComplete,
 }) => {
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const saveInProgress = useRef(false)
 
   const {
     register, control, watch, handleSubmit, reset, setValue,
@@ -203,12 +204,30 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
   }, [formValues])
 
   const onSave = useCallback(async (data: DeklarasiFormData) => {
+    if (saveInProgress.current) return
+    saveInProgress.current = true
     setSaveStatus('saving')
-    const result = editingId
-      ? await updateGangguan(editingId, data)
-      : await saveGangguan(data)
-    setSaveStatus(result ? 'saved' : 'error')
-    if (result && editingId) onEditComplete?.()
+    try {
+      const result = editingId
+        ? await updateGangguan(editingId, data)
+        : await saveGangguan(data)
+      if (isConflict(result)) {
+        setSaveStatus('idle')
+        const t = new Date(result.existingCreatedAt)
+        const tStr = isNaN(t.getTime()) ? '' : ` (disimpan ${t.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })})`
+        const ok = window.confirm(`${result.message}${tStr}.\n\nPerbarui data yang ada?`)
+        if (ok) {
+          const updated = await updateGangguan(result.existingId, data)
+          setSaveStatus(updated ? 'saved' : 'error')
+          if (updated) onEditComplete?.()
+        }
+        return
+      }
+      setSaveStatus(result ? 'saved' : 'error')
+      if (result && editingId) onEditComplete?.()
+    } finally {
+      saveInProgress.current = false
+    }
   }, [editingId, onEditComplete])
 
   return (

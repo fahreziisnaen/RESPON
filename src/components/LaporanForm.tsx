@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useMemo } from 'react'
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useForm, Controller, useFieldArray } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -13,7 +13,7 @@ import { Textarea } from './ui/Textarea'
 import { Button } from './ui/Button'
 import { WhatsAppPreview } from './WhatsAppPreview'
 import { generateLaporan, toRomawi, TWO_ENDPOINT_ASSETS } from '../lib/templates'
-import { listGangguan, getGangguan, saveRecord, updateRecord } from '../lib/gangguan-api'
+import { listGangguan, getGangguan, saveRecord, updateRecord, isConflict, resolveConflict } from '../lib/gangguan-api'
 import type {
   DataMaster, LaporanFormData, IndikasiSectionData, RelayItem,
   GangguanRecord, DeklarasiFormData, JurnalGangguanFormData,
@@ -165,6 +165,7 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
   // id record yg sudah tersimpan → operasi berikutnya jadi update, cegah dobel
   const [savedId, setSavedId] = useState<number | null>(null)
   const currentId = editingId ?? savedId
+  const saveInProgress = useRef(false)
   const [collapsedSections, setCollapsedSections] = useState<Set<number>>(new Set())
 
   // Global prefill mode toggle
@@ -446,26 +447,41 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
     },
   })
 
+  const doSave = useCallback(async (data: LaporanFormData): Promise<boolean> => {
+    if (saveInProgress.current) return false
+    saveInProgress.current = true
+    try {
+      const params = buildParams(data)
+      const result = currentId ? await updateRecord(currentId, params) : await saveRecord(params)
+      if (isConflict(result)) {
+        setSaveStatus('idle')
+        const resolved = await resolveConflict(result, params)
+        if (resolved) { setSavedId(resolved.existingId); setSaveStatus('saved'); if (editingId) onEditComplete?.(); return true }
+        return false
+      }
+      setSaveStatus(result ? 'saved' : 'error')
+      if (result && !currentId) setSavedId(result.id)
+      if (result && editingId) onEditComplete?.()
+      return !!result
+    } finally {
+      saveInProgress.current = false
+    }
+  }, [currentId, editingId, onEditComplete])
+
   const onSave = useCallback(async (data: LaporanFormData) => {
     setSaveStatus('saving')
-    const result = currentId
-      ? await updateRecord(currentId, buildParams(data))
-      : await saveRecord(buildParams(data))
-    setSaveStatus(result ? 'saved' : 'error')
-    if (result && !currentId) setSavedId(result.id)
-    if (result && editingId) onEditComplete?.()
-  }, [currentId, editingId, onEditComplete])
+    await doSave(data)
+  }, [doSave])
 
   const handleSendViaGateway = useCallback(async (msg: string) => {
     if (saveStatus !== 'saved') {
+      setSaveStatus('saving')
       const data = watch() as LaporanFormData
-      const result = currentId
-        ? await updateRecord(currentId, buildParams(data))
-        : await saveRecord(buildParams(data))
-      if (result) { setSaveStatus('saved'); if (!currentId) setSavedId(result.id); if (editingId) onEditComplete?.() }
+      const ok = await doSave(data)
+      if (!ok) return
     }
     onSendViaGateway(msg)
-  }, [saveStatus, watch, currentId, editingId, onSendViaGateway, onEditComplete])
+  }, [saveStatus, watch, doSave, onSendViaGateway])
 
   // ─── Render ───────────────────────────────────────────────────
 

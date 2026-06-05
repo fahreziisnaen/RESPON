@@ -1,15 +1,16 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { format } from 'date-fns'
 import {
   Plus, Trash2, Save, CheckCircle2, Loader2, RefreshCw,
-  MapPin, Zap, Activity, Gauge, Thermometer, CloudRain, UserCheck, ClipboardList, Pencil,
+  MapPin, Zap, Activity, Gauge, Thermometer, CloudRain, UserCheck, ClipboardList, Pencil, RotateCcw,
 } from 'lucide-react'
+import { readDraft, useFormDraft } from '../hooks/useFormDraft'
 import type {
   DataMaster, JurnalBebanFormData,
   BusbarItem, PengantarItem, TrafoBebanItem, SuhuTrafoItem,
 } from '../types'
 import { generateJurnalBeban } from '../lib/templates'
-import { saveRecord, updateRecord } from '../lib/gangguan-api'
+import { saveRecord, updateRecord, isConflict, resolveConflict } from '../lib/gangguan-api'
 import { WhatsAppPreview } from './WhatsAppPreview'
 import { SearchableSelect } from './ui/SearchableSelect'
 
@@ -93,11 +94,17 @@ export function LaporanBebanPage({
   onEditComplete,
 }: LaporanBebanPageProps) {
   const singleGi = lockedGis?.length === 1 ? lockedGis[0] : undefined
-  const [form, setForm] = useState<JurnalBebanFormData>(() => editingData ?? initForm(dataMaster, lockedGis))
+  const DRAFT_KEY = `draft_jurnal_beban_${singleGi ?? 'all'}`
+  const [form, setForm] = useState<JurnalBebanFormData>(() =>
+    editingData ?? readDraft<JurnalBebanFormData>(DRAFT_KEY) ?? initForm(dataMaster, lockedGis)
+  )
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   // id record yg sudah pernah tersimpan (insert baru) → operasi berikutnya jadi update, cegah dobel
   const [savedId, setSavedId] = useState<number | null>(null)
   const currentId = editingId ?? savedId
+  // mutex synchronous — cegah double-save saat user klik cepat sebelum React re-render disable button
+  const saveInProgress = useRef(false)
+  const { hasDraft, clearDraft } = useFormDraft(DRAFT_KEY, form, !editingData)
 
   useEffect(() => {
     if (editingData) {
@@ -247,29 +254,44 @@ export function LaporanBebanPage({
     },
   })
 
+  const doSave = async (): Promise<boolean> => {
+    if (saveInProgress.current) return false
+    saveInProgress.current = true
+    try {
+      const params = buildParams(form)
+      const rec = currentId ? await updateRecord(currentId, params) : await saveRecord(params)
+      if (isConflict(rec)) {
+        setSaveStatus('idle')
+        const resolved = await resolveConflict(rec, params)
+        if (resolved) { setSavedId(resolved.existingId); setSaveStatus('saved'); clearDraft(); if (editingId) onEditComplete?.(); return true }
+        return false
+      }
+      setSaveStatus(rec ? 'saved' : 'error')
+      if (rec) { clearDraft(); if (!currentId) setSavedId(rec.id); if (editingId) onEditComplete?.() }
+      return !!rec
+    } finally {
+      saveInProgress.current = false
+    }
+  }
+
   const handleSave = async () => {
     setSaveStatus('saving')
-    const rec = currentId
-      ? await updateRecord(currentId, buildParams(form))
-      : await saveRecord(buildParams(form))
-    setSaveStatus(rec ? 'saved' : 'error')
-    if (rec && !currentId) setSavedId(rec.id)
-    if (rec && !editingId) setTimeout(() => setSaveStatus('idle'), 3000)
-    if (rec && editingId) onEditComplete?.()
+    const ok = await doSave()
+    if (ok && !editingId) setTimeout(() => setSaveStatus('idle'), 3000)
   }
 
   const handleSendViaGateway = async (message: string) => {
     if (saveStatus !== 'saved') {
-      const rec = currentId
-        ? await updateRecord(currentId, buildParams(form))
-        : await saveRecord(buildParams(form))
-      if (rec) { setSaveStatus('saved'); if (!currentId) setSavedId(rec.id); if (editingId) onEditComplete?.() }
+      setSaveStatus('saving')
+      const ok = await doSave()
+      if (!ok) return
     }
     onSendViaGateway(message)
   }
 
   // ── Reset ────────────────────────────────────────────────────
   const handleReset = () => {
+    clearDraft()
     setForm(initForm(dataMaster, lockedGis))
     setSaveStatus('idle')
     setSavedId(null)
@@ -286,6 +308,15 @@ export function LaporanBebanPage({
             <Pencil className="h-4 w-4 text-amber-600 flex-shrink-0" />
             <span className="text-amber-700 font-medium flex-1">Mode Edit — Catatan #{editingId}</span>
             <button type="button" onClick={onEditComplete} className="text-amber-500 hover:text-amber-700 text-xs font-semibold">Batal</button>
+          </div>
+        )}
+
+        {hasDraft && !editingId && (
+          <div className="bg-sky-50 border border-sky-200 rounded-xl px-4 py-2.5 flex items-center gap-2 text-sm">
+            <RotateCcw className="h-4 w-4 text-sky-600 flex-shrink-0" />
+            <span className="text-sky-700 flex-1">Draft dipulihkan dari sesi sebelumnya.</span>
+            <button type="button" onClick={() => { clearDraft(); setForm(initForm(dataMaster, lockedGis)) }}
+              className="text-sky-500 hover:text-sky-700 text-xs font-semibold">Hapus</button>
           </div>
         )}
 

@@ -37,13 +37,17 @@ export async function getGangguan(id: number): Promise<(GangguanRecord & { data:
   }
 }
 
-export async function saveGangguan(data: DeklarasiFormData): Promise<GangguanRecord | null> {
+export type SaveConflict = { conflict: true; existingId: number; existingCreatedAt: string; message: string }
+export type SaveResult = GangguanRecord | SaveConflict | null
+
+export async function saveGangguan(data: DeklarasiFormData): Promise<SaveResult> {
   try {
     const res = await fetch('/api/gangguan', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify(data),
     })
+    if (res.status === 409) return res.json() as Promise<SaveConflict>
     if (!res.ok) return null
     return res.json()
   } catch {
@@ -55,15 +59,38 @@ export async function saveRecord(params: {
   type: HistoryType
   data: unknown
   meta: { label: string; tanggal: string; waktu: string; lokasi: string; summary: string }
-}): Promise<GangguanRecord | null> {
+}): Promise<SaveResult> {
   try {
     const res = await fetch('/api/gangguan', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify(params),
     })
+    if (res.status === 409) return res.json() as Promise<SaveConflict>
     if (!res.ok) return null
     return res.json()
+  } catch {
+    return null
+  }
+}
+
+export function isConflict(r: SaveResult): r is SaveConflict {
+  return !!r && typeof r === 'object' && 'conflict' in r && r.conflict === true
+}
+
+/** Tampilkan dialog konfirmasi duplikat dan update record jika user setuju. */
+export async function resolveConflict(
+  conflict: SaveConflict,
+  params: { type: HistoryType; data: unknown; meta: { label: string; tanggal: string; waktu: string; lokasi: string; summary: string } },
+): Promise<{ record: GangguanRecord; existingId: number } | null> {
+  try {
+    const t = new Date(conflict.existingCreatedAt)
+    const tStr = isNaN(t.getTime()) ? '' : ` (disimpan ${t.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })})`
+    const ok = window.confirm(`${conflict.message}${tStr}.\n\nPerbarui data yang ada?`)
+    if (!ok) return null
+    const record = await updateRecord(conflict.existingId, params)
+    if (!record) return null
+    return { record, existingId: conflict.existingId }
   } catch {
     return null
   }
