@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { RefreshCw, Zap, Clock, ArrowRight, ArrowLeft, ArrowDown, ArrowUp, Minus, MapPin } from 'lucide-react'
+import { RefreshCw, Zap, Clock, ArrowRight, ArrowLeft, ArrowDown, ArrowUp, Minus, MapPin, LayoutList, GitBranch } from 'lucide-react'
 import { authHeaders } from '../lib/gangguan-api'
 import { SearchableSelect } from './ui/SearchableSelect'
 
@@ -229,6 +229,172 @@ function GiFlowCard({ gi }: { gi: GiFlow }) {
   )
 }
 
+// ─── Single Line Diagram ──────────────────────────────────────────────────────
+
+const BAY_W   = 100
+const BUS_Y   = 155   // busbar Y center
+const BUS_H   = 5     // busbar thickness
+const SVG_H   = 330
+
+function bayLineColor(persen: number, daya: number) {
+  if (persen >= 100) return '#dc2626'
+  if (persen >= 80)  return '#ea580c'
+  if (persen >= 60)  return '#d97706'
+  return daya < 0 ? '#0284c7' : daya > 0 ? '#059669' : '#9ca3af'
+}
+
+/** Satu bay penghantar (ke atas dari busbar) */
+function UpBay({ x, item }: { x: number; item: FlowItem }) {
+  const col = bayLineColor(item.persen, item.daya)
+  const isIn = item.daya < 0  // arus masuk ke busbar (negatif)
+  const nameShort = item.nama.length > 15 ? item.nama.slice(0, 14) + '…' : item.nama
+  const pmtY = BUS_Y - 58
+
+  // Panah: masuk = mengarah ke bawah (ke busbar), keluar = mengarah ke atas
+  const arrowY = 62
+  const arrowPts = isIn
+    ? `${x},${arrowY + 8} ${x - 6},${arrowY - 2} ${x + 6},${arrowY - 2}`
+    : `${x},${arrowY - 8} ${x - 6},${arrowY + 2} ${x + 6},${arrowY + 2}`
+
+  return (
+    <g>
+      {/* Garis dari ujung atas ke PMT */}
+      <line x1={x} y1={72} x2={x} y2={pmtY} stroke={col} strokeWidth={2} />
+      {/* PMT (kotak kecil) */}
+      <rect x={x - 7} y={pmtY} width={14} height={12} fill="white" stroke={col} strokeWidth={1.5} rx={1} />
+      {/* Garis dari PMT ke busbar */}
+      <line x1={x} y1={pmtY + 12} x2={x} y2={BUS_Y} stroke={col} strokeWidth={2} />
+      {/* Ujung atas (endpoint) */}
+      <line x1={x - 16} y1={72} x2={x + 16} y2={72} stroke={col} strokeWidth={2.5} />
+      {/* Panah arah */}
+      <polygon points={arrowPts} fill={col} />
+      {/* Label nama */}
+      <text x={x} y={52} textAnchor="middle" fontSize={8.5} fontWeight="700" fill="#1f2937">{nameShort}</text>
+      {/* MW */}
+      <text x={x} y={38} textAnchor="middle" fontSize={8} fontWeight="700" fill={col}>
+        {item.daya !== 0 ? `${fmtMw(item.daya)} MW` : '—'}
+      </text>
+      {/* Persen */}
+      {item.persen > 0 && (
+        <text x={x} y={25} textAnchor="middle" fontSize={8} fill={col}>{item.persen.toFixed(0)}%</text>
+      )}
+    </g>
+  )
+}
+
+/** Satu bay trafo (ke bawah dari busbar) */
+function DownBay({ x, item }: { x: number; item: FlowItem }) {
+  const col    = bayLineColor(item.persen, item.daya)
+  const tCol   = '#6d28d9'   // warna trafo (ungu)
+  const isRev  = item.daya < 0
+  const hvCy   = BUS_Y + 45
+  const lvCy   = BUS_Y + 70
+  const r      = 16
+  const secY   = BUS_Y + 100
+  const nameShort = item.nama.length > 15 ? item.nama.slice(0, 14) + '…' : item.nama
+
+  // Panah di bawah secondary busbar
+  const aPts = isRev
+    ? `${x},${secY - 4} ${x - 5},${secY + 8} ${x + 5},${secY + 8}`   // ke atas (reverse)
+    : `${x},${secY + 16} ${x - 5},${secY + 4} ${x + 5},${secY + 4}`  // ke bawah (normal)
+
+  return (
+    <g>
+      {/* Garis busbar ke trafo HV */}
+      <line x1={x} y1={BUS_Y + BUS_H} x2={x} y2={hvCy - r} stroke={tCol} strokeWidth={2} />
+      {/* Lingkaran HV */}
+      <circle cx={x} cy={hvCy} r={r} fill="white" stroke={tCol} strokeWidth={1.5} />
+      <text x={x} y={hvCy + 4} textAnchor="middle" fontSize={7} fill={tCol} fontWeight="600">HV</text>
+      {/* Lingkaran LV */}
+      <circle cx={x} cy={lvCy} r={r} fill="white" stroke={tCol} strokeWidth={1.5} />
+      <text x={x} y={lvCy + 4} textAnchor="middle" fontSize={7} fill={tCol} fontWeight="600">LV</text>
+      {/* Garis LV ke secondary busbar */}
+      <line x1={x} y1={lvCy + r} x2={x} y2={secY} stroke={tCol} strokeWidth={2} />
+      {/* Secondary busbar */}
+      <line x1={x - 26} y1={secY} x2={x + 26} y2={secY} stroke={tCol} strokeWidth={3} />
+      {/* Panah arah aliran */}
+      <polygon points={aPts} fill={col} />
+      {/* Label nama */}
+      <text x={x} y={secY + 30} textAnchor="middle" fontSize={8.5} fontWeight="700" fill="#1f2937">{nameShort}</text>
+      {/* MW + % */}
+      <text x={x} y={secY + 43} textAnchor="middle" fontSize={8} fontWeight="700" fill={col}>
+        {item.daya !== 0 ? `${fmtMw(item.daya)} MW` : '—'}
+        {item.persen > 0 ? `  ${item.persen.toFixed(0)}%` : ''}
+      </text>
+    </g>
+  )
+}
+
+function SldGiDiagram({ gi }: { gi: GiFlow }) {
+  const upBays   = [...gi.penghantar, ...gi.anotherBay]
+  const downBays = gi.trafo
+  const total    = Math.max(upBays.length + downBays.length, 2)
+  const margin   = 30
+  const svgW     = total * BAY_W + margin * 2
+
+  // Sebar bay secara merata: up bays di kiri, down bays di kanan
+  const upXs   = upBays.map((_, i)   => margin + (i + 0.5) * (svgW - margin * 2) / total)
+  const downXs = downBays.map((_, i) => margin + (upBays.length + i + 0.5) * (svgW - margin * 2) / total)
+
+  // Warna busbar berdasarkan tegangan
+  const busKv  = gi.busbar[0]?.kv ?? 0
+  const busCol = busKv >= 100 ? '#1e40af' : busKv >= 50 ? '#0369a1' : '#1e40af'
+  const busLabel = gi.busbar.length > 0
+    ? gi.busbar.map(b => `${b.nama} ${b.kv > 0 ? b.kv + ' kV' : ''}`).join(' | ')
+    : '150 kV'
+
+  const st = overallStatus(gi)
+  const stColors = { trip: '#dc2626', alarm: '#ea580c', waspada: '#d97706', normal: '#16a34a' }
+
+  return (
+    <div className="card overflow-hidden">
+      {/* Header */}
+      <div className="px-4 py-2.5 bg-pln-surface border-b border-pln-border flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <MapPin className="h-3.5 w-3.5 text-pln-blue flex-shrink-0" />
+          <span className="text-sm font-bold text-gray-800 truncate">{gi.gi}</span>
+        </div>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <span className="text-[10px] text-gray-400">{gi.tanggal} · {gi.waktu} WIB</span>
+          <span style={{ color: stColors[st] }} className="text-[10px] font-bold">{
+            { trip: 'Overload', alarm: 'Alarm', waspada: 'Waspada', normal: 'Normal' }[st]
+          }</span>
+        </div>
+      </div>
+
+      {/* SVG Diagram */}
+      <div className="overflow-x-auto bg-white p-2">
+        <svg
+          viewBox={`0 0 ${svgW} ${SVG_H}`}
+          width={svgW}
+          height={SVG_H}
+          style={{ minWidth: svgW, display: 'block' }}
+        >
+          {/* Busbar */}
+          <rect x={margin / 2} y={BUS_Y} width={svgW - margin} height={BUS_H} fill={busCol} rx={2} />
+          {/* Label busbar di tengah */}
+          <text x={svgW / 2} y={BUS_Y - 8} textAnchor="middle" fontSize={9} fill={busCol} fontWeight="700">
+            {busLabel}
+          </text>
+
+          {/* Bay penghantar (up) */}
+          {upBays.map((p, i) => <UpBay key={p.nama} x={upXs[i]} item={p} />)}
+
+          {/* Bay trafo (down) */}
+          {downBays.map((t, i) => <DownBay key={t.nama} x={downXs[i]} item={t} />)}
+
+          {/* Pesan kosong */}
+          {upBays.length === 0 && downBays.length === 0 && (
+            <text x={svgW / 2} y={SVG_H / 2} textAnchor="middle" fontSize={11} fill="#9ca3af">
+              Tidak ada data beban
+            </text>
+          )}
+        </svg>
+      </div>
+    </div>
+  )
+}
+
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 interface AliranDayaPageProps {
@@ -240,6 +406,7 @@ export function AliranDayaPage({ lockedGis }: AliranDayaPageProps) {
   const [loading, setLoading] = useState(true)
   const [lastFetch, setLastFetch] = useState<Date | null>(null)
   const [filterGi, setFilterGi] = useState('')
+  const [view, setView] = useState<'flow' | 'sld'>('flow')
 
   const fetch = useCallback(async () => {
     setLoading(true)
@@ -273,7 +440,19 @@ export function AliranDayaPage({ lockedGis }: AliranDayaPageProps) {
     <div className="space-y-4">
       {/* Controls */}
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex-1 min-w-48 max-w-72">
+        {/* View toggle */}
+        <div className="flex rounded-xl border border-pln-border overflow-hidden bg-white flex-shrink-0">
+          <button type="button" onClick={() => setView('flow')}
+            className={`flex items-center gap-1.5 h-9 px-3.5 text-sm font-semibold transition-colors ${view === 'flow' ? 'bg-pln-blue text-white' : 'text-gray-500 hover:bg-pln-surface'}`}>
+            <LayoutList className="h-3.5 w-3.5" /> Aliran Daya
+          </button>
+          <button type="button" onClick={() => setView('sld')}
+            className={`flex items-center gap-1.5 h-9 px-3.5 text-sm font-semibold transition-colors border-l border-pln-border ${view === 'sld' ? 'bg-pln-blue text-white' : 'text-gray-500 hover:bg-pln-surface'}`}>
+            <GitBranch className="h-3.5 w-3.5" /> Single Line
+          </button>
+        </div>
+
+        <div className="flex-1 min-w-40 max-w-64">
           <SearchableSelect
             value={filterGi}
             onChange={setFilterGi}
@@ -320,26 +499,42 @@ export function AliranDayaPage({ lockedGis }: AliranDayaPageProps) {
       )}
 
       {/* Legend */}
-      <div className="flex flex-wrap gap-3 text-xs text-gray-500">
-        <span className="flex items-center gap-1"><ArrowLeft className="h-3.5 w-3.5 text-sky-500" /> Daya masuk (negatif)</span>
-        <span className="flex items-center gap-1"><ArrowRight className="h-3.5 w-3.5 text-orange-500" /> Daya keluar (positif)</span>
-        <span className="flex items-center gap-1"><ArrowDown className="h-3.5 w-3.5 text-emerald-600" /> Trafo normal (HV→LV)</span>
-        <span className="flex items-center gap-1"><ArrowUp className="h-3.5 w-3.5 text-purple-500" /> Trafo reverse (LV→HV)</span>
-      </div>
+      {view === 'flow' ? (
+        <div className="flex flex-wrap gap-3 text-xs text-gray-500">
+          <span className="flex items-center gap-1"><ArrowLeft className="h-3.5 w-3.5 text-sky-500" /> Masuk (−)</span>
+          <span className="flex items-center gap-1"><ArrowRight className="h-3.5 w-3.5 text-orange-500" /> Keluar (+)</span>
+          <span className="flex items-center gap-1"><ArrowDown className="h-3.5 w-3.5 text-emerald-600" /> Trafo HV→LV</span>
+          <span className="flex items-center gap-1"><ArrowUp className="h-3.5 w-3.5 text-purple-500" /> Trafo LV→HV</span>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-4 text-xs text-gray-500">
+          <span className="flex items-center gap-1.5"><span className="inline-block w-3 h-3 rounded-full bg-sky-500" /> Masuk (−)</span>
+          <span className="flex items-center gap-1.5"><span className="inline-block w-3 h-3 rounded-full bg-emerald-600" /> Keluar (+)</span>
+          <span className="flex items-center gap-1.5"><span className="inline-block w-3 h-3 rounded-full bg-amber-500" /> Waspada ≥60%</span>
+          <span className="flex items-center gap-1.5"><span className="inline-block w-3 h-3 rounded-full bg-orange-500" /> Alarm ≥80%</span>
+          <span className="flex items-center gap-1.5"><span className="inline-block w-3 h-3 rounded-full bg-red-600" /> Overload ≥100%</span>
+          <span className="flex items-center gap-1.5"><span className="inline-block w-3 h-1 bg-violet-700 mt-1" /> Trafo</span>
+          <span className="flex items-center gap-1.5"><span className="text-[10px] font-bold border border-gray-400 px-1">CB</span> PMT</span>
+        </div>
+      )}
 
       {/* Grid */}
       {loading && records.length === 0 ? (
         <div className="card py-16 text-center text-gray-400 text-sm">
           <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-3 text-pln-blue" />
-          Memuat data aliran daya...
+          Memuat data...
         </div>
       ) : visible.length === 0 ? (
         <div className="card py-16 text-center text-gray-400 text-sm">
           Belum ada data jurnal beban.
         </div>
-      ) : (
+      ) : view === 'flow' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {visible.map(gi => <GiFlowCard key={gi.id} gi={gi} />)}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          {visible.map(gi => <SldGiDiagram key={gi.id} gi={gi} />)}
         </div>
       )}
 
