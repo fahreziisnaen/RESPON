@@ -395,6 +395,237 @@ function SldGiDiagram({ gi }: { gi: GiFlow }) {
   )
 }
 
+// ─── Global SLD ───────────────────────────────────────────────────────────────
+
+const NODE_W  = 200
+const NODE_H  = 60
+const H_GAP   = 160   // horizontal gap between nodes
+const V_GAP   = 200   // vertical gap between rows
+const COLS    = 3     // max columns per row
+const G_MARG  = 60
+
+/** Ekstrak kata kunci lokasi dari nama GI: "GIS 150kV Waru" → ["waru"] */
+function giKeywords(giName: string): string[] {
+  return giName
+    .toLowerCase()
+    .replace(/^(gi|gis)\s+/i, '')
+    .replace(/\d+\s*kv\s*/gi, '')
+    .split(/[\s\-\/]+/)
+    .map(w => w.trim())
+    .filter(w => w.length >= 4)
+}
+
+/** Cek apakah nama penghantar merujuk ke suatu GI */
+function phtMatchesGi(phtName: string, giName: string): boolean {
+  const phtLow = phtName.toLowerCase()
+  return giKeywords(giName).some(kw => phtLow.includes(kw))
+}
+
+interface GlobalConn {
+  gi1: string; gi2: string       // kedua ujung (keduanya ada di dataset)
+  daya: number; persen: number   // dari sisi gi1
+  label: string
+}
+interface ExtConn {
+  gi1: string; extLabel: string  // salah satu ujung di luar dataset
+  daya: number; persen: number
+}
+
+function buildConnections(gis: GiFlow[]): { internal: GlobalConn[]; external: ExtConn[] } {
+  const internal: GlobalConn[] = []
+  const external: ExtConn[]    = []
+  const seen = new Set<string>()
+
+  for (const gi of gis) {
+    for (const pht of [...gi.penghantar, ...gi.anotherBay]) {
+      if (!pht.nama.trim()) continue
+      const matched = gis.find(g => g.gi !== gi.gi && phtMatchesGi(pht.nama, g.gi))
+
+      if (matched) {
+        const key = [gi.gi, matched.gi].sort().join('↔')
+        if (seen.has(key)) continue
+        seen.add(key)
+        internal.push({ gi1: gi.gi, gi2: matched.gi, daya: pht.daya, persen: pht.persen, label: pht.nama })
+      } else {
+        // Koneksi eksternal (GI di luar scope/dataset)
+        const extKey = `${gi.gi}|${pht.nama}`
+        if (seen.has(extKey)) continue
+        seen.add(extKey)
+        // Ambil nama singkat: "TL Bay 150kV SUTT Waru-Sedati#1" → "Sedati"
+        const shortLabel = pht.nama.replace(/^.*?(?:SUTT|SKTT|SUTM|Bay)\s*/i, '').replace(/#\d+$/, '').trim() || pht.nama
+        external.push({ gi1: gi.gi, extLabel: shortLabel, daya: pht.daya, persen: pht.persen })
+      }
+    }
+  }
+  return { internal, external }
+}
+
+function connColor(persen: number): string {
+  if (persen >= 100) return '#dc2626'
+  if (persen >= 80)  return '#ea580c'
+  if (persen >= 60)  return '#d97706'
+  return '#0369a1'
+}
+
+function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
+  if (gis.length === 0) return null
+
+  const cols   = Math.min(COLS, gis.length)
+  const rows   = Math.ceil(gis.length / cols)
+  const svgW   = cols * (NODE_W + H_GAP) + G_MARG * 2 - H_GAP
+  const svgH   = rows * (NODE_H + V_GAP) + G_MARG * 2 - V_GAP + 100
+
+  // Posisi setiap node: center-x, center-y dari busbar
+  const pos: Record<string, { x: number; y: number }> = {}
+  gis.forEach((gi, idx) => {
+    const col = idx % cols
+    const row = Math.floor(idx / cols)
+    pos[gi.gi] = {
+      x: G_MARG + col * (NODE_W + H_GAP) + NODE_W / 2,
+      y: G_MARG + row * (NODE_H + V_GAP) + NODE_H / 2,
+    }
+  })
+
+  const { internal, external } = buildConnections(gis)
+
+  // Trafo per GI
+  const trafoByGi: Record<string, FlowItem[]> = {}
+  for (const gi of gis) trafoByGi[gi.gi] = gi.trafo
+
+  return (
+    <div className="card overflow-hidden">
+      <div className="px-4 py-2.5 bg-pln-surface border-b border-pln-border flex items-center gap-2">
+        <Zap className="h-3.5 w-3.5 text-pln-blue" />
+        <span className="text-sm font-bold text-gray-800">Diagram Global — {gis.length} GI</span>
+        <span className="text-[10px] text-gray-400 ml-1">Koneksi terdeteksi otomatis dari nama penghantar</span>
+      </div>
+      <div className="overflow-auto bg-white p-2">
+        <svg viewBox={`0 0 ${svgW} ${svgH}`} width={svgW} height={svgH}
+          style={{ minWidth: svgW, display: 'block' }}>
+
+          {/* ── Garis koneksi internal (antar GI dalam scope) ── */}
+          {internal.map((conn, i) => {
+            const p1 = pos[conn.gi1]
+            const p2 = pos[conn.gi2]
+            if (!p1 || !p2) return null
+            const col = connColor(conn.persen)
+            const mx  = (p1.x + p2.x) / 2
+            const my  = (p1.y + p2.y) / 2
+
+            // Arah panah: dari gi1 ke gi2 jika daya > 0, sebaliknya jika < 0
+            const isOut = conn.daya >= 0   // keluar dari gi1 menuju gi2
+            const dx = p2.x - p1.x
+            const dy = p2.y - p1.y
+            const len = Math.sqrt(dx * dx + dy * dy) || 1
+            const ux = dx / len; const uy = dy / len
+            const arrowScale = 8
+            const ax = mx + (isOut ? ux : -ux) * arrowScale
+            const ay = my + (isOut ? uy : -uy) * arrowScale
+            const pts = `${ax},${ay} ${mx - uy * 5 - ux * arrowScale},${my + ux * 5 - uy * arrowScale} ${mx + uy * 5 - ux * arrowScale},${my - ux * 5 - uy * arrowScale}`
+
+            return (
+              <g key={i}>
+                <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y}
+                  stroke={col} strokeWidth={conn.persen >= 80 ? 3 : 2}
+                  strokeDasharray={conn.persen < 40 ? '6 3' : undefined} />
+                <polygon points={pts} fill={col} />
+                {/* Label MW */}
+                <rect x={mx - 26} y={my - 9} width={52} height={16} rx={4} fill="white" opacity={0.9} />
+                <text x={mx} y={my + 4} textAnchor="middle" fontSize={8.5} fontWeight="700" fill={col}>
+                  {fmtMw(conn.daya)} MW  {conn.persen > 0 ? `${conn.persen.toFixed(0)}%` : ''}
+                </text>
+              </g>
+            )
+          })}
+
+          {/* ── Node GI ── */}
+          {gis.map(gi => {
+            const { x, y } = pos[gi.gi]
+            const nx = x - NODE_W / 2
+            const ny = y - NODE_H / 2
+            const st = overallStatus(gi)
+            const stCol = { trip: '#dc2626', alarm: '#ea580c', waspada: '#d97706', normal: '#16a34a' }[st]
+            const busKv = gi.busbar[0]?.kv ?? 0
+            const nameShort = gi.gi.length > 22 ? gi.gi.slice(0, 21) + '…' : gi.gi
+
+            // Trafo di bawah node
+            const trafos = trafoByGi[gi.gi] ?? []
+            const trafoY = ny + NODE_H + 30
+
+            return (
+              <g key={gi.gi}>
+                {/* Node box */}
+                <rect x={nx} y={ny} width={NODE_W} height={NODE_H} rx={8}
+                  fill="white" stroke="#e2e8f0" strokeWidth={1.5} />
+                {/* Busbar line */}
+                <line x1={nx + 12} y1={y} x2={nx + NODE_W - 12} y2={y}
+                  stroke="#1e40af" strokeWidth={5} strokeLinecap="round" />
+                {/* Status dot */}
+                <circle cx={nx + NODE_W - 14} cy={ny + 14} r={5} fill={stCol} />
+                {/* GI name */}
+                <text x={nx + 10} y={ny + 17} fontSize={9.5} fontWeight="700" fill="#1f2937">{nameShort}</text>
+                {/* kV label */}
+                {busKv > 0 && (
+                  <text x={nx + 10} y={y + 14} fontSize={8} fill="#6b7280">{busKv} kV</text>
+                )}
+                {/* Tanggal/waktu */}
+                <text x={nx + NODE_W - 10} y={ny + NODE_H - 8} textAnchor="end" fontSize={7.5} fill="#9ca3af">
+                  {gi.tanggal} {gi.waktu}
+                </text>
+
+                {/* Trafo di bawah node */}
+                {trafos.slice(0, 2).map((t, ti) => {
+                  const tx = nx + 36 + ti * 72
+                  const tcol = bayLineColor(t.persen, t.daya)
+                  const isRev = t.daya < 0
+                  const tShort = t.nama.replace(/TRF#?|TRAFO\s*/i, 'T').slice(0, 8)
+                  return (
+                    <g key={t.nama}>
+                      {/* Line from busbar to trafo */}
+                      <line x1={tx} y1={ny + NODE_H} x2={tx} y2={trafoY} stroke="#6d28d9" strokeWidth={1.5} />
+                      {/* Trafo symbol */}
+                      <circle cx={tx} cy={trafoY + 10} r={10} fill="white" stroke="#6d28d9" strokeWidth={1.5} />
+                      <circle cx={tx} cy={trafoY + 26} r={10} fill="white" stroke="#6d28d9" strokeWidth={1.5} />
+                      {/* Arrow */}
+                      {!isRev
+                        ? <polygon points={`${tx},${trafoY+42} ${tx-4},${trafoY+35} ${tx+4},${trafoY+35}`} fill={tcol} />
+                        : <polygon points={`${tx},${trafoY-4} ${tx-4},${trafoY+4} ${tx+4},${trafoY+4}`} fill={tcol} />
+                      }
+                      {/* Label */}
+                      <text x={tx} y={trafoY + 56} textAnchor="middle" fontSize={7.5} fill="#374151" fontWeight="600">{tShort}</text>
+                      <text x={tx} y={trafoY + 66} textAnchor="middle" fontSize={7} fill={tcol}>
+                        {fmtMw(t.daya)}MW
+                      </text>
+                    </g>
+                  )
+                })}
+
+                {/* Koneksi eksternal (garis pendek ke luar node) */}
+                {external.filter(e => e.gi1 === gi.gi).map((ext, ei) => {
+                  const side = (ei % 2 === 0) ? -1 : 1   // kiri atau kanan
+                  const ex1 = side < 0 ? nx : nx + NODE_W
+                  const ex2 = ex1 + side * 40
+                  const ey  = y - 10 + ei * 14
+                  const ecol = connColor(ext.persen)
+                  return (
+                    <g key={ext.extLabel + ei}>
+                      <line x1={ex1} y1={ey} x2={ex2} y2={ey} stroke={ecol} strokeWidth={1.5} strokeDasharray="4 2" />
+                      <text x={ex2 + side * 2} y={ey + 4} fontSize={7.5} fill={ecol}
+                        textAnchor={side < 0 ? 'end' : 'start'}>
+                        {ext.extLabel.slice(0, 12)}
+                      </text>
+                    </g>
+                  )
+                })}
+              </g>
+            )
+          })}
+        </svg>
+      </div>
+    </div>
+  )
+}
+
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 interface AliranDayaPageProps {
@@ -407,6 +638,7 @@ export function AliranDayaPage({ lockedGis }: AliranDayaPageProps) {
   const [lastFetch, setLastFetch] = useState<Date | null>(null)
   const [filterGi, setFilterGi] = useState('')
   const [view, setView] = useState<'flow' | 'sld'>('flow')
+  const [sldMode, setSldMode] = useState<'pergi' | 'global'>('pergi')
 
   const fetch = useCallback(async () => {
     setLoading(true)
@@ -498,6 +730,20 @@ export function AliranDayaPage({ lockedGis }: AliranDayaPageProps) {
         </div>
       )}
 
+      {/* Sub-toggle untuk SLD: Per GI vs Global */}
+      {view === 'sld' && (
+        <div className="flex rounded-xl border border-pln-border overflow-hidden bg-white w-fit">
+          <button type="button" onClick={() => setSldMode('pergi')}
+            className={`flex items-center gap-1.5 h-8 px-3 text-xs font-semibold transition-colors ${sldMode === 'pergi' ? 'bg-pln-blue text-white' : 'text-gray-500 hover:bg-pln-surface'}`}>
+            Per GI
+          </button>
+          <button type="button" onClick={() => setSldMode('global')}
+            className={`flex items-center gap-1.5 h-8 px-3 text-xs font-semibold transition-colors border-l border-pln-border ${sldMode === 'global' ? 'bg-pln-blue text-white' : 'text-gray-500 hover:bg-pln-surface'}`}>
+            Global
+          </button>
+        </div>
+      )}
+
       {/* Legend */}
       {view === 'flow' ? (
         <div className="flex flex-wrap gap-3 text-xs text-gray-500">
@@ -532,6 +778,8 @@ export function AliranDayaPage({ lockedGis }: AliranDayaPageProps) {
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {visible.map(gi => <GiFlowCard key={gi.id} gi={gi} />)}
         </div>
+      ) : sldMode === 'global' ? (
+        <GlobalSldDiagram gis={visible} />
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
           {visible.map(gi => <SldGiDiagram key={gi.id} gi={gi} />)}
