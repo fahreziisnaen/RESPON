@@ -385,7 +385,7 @@ export function LaporanBebanPage({
                     {(['v1', 'v2', 'v3'] as const).map((k, vi) => (
                       <div key={k}>
                         <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">V{vi + 1} (kV)</label>
-                        <input type="number" step="0.01" className={inputCls} placeholder="0.00"
+                        <input type="text" inputMode="decimal" className={inputCls} placeholder="0.00"
                           value={b[k]} onChange={e => updateBusbar(b.id, { [k]: e.target.value })} />
                       </div>
                     ))}
@@ -448,17 +448,17 @@ export function LaporanBebanPage({
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                       <div>
                         <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Arus (A)</label>
-                        <input type="number" step="0.01" className={inputCls} placeholder="0.00"
+                        <input type="text" inputMode="decimal" className={inputCls} placeholder="0.00"
                           value={p.arus} onChange={e => updatePenghantar(p.id, { arus: e.target.value })} />
                       </div>
                       <div>
                         <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Daya (MW)</label>
-                        <input type="number" step="0.01" className={inputCls} placeholder="0.00"
+                        <input type="text" inputMode="decimal" className={inputCls} placeholder="0.00"
                           value={p.daya} onChange={e => updatePenghantar(p.id, { daya: e.target.value })} />
                       </div>
                       <div>
                         <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">MVAR</label>
-                        <input type="number" step="0.01" className={inputCls} placeholder="0.00"
+                        <input type="text" inputMode="decimal" className={inputCls} placeholder="0.00"
                           value={p.mvar} onChange={e => updatePenghantar(p.id, { mvar: e.target.value })} />
                       </div>
                       <div>
@@ -466,7 +466,7 @@ export function LaporanBebanPage({
                           Beban (%)
                           {arusNominal && <span className="ml-1 text-pln-blue font-normal">In={arusNominal}A</span>}
                         </label>
-                        <input type="number" step="0.01"
+                        <input type="text" inputMode="decimal"
                           className={inputCls + (arusNominal ? ' bg-gray-50 cursor-not-allowed text-pln-blue font-medium' : '')}
                           placeholder="0.00" value={p.persen} readOnly={!!arusNominal}
                           onChange={e => !arusNominal && updatePenghantar(p.id, { persen: e.target.value })} />
@@ -526,17 +526,17 @@ export function LaporanBebanPage({
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                       <div>
                         <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Arus (A)</label>
-                        <input type="number" step="0.01" className={inputCls} placeholder="0.00"
+                        <input type="text" inputMode="decimal" className={inputCls} placeholder="0.00"
                           value={p.arus} onChange={e => updateAnotherBay(p.id, { arus: e.target.value })} />
                       </div>
                       <div>
                         <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Daya (MW)</label>
-                        <input type="number" step="0.01" className={inputCls} placeholder="0.00"
+                        <input type="text" inputMode="decimal" className={inputCls} placeholder="0.00"
                           value={p.daya} onChange={e => updateAnotherBay(p.id, { daya: e.target.value })} />
                       </div>
                       <div>
                         <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">MVAR</label>
-                        <input type="number" step="0.01" className={inputCls} placeholder="0.00"
+                        <input type="text" inputMode="decimal" className={inputCls} placeholder="0.00"
                           value={p.mvar} onChange={e => updateAnotherBay(p.id, { mvar: e.target.value })} />
                       </div>
                       <div>
@@ -544,7 +544,7 @@ export function LaporanBebanPage({
                           Beban (%)
                           {arusNominal && <span className="ml-1 text-pln-blue font-normal">In={arusNominal}A</span>}
                         </label>
-                        <input type="number" step="0.01"
+                        <input type="text" inputMode="decimal"
                           className={inputCls + (arusNominal ? ' bg-gray-50 cursor-not-allowed text-pln-blue font-medium' : '')}
                           placeholder="0.00" value={p.persen} readOnly={!!arusNominal}
                           onChange={e => !arusNominal && updateAnotherBay(p.id, { persen: e.target.value })} />
@@ -597,17 +597,17 @@ export function LaporanBebanPage({
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                       <div>
                         <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Arus (A)</label>
-                        <input type="number" step="0.01" className={inputCls} placeholder="0.00"
+                        <input type="text" inputMode="decimal" className={inputCls} placeholder="0.00"
                           value={t.arus} onChange={e => updateTrafo(t.id, { arus: e.target.value })} />
                       </div>
                       <div>
                         <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Daya (MW)</label>
-                        <input type="number" step="0.01" className={inputCls} placeholder="0.00"
+                        <input type="text" inputMode="decimal" className={inputCls} placeholder="0.00"
                           value={t.daya} onChange={e => updateTrafo(t.id, { daya: e.target.value })} />
                       </div>
                       <div>
                         <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">MVAR</label>
-                        <input type="number" step="0.01" className={inputCls} placeholder="0.00"
+                        <input type="text" inputMode="decimal" className={inputCls} placeholder="0.00"
                           value={t.mvar} onChange={e => updateTrafo(t.id, { mvar: e.target.value })} />
                       </div>
                       <div>
@@ -617,7 +617,7 @@ export function LaporanBebanPage({
                             <span className="ml-1 text-pln-blue font-normal">In={trafoArusNominal}A</span>
                           )}
                         </label>
-                        <input type="number" step="0.01"
+                        <input type="text" inputMode="decimal"
                           className={inputCls + (trafoArusNominal ? ' bg-gray-50 cursor-not-allowed text-pln-blue font-medium' : '')}
                           placeholder="0.00"
                           value={t.persen}
@@ -626,7 +626,7 @@ export function LaporanBebanPage({
                       </div>
                       <div className="col-span-2 sm:col-span-2">
                         <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Teg. Sekunder (kV)</label>
-                        <input type="number" step="0.01" className={inputCls} placeholder="0.00"
+                        <input type="text" inputMode="decimal" className={inputCls} placeholder="0.00"
                           value={t.tegSekunder} onChange={e => updateTrafo(t.id, { tegSekunder: e.target.value })} />
                       </div>
                     </div>
@@ -677,7 +677,7 @@ export function LaporanBebanPage({
                         <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">
                           {['OTI', 'WTI HV', 'WTI LV'][si]} (°C)
                         </label>
-                        <input type="number" step="1" className={inputCls} placeholder="0"
+                        <input type="text" inputMode="decimal" className={inputCls} placeholder="0"
                           value={s[k]} onChange={e => updateSuhu(s.id, { [k]: e.target.value })} />
                       </div>
                     ))}
