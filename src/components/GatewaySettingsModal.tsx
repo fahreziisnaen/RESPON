@@ -9,6 +9,7 @@ import { Button } from './ui/Button'
 import { Input } from './ui/Input'
 import type { GatewayConfig, GatewayRecipient, RecipientType, DataMaster } from '../types'
 import { DEFAULT_RECIPIENTS, DEFAULT_GATEWAY_CONFIG, testGatewayConnection } from '../lib/wa-gateway'
+import { fetchSetting, putSetting } from '../lib/settings-api'
 
 interface GatewaySettingsModalProps {
   open: boolean
@@ -18,9 +19,12 @@ interface GatewaySettingsModalProps {
   dataMaster: DataMaster
   gatewayOnline: boolean | null
   checking: boolean
+  token?: string
   onSaveConfig: (cfg: GatewayConfig) => void | Promise<void>
   onSaveRecipients: (list: GatewayRecipient[]) => void | Promise<void>
 }
+
+interface AiConfig { apiKey: string; quality: 'low' | 'medium' | 'high' }
 
 const TYPE_META: Record<RecipientType, { label: string; icon: React.ElementType; color: string; hint: string }> = {
   alias:   { label: 'Alias',   icon: Hash,  color: 'text-purple-600 bg-purple-50 border-purple-200', hint: 'Nama alias grup (e.g. alert-it)' },
@@ -28,18 +32,20 @@ const TYPE_META: Record<RecipientType, { label: string; icon: React.ElementType;
   contact: { label: 'Kontak',  icon: User,  color: 'text-pln-blue bg-blue-50 border-blue-200',       hint: 'Nomor HP (e.g. 628123456789)' },
 }
 
-type Tab = 'connection' | 'recipients'
+type Tab = 'connection' | 'recipients' | 'ai'
 
 export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
   open, onClose,
   config, recipients, dataMaster,
-  gatewayOnline, checking,
+  gatewayOnline, checking, token,
   onSaveConfig, onSaveRecipients,
 }) => {
   const [tab, setTab] = useState<Tab>('connection')
   const [localCfg, setLocalCfg] = useState<GatewayConfig>(config)
   const [localRec, setLocalRec] = useState<GatewayRecipient[]>(recipients)
   const [showKey, setShowKey] = useState(false)
+  const [aiCfg, setAiCfg] = useState<AiConfig>({ apiKey: '', quality: 'medium' })
+  const [showAiKey, setShowAiKey] = useState(false)
   const [testResult, setTestResult] = useState<boolean | null>(null)
   const [testing, setTesting] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -74,8 +80,12 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
       setTestResult(null)
       setTab('connection')
       resetForm()
+      // Muat konfigurasi AI (lazy, hanya saat modal dibuka)
+      fetchSetting<AiConfig>('ai_config', token).then(v => {
+        if (v) setAiCfg({ apiKey: v.apiKey ?? '', quality: v.quality ?? 'medium' })
+      })
     }
-  }, [open, config, recipients])
+  }, [open, config, recipients, token])
 
   const handleTest = async () => {
     setTesting(true)
@@ -90,6 +100,7 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
     await Promise.all([
       onSaveConfig(localCfg),
       onSaveRecipients(localRec),
+      putSetting('ai_config', aiCfg, token),
     ])
     setSaving(false)
     onClose()
@@ -141,7 +152,7 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
     <Modal open={open} onClose={onClose} title="Pengaturan WA Gateway" size="lg">
       {/* Tabs */}
       <div className="flex border-b border-pln-border -mx-5 px-5 mb-5">
-        {(['connection', 'recipients'] as Tab[]).map(t => (
+        {(['connection', 'recipients', 'ai'] as Tab[]).map(t => (
           <button
             key={t}
             type="button"
@@ -153,7 +164,7 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
                 : 'border-transparent text-gray-500 hover:text-gray-700',
             ].join(' ')}
           >
-            {t === 'connection' ? 'Koneksi' : `Penerima (${localRec.length})`}
+            {t === 'connection' ? 'Koneksi' : t === 'recipients' ? `Penerima (${localRec.length})` : 'AI Flyer'}
           </button>
         ))}
       </div>
@@ -438,6 +449,50 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
             >
               Reset Default
             </Button>
+          </div>
+        </div>
+      )}
+
+      {/* ─── Tab: AI Flyer ───────────────────────────────────── */}
+      {tab === 'ai' && (
+        <div className="space-y-4">
+          <div className="bg-pln-blue-50 border border-pln-blue-100 rounded-xl p-3 text-xs text-pln-navy space-y-1">
+            <p className="font-semibold">Generate Flyer dengan AI (OpenAI gpt-image-1)</p>
+            <p>Dipakai di halaman <b>Laporan Progress Pekerjaan</b> → mode <b>Flyer AI</b>.</p>
+            <p className="text-amber-700">Catatan: teks/angka hasil AI bisa kurang akurat — selalu verifikasi sebelum dikirim. Setiap generate dikenakan biaya OpenAI.</p>
+          </div>
+
+          <div>
+            <label className="field-label">OpenAI API Key</label>
+            <div className="relative">
+              <input
+                type={showAiKey ? 'text' : 'password'}
+                placeholder="sk-..."
+                value={aiCfg.apiKey}
+                onChange={e => setAiCfg(prev => ({ ...prev, apiKey: e.target.value }))}
+                className="field-input pr-10 font-mono"
+              />
+              <button type="button" onClick={() => setShowAiKey(s => !s)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                {showAiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+            <p className="text-xs text-gray-400 mt-1.5">
+              Buat di platform.openai.com → API Keys. Pastikan billing & limit pemakaian sudah diatur.
+            </p>
+          </div>
+
+          <div>
+            <label className="field-label">Kualitas Gambar</label>
+            <div className="flex rounded-xl border border-pln-border overflow-hidden text-sm font-semibold">
+              {(['low', 'medium', 'high'] as const).map(q => (
+                <button key={q} type="button" onClick={() => setAiCfg(prev => ({ ...prev, quality: q }))}
+                  className={`flex-1 py-2 capitalize transition-colors ${aiCfg.quality === q ? 'bg-pln-blue text-white' : 'bg-white text-gray-500 hover:bg-pln-surface'}`}>
+                  {q === 'low' ? 'Hemat' : q === 'medium' ? 'Sedang' : 'Tinggi'}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-gray-400 mt-1.5">Makin tinggi makin bagus & makin mahal. Disarankan "Sedang".</p>
           </div>
         </div>
       )}

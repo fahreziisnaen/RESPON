@@ -5,7 +5,7 @@ import puppeteer        from 'puppeteer-core'
 import { createHash, randomUUID } from 'crypto'
 import { dirname, join, extname } from 'path'
 import { fileURLToPath }  from 'url'
-import { mkdirSync, existsSync, unlink, readdirSync, statSync } from 'fs'
+import { mkdirSync, existsSync, unlink, readdirSync, statSync, writeFileSync, readFileSync } from 'fs'
 
 const __dirname   = dirname(fileURLToPath(import.meta.url))
 const UPLOADS_DIR = process.env.UPLOADS_DIR ?? join(__dirname, 'uploads')
@@ -307,6 +307,7 @@ async function initDB() {
         { id: '3', name: 'Grup Gangguan PLN',      destination: 'gangguan-pln',    type: 'alias' },
       ],
       gateway_config:    { url: '', apiKey: '', from: '' },
+      ai_config:         { apiKey: '', quality: 'medium' },
       manuver_templates: [],
     }
     for (const [key, value] of Object.entries(SETTINGS_SEEDS)) {
@@ -567,6 +568,102 @@ app.post('/api/reports/image', requireAnyAuth, h(async (req, res) => {
   } finally {
     await page.close()
   }
+}))
+
+// ── Flyer via AI (OpenAI gpt-image-1) ─────────────────────────
+async function getAiConfig() {
+  const [[row]] = await pool.execute("SELECT value FROM settings WHERE `key` = 'ai_config'")
+  if (!row) return null
+  try { return JSON.parse(row.value) } catch { return null }
+}
+
+function buildAiFlyerPrompt(p) {
+  const items = (p.items || []).filter(i => i && String(i.pekerjaan || '').trim())
+  const total = items.length ? Math.round(items.reduce((s, i) => s + Number(i.persentase || 0), 0) / items.length) : 0
+  const steps = items.map((i, idx) => `${idx + 1}. ${i.pekerjaan} (${i.persentase || 0}%)`).join('\n')
+  const footer = total >= 100 ? 'ALHAMDULILLAH PEKERJAAN AMAN DAN LANCAR' : 'PEKERJAAN BERLANGSUNG — UTAMAKAN K3'
+  return [
+    'Buat sebuah FLYER / poster "Laporan Progress Pekerjaan" PLN yang profesional, modern, dan rapi (gaya infografis korporat).',
+    'Orientasi portrait. Dominan warna biru PLN (#0b4da2) dan aksen kuning. Tata letak jelas, mudah dibaca.',
+    'Tampilkan SEMUA teks dalam Bahasa Indonesia dengan ejaan yang BENAR dan persis seperti data berikut (jangan mengarang/mengubah angka):',
+    '',
+    `JUDUL PEKERJAAN: ${p.namaPekerjaan || '-'}`,
+    `LOKASI / GI: ${p.lokasi || '-'}`,
+    `UNIT: ${p.uptUltg || '-'}${p.bidangLaporan ? ` — BID. ${p.bidangLaporan}` : ''}`,
+    `TANGGAL: ${p.timestamp || '-'}${p.waktuLaporan ? ` — ${p.waktuLaporan} WIB` : ''}`,
+    `NO. WORKING PERMIT: ${p.nomorWP || '-'}`,
+    `PERSONIL — P. Pekerjaan: ${p.pPekerjaan || '-'}; P. K3: ${p.pK3 || '-'}; Piket GI: ${p.piketGi || '-'}`,
+    `KONDISI CUACA: ${p.cuaca || '-'}`,
+    `TOTAL PROGRESS: ${total}%`,
+    '',
+    'PROGRESS PEKERJAAN (tampilkan sebagai checklist bernomor dengan ikon centang hijau untuk yang 100%):',
+    steps || '-',
+    p.keterangan ? `\nCATATAN: ${p.keterangan}` : '',
+    '',
+    'Header memuat logo PLN dan teks "PLN UIT JAWA TIMUR".',
+    `Footer memuat teks: "${footer}".`,
+    'Jika ada foto referensi yang diberikan, gunakan/komposisikan foto tersebut sebagai dokumentasi pekerjaan pada flyer.',
+  ].join('\n')
+}
+
+app.post('/api/flyer/ai', requireAnyAuth, h(async (req, res) => {
+  const p = req.body ?? {}
+  const cfg = await getAiConfig()
+  if (!cfg?.apiKey) return res.status(400).json({ error: 'AI belum dikonfigurasi. Isi OpenAI API Key di Pengaturan.' })
+
+  const quality = ['low', 'medium', 'high', 'auto'].includes(cfg.quality) ? cfg.quality : 'medium'
+  const size = '1024x1536'
+  const prompt = buildAiFlyerPrompt(p)
+  const photos = Array.isArray(p.photoUrls) ? p.photoUrls.slice(0, 4) : []
+
+  let result
+  try {
+    if (photos.length) {
+      const fd = new FormData()
+      fd.append('model', 'gpt-image-1')
+      fd.append('prompt', prompt)
+      fd.append('size', size)
+      fd.append('quality', quality)
+      for (const url of photos) {
+        try {
+          const local = String(url).match(/\/api\/uploads\/([^/?#]+)$/)
+          let buf, type = 'image/jpeg', name = 'photo.jpg'
+          if (local) {
+            buf = readFileSync(join(UPLOADS_DIR, local[1])); name = local[1]
+          } else {
+            const r = await fetch(url)
+            if (!r.ok) continue
+            buf = Buffer.from(await r.arrayBuffer())
+            type = r.headers.get('content-type') || type
+          }
+          fd.append('image[]', new Blob([buf], { type }), name)
+        } catch { /* skip foto bermasalah */ }
+      }
+      const resp = await fetch('https://api.openai.com/v1/images/edits', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${cfg.apiKey}` },
+        body: fd,
+      })
+      result = await resp.json()
+      if (!resp.ok) throw new Error(result?.error?.message || `OpenAI error ${resp.status}`)
+    } else {
+      const resp = await fetch('https://api.openai.com/v1/images/generations', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${cfg.apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: 'gpt-image-1', prompt, size, quality, n: 1 }),
+      })
+      result = await resp.json()
+      if (!resp.ok) throw new Error(result?.error?.message || `OpenAI error ${resp.status}`)
+    }
+  } catch (e) {
+    return res.status(502).json({ error: e?.message || 'Gagal memanggil OpenAI' })
+  }
+
+  const b64 = result?.data?.[0]?.b64_json
+  if (!b64) return res.status(502).json({ error: 'OpenAI tidak mengembalikan gambar.' })
+  const filename = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}_aiflyer.png`
+  writeFileSync(join(UPLOADS_DIR, filename), Buffer.from(b64, 'base64'))
+  res.json({ url: `/api/uploads/${filename}` })
 }))
 
 // ── Auth ──────────────────────────────────────────────────────
