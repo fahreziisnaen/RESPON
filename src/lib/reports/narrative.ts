@@ -24,34 +24,37 @@ export function generateNarrative(c: ReportComputed): string[] {
   // 2. Penghantar
   if (s.loadingPenghantarTertinggi) {
     const top = c.penghantarStats[0]
+    const dayaStr = top.dayaAtMax ? ` / ${top.dayaAtMax} MW` : ''
     out.push(
-      `Beban penghantar tertinggi pada ${top.nama} mencapai ${top.max}% ` +
+      `Beban penghantar tertinggi pada ${top.nama} mencapai ${top.max}%${dayaStr} ` +
       `(rata-rata ${top.avg}%, tren ${trendWord(top.trendPct)}), status ${statusLabel(top.maxStatus, 'loading')}.`,
     )
   }
   const pWaspada = c.penghantarStats.filter(p => p.maxStatus !== 'normal')
   if (pWaspada.length > 1) {
-    out.push(`Terdapat ${pWaspada.length} penghantar dengan pembebanan di atas normal: ${pWaspada.map(p => `${p.nama} (${p.max}%)`).join(', ')}.`)
+    out.push(`Terdapat ${pWaspada.length} penghantar dengan pembebanan di atas normal: ${pWaspada.map(p => `${p.nama} (${p.max}%${p.dayaAtMax ? ` / ${p.dayaAtMax} MW` : ''})`).join(', ')}.`)
   }
 
   // 3. Another Bay (kapasitor + non-TL Bay)
   if (c.anotherBayStats.length > 0) {
     const topAb = c.anotherBayStats[0]
+    const dayaStr = topAb.dayaAtMax ? ` / ${topAb.dayaAtMax} MW` : ''
     out.push(
-      `Beban Another Bay tertinggi pada ${topAb.nama} mencapai ${topAb.max}% ` +
+      `Beban Another Bay tertinggi pada ${topAb.nama} mencapai ${topAb.max}%${dayaStr} ` +
       `(rata-rata ${topAb.avg}%, tren ${trendWord(topAb.trendPct)}), status ${statusLabel(topAb.maxStatus, 'loading')}.`,
     )
     const abIssue = c.anotherBayStats.filter(p => p.maxStatus !== 'normal')
     if (abIssue.length > 1) {
-      out.push(`Terdapat ${abIssue.length} bay di Another Bay dengan pembebanan di atas normal: ${abIssue.map(p => `${p.nama} (${p.max}%)`).join(', ')}.`)
+      out.push(`Terdapat ${abIssue.length} bay di Another Bay dengan pembebanan di atas normal: ${abIssue.map(p => `${p.nama} (${p.max}%${p.dayaAtMax ? ` / ${p.dayaAtMax} MW` : ''})`).join(', ')}.`)
     }
   }
 
   // 4. Trafo
   if (s.loadingTrafoTertinggi) {
     const top = c.trafoStats[0]
+    const dayaStr = top.dayaAtMax ? ` / ${top.dayaAtMax} MW` : ''
     out.push(
-      `Beban trafo tertinggi pada ${top.nama} mencapai ${top.max}% ` +
+      `Beban trafo tertinggi pada ${top.nama} mencapai ${top.max}%${dayaStr} ` +
       `(rata-rata ${top.avg}%, tren ${trendWord(top.trendPct)}), status ${statusLabel(top.maxStatus, 'loading')}.`,
     )
   }

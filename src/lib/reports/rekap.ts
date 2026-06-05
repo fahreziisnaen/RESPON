@@ -10,8 +10,8 @@ const fmtDateLong = (s: string) => { try { return format(parseISO(s), 'd MMMM yy
 export interface RekapRow {
   gi: string
   entries: number
-  penghantar: { nama: string; value: number; status: StatusLevel } | null
-  trafo: { nama: string; value: number; status: StatusLevel } | null
+  penghantar: { nama: string; value: number; daya: number; status: StatusLevel } | null
+  trafo: { nama: string; value: number; daya: number; status: StatusLevel } | null
   suhu: { nama: string; metric: string; value: number; status: StatusLevel } | null
   teganganMin: number
   teganganMax: number
@@ -24,8 +24,8 @@ export interface RekapData {
   giCount: number
   totalEntries: number
   worst: StatusLevel
-  topPenghantar: { gi: string; nama: string; value: number; status: StatusLevel }[]
-  topTrafo: { gi: string; nama: string; value: number; status: StatusLevel }[]
+  topPenghantar: { gi: string; nama: string; value: number; daya: number; status: StatusLevel }[]
+  topTrafo: { gi: string; nama: string; value: number; daya: number; status: StatusLevel }[]
 }
 
 export function computeRekap(items: { gi: string; computed: ReportComputed }[]): RekapData {
@@ -47,8 +47,8 @@ export function computeRekap(items: { gi: string; computed: ReportComputed }[]):
     return {
       gi,
       entries: c.summary.totalRecords,
-      penghantar: p ? { nama: p.nama, value: p.max, status: p.maxStatus } : null,
-      trafo: t ? { nama: t.nama, value: t.max, status: t.maxStatus } : null,
+      penghantar: p ? { nama: p.nama, value: p.max, daya: p.dayaAtMax, status: p.maxStatus } : null,
+      trafo: t ? { nama: t.nama, value: t.max, daya: t.dayaAtMax, status: t.maxStatus } : null,
       suhu: suhuField,
       teganganMin: c.summary.teganganMin,
       teganganMax: c.summary.teganganMax,
@@ -58,10 +58,10 @@ export function computeRekap(items: { gi: string; computed: ReportComputed }[]):
   })
 
   const topPenghantar = items
-    .flatMap(({ gi, computed }) => computed.penghantarStats.map(s => ({ gi, nama: s.nama, value: s.max, status: s.maxStatus })))
+    .flatMap(({ gi, computed }) => computed.penghantarStats.map(s => ({ gi, nama: s.nama, value: s.max, daya: s.dayaAtMax, status: s.maxStatus })))
     .sort((a, b) => b.value - a.value).slice(0, 5)
   const topTrafo = items
-    .flatMap(({ gi, computed }) => computed.trafoStats.map(s => ({ gi, nama: s.nama, value: s.max, status: s.maxStatus })))
+    .flatMap(({ gi, computed }) => computed.trafoStats.map(s => ({ gi, nama: s.nama, value: s.max, daya: s.dayaAtMax, status: s.maxStatus })))
     .sort((a, b) => b.value - a.value).slice(0, 5)
 
   return {
@@ -93,12 +93,12 @@ export function generateRekapRecommendations(r: RekapData): string[] {
 
   const tp = r.topPenghantar.filter(p => p.status !== 'normal')
   if (tp.length) {
-    recs.push(`Penghantar pembebanan di atas normal: ${tp.map(p => `*${p.nama}* (*${p.gi}*) ${p.value}%`).join(', ')}. Evaluasi kapasitas dan pertimbangkan manuver beban.`)
+    recs.push(`Penghantar pembebanan di atas normal: ${tp.map(p => `*${p.nama}* (*${p.gi}*) ${p.value}%${p.daya ? ` / ${p.daya} MW` : ''}`).join(', ')}. Evaluasi kapasitas dan pertimbangkan manuver beban.`)
   }
 
   const tt = r.topTrafo.filter(t => t.status !== 'normal')
   if (tt.length) {
-    recs.push(`Trafo pembebanan di atas normal: ${tt.map(t => `*${t.nama}* (*${t.gi}*) ${t.value}%`).join(', ')}. Optimalkan distribusi beban antar trafo.`)
+    recs.push(`Trafo pembebanan di atas normal: ${tt.map(t => `*${t.nama}* (*${t.gi}*) ${t.value}%${t.daya ? ` / ${t.daya} MW` : ''}`).join(', ')}. Optimalkan distribusi beban antar trafo.`)
   }
 
   if (recs.length === 0) {
@@ -121,9 +121,9 @@ export function generateRekapNarrative(r: RekapData, scopeName: string): string[
   }
 
   const tp = r.topPenghantar[0]
-  if (tp) out.push(`Beban penghantar tertinggi lintas GI: *${tp.nama}* di *${tp.gi}* (${tp.value}%).`)
+  if (tp) out.push(`Beban penghantar tertinggi lintas GI: *${tp.nama}* di *${tp.gi}* (${tp.value}%${tp.daya ? ` / ${tp.daya} MW` : ''}).`)
   const tt = r.topTrafo[0]
-  if (tt) out.push(`Beban trafo tertinggi lintas GI: *${tt.nama}* di *${tt.gi}* (${tt.value}%).`)
+  if (tt) out.push(`Beban trafo tertinggi lintas GI: *${tt.nama}* di *${tt.gi}* (${tt.value}%${tt.daya ? ` / ${tt.daya} MW` : ''}).`)
 
   return out
 }
@@ -172,7 +172,8 @@ export function generateRekapDailyWaMessage(
     for (const r of rowsWithPeng) {
       const p = r.penghantar!
       const stLabel = p.status !== 'normal' ? ` — *${statusLabel(p.status, 'loading')}*` : ''
-      parts.push(`- ${r.gi} : *${p.nama}* (*${fmtId(p.value)}%*)${stLabel}`)
+      const dayaStr = p.daya ? ` / *${fmtId(p.daya)} MW*` : ''
+      parts.push(`- ${r.gi} : *${p.nama}* (*${fmtId(p.value)}%*${dayaStr})${stLabel}`)
     }
     parts.push('')
   }
@@ -184,7 +185,8 @@ export function generateRekapDailyWaMessage(
     for (const r of rowsWithTrafo) {
       const t = r.trafo!
       const stLabel = t.status !== 'normal' ? ` — *${statusLabel(t.status, 'loading')}*` : ''
-      parts.push(`- ${r.gi} : *${t.nama}* (*${fmtId(t.value)}%*)${stLabel}`)
+      const dayaStr = t.daya ? ` / *${fmtId(t.daya)} MW*` : ''
+      parts.push(`- ${r.gi} : *${t.nama}* (*${fmtId(t.value)}%*${dayaStr})${stLabel}`)
     }
     parts.push('')
   }

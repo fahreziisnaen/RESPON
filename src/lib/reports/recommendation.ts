@@ -9,11 +9,12 @@ export function generateRecommendations(c: ReportComputed): string[] {
 
   // Penghantar
   for (const p of c.penghantarStats) {
+    const mw = p.dayaAtMax ? ` / ${p.dayaAtMax} MW` : ''
     if (p.maxStatus === 'trip') {
-      recs.push(`Penghantar ${p.nama} pernah overload (${p.max}%). Segera evaluasi kapasitas & pertimbangkan manuver pengalihan beban.`)
+      recs.push(`Penghantar ${p.nama} pernah overload (${p.max}%${mw}). Segera evaluasi kapasitas & pertimbangkan manuver pengalihan beban.`)
     } else if (p.maxStatus === 'waspada') {
       const naik = p.trendPct > 3 ? ' dengan tren beban meningkat' : ''
-      recs.push(`Monitor ketat penghantar ${p.nama} (puncak ${p.max}%)${naik}. Siapkan rencana antisipasi beban puncak.`)
+      recs.push(`Monitor ketat penghantar ${p.nama} (puncak ${p.max}%${mw})${naik}. Siapkan rencana antisipasi beban puncak.`)
     }
   }
 
@@ -30,10 +31,11 @@ export function generateRecommendations(c: ReportComputed): string[] {
 
   // Trafo
   for (const t of c.trafoStats) {
+    const mw = t.dayaAtMax ? ` / ${t.dayaAtMax} MW` : ''
     if (t.maxStatus === 'trip') {
-      recs.push(`Trafo ${t.nama} pernah overload (${t.max}%). Evaluasi pembagian beban & periksa kondisi trafo.`)
+      recs.push(`Trafo ${t.nama} pernah overload (${t.max}%${mw}). Evaluasi pembagian beban & periksa kondisi trafo.`)
     } else if (t.maxStatus === 'alarm' || t.maxStatus === 'waspada') {
-      recs.push(`Pantau pembebanan trafo ${t.nama} (puncak ${t.max}%). Pertimbangkan optimalisasi distribusi beban.`)
+      recs.push(`Pantau pembebanan trafo ${t.nama} (puncak ${t.max}%${mw}). Pertimbangkan optimalisasi distribusi beban.`)
     }
   }
 

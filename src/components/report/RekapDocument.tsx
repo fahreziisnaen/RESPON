@@ -57,7 +57,8 @@ export function RekapDocument({ scopeName, periode, from, to, rekap, narrative, 
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead><tr>
             <th style={ST.th}>GI</th><th style={ST.th}>Entri</th>
-            <th style={ST.th}>Penghantar Maks</th><th style={ST.th}>Trafo Maks</th>
+            <th style={ST.th}>Penghantar Maks</th><th style={ST.th}>Daya Peng.</th>
+            <th style={ST.th}>Trafo Maks</th><th style={ST.th}>Daya Trafo</th>
             <th style={ST.th}>Suhu Maks</th><th style={ST.th}>Tegangan</th><th style={ST.th}>Status</th>
           </tr></thead>
           <tbody>
@@ -66,7 +67,9 @@ export function RekapDocument({ scopeName, periode, from, to, rekap, narrative, 
                 <C style={{ fontWeight: 600 }}>{r.gi}</C>
                 <C>{r.entries}</C>
                 <C>{r.penghantar ? `${r.penghantar.value}%` : '—'}</C>
+                <C>{r.penghantar?.daya ? `${r.penghantar.daya} MW` : '—'}</C>
                 <C>{r.trafo ? `${r.trafo.value}%` : '—'}</C>
+                <C>{r.trafo?.daya ? `${r.trafo.daya} MW` : '—'}</C>
                 <C>{r.suhu ? `${r.suhu.value}°C` : '—'}</C>
                 <C>{r.teganganMax ? `${r.teganganMin}–${r.teganganMax} kV` : '—'}</C>
                 <C><StatusBadge status={r.overall} /></C>
@@ -84,7 +87,8 @@ export function RekapDocument({ scopeName, periode, from, to, rekap, narrative, 
             <p style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 6 }}>Beban Penghantar Tertinggi</p>
             {rekap.topPenghantar.map((x, i) => (
               <div key={`${x.gi}-${x.nama}`} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, padding: '4px 0', borderBottom: '1px solid #f1f5f9' }}>
-                <span>{i + 1}. {x.nama} <span style={{ color: '#9ca3af' }}>({x.gi})</span></span><b>{x.value}%</b>
+                <span>{i + 1}. {x.nama} <span style={{ color: '#9ca3af' }}>({x.gi})</span></span>
+                <span><b>{x.value}%</b>{x.daya ? <span style={{ color: '#6b7280', fontWeight: 400 }}> · {x.daya} MW</span> : null}</span>
               </div>
             ))}
             {!rekap.topPenghantar.length && <p style={{ fontSize: 11, color: '#9ca3af' }}>—</p>}
@@ -93,7 +97,8 @@ export function RekapDocument({ scopeName, periode, from, to, rekap, narrative, 
             <p style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 6 }}>Beban Trafo Tertinggi</p>
             {rekap.topTrafo.map((x, i) => (
               <div key={`${x.gi}-${x.nama}`} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, padding: '4px 0', borderBottom: '1px solid #f1f5f9' }}>
-                <span>{i + 1}. {x.nama} <span style={{ color: '#9ca3af' }}>({x.gi})</span></span><b>{x.value}%</b>
+                <span>{i + 1}. {x.nama} <span style={{ color: '#9ca3af' }}>({x.gi})</span></span>
+                <span><b>{x.value}%</b>{x.daya ? <span style={{ color: '#6b7280', fontWeight: 400 }}> · {x.daya} MW</span> : null}</span>
               </div>
             ))}
             {!rekap.topTrafo.length && <p style={{ fontSize: 11, color: '#9ca3af' }}>—</p>}
