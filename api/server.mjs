@@ -556,30 +556,88 @@ async function getAiConfig() {
 function buildAiFlyerPrompt(p) {
   const items = (p.items || []).filter(i => i && String(i.pekerjaan || '').trim())
   const total = items.length ? Math.round(items.reduce((s, i) => s + Number(i.persentase || 0), 0) / items.length) : 0
-  const steps = items.map((i, idx) => `${idx + 1}. ${i.pekerjaan} (${i.persentase || 0}%)`).join('\n')
+  const steps = items.map((i, idx) => {
+    const pct = Number(i.persentase || 0)
+    return `${idx + 1}. ${i.pekerjaan} — ${pct >= 100 ? 'Completed (green checkmark)' : `${pct}% in progress`}`
+  }).join('\n')
   const footer = total >= 100 ? 'ALHAMDULILLAH PEKERJAAN AMAN DAN LANCAR' : 'PEKERJAAN BERLANGSUNG — UTAMAKAN K3'
-  return [
-    'Buat sebuah FLYER / poster "Laporan Progress Pekerjaan" PLN yang profesional, modern, dan rapi (gaya infografis korporat).',
-    'Orientasi portrait. Dominan warna biru PLN (#0b4da2) dan aksen kuning. Tata letak jelas, mudah dibaca.',
-    'Tampilkan SEMUA teks dalam Bahasa Indonesia dengan ejaan yang BENAR dan persis seperti data berikut (jangan mengarang/mengubah angka):',
-    '',
-    `JUDUL PEKERJAAN: ${p.namaPekerjaan || '-'}`,
-    `LOKASI / GI: ${p.lokasi || '-'}`,
-    `UNIT: ${p.uptUltg || '-'}${p.bidangLaporan ? ` — BID. ${p.bidangLaporan}` : ''}`,
-    `TANGGAL: ${p.timestamp || '-'}${p.waktuLaporan ? ` — ${p.waktuLaporan} WIB` : ''}`,
-    `NO. WORKING PERMIT: ${p.nomorWP || '-'}`,
-    `PERSONIL — P. Pekerjaan: ${p.pPekerjaan || '-'}; P. K3: ${p.pK3 || '-'}; Piket GI: ${p.piketGi || '-'}`,
-    `KONDISI CUACA: ${p.cuaca || '-'}`,
-    `TOTAL PROGRESS: ${total}%`,
-    '',
-    'PROGRESS PEKERJAAN (tampilkan sebagai checklist bernomor dengan ikon centang hijau untuk yang 100%):',
-    steps || '-',
-    p.keterangan ? `\nCATATAN: ${p.keterangan}` : '',
-    '',
-    `Header memuat logo PLN dengan teks "PLN UIT JBM", serta menampilkan unit "${p.uptUltg || '-'}"${p.bidangLaporan ? ` dan "BID. ${String(p.bidangLaporan).toUpperCase()}"` : ''} sesuai data laporan di atas.`,
-    `Footer memuat teks: "${footer}".`,
-    'Jika ada foto referensi yang diberikan, gunakan/komposisikan foto tersebut sebagai dokumentasi pekerjaan pada flyer.',
-  ].join('\n')
+  const unitBox = [p.uptUltg || '', p.bidangLaporan ? `Bidang ${p.bidangLaporan}` : ''].filter(Boolean).join('\n') || '-'
+  const hasPhotos = Array.isArray(p.photoUrls) && p.photoUrls.length > 0
+
+  return `Create a highly professional corporate maintenance progress flyer for PLN (Perusahaan Listrik Negara Indonesia).
+
+DESIGN OBJECTIVE:
+The flyer must look like it was designed by a professional graphic designer for an official PLN maintenance activity report, suitable for management reporting, executive updates, WhatsApp publication, and social media distribution.
+
+STYLE:
+- Corporate PLN visual identity
+- Clean modern infographic design
+- Professional engineering report style
+- High readability, premium layout, consistent spacing, strong visual hierarchy
+- Modern industrial aesthetic, real-world maintenance documentation
+- No AI-art feeling, no fantasy elements, no excessive decoration
+
+COLOR PALETTE:
+- PLN Blue (#005BAA), Dark Navy, White, PLN Yellow accents, Green completion indicators
+
+CANVAS:
+- Vertical flyer, ratio 4:5, high resolution, social media ready
+
+HEADER SECTION:
+Top left: PLN logo with the text "PLN UIT JBM".
+Top right: a unit information box containing exactly these lines:
+${unitBox}
+
+TITLE (render with strong hierarchy, large bold headline, keep the Indonesian text EXACTLY):
+"${p.namaPekerjaan || '-'}"
+Highlighted subtitle / location banner: "${p.lokasi || '-'}"
+
+DATE & TIME PANEL (professional corporate styling):
+- Calendar icon — date: ${p.timestamp || '-'}
+- Clock icon — time: ${p.waktuLaporan ? `${p.waktuLaporan} WIB` : '-'}
+
+MAIN CONTENT LAYOUT — use a balanced grid system.
+LEFT SIDE — maintenance information panel; each item is a clean white card with a modern flat icon and clean typography:
+- Pekerjaan: ${p.namaPekerjaan || '-'}
+- No Working Permit: ${p.nomorWP || '-'}
+- Jam: ${p.waktuLaporan ? `${p.waktuLaporan} WIB` : '-'}
+- Personil: P. Pekerjaan ${p.pPekerjaan || '-'}; P. K3 ${p.pK3 || '-'}; Piket GI ${p.piketGi || '-'}
+- Total Progress: ${total}%
+- Kondisi Cuaca: ${p.cuaca || '-'}
+
+RIGHT SIDE — large maintenance activity photo.
+${hasPhotos
+  ? 'IMPORTANT: Real reference photos are provided as input images. Use those exact real photos for the large activity photo and the bottom gallery strip. Do NOT invent or replace them with fictional imagery.'
+  : `PHOTO REQUIREMENTS (documentary, realistic):
+- Realistic PLN technicians in orange coverall uniforms and safety helmets
+- Working on a relay protection panel inside an electrical substation / GIS maintenance environment
+- Industrial cabinet, authentic field documentation style, sharp focus, professional lighting`}
+
+PROGRESS SECTION:
+Title: "PROGRESS PEKERJAAN"
+Display a checklist card with these items (green checkmark for completed, percentage badge otherwise), professional list layout, perfect alignment and equal spacing:
+${steps || '-'}
+
+BOTTOM SECTION:
+A gallery strip of maintenance documentation photos${hasPhotos ? ' (use the provided reference photos)' : ''}.
+
+NOTE BOX:
+NOTE:
+${p.keterangan || '-'}
+
+FOOTER BANNER:
+A large professional blue banner with a shield icon and success indicator, containing the text:
+"${footer}"
+
+TYPOGRAPHY:
+- Professional sans-serif, strong title hierarchy, large bold headlines, consistent font sizing
+- No distorted text, no overlapping text, NO spelling errors
+- Sharp, readable Indonesian text — keep all Indonesian words and numbers EXACTLY as written above
+
+QUALITY REQUIREMENTS:
+Must resemble a professional PLN maintenance report / corporate engineering infographic / executive summary flyer / high-end industrial maintenance documentation.
+Avoid: generic AI poster, random decorations, cartoon appearance, unbalanced layout, text misalignment, low-quality typography.
+The final result should look like a flyer created by an experienced corporate graphic designer working for PLN.`
 }
 
 app.post('/api/flyer/ai', requireAnyAuth, h(async (req, res) => {
