@@ -576,7 +576,7 @@ function buildAiFlyerPrompt(p) {
     steps || '-',
     p.keterangan ? `\nCATATAN: ${p.keterangan}` : '',
     '',
-    'Header memuat logo PLN dan teks "PLN UIT JAWA TIMUR".',
+    `Header memuat logo PLN dengan teks "PLN UIT JBM", serta menampilkan unit "${p.uptUltg || '-'}"${p.bidangLaporan ? ` dan "BID. ${String(p.bidangLaporan).toUpperCase()}"` : ''} sesuai data laporan di atas.`,
     `Footer memuat teks: "${footer}".`,
     'Jika ada foto referensi yang diberikan, gunakan/komposisikan foto tersebut sebagai dokumentasi pekerjaan pada flyer.',
   ].join('\n')
@@ -632,11 +632,15 @@ app.post('/api/flyer/ai', requireAnyAuth, h(async (req, res) => {
       if (!resp.ok) throw new Error(result?.error?.message || `OpenAI error ${resp.status}`)
     }
   } catch (e) {
+    console.error('[flyer/ai] OpenAI gagal:', e?.message || e)
     return res.status(502).json({ error: e?.message || 'Gagal memanggil OpenAI' })
   }
 
   const b64 = result?.data?.[0]?.b64_json
-  if (!b64) return res.status(502).json({ error: 'OpenAI tidak mengembalikan gambar.' })
+  if (!b64) {
+    console.error('[flyer/ai] Respons OpenAI tanpa gambar:', JSON.stringify(result)?.slice(0, 500))
+    return res.status(502).json({ error: 'OpenAI tidak mengembalikan gambar.' })
+  }
   const filename = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}_aiflyer.png`
   writeFileSync(join(UPLOADS_DIR, filename), Buffer.from(b64, 'base64'))
   res.json({ url: `/api/uploads/${filename}` })
