@@ -619,11 +619,16 @@ ${hasPhotos
 Avoid: generic AI poster, random decorations, cartoon appearance, unbalanced layout, text misalignment, misspelled text, low-quality typography. The final result must look like a flyer created by an experienced corporate graphic designer working for PLN.`
 }
 
-app.post('/api/flyer/ai', requireAnyAuth, h(async (req, res) => {
-  const p = req.body ?? {}
-  const cfg = await getAiConfig()
-  if (!cfg?.apiKey) return res.status(400).json({ error: 'AI belum dikonfigurasi. Isi OpenAI API Key di Pengaturan.' })
+// Job store async — generate flyer dijalankan di background lalu di-polling,
+// supaya koneksi tidak ditahan lama (hindari timeout Cloudflare 524 / proxy).
+const flyerJobs = new Map()  // jobId -> { status:'pending'|'done'|'error', url?, prompt?, error?, ts }
+const flyerCleanup = setInterval(() => {
+  const cutoff = Date.now() - 30 * 60 * 1000
+  for (const [id, j] of flyerJobs) if (j.ts < cutoff) flyerJobs.delete(id)
+}, 5 * 60 * 1000)
+flyerCleanup.unref?.()
 
+async function runFlyerJob(p, cfg, setStage) {
   const quality = ['low', 'medium', 'high', 'auto'].includes(cfg.quality) ? cfg.quality : 'medium'
   const size = '1024x1536'
   const photos = Array.isArray(p.photoUrls) ? p.photoUrls.slice(0, 4) : []
@@ -652,6 +657,7 @@ app.post('/api/flyer/ai', requireAnyAuth, h(async (req, res) => {
   const textModel = (cfg.textModel && String(cfg.textModel).trim()) || 'gpt-5.5'
 
   // ── Step 1: Prompt Builder — LLM (vision) lihat template + draft → prompt optimal ──
+  setStage?.('analyzing')
   let finalPrompt = draftPrompt
   try {
     const builderContent = [{
@@ -676,45 +682,101 @@ app.post('/api/flyer/ai', requireAnyAuth, h(async (req, res) => {
   }
 
   // ── Step 2: gpt-image-1 — template + foto sebagai referensi gambar ──
+  setStage?.('generating')
   let b64
-  try {
-    if (inputImages.length) {
-      const fd = new FormData()
-      fd.append('model', 'gpt-image-1')
-      fd.append('prompt', finalPrompt)
-      fd.append('size', size)
-      fd.append('quality', quality)
-      for (const im of inputImages) fd.append('image[]', new Blob([im.buf], { type: im.type }), im.name)
-      const r2 = await fetch('https://api.openai.com/v1/images/edits', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${cfg.apiKey}` },
-        body: fd,
-      })
-      const d2 = await r2.json()
-      if (!r2.ok) throw new Error(d2?.error?.message || `OpenAI error ${r2.status}`)
-      b64 = d2?.data?.[0]?.b64_json
-    } else {
-      const r2 = await fetch('https://api.openai.com/v1/images/generations', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${cfg.apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: 'gpt-image-1', prompt: finalPrompt, size, quality, n: 1 }),
-      })
-      const d2 = await r2.json()
-      if (!r2.ok) throw new Error(d2?.error?.message || `OpenAI error ${r2.status}`)
-      b64 = d2?.data?.[0]?.b64_json
-    }
-  } catch (e) {
-    console.error('[flyer/ai] OpenAI gagal:', e?.message || e)
-    return res.status(502).json({ error: e?.message || 'Gagal memanggil OpenAI' })
+  if (inputImages.length) {
+    const fd = new FormData()
+    fd.append('model', 'gpt-image-1')
+    fd.append('prompt', finalPrompt)
+    fd.append('size', size)
+    fd.append('quality', quality)
+    for (const im of inputImages) fd.append('image[]', new Blob([im.buf], { type: im.type }), im.name)
+    const r2 = await fetch('https://api.openai.com/v1/images/edits', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${cfg.apiKey}` },
+      body: fd,
+    })
+    const d2 = await r2.json()
+    if (!r2.ok) throw new Error(d2?.error?.message || `OpenAI error ${r2.status}`)
+    b64 = d2?.data?.[0]?.b64_json
+  } else {
+    const r2 = await fetch('https://api.openai.com/v1/images/generations', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${cfg.apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'gpt-image-1', prompt: finalPrompt, size, quality, n: 1 }),
+    })
+    const d2 = await r2.json()
+    if (!r2.ok) throw new Error(d2?.error?.message || `OpenAI error ${r2.status}`)
+    b64 = d2?.data?.[0]?.b64_json
   }
+  if (!b64) throw new Error('OpenAI tidak mengembalikan gambar.')
 
-  if (!b64) {
-    console.error('[flyer/ai] gpt-image-1 tidak mengembalikan gambar')
-    return res.status(502).json({ error: 'OpenAI tidak mengembalikan gambar.' })
-  }
   const filename = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}_aiflyer.png`
   writeFileSync(join(UPLOADS_DIR, filename), Buffer.from(b64, 'base64'))
-  res.json({ url: `/api/uploads/${filename}`, prompt: finalPrompt })
+  return { url: `/api/uploads/${filename}`, prompt: finalPrompt }
+}
+
+// Mulai job (balas cepat dengan jobId) — kerja berat jalan di background
+// Simpan URL flyer ke record (server-side, agar persist walau client tutup/refresh)
+async function persistFlyerUrl(recordId, url) {
+  const [[row]] = await pool.execute('SELECT data_json FROM gangguan WHERE id = ?', [recordId])
+  if (!row) return
+  let data
+  try { data = JSON.parse(row.data_json) } catch { data = {} }
+  data.aiFlyerUrl = url
+  await pool.execute('UPDATE gangguan SET data_json = ? WHERE id = ?', [JSON.stringify(data), recordId])
+}
+
+// Mulai job per-record. Kalau sudah ada job berjalan untuk record itu → pakai yang ada.
+app.post('/api/flyer/ai', requireAnyAuth, h(async (req, res) => {
+  const p = req.body ?? {}
+  const recordId = p.recordId
+  if (!recordId) return res.status(400).json({ error: 'recordId wajib diisi.' })
+  const cfg = await getAiConfig()
+  if (!cfg?.apiKey) return res.status(400).json({ error: 'AI belum dikonfigurasi. Isi OpenAI API Key di Pengaturan.' })
+
+  // Scope check (admin_gi)
+  const [[row]] = await pool.execute('SELECT lokasi FROM gangguan WHERE id = ?', [recordId])
+  if (!row) return res.status(404).json({ error: 'Laporan tidak ditemukan.' })
+  const session = req.authSession
+  if (session.role === 'admin_gi' && session.gi) {
+    const giList = session.gi.split(',').map(s => s.trim()).filter(Boolean)
+    if (!giList.includes(row.lokasi)) return res.status(403).json({ error: 'Forbidden' })
+  }
+
+  const key = String(recordId)
+  const existing = flyerJobs.get(key)
+  if (existing && existing.status === 'pending') {
+    return res.json({ status: 'pending', stage: existing.stage })  // sudah ada job berjalan
+  }
+
+  flyerJobs.set(key, { status: 'pending', stage: 'starting', ts: Date.now() })
+  const setStage = (stage) => {
+    const j = flyerJobs.get(key)
+    if (j && j.status === 'pending') flyerJobs.set(key, { ...j, stage, ts: Date.now() })
+  }
+  runFlyerJob(p, cfg, setStage)
+    .then(async r => {
+      try { await persistFlyerUrl(recordId, r.url) } catch (e) { console.error('[flyer/ai] persist gagal:', e?.message || e) }
+      flyerJobs.set(key, { status: 'done', stage: 'done', url: r.url, prompt: r.prompt, ts: Date.now() })
+    })
+    .catch(e => {
+      console.error('[flyer/ai] gagal:', e?.message || e)
+      flyerJobs.set(key, { status: 'error', stage: 'error', error: e?.message || 'Gagal membuat flyer', ts: Date.now() })
+    })
+  res.json({ status: 'pending', stage: 'starting' })
+}))
+
+// Status job per-record (untuk resume progress setelah refresh)
+app.get('/api/flyer/ai/status/:recordId', requireAnyAuth, h(async (req, res) => {
+  const job = flyerJobs.get(String(req.params.recordId))
+  if (job) return res.json({ status: job.status, stage: job.stage, url: job.url, error: job.error })
+  // tidak ada job aktif → cek apakah record sudah punya flyer tersimpan
+  const [[row]] = await pool.execute('SELECT data_json FROM gangguan WHERE id = ?', [req.params.recordId])
+  if (row) {
+    try { const d = JSON.parse(row.data_json); if (d.aiFlyerUrl) return res.json({ status: 'done', url: d.aiFlyerUrl }) } catch { /* ignore */ }
+  }
+  res.json({ status: 'idle' })
 }))
 
 // ── Auth ──────────────────────────────────────────────────────

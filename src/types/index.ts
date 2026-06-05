@@ -260,6 +260,7 @@ export interface LaporanPekerjaanFormData {
   photoUrls: string[]
   photoGridUrl: string
   keterangan: string
+  aiFlyerUrl?: string   // URL flyer hasil generate AI (disimpan agar persist)
 }
 
 // ─── Jurnal Beban ────────────────────────────────────────────
