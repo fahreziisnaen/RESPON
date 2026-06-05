@@ -1,7 +1,9 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
-import { format } from 'date-fns'
+import { format, parseISO } from 'date-fns'
+import { id as idLocale } from 'date-fns/locale'
 import {
   ClipboardList, Plus, Trash2, Upload, Image, Save, CheckCircle2, Loader2, LayoutGrid, Pencil, CloudRain, Users, RotateCcw,
+  Send, WifiOff, FileImage, MessageSquare,
 } from 'lucide-react'
 import { readDraft, useFormDraft } from '../hooks/useFormDraft'
 import type {
@@ -9,11 +11,14 @@ import type {
 } from '../types'
 import { BIDANG_LIST } from '../types'
 import { SearchableSelect } from './ui/SearchableSelect'
+import { Button } from './ui/Button'
 import { generateLaporanPekerjaan } from '../lib/templates'
 import { saveRecord, updateRecord, isConflict, resolveConflict } from '../lib/gangguan-api'
 import { uploadWithProgress } from '../lib/upload'
 import { WhatsAppPreview } from './WhatsAppPreview'
 import { PhotoGridModal } from './PhotoGridModal'
+import { PekerjaanFlyer } from './report/PekerjaanFlyer'
+import { renderFlyerImageUrl } from '../lib/reports/flyer-image'
 
 interface LaporanPekerjaanPageProps {
   dataMaster: DataMaster
@@ -134,6 +139,47 @@ export function LaporanPekerjaanPage({
   const preview = useMemo(() => generateLaporanPekerjaan(form), [form])
   const gridUrl = form.photoGridUrl || undefined
 
+  // ── Flyer (versi web → image untuk WA) ──────────────────────
+  const [previewMode, setPreviewMode] = useState<'flyer' | 'wa'>('flyer')
+  const flyerRef = useRef<HTMLDivElement>(null)
+  const flyerBoxRef = useRef<HTMLDivElement>(null)
+  const [flyerScale, setFlyerScale] = useState(0.45)
+  const [flyerH, setFlyerH] = useState(0)
+  const [flyerSending, setFlyerSending] = useState(false)
+  const [flyerError, setFlyerError] = useState('')
+
+  useEffect(() => {
+    const measure = () => {
+      const bw = flyerBoxRef.current?.clientWidth ?? 1024
+      setFlyerScale(Math.min(1, bw / 1024))
+      if (flyerRef.current) setFlyerH(flyerRef.current.offsetHeight)
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    if (flyerBoxRef.current) ro.observe(flyerBoxRef.current)
+    return () => ro.disconnect()
+  }, [form, previewMode])
+
+  const flyerCaption = useMemo(() => {
+    const tgl = (() => { try { return format(parseISO(form.timestamp), 'd MMMM yyyy', { locale: idLocale }) } catch { return form.timestamp } })()
+    const valid = form.items.filter(i => i.pekerjaan.trim())
+    const total = valid.length ? Math.round(valid.reduce((s, i) => s + Number(i.persentase || 0), 0) / valid.length) : 0
+    const lines = [
+      '*LAPORAN PROGRESS PEKERJAAN*',
+      form.namaPekerjaan || '',
+      `📍 ${form.lokasi || '-'} · ${tgl}${form.waktuLaporan ? ` · ${form.waktuLaporan} WIB` : ''}`,
+      `Progress: *${total}%*`,
+    ].filter(Boolean)
+    return lines.join('\n')
+  }, [form])
+
+  const gwReady = gatewayConfigured && gatewayOnline === true
+  const gwLabel = !gatewayConfigured
+    ? 'Konfigurasi Gateway dulu'
+    : gatewayOnline === false ? 'Gateway offline'
+    : gatewayOnline === null ? 'Mengecek gateway...'
+    : 'Kirim Flyer ke WhatsApp — Pilih Kontak / Grup'
+
   const buildParams = (f: LaporanPekerjaanFormData) => ({
     type: 'laporan_pekerjaan' as const,
     data: f,
@@ -181,6 +227,25 @@ export function LaporanPekerjaanPage({
     }
     onSendViaGateway(message, imageUrl)
   }, [saveStatus, doSave, onSendViaGateway])
+
+  const handleSendFlyer = useCallback(async () => {
+    if (!flyerRef.current || flyerSending) return
+    setFlyerError('')
+    if (saveStatus !== 'saved') {
+      setSaveStatus('saving')
+      const ok = await doSave()
+      if (!ok) { setFlyerError('Gagal menyimpan laporan. Coba lagi.'); return }
+    }
+    setFlyerSending(true)
+    try {
+      const imageUrl = await renderFlyerImageUrl(flyerRef.current, `Flyer_Pekerjaan_${form.timestamp}.png`)
+      onSendViaGateway(flyerCaption, imageUrl)
+    } catch (e) {
+      setFlyerError(e instanceof Error ? e.message : 'Gagal membuat gambar flyer')
+    } finally {
+      setFlyerSending(false)
+    }
+  }, [flyerSending, saveStatus, doSave, form.timestamp, flyerCaption, onSendViaGateway])
 
   const inputCls = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors'
 
@@ -629,17 +694,64 @@ export function LaporanPekerjaanPage({
       </div>
 
       {/* ── Right: Preview ─────────────────────────────────────── */}
-      <div className="xl:sticky xl:top-6 xl:self-start">
-        <div className="card-section">
-          <WhatsAppPreview
-            message={preview}
-            imageUrl={gridUrl}
-            title="Preview Laporan Pekerjaan"
-            gatewayOnline={gatewayOnline}
-            gatewayConfigured={gatewayConfigured}
-            onSendViaGateway={() => handleSendViaGateway(preview, gridUrl)}
-          />
+      <div className="xl:sticky xl:top-6 xl:self-start space-y-3">
+
+        {/* Mode toggle */}
+        <div className="flex rounded-xl border border-pln-border overflow-hidden text-sm font-semibold">
+          {([['flyer', 'Flyer', FileImage], ['wa', 'Pesan WA', MessageSquare]] as [typeof previewMode, string, typeof FileImage][]).map(([m, label, Icon]) => (
+            <button key={m} type="button" onClick={() => setPreviewMode(m)}
+              className={`flex-1 py-2 flex items-center justify-center gap-1.5 transition-colors ${previewMode === m ? 'bg-pln-blue text-white' : 'bg-white text-gray-500 hover:bg-pln-surface'}`}>
+              <Icon className="h-3.5 w-3.5" /> {label}
+            </button>
+          ))}
         </div>
+
+        {previewMode === 'flyer' ? (
+          <div className="card-section">
+            <div className="card-section-header">
+              <div className="section-dot bg-blue-50"><FileImage className="h-3.5 w-3.5 text-pln-blue" /></div>
+              <span className="text-sm font-semibold text-gray-700">Preview Flyer</span>
+              <span className="ml-auto text-[10px] text-gray-400">dikirim ke WA sebagai gambar</span>
+            </div>
+            <div className="card-section-body space-y-3">
+              {/* Flyer ter-skala agar muat di panel; ref menunjuk ke flyer ukuran penuh */}
+              <div ref={flyerBoxRef} className="rounded-xl overflow-hidden border border-pln-border shadow-sm">
+                <div style={{ height: flyerH ? flyerH * flyerScale : undefined, overflow: 'hidden' }}>
+                  <div style={{ transform: `scale(${flyerScale})`, transformOrigin: 'top left', width: 1024 }}>
+                    <div ref={flyerRef} style={{ width: 1024 }}>
+                      <PekerjaanFlyer form={form} />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {flyerError && <p className="text-xs text-red-500 text-center">{flyerError}</p>}
+
+              <Button
+                variant={gwReady ? 'secondary' : 'ghost'}
+                size="md"
+                fullWidth
+                disabled={flyerSending}
+                icon={flyerSending ? <Loader2 className="h-4 w-4 animate-spin" /> : gwReady ? <Send className="h-4 w-4" /> : <WifiOff className="h-4 w-4" />}
+                onClick={handleSendFlyer}
+                className={!gwReady ? 'border border-dashed border-pln-border text-gray-400 cursor-pointer' : ''}
+              >
+                {flyerSending ? 'Membuat gambar flyer…' : gwLabel}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="card-section">
+            <WhatsAppPreview
+              message={preview}
+              imageUrl={gridUrl}
+              title="Preview Laporan Pekerjaan"
+              gatewayOnline={gatewayOnline}
+              gatewayConfigured={gatewayConfigured}
+              onSendViaGateway={() => handleSendViaGateway(preview, gridUrl)}
+            />
+          </div>
+        )}
       </div>
 
       {/* Photo grid modal */}

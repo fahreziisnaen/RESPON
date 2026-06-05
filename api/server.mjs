@@ -545,6 +545,30 @@ app.post('/api/reports/pdf', requireAnyAuth, h(async (req, res) => {
   }
 }))
 
+// Render HTML jadi gambar PNG (mis. flyer laporan pekerjaan) — pakai browser headless yg sama
+app.post('/api/reports/image', requireAnyAuth, h(async (req, res) => {
+  const { html, width } = req.body ?? {}
+  if (!html) return res.status(400).json({ error: 'html wajib diisi' })
+
+  const w = Math.min(Math.max(parseInt(width) || 1024, 320), 2000)
+  const browser = await getPdfBrowser()
+  const page = await browser.newPage()
+  try {
+    await page.setViewport({ width: w, height: 100, deviceScaleFactor: 2 })
+    await page.setContent(html, { waitUntil: 'load', timeout: 30000 })
+    // Screenshot elemen flyer agar tinggi mengikuti konten (bukan viewport)
+    const target = (await page.$('#flyer-root')) ?? page
+    const png = await target.screenshot({ type: 'png' })
+    res.set({
+      'Content-Type': 'image/png',
+      'Content-Length': png.length,
+    })
+    res.send(Buffer.from(png))
+  } finally {
+    await page.close()
+  }
+}))
+
 // ── Auth ──────────────────────────────────────────────────────
 app.post('/api/auth/login', h(async (req, res) => {
   const { username, password, remember } = req.body ?? {}
