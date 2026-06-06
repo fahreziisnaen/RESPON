@@ -308,7 +308,6 @@ async function initDB() {
         { id: '3', name: 'Grup Gangguan PLN',      destination: 'gangguan-pln',    type: 'alias' },
       ],
       gateway_config:    { url: '', apiKey: '', from: '' },
-      ai_config:         { apiKey: '', quality: 'medium', textModel: 'gpt-5.5' },
       manuver_templates: [],
     }
     for (const [key, value] of Object.entries(SETTINGS_SEEDS)) {
