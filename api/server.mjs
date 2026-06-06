@@ -584,7 +584,7 @@ async function renderFlyerPng(p) {
     // Tunggu font embed siap, lalu jalankan layout final (auto-fit + progress).
     await page.evaluate(async () => { if (document.fonts && document.fonts.ready) await document.fonts.ready })
     await page.evaluate(() => { if (window.__run) window.__run() })
-    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+    await page.evaluate(() => new Promise(r => setTimeout(r, 80)))
     const el = await page.$('#canvas')
     if (!el) throw new Error('Render gagal: elemen #canvas tidak ditemukan.')
     const buf = await el.screenshot({ type: 'png' })
