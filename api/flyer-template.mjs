@@ -27,7 +27,7 @@ function fmtDateID(ts) {
   return `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
 }
 
-export function buildFlyerHtml(p, photos = [], assets = {}) {
+export function buildFlyerHtml(p, photos = [], assets = {}, frames = []) {
   const items = (p.items || []).filter(i => i && String(i.pekerjaan || '').trim())
   const total = items.length
     ? Math.round(items.reduce((s, i) => s + Number(i.persentase || 0), 0) / items.length)
@@ -48,16 +48,34 @@ export function buildFlyerHtml(p, photos = [], assets = {}) {
   const timeText = p.waktuLaporan ? `${p.waktuLaporan} WIB` : '-'
   const noteHtml = esc(p.keterangan || '-').replace(/\r?\n/g, '<br>')
 
-  // Langkah progress (maks 10). done=hijau centang, else badge %.
-  const stepData = items.slice(0, 10).map(i => ({
+  // SEMUA langkah progress (tanpa batas). done=hijau centang, else badge %.
+  const stepData = items.map(i => ({
     t: esc(i.pekerjaan),
     done: Number(i.persentase || 0) >= 100,
     pct: Number(i.persentase || 0),
   }))
 
-  const photoImg = (uri) => uri
-    ? `<img class="ps" src="${uri}" alt="">`
-    : `<div class="ps-empty"></div>`
+  // Framing per foto: {s(zoom≥1), x,y(geser, % frame)}. Default = cover tengah.
+  const fr = (i) => { const f = frames[i] || {}; return { s: Number(f.s) || 1, x: Number(f.x) || 0, y: Number(f.y) || 0 } }
+  const photoImg = (uri, i) => {
+    if (!uri) return `<div class="ps-empty"></div>`
+    const f = fr(i)
+    return `<div class="ps-clip"><img class="ps" src="${uri}" alt="" data-s="${f.s}" data-x="${f.x}" data-y="${f.y}"></div>`
+  }
+
+  // Layout foto ADAPTIF per jumlah:
+  //  1 → satu besar penuh di atas; 2 → dua besar; 3 → dua besar + 1 besar bawah;
+  //  4 → dua besar + 2 kecil. (0 → dua slot kosong placeholder.)
+  const n = photos.length
+  const topPhotosHtml = n === 1
+    ? `<div class="photo-frame" id="pBig">${photoImg(photos[0], 0)}</div>`
+    : `<div class="photo-frame" id="pL">${photoImg(photos[0], 0)}</div>
+    <div class="photo-frame" id="pR">${photoImg(photos[1], 1)}</div>`
+  const bottomPhotosHtml = n >= 4
+    ? `<div class="thumbs" id="thumbs"><div class="photo-frame">${photoImg(photos[2], 2)}</div><div class="photo-frame">${photoImg(photos[3], 3)}</div></div>`
+    : n === 3
+      ? `<div class="thumbs" id="thumbs"><div class="photo-frame">${photoImg(photos[2], 2)}</div></div>`
+      : ''
 
   const bg = assets.bg || ''
   const logo = assets.logo || ''
@@ -114,12 +132,14 @@ export function buildFlyerHtml(p, photos = [], assets = {}) {
   .dt .cap{font-family:var(--sans);font-weight:800;font-size:14px;letter-spacing:1.6px;color:#5d7b99;margin-bottom:4px;}
   .dt b{font-family:var(--head);font-weight:700;font-size:24px;color:var(--navy);line-height:1;white-space:nowrap;}
 
-  /* ===== PHOTOS ===== */
+  /* ===== PHOTOS (cover + pan/zoom per foto) ===== */
   .photo-frame{position:absolute;background:#fff;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.28);padding:4px;z-index:1;}
-  .photo-frame .ps{display:block;width:100%;height:100%;object-fit:cover;border-radius:8px;}
-  .photo-frame .ps-empty{width:100%;height:100%;border-radius:8px;background:#dbe7f3;}
+  .ps-clip{position:absolute;inset:4px;overflow:hidden;border-radius:8px;}
+  .photo-frame .ps{position:absolute;left:50%;top:50%;max-width:none;transform:translate(-50%,-50%);display:block;user-select:none;}
+  .photo-frame .ps-empty{position:absolute;inset:4px;border-radius:8px;background:#dbe7f3;}
   #pL{left:8px;top:280px;width:448px;height:670px;z-index:1;}
   #pR{left:466px;top:280px;width:550px;height:670px;z-index:1;}
+  #pBig{left:8px;top:280px;width:1008px;height:670px;z-index:1;}
 
   /* ===== LEFT INFO CARD ===== */
   .card-left{
@@ -162,7 +182,7 @@ export function buildFlyerHtml(p, photos = [], assets = {}) {
 
   /* ===== THUMBNAILS ===== */
   .thumbs{position:absolute;left:466px;display:flex;gap:12px;}
-  .thumbs .photo-frame{position:static;}
+  .thumbs .photo-frame{position:relative;}
 
   /* ===== NOTE ===== */
   .note{position:absolute;left:14px;display:flex;gap:14px;align-items:flex-start;width:446px;}
@@ -170,11 +190,11 @@ export function buildFlyerHtml(p, photos = [], assets = {}) {
   .note .nt b{font-family:var(--head);font-weight:800;font-size:21px;color:var(--navy);}
   .note .nt p{font-family:var(--sans);font-weight:600;font-size:18px;color:var(--ink);line-height:1.28;margin-top:2px;}
 
-  /* ===== FOOTER (navy shape bottom-left) ===== */
-  .footer{position:absolute;left:36px;top:1426px;width:404px;height:100px;
-    display:flex;align-items:center;gap:14px;z-index:5;}
-  .footer svg{width:40px;height:40px;color:#fff;flex:none;}
-  .footer span{font-family:var(--sans);font-weight:800;font-style:italic;font-size:21px;color:#fff;letter-spacing:.3px;line-height:1.2;text-wrap:balance;}
+  /* ===== FOOTER (pas di dalam shape navy pojok kiri bawah bg) ===== */
+  .footer{position:absolute;left:34px;top:1463px;width:546px;height:66px;
+    display:flex;align-items:center;gap:12px;z-index:5;}
+  .footer svg{width:37px;height:37px;color:#fff;flex:none;}
+  .footer span{font-family:var(--sans);font-weight:800;font-style:italic;font-size:20px;color:#fff;letter-spacing:.2px;line-height:1.18;text-wrap:balance;}
 </style>
 </head>
 <body>
@@ -207,9 +227,8 @@ export function buildFlyerHtml(p, photos = [], assets = {}) {
       </div>
     </div>
 
-    <!-- PHOTOS -->
-    <div class="photo-frame" id="pL">${photoImg(photos[0])}</div>
-    <div class="photo-frame" id="pR">${photoImg(photos[1])}</div>
+    <!-- PHOTOS (adaptif per jumlah) -->
+    ${topPhotosHtml}
 
     <!-- LEFT INFO CARD -->
     <div class="card-left">
@@ -271,11 +290,8 @@ export function buildFlyerHtml(p, photos = [], assets = {}) {
       <div class="pr-list" id="prList"></div>
     </div>
 
-    <!-- THUMBNAILS -->
-    <div class="thumbs" id="thumbs">
-      <div class="photo-frame">${photoImg(photos[2])}</div>
-      <div class="photo-frame">${photoImg(photos[3])}</div>
-    </div>
+    <!-- THUMBNAILS / foto bawah (adaptif) -->
+    ${bottomPhotosHtml}
 
     <!-- NOTE -->
     <div class="note" id="note">
@@ -311,16 +327,16 @@ export function buildFlyerHtml(p, photos = [], assets = {}) {
     const card = document.getElementById('cardRight');
     const list = document.getElementById('prList');
     const lc = document.querySelector('.card-left');
-    const n = Math.max(1, Math.min(steps.length, 10));
+    const n = Math.max(1, steps.length);   // tampilkan SEMUA langkah, auto-menyesuaikan
     const headerH = 74;
     const targetH = lc.offsetHeight;
     card.style.height = targetH + 'px';
     const rowH = (targetH - headerH) / n;
-    const numSize = Math.max(36, Math.min(58, rowH * 0.70));
-    const fontSize = Math.max(19, Math.min(30, rowH * 0.38));
-    const numFont  = Math.max(20, Math.min(30, numSize * 0.52));
+    const numSize = Math.max(22, Math.min(54, rowH * 0.66));
+    const fontSize = Math.max(13, Math.min(29, rowH * 0.40));
+    const numFont  = Math.max(13, Math.min(28, numSize * 0.50));
 
-    list.innerHTML = steps.slice(0,10).map(function(s,i){
+    list.innerHTML = steps.map(function(s,i){
       const right = s.done
         ? '<svg class="pchk" style="width:'+numSize+'px;height:'+numSize+'px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#23a94b"/><path d="M6.4 12.3l3.6 3.6 7.1-7.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
         : '<span class="ppct" style="width:'+numSize+'px;height:'+numSize+'px;font-size:'+(numFont*0.78)+'px;">'+s.pct+'%</span>';
@@ -331,17 +347,18 @@ export function buildFlyerHtml(p, photos = [], assets = {}) {
         + '</div>';
     }).join('');
 
-    const thumbs = document.getElementById('thumbs');
     const cardBottom = lc.offsetTop + targetH;
-    const ty = cardBottom + 12;
-    const FOOTER_TOP = 1418;
-    let th = FOOTER_TOP - ty;
-    th = Math.max(78, Math.min(170, th));
-    thumbs.style.top = ty + 'px';
-    const tw = (550 - 12) / 2;
-    thumbs.querySelectorAll('.photo-frame').forEach(function(f){
-      f.style.width = tw + 'px'; f.style.height = th + 'px';
-    });
+    const thumbs = document.getElementById('thumbs');
+    if (thumbs) {
+      const ty = cardBottom + 12;
+      const FOOTER_TOP = 1452;           // batas atas shape footer navy (bg)
+      let th = Math.max(78, Math.min(200, FOOTER_TOP - ty));
+      thumbs.style.top = ty + 'px';
+      const frames = thumbs.querySelectorAll('.photo-frame');
+      const cnt = frames.length || 1;
+      const tw = cnt <= 1 ? 550 : (550 - 12 * (cnt - 1)) / cnt;   // 1 besar / 2 kecil
+      frames.forEach(function(f){ f.style.width = tw + 'px'; f.style.height = th + 'px'; });
+    }
     document.getElementById('note').style.top = (cardBottom + 12) + 'px';
   }
 
@@ -366,7 +383,24 @@ export function buildFlyerHtml(p, photos = [], assets = {}) {
     c.style.transform = 'scale('+s+')';
   }
 
-  function run(){ fitAll(); buildProgress(); fitStage(); window.__flyerReady = true; }
+  // Terapkan framing (cover + zoom + geser) tiap foto sesuai data-s/x/y.
+  function applyFrames(){
+    document.querySelectorAll('.ps-clip').forEach(function(clip){
+      var img=clip.querySelector('img.ps'); if(!img) return;
+      var iw=img.naturalWidth, ih=img.naturalHeight, fw=clip.clientWidth, fh=clip.clientHeight;
+      if(!iw||!ih||!fw||!fh) return;
+      var s=parseFloat(img.getAttribute('data-s'))||1;
+      var x=parseFloat(img.getAttribute('data-x'))||0;
+      var y=parseFloat(img.getAttribute('data-y'))||0;
+      var base=Math.max(fw/iw, fh/ih), k=base*s;
+      img.style.width=(iw*k/fw*100)+'%';
+      img.style.height=(ih*k/fh*100)+'%';
+      img.style.left=(50+x)+'%';
+      img.style.top=(50+y)+'%';
+    });
+  }
+  document.querySelectorAll('img.ps').forEach(function(im){ im.addEventListener('load', applyFrames); });
+  function run(){ fitAll(); buildProgress(); applyFrames(); fitStage(); window.__flyerReady = true; }
   window.__run = run;
   window.addEventListener('resize', fitStage);
   if(document.fonts && document.fonts.ready){ document.fonts.ready.then(run); }

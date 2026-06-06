@@ -260,8 +260,12 @@ export interface LaporanPekerjaanFormData {
   photoUrls: string[]
   photoGridUrl: string
   keterangan: string
-  aiFlyerUrl?: string   // URL flyer hasil generate AI (disimpan agar persist)
+  aiFlyerUrl?: string   // URL flyer hasil render (disimpan agar persist)
+  photoFrames?: PhotoFrame[]   // framing (zoom/geser) per foto, sejajar photoUrls saat render
 }
+
+/** Framing foto di flyer: s=zoom(≥1), x/y=geser (% dari frame). */
+export interface PhotoFrame { s: number; x: number; y: number }
 
 // ─── Jurnal Beban ────────────────────────────────────────────
 

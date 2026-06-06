@@ -1,11 +1,77 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef, type CSSProperties } from 'react'
 import { format, parseISO } from 'date-fns'
 import { id as idLocale } from 'date-fns/locale'
-import { Sparkles, Loader2, Download, Send, WifiOff, RefreshCw, ClipboardList } from 'lucide-react'
-import type { GangguanRecord, LaporanPekerjaanFormData } from '../../types'
+import { Sparkles, Loader2, Download, Send, WifiOff, RefreshCw, ClipboardList, ArrowUp, ArrowDown, Images, Crop } from 'lucide-react'
+import type { GangguanRecord, LaporanPekerjaanFormData, PhotoFrame } from '../../types'
 import { listGangguan, getGangguan } from '../../lib/gangguan-api'
 import { renderFlyer } from '../../lib/ai-flyer'
 import { Button } from '../ui/Button'
+
+const DEFAULT_FRAME: PhotoFrame = { s: 1, x: 0, y: 0 }
+
+/** Aspect rasio slot foto di flyer sesuai posisi (i) & jumlah (n). */
+function slotAspect(i: number, n: number): number {
+  if (n === 1) return 1008 / 670
+  if (i === 0) return 448 / 670
+  if (i === 1) return 550 / 670
+  if (n === 3) return 550 / 127
+  return 269 / 127
+}
+
+/** Cropper interaktif: seret untuk geser, slider untuk zoom (cover + pan/zoom). */
+function PhotoFramer({ url, aspect, frame, onChange }: {
+  url: string; aspect: number; frame: PhotoFrame; onChange: (f: PhotoFrame) => void
+}) {
+  const [nat, setNat] = useState<{ w: number; h: number } | null>(null)
+  const drag = useRef<{ px: number; py: number; fx: number; fy: number } | null>(null)
+
+  let bw = 240, bh = bw / aspect
+  if (bh > 190) { bh = 190; bw = bh * aspect }
+  if (bw > 280) { bw = 280; bh = bw / aspect }
+  bw = Math.round(bw); bh = Math.round(bh)
+
+  const clampFrame = useCallback((f: PhotoFrame): PhotoFrame => {
+    if (!nat) return f
+    const base = Math.max(bw / nat.w, bh / nat.h), k = base * f.s
+    const mx = Math.max(0, (nat.w * k / bw - 1) * 50)
+    const my = Math.max(0, (nat.h * k / bh - 1) * 50)
+    return { s: f.s, x: Math.max(-mx, Math.min(mx, f.x)), y: Math.max(-my, Math.min(my, f.y)) }
+  }, [nat, bw, bh])
+
+  const imgStyle = useMemo<CSSProperties>(() => {
+    if (!nat) return { display: 'none' }
+    const base = Math.max(bw / nat.w, bh / nat.h), k = base * frame.s
+    return {
+      position: 'absolute', left: `${50 + frame.x}%`, top: `${50 + frame.y}%`,
+      width: `${nat.w * k}px`, height: `${nat.h * k}px`, maxWidth: 'none',
+      transform: 'translate(-50%,-50%)', userSelect: 'none', pointerEvents: 'none',
+    }
+  }, [nat, frame, bw, bh])
+
+  return (
+    <div className="space-y-2 pt-1">
+      <div
+        onPointerDown={e => { e.preventDefault(); (e.target as HTMLElement).setPointerCapture?.(e.pointerId); drag.current = { px: e.clientX, py: e.clientY, fx: frame.x, fy: frame.y } }}
+        onPointerMove={e => { const d = drag.current; if (!d) return; onChange(clampFrame({ s: frame.s, x: d.fx + (e.clientX - d.px) / bw * 100, y: d.fy + (e.clientY - d.py) / bh * 100 })) }}
+        onPointerUp={() => { drag.current = null }}
+        onPointerCancel={() => { drag.current = null }}
+        style={{ width: bw, height: bh, touchAction: 'none' }}
+        className="relative mx-auto overflow-hidden rounded-lg border border-pln-border bg-pln-surface cursor-grab active:cursor-grabbing select-none">
+        <img src={url} alt="" draggable={false} style={imgStyle}
+          onLoad={e => setNat({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
+        <div className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-white/40" />
+      </div>
+      <div className="flex items-center gap-2">
+        <span className="text-[10px] text-gray-400 w-8">Zoom</span>
+        <input type="range" min={1} max={4} step={0.05} value={frame.s}
+          onChange={e => onChange(clampFrame({ s: parseFloat(e.target.value), x: frame.x, y: frame.y }))}
+          className="flex-1 accent-pln-blue" />
+        <button type="button" className="text-[10px] text-gray-400 hover:text-pln-blue" onClick={() => onChange({ ...DEFAULT_FRAME })}>Reset</button>
+      </div>
+      <p className="text-[10px] text-gray-400 text-center">Seret gambar untuk geser · slider untuk zoom</p>
+    </div>
+  )
+}
 
 interface Props {
   lockedGis?: string[]
@@ -26,6 +92,9 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
   const [aiUrl, setAiUrl] = useState<string | null>(null)
   const [busy, setBusy] = useState<'gen' | 'png' | null>(null)
   const [error, setError] = useState('')
+  const [photoOrder, setPhotoOrder] = useState<string[]>([])   // urutan foto → menentukan slot di flyer
+  const [frames, setFrames] = useState<Record<string, PhotoFrame>>({})   // framing (zoom/geser) per URL foto
+  const [editIdx, setEditIdx] = useState<number | null>(null)   // foto yang sedang diatur framing-nya
   const selRef = useRef<number | null>(null)   // record yang sedang dipilih (guard async)
 
   const loadList = useCallback(async () => {
@@ -47,9 +116,33 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
     if (!rec?.data) { setError('Gagal memuat data laporan.'); return }
     const d = rec.data as LaporanPekerjaanFormData
     setForm(d)
+    setPhotoOrder(Array.isArray(d.photoUrls) ? d.photoUrls : [])
+    setFrames({}); setEditIdx(null)
     // Flyer tersimpan dari render sebelumnya → tampilkan (tahan refresh)
     if (d.aiFlyerUrl) setAiUrl(d.aiFlyerUrl)
   }, [])
+
+  // Label slot foto sesuai jumlah (layout flyer adaptif).
+  const slotLabel = (i: number, n: number): string => {
+    if (n === 1) return 'Foto besar (atas)'
+    if (i === 0) return 'Besar — kiri atas'
+    if (i === 1) return 'Besar — kanan atas'
+    if (n === 3) return 'Besar — bawah'
+    if (i === 2) return 'Kecil — bawah 1'
+    if (i === 3) return 'Kecil — bawah 2'
+    return 'Tidak ditampilkan'
+  }
+
+  const movePhoto = (from: number, to: number) => {
+    if (to < 0 || to >= photoOrder.length) return
+    setPhotoOrder(prev => {
+      const next = [...prev]
+      const [m] = next.splice(from, 1)
+      next.splice(to, 0, m)
+      return next
+    })
+    setEditIdx(null)   // aspect slot berubah → tutup editor framing
+  }
 
   const totalProgress = useMemo(() => {
     if (!form) return 0
@@ -72,14 +165,15 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
     const id = selectedId
     setBusy('gen'); setError('')
     try {
-      const url = await renderFlyer(form, id)
+      const photoFrames = photoOrder.map(u => frames[u] || DEFAULT_FRAME)
+      const url = await renderFlyer({ ...form, photoUrls: photoOrder, photoFrames }, id)
       if (selRef.current === id) setAiUrl(`${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}`)
     } catch (e) {
       if (selRef.current === id) setError(e instanceof Error ? e.message : 'Gagal membuat flyer')
     } finally {
       if (selRef.current === id) setBusy(null)
     }
-  }, [form, busy, selectedId])
+  }, [form, busy, selectedId, photoOrder, frames])
 
   const handleDownload = useCallback(async () => {
     if (!aiUrl || busy) return
@@ -172,8 +266,61 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
                 <div className="rounded-xl border border-pln-border bg-pln-surface/50 p-3 text-xs space-y-1">
                   <p className="font-semibold text-gray-800 text-sm">{form.namaPekerjaan || '—'}</p>
                   <p className="text-gray-500">📍 {form.lokasi || '-'} · {fmtLong(form.timestamp)}{form.waktuLaporan ? ` · ${form.waktuLaporan} WIB` : ''}</p>
-                  <p className="text-gray-500">Progress <b className="text-gray-700">{totalProgress}%</b> · {form.items.filter(i => i.pekerjaan.trim()).length} langkah · {form.photoUrls.length} foto</p>
+                  <p className="text-gray-500">Progress <b className="text-gray-700">{totalProgress}%</b> · {form.items.filter(i => i.pekerjaan.trim()).length} langkah · {photoOrder.length} foto</p>
                 </div>
+
+                {/* Editor posisi foto — urutan menentukan slot di flyer */}
+                {photoOrder.length > 0 && (
+                  <div className="rounded-xl border border-pln-border p-3 space-y-2">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-600">
+                      <Images className="h-3.5 w-3.5 text-pln-blue" /> Atur posisi foto
+                    </div>
+                    <p className="text-[10px] text-gray-400 -mt-1">
+                      Urutan menentukan slot. {photoOrder.length === 1 ? '1 foto besar.'
+                        : photoOrder.length === 2 ? '2 foto besar di atas.'
+                        : photoOrder.length === 3 ? '2 besar di atas, 1 besar di bawah.'
+                        : '2 besar di atas, 2 kecil di bawah.'}
+                    </p>
+                    <div className="space-y-1.5">
+                      {photoOrder.map((url, i) => {
+                        const framed = frames[url] && (frames[url].s !== 1 || frames[url].x !== 0 || frames[url].y !== 0)
+                        return (
+                        <div key={url} className="rounded-lg border border-pln-border bg-white overflow-hidden">
+                          <div className="flex items-center gap-2 p-1.5">
+                            <img src={url} alt="" className="h-11 w-11 rounded object-cover flex-shrink-0 bg-pln-surface" />
+                            <div className="flex-1 min-w-0">
+                              <p className="text-[11px] font-semibold text-gray-700">Foto {i + 1}{framed && <span className="text-pln-blue"> · diatur</span>}</p>
+                              <p className="text-[10px] text-pln-blue font-medium">{slotLabel(i, photoOrder.length)}</p>
+                            </div>
+                            <button type="button" disabled={!!busy} onClick={() => setEditIdx(editIdx === i ? null : i)}
+                              className={`h-7 w-7 flex items-center justify-center rounded-lg transition-colors flex-shrink-0 ${editIdx === i ? 'bg-pln-blue text-white' : 'text-gray-400 hover:bg-pln-surface hover:text-pln-blue'}`}
+                              title="Atur posisi & zoom">
+                              <Crop className="h-3.5 w-3.5" />
+                            </button>
+                            <div className="flex flex-col gap-0.5 flex-shrink-0">
+                              <button type="button" disabled={i === 0 || !!busy} onClick={() => movePhoto(i, i - 1)}
+                                className="h-5 w-7 flex items-center justify-center rounded text-gray-400 hover:bg-pln-surface hover:text-pln-blue transition-colors disabled:opacity-25" title="Naik">
+                                <ArrowUp className="h-3.5 w-3.5" />
+                              </button>
+                              <button type="button" disabled={i === photoOrder.length - 1 || !!busy} onClick={() => movePhoto(i, i + 1)}
+                                className="h-5 w-7 flex items-center justify-center rounded text-gray-400 hover:bg-pln-surface hover:text-pln-blue transition-colors disabled:opacity-25" title="Turun">
+                                <ArrowDown className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                          {editIdx === i && (
+                            <div className="border-t border-pln-border bg-pln-surface/40 p-2">
+                              <PhotoFramer url={url} aspect={slotAspect(i, photoOrder.length)}
+                                frame={frames[url] || DEFAULT_FRAME}
+                                onChange={f => setFrames(prev => ({ ...prev, [url]: f }))} />
+                            </div>
+                          )}
+                        </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {busy === 'gen' ? (
                   <div className="rounded-xl border border-violet-200 bg-violet-50/60 py-10 px-4 text-center">

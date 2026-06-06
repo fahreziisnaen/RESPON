@@ -573,9 +573,16 @@ const FLYER_ASSETS = {
 }
 
 async function renderFlyerPng(p) {
-  const photoUris = (Array.isArray(p.photoUrls) ? p.photoUrls : [])
-    .map(photoToDataUri).filter(Boolean)
-  const html = buildFlyerHtml(p, photoUris, FLYER_ASSETS)
+  // Selaraskan foto (yang valid) dengan framing-nya (zoom/geser) per indeks.
+  const urls = Array.isArray(p.photoUrls) ? p.photoUrls : []
+  const framesIn = Array.isArray(p.photoFrames) ? p.photoFrames : []
+  const photoUris = []
+  const frames = []
+  urls.forEach((u, i) => {
+    const uri = photoToDataUri(u)
+    if (uri) { photoUris.push(uri); frames.push(framesIn[i] || { s: 1, x: 0, y: 0 }) }
+  })
+  const html = buildFlyerHtml(p, photoUris, FLYER_ASSETS, frames)
   const browser = await getPdfBrowser()
   const page = await browser.newPage()
   try {
