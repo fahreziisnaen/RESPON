@@ -73,37 +73,37 @@ export function computeRekap(items: { gi: string; computed: ReportComputed }[]):
   }
 }
 
+/**
+ * Rekomendasi rekap semua GI — RINGKAS, berbasis status (bukan daftar nilai per lokasi).
+ * Menyebut jumlah GI per status + alasan singkat "kenapa" + tindakan. Adaptif terhadap
+ * kondisi aktual (daftar GI-nya sendiri sudah ada di bagian Status GI).
+ */
 export function generateRekapRecommendations(r: RekapData): string[] {
   const recs: string[] = []
+  const giWord = (n: number) => `${n} GI`
+  const nTrip = r.rows.filter(x => x.overall === 'trip').length
+  const nAlarm = r.rows.filter(x => x.overall === 'alarm').length
+  const nWasp = r.rows.filter(x => x.overall === 'waspada').length
 
-  const tripGi = r.rows.filter(x => x.overall === 'trip')
-  if (tripGi.length) {
-    recs.push(`GI dengan kondisi kritis (Overload/Trip): *${tripGi.map(x => x.gi).join(', ')}*. Lakukan evaluasi segera dan koordinasikan dengan dispatcher.`)
-  }
+  if (nTrip)
+    recs.push(`${giWord(nTrip)} berstatus Overload — pembebanan melampaui kapasitas. Manuver pengalihan beban & evaluasi segera, koordinasikan dengan dispatcher.`)
+  if (nAlarm)
+    recs.push(`${giWord(nAlarm)} berstatus Alarm — beban tinggi mendekati batas operasi. Pantau ketat dan siapkan antisipasi beban puncak.`)
+  if (nWasp)
+    recs.push(`${giWord(nWasp)} berstatus Waspada — beban mulai mendekati ambang. Tingkatkan frekuensi pemantauan.`)
 
-  const alarmGi = r.rows.filter(x => x.overall === 'alarm')
-  if (alarmGi.length) {
-    recs.push(`GI dalam kondisi Siaga/Alarm: *${alarmGi.map(x => x.gi).join(', ')}*. Monitor ketat dan siapkan rencana antisipasi beban puncak.`)
-  }
+  // Sorotan jenis peralatan yang membebani di atas normal — tanpa nilai/lokasi.
+  const pen = r.topPenghantar.some(p => p.status !== 'normal')
+  const trf = r.topTrafo.some(t => t.status !== 'normal')
+  if (pen && trf)
+    recs.push('Sebagian penghantar dan trafo membebani di atas normal — pertimbangkan optimalisasi distribusi dan manuver beban.')
+  else if (pen)
+    recs.push('Sebagian penghantar membebani di atas normal — pertimbangkan manuver pengalihan beban.')
+  else if (trf)
+    recs.push('Sebagian trafo membebani di atas normal — optimalkan distribusi beban antar trafo.')
 
-  const waspGi = r.rows.filter(x => x.overall === 'waspada')
-  if (waspGi.length) {
-    recs.push(`GI dalam kondisi Waspada: *${waspGi.map(x => x.gi).join(', ')}*. Tingkatkan frekuensi pemantauan.`)
-  }
-
-  const tp = r.topPenghantar.filter(p => p.status !== 'normal')
-  if (tp.length) {
-    recs.push(`Penghantar pembebanan di atas normal: ${tp.map(p => `*${p.nama}* (*${p.gi}*) ${p.value}%${p.daya ? ` / ${p.daya} MW` : ''}`).join(', ')}. Evaluasi kapasitas dan pertimbangkan manuver beban.`)
-  }
-
-  const tt = r.topTrafo.filter(t => t.status !== 'normal')
-  if (tt.length) {
-    recs.push(`Trafo pembebanan di atas normal: ${tt.map(t => `*${t.nama}* (*${t.gi}*) ${t.value}%${t.daya ? ` / ${t.daya} MW` : ''}`).join(', ')}. Optimalkan distribusi beban antar trafo.`)
-  }
-
-  if (recs.length === 0) {
-    recs.push('Kondisi seluruh GI dalam rentang normal. Lanjutkan monitoring rutin sesuai jadwal operasi.')
-  }
+  if (recs.length === 0)
+    recs.push('Seluruh GI dalam rentang normal. Lanjutkan monitoring rutin sesuai jadwal operasi.')
 
   return recs
 }
