@@ -2,7 +2,7 @@ FROM node:20-alpine AS builder
 WORKDIR /build
 COPY package.json ./
 RUN npm install
-COPY server.mjs ./
+COPY server.mjs flyer-template.mjs ./
 
 FROM node:20-alpine
 # Chromium + fonts untuk Puppeteer PDF generation
@@ -15,9 +15,9 @@ RUN apk add --no-cache \
     font-liberation \
     ttf-freefont
 WORKDIR /app
-COPY --from=builder /build/node_modules ./node_modules
-COPY --from=builder /build/server.mjs   ./
-COPY assets ./assets
+COPY --from=builder /build/node_modules     ./node_modules
+COPY --from=builder /build/server.mjs        ./
+COPY --from=builder /build/flyer-template.mjs ./
 ENV PORT=8080
 ENV UPLOADS_DIR=/app/uploads
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser

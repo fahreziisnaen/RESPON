@@ -568,7 +568,7 @@ async function renderFlyerPng(p) {
   const browser = await getPdfBrowser()
   const page = await browser.newPage()
   try {
-    await page.setViewport({ width: 820, height: 1200, deviceScaleFactor: 2 })
+    await page.setViewport({ width: 820, height: 2400, deviceScaleFactor: 2 })
     await page.setContent(html, { waitUntil: 'load', timeout: 30000 })
     const el = await page.$('.flyer')
     if (!el) throw new Error('Render gagal: elemen flyer tidak ditemukan.')

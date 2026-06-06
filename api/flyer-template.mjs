@@ -55,16 +55,16 @@ export function buildFlyerHtml(p, photos = []) {
     .map(s => s.toUpperCase())
   if (p.bidangLaporan) unitLines.push(`BID. ${String(p.bidangLaporan).toUpperCase()}`)
 
-  const heroPhotos = photos.slice(0, 2)
-  const galleryPhotos = photos.slice(2, 5)
+  const allPhotos = photos
 
   // ── Bagian-bagian dinamis ──
   const unitHtml = unitLines.length
     ? unitLines.map(l => `<div>${esc(l)}</div>`).join('')
     : '<div>-</div>'
 
-  const heroHtml = heroPhotos.length
-    ? `<div class="hero">${heroPhotos.map(src => `<div class="hero-cell"><img src="${src}"></div>`).join('')}</div>`
+  // SEMUA foto ASLI ditampilkan UTUH — natural aspect ratio, tanpa crop sama sekali.
+  const photosHtml = allPhotos.length
+    ? `<div class="photos ${allPhotos.length === 1 ? 'one' : ''}">${allPhotos.map(src => `<div class="photo-cell"><img src="${src}"></div>`).join('')}</div>`
     : ''
 
   const checklistHtml = items.length
@@ -81,10 +81,6 @@ export function buildFlyerHtml(p, photos = []) {
         </div>`
       }).join('')
     : '<div class="chk-empty">Belum ada rincian pekerjaan.</div>'
-
-  const galleryHtml = galleryPhotos.length
-    ? `<div class="gallery">${galleryPhotos.map(src => `<div class="gal-cell"><img src="${src}"></div>`).join('')}</div>`
-    : ''
 
   const infoRow = (icon, label, value, opts = '') =>
     `<div class="info-row ${opts}">
@@ -133,11 +129,11 @@ export function buildFlyerHtml(p, photos = []) {
   .dt .dt-ic svg{ width:17px; height:17px; }
   .dt small{ display:block; font-size:10px; color:var(--mut); font-weight:700; text-transform:uppercase; letter-spacing:.5px; }
 
-  /* Hero photos */
-  .hero{ display:flex; gap:10px; margin-top:16px; height:230px; }
-  .hero-cell{ flex:1; border-radius:10px; overflow:hidden; background:var(--surf); border:1px solid var(--line); }
-  .hero-cell:first-child:last-child{ flex:1; }
-  .hero-cell img{ width:100%; height:100%; object-fit:cover; display:block; }
+  /* Foto dokumentasi — UTUH, tanpa crop (natural aspect ratio) */
+  .photos{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px; align-items:start; }
+  .photos.one{ grid-template-columns:minmax(0,480px); justify-content:center; }
+  .photo-cell{ border-radius:10px; overflow:hidden; background:var(--navy); border:1px solid var(--line); }
+  .photo-cell img{ width:100%; height:auto; display:block; }
 
   /* Body grid */
   .grid{ display:flex; gap:14px; margin-top:14px; align-items:flex-start; }
@@ -179,11 +175,6 @@ export function buildFlyerHtml(p, photos = []) {
   .note-label{ font-size:10px; font-weight:800; color:var(--navy); letter-spacing:1px; text-transform:uppercase; }
   .note-txt{ font-size:13px; color:var(--ink); line-height:1.35; margin-top:2px; word-break:break-word; }
 
-  /* Gallery */
-  .gallery{ display:flex; gap:8px; }
-  .gal-cell{ flex:1; height:96px; border-radius:9px; overflow:hidden; border:1px solid var(--line); background:var(--surf); }
-  .gal-cell img{ width:100%; height:100%; object-fit:cover; display:block; }
-
   /* Footer */
   .footer{ margin:16px -24px 0; background:linear-gradient(90deg,var(--navy-band),var(--blue-d)); color:#fff;
     padding:15px 24px; display:flex; align-items:center; justify-content:center; gap:12px; }
@@ -212,7 +203,7 @@ export function buildFlyerHtml(p, photos = []) {
       </div>
     </div>
 
-    ${heroHtml}
+    ${photosHtml}
 
     <div class="grid">
       <div class="col">
@@ -235,7 +226,6 @@ export function buildFlyerHtml(p, photos = []) {
           <div class="cardhead">${ICONS.gear}<span>Progress Pekerjaan</span></div>
           <div class="chk-list">${checklistHtml}</div>
         </div>
-        ${galleryHtml}
       </div>
     </div>
 
