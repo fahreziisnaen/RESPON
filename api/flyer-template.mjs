@@ -1,11 +1,12 @@
 // ─────────────────────────────────────────────────────────────
 // Flyer render deterministik (HTML/CSS → Puppeteer screenshot).
-// TIDAK memakai AI image generation. Foto, teks, angka, dan layout
-// 100% identik dengan data — flyer = hasil render template tetap.
+// Layout 1024×1536 mengikuti design handoff Claude Design (Flyer PLN).
+// Foto/teks/angka ditempel apa adanya — TIDAK ada AI image generation.
 //
-// buildFlyerHtml(p, photos):
+// buildFlyerHtml(p, photos, assets):
 //   p      = LaporanPekerjaanFormData (+ uptUltg/bidangLaporan/dst)
-//   photos = array data-URI foto ASLI (sudah di-embed base64 oleh server)
+//   photos = array data-URI foto ASLI (base64) — [pL, pR, thumb1, thumb2]
+//   assets = { bg, logo, font } data-URI aset design (bg.png, logo, Montserrat)
 // ─────────────────────────────────────────────────────────────
 
 const DAYS = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']
@@ -26,210 +27,352 @@ function fmtDateID(ts) {
   return `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
 }
 
-// ── Ikon SVG inline (server chromium tidak punya font emoji) ──
-const ICONS = {
-  pln: `<svg viewBox="0 0 24 24" fill="none"><path d="M13 2L4.5 13.5H11L9.5 22L19.5 9.5H12.5L13 2Z" fill="#fbbf24" stroke="#dc2626" stroke-width="1.2" stroke-linejoin="round"/></svg>`,
-  calendar: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/></svg>`,
-  clock: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`,
-  wrench: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8 6.2 21l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.1-2.1 2.7-2.5z"/></svg>`,
-  doc: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg>`,
-  users: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>`,
-  chart: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>`,
-  cloud: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="4"/><path d="M5 19a4 4 0 0 1 .5-8 6 6 0 0 1 11.6 1.5A3.5 3.5 0 0 1 17 19z" fill="currentColor" stroke="none" opacity="0.9"/></svg>`,
-  gear: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H1a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 2.6 7a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H7a1.7 1.7 0 0 0 1-1.5V1a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V7a1.7 1.7 0 0 0 1.5 1H23a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`,
-  check: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>`,
-  note: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>`,
-  shield: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>`,
-}
-
-export function buildFlyerHtml(p, photos = []) {
+export function buildFlyerHtml(p, photos = [], assets = {}) {
   const items = (p.items || []).filter(i => i && String(i.pekerjaan || '').trim())
   const total = items.length
     ? Math.round(items.reduce((s, i) => s + Number(i.persentase || 0), 0) / items.length)
     : 0
   const done = total >= 100
 
-  // Unit box (kanan atas): pecah uptUltg jadi baris + tambah BID.
+  // Unit box (kanan atas): UPT + ULTG (maks 2 baris), dari uptUltg.
   const unitLines = String(p.uptUltg || '')
     .split(/\s+[-–/|·•]\s+|\n/).map(s => s.trim()).filter(Boolean)
-    .map(s => s.toUpperCase())
-  if (p.bidangLaporan) unitLines.push(`BID. ${String(p.bidangLaporan).toUpperCase()}`)
+    .slice(0, 2).map(s => s.toUpperCase())
+  const unitHtml = (unitLines.length ? unitLines : ['-'])
+    .map(l => `<b class="fitline" data-max="27" data-min="15" data-maxw="288">${esc(l)}</b>`).join('')
 
-  const allPhotos = photos
+  // Band kuning: BID. {bidang} bila ada, jika tidak → lokasi (GI).
+  const bandText = p.bidangLaporan ? `BID. ${String(p.bidangLaporan).toUpperCase()}` : (p.lokasi || '-')
 
-  // ── Bagian-bagian dinamis ──
-  const unitHtml = unitLines.length
-    ? unitLines.map(l => `<div>${esc(l)}</div>`).join('')
-    : '<div>-</div>'
+  const dateText = fmtDateID(p.timestamp)
+  const timeText = p.waktuLaporan ? `${p.waktuLaporan} WIB` : '-'
+  const noteHtml = esc(p.keterangan || '-').replace(/\r?\n/g, '<br>')
 
-  // SEMUA foto ASLI ditampilkan UTUH — natural aspect ratio, tanpa crop sama sekali.
-  const photosHtml = allPhotos.length
-    ? `<div class="photos ${allPhotos.length === 1 ? 'one' : ''}">${allPhotos.map(src => `<div class="photo-cell"><img src="${src}"></div>`).join('')}</div>`
-    : ''
+  // Langkah progress (maks 10). done=hijau centang, else badge %.
+  const stepData = items.slice(0, 10).map(i => ({
+    t: esc(i.pekerjaan),
+    done: Number(i.persentase || 0) >= 100,
+    pct: Number(i.persentase || 0),
+  }))
 
-  const checklistHtml = items.length
-    ? items.map((i, idx) => {
-        const pct = Number(i.persentase || 0)
-        const ok = pct >= 100
-        const right = ok
-          ? `<span class="chk-done">${ICONS.check}</span>`
-          : `<span class="chk-pct">${pct}%</span>`
-        return `<div class="chk-row">
-          <span class="chk-num">${idx + 1}</span>
-          <span class="chk-txt">${esc(i.pekerjaan)}</span>
-          ${right}
-        </div>`
-      }).join('')
-    : '<div class="chk-empty">Belum ada rincian pekerjaan.</div>'
+  const photoImg = (uri) => uri
+    ? `<img class="ps" src="${uri}" alt="">`
+    : `<div class="ps-empty"></div>`
 
-  const infoRow = (icon, label, value, opts = '') =>
-    `<div class="info-row ${opts}">
-      <span class="info-ic">${icon}</span>
-      <span class="info-body"><span class="info-label">${esc(label)}</span><span class="info-val">${value}</span></span>
-    </div>`
-
-  const personil =
-    `P. Pekerjaan : <b>${esc(p.pPekerjaan || '-')}</b><br>` +
-    `P. K3 : <b>${esc(p.pK3 || '-')}</b><br>` +
-    `Piket GI : <b>${esc(p.piketGi || '-')}</b>`
-
-  const footerText = done ? 'ALHAMDULILLAH PEKERJAAN AMAN DAN LANCAR.' : 'PEKERJAAN BERLANGSUNG — UTAMAKAN K3.'
+  const bg = assets.bg || ''
+  const logo = assets.logo || ''
+  const font = assets.font || ''
 
   return `<!DOCTYPE html>
-<html lang="id"><head><meta charset="utf-8"><style>
-  * { margin:0; padding:0; box-sizing:border-box; }
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<style>
+  ${font ? `@font-face{font-family:'Montserrat';font-style:normal;font-weight:100 900;font-display:block;src:url('${font}') format('truetype');}` : ''}
   :root{
-    --blue:#0a55a8; --blue-d:#073a73; --navy:#0b2e5c; --navy-band:#0a3d7a;
-    --yellow:#f7a823; --yellow-l:#f6c343; --green:#1ea54c; --ink:#1e293b;
-    --line:#e2e8f0; --surf:#f1f5f9; --mut:#64748b;
+    --head:'Montserrat','Arial Black',Arial,sans-serif;
+    --sans:'Montserrat','Helvetica Neue',Helvetica,Arial,sans-serif;
+    --navy:#0d3f72; --navy-d:#0a3360; --blue:#1c72bf;
+    --yellow:#f6c321; --green:#23a94b; --card:#eaf3fb; --ink:#1d3247;
   }
-  html,body{ font-family:'Liberation Sans','Arial','Helvetica',sans-serif; color:var(--ink); -webkit-font-smoothing:antialiased; }
-  .flyer{ width:820px; background:#fff; padding:22px 24px 0; }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{height:100%;background:#202225;}
+  body{display:flex;align-items:center;justify-content:center;overflow:hidden;font-family:var(--sans);}
+  #stage{position:relative;width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;}
+  #canvas{
+    position:relative;width:1024px;height:1536px;overflow:hidden;
+    transform-origin:center center;
+    background:url('${bg}') center/cover no-repeat,#ffffff;
+  }
+  .navy{color:var(--navy);}
 
-  /* Header */
-  .topbar{ display:flex; align-items:stretch; justify-content:space-between; gap:16px; }
-  .brand{ display:flex; align-items:center; gap:10px; }
-  .brand .logo{ width:46px; height:46px; }
-  .brand .logo svg{ width:100%; height:100%; }
-  .brand .wm b{ display:block; font-size:26px; font-weight:800; color:var(--blue); letter-spacing:1px; line-height:1; }
-  .brand .wm span{ display:block; font-size:11px; font-weight:700; color:var(--mut); letter-spacing:2px; margin-top:2px; }
-  .unitbox{ background:var(--navy-band); color:#fff; border-radius:10px; padding:10px 18px;
-    text-align:right; font-size:13px; font-weight:700; letter-spacing:.5px; line-height:1.5; display:flex; flex-direction:column; justify-content:center; }
+  /* ===== HEADER ===== */
+  .corp{position:absolute;top:0;right:10px;width:300px;height:120px;z-index:6;}
+  .corp .ct{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;padding:0 4px;z-index:2;}
+  .corp .ct b{color:#fff;font-family:var(--sans);font-weight:800;font-size:27px;line-height:1.12;white-space:nowrap;letter-spacing:.3px;text-align:center;}
 
-  /* Title */
-  .titlerow{ display:flex; align-items:flex-start; justify-content:space-between; gap:18px; margin-top:16px; }
-  .titleblock{ flex:1; min-width:0; }
-  .kicker{ font-size:13px; font-weight:800; color:var(--navy); letter-spacing:1.5px; text-transform:uppercase; }
-  .headline{ font-size:30px; font-weight:800; color:var(--navy); line-height:1.08; text-transform:uppercase; margin:4px 0 8px; }
-  .banner{ display:inline-block; background:linear-gradient(90deg,var(--yellow),var(--yellow-l)); color:#fff;
-    font-size:18px; font-weight:800; letter-spacing:.5px; padding:6px 16px; border-radius:6px; text-transform:uppercase; }
-  .datetime{ flex-shrink:0; display:flex; flex-direction:column; gap:8px; padding-top:4px; }
-  .dt{ display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:var(--ink); white-space:nowrap; }
-  .dt .dt-ic{ width:30px; height:30px; border-radius:8px; background:var(--surf); color:var(--blue); display:flex; align-items:center; justify-content:center; }
-  .dt .dt-ic svg{ width:17px; height:17px; }
-  .dt small{ display:block; font-size:10px; color:var(--mut); font-weight:700; text-transform:uppercase; letter-spacing:.5px; }
+  .logo{position:absolute;top:24px;left:34px;z-index:5;}
+  .logo img{display:block;height:52px;width:auto;}
 
-  /* Foto dokumentasi — UTUH, tanpa crop (natural aspect ratio) */
-  .photos{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px; align-items:start; }
-  .photos.one{ grid-template-columns:minmax(0,480px); justify-content:center; }
-  .photo-cell{ border-radius:10px; overflow:hidden; background:var(--navy); border:1px solid var(--line); }
-  .photo-cell img{ width:100%; height:auto; display:block; }
+  .t-pre{position:absolute;top:96px;left:58px;font-family:var(--head);font-weight:800;font-size:38px;color:var(--navy);letter-spacing:-.3px;white-space:nowrap;z-index:5;}
+  .t-main{position:absolute;top:122px;left:54px;font-family:var(--head);font-weight:900;font-size:84px;color:var(--navy);letter-spacing:-1.5px;line-height:1;white-space:nowrap;z-index:5;}
 
-  /* Body grid */
-  .grid{ display:flex; gap:14px; margin-top:14px; align-items:flex-start; }
-  .col{ flex:1; min-width:0; display:flex; flex-direction:column; gap:12px; }
-  .card{ border:1px solid var(--line); border-radius:12px; background:#fff; overflow:hidden; }
+  .band-y{
+    position:absolute;top:214px;left:56px;height:50px;background:var(--yellow);z-index:5;
+    display:flex;align-items:center;padding:0 30px;border-radius:6px;
+    clip-path:polygon(0 0,100% 0,calc(100% - 18px) 100%,0 100%);
+  }
+  .band-y span{font-family:var(--head);font-weight:800;font-size:33px;color:var(--navy);letter-spacing:-.3px;white-space:nowrap;}
 
-  /* Info card */
-  .info{ padding:6px 14px; }
-  .info-row{ display:flex; align-items:center; gap:12px; padding:9px 0; border-bottom:1px solid var(--surf); }
-  .info-row:last-child{ border-bottom:none; }
-  .info-ic{ width:40px; height:40px; flex-shrink:0; border-radius:50%; background:var(--blue); color:#fff; display:flex; align-items:center; justify-content:center; }
-  .info-ic svg{ width:21px; height:21px; }
-  .info-body{ min-width:0; }
-  .info-label{ display:block; font-size:10px; font-weight:800; color:var(--blue); letter-spacing:1px; text-transform:uppercase; }
-  .info-val{ display:block; font-size:14px; font-weight:600; color:var(--ink); line-height:1.3; margin-top:1px; word-break:break-word; }
-  .info-row.big .info-ic{ background:var(--green); }
-  .info-row.big .info-val{ font-size:30px; font-weight:800; color:var(--green); line-height:1; }
-  .info-row.big.progress-on .info-ic{ background:var(--blue); }
-  .info-row.big.progress-on .info-val{ color:var(--blue); }
+  .hdiv{position:absolute;left:700px;top:152px;width:2px;height:112px;background:rgba(13,63,114,.22);z-index:5;}
 
-  /* Progress card */
-  .progress .cardhead{ background:linear-gradient(90deg,var(--blue),var(--blue-d)); color:#fff; padding:11px 16px; display:flex; align-items:center; gap:10px; font-size:15px; font-weight:800; letter-spacing:.5px; text-transform:uppercase; }
-  .progress .cardhead svg{ width:19px; height:19px; }
-  .chk-list{ padding:8px 14px; }
-  .chk-row{ display:flex; align-items:center; gap:11px; padding:8px 0; border-bottom:1px solid var(--surf); }
-  .chk-row:last-child{ border-bottom:none; }
-  .chk-num{ width:26px; height:26px; flex-shrink:0; border-radius:50%; background:var(--blue); color:#fff; font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center; }
-  .chk-txt{ flex:1; min-width:0; font-size:13.5px; font-weight:600; color:var(--ink); line-height:1.25; }
-  .chk-done{ width:24px; height:24px; flex-shrink:0; border-radius:50%; background:var(--green); color:#fff; display:flex; align-items:center; justify-content:center; }
-  .chk-done svg{ width:15px; height:15px; }
-  .chk-pct{ flex-shrink:0; font-size:12px; font-weight:800; color:var(--blue); background:var(--surf); padding:3px 9px; border-radius:20px; }
-  .chk-empty{ padding:14px; font-size:13px; color:var(--mut); }
+  .dt{position:absolute;right:14px;top:158px;display:flex;flex-direction:column;gap:18px;align-items:flex-start;z-index:5;}
+  .dt .row{display:flex;align-items:center;gap:13px;}
+  .dt .ico{width:42px;height:42px;flex:none;color:var(--navy);}
+  .dt .ico svg{width:100%;height:100%;}
+  .dt .info{display:flex;flex-direction:column;line-height:1;}
+  .dt .cap{font-family:var(--sans);font-weight:800;font-size:14px;letter-spacing:1.6px;color:#5d7b99;margin-bottom:4px;}
+  .dt b{font-family:var(--head);font-weight:700;font-size:24px;color:var(--navy);line-height:1;white-space:nowrap;}
 
-  /* Note */
-  .note{ display:flex; gap:11px; padding:13px 14px; align-items:flex-start; background:#f8fafc; }
-  .note-ic{ width:34px; height:34px; flex-shrink:0; border-radius:8px; background:var(--navy-band); color:#fff; display:flex; align-items:center; justify-content:center; }
-  .note-ic svg{ width:18px; height:18px; }
-  .note-body{ min-width:0; }
-  .note-label{ font-size:10px; font-weight:800; color:var(--navy); letter-spacing:1px; text-transform:uppercase; }
-  .note-txt{ font-size:13px; color:var(--ink); line-height:1.35; margin-top:2px; word-break:break-word; }
+  /* ===== PHOTOS ===== */
+  .photo-frame{position:absolute;background:#fff;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.28);padding:4px;z-index:1;}
+  .photo-frame .ps{display:block;width:100%;height:100%;object-fit:cover;border-radius:8px;}
+  .photo-frame .ps-empty{width:100%;height:100%;border-radius:8px;background:#dbe7f3;}
+  #pL{left:8px;top:280px;width:448px;height:670px;z-index:1;}
+  #pR{left:466px;top:280px;width:550px;height:670px;z-index:1;}
 
-  /* Footer */
-  .footer{ margin:16px -24px 0; background:linear-gradient(90deg,var(--navy-band),var(--blue-d)); color:#fff;
-    padding:15px 24px; display:flex; align-items:center; justify-content:center; gap:12px; }
-  .footer svg{ width:24px; height:24px; flex-shrink:0; }
-  .footer span{ font-size:17px; font-weight:800; letter-spacing:.5px; text-transform:uppercase; }
-</style></head>
+  /* ===== LEFT INFO CARD ===== */
+  .card-left{
+    position:absolute;left:8px;top:706px;width:448px;background:var(--card);
+    border-radius:24px;padding:24px 26px;z-index:3;
+    box-shadow:0 14px 34px rgba(8,30,60,.30);
+    display:flex;flex-direction:column;gap:13px;
+  }
+  .irow{display:flex;gap:17px;align-items:flex-start;}
+  .icol{width:54px;flex:none;display:flex;justify-content:center;padding-top:2px;}
+  .icol svg{width:50px;height:50px;color:var(--navy);}
+  .itxt{flex:1;min-width:0;padding-top:1px;}
+  .lab{font-family:var(--head);font-weight:700;font-size:25px;color:var(--navy);letter-spacing:.2px;}
+  .val{font-family:var(--sans);font-weight:500;font-size:24px;color:var(--ink);line-height:1.24;margin-top:2px;}
+  .sep{height:1px;background:#cfe0f0;}
+
+  .pers{display:flex;flex-direction:column;gap:8px;margin-top:6px;}
+  .prow{display:flex;align-items:center;gap:8px;font-family:var(--sans);font-weight:500;font-size:18px;color:var(--ink);white-space:nowrap;}
+  .prow .av{width:27px;height:27px;flex:none;}
+  .prow .k{width:112px;flex:none;}
+  .tp{font-family:var(--head);font-weight:800;font-size:42px;color:${done ? 'var(--green)' : 'var(--navy)'};line-height:.92;margin-top:2px;}
+
+  /* ===== PROGRESS CARD ===== */
+  .card-right{
+    position:absolute;left:466px;top:706px;width:550px;background:var(--card);z-index:3;
+    border-radius:22px;overflow:hidden;box-shadow:0 14px 34px rgba(8,30,60,.30);
+    display:flex;flex-direction:column;
+  }
+  .pr-head{background:var(--navy);display:flex;align-items:center;gap:18px;padding:0 28px;height:74px;flex:none;}
+  .pr-head .gc{width:48px;height:48px;border-radius:50%;background:#1d558e;display:flex;align-items:center;justify-content:center;flex:none;}
+  .pr-head .gc svg{width:30px;height:30px;color:#fff;}
+  .pr-head h3{font-family:var(--head);font-weight:800;font-size:36px;color:#fff;letter-spacing:.4px;white-space:nowrap;}
+  .pr-list{flex:1;display:flex;flex-direction:column;padding:0 28px;}
+  .pstep{display:flex;align-items:center;gap:20px;flex:1;border-bottom:1.5px solid #d3e3f1;}
+  .pstep:last-child{border-bottom:none;}
+  .pnum{flex:none;border-radius:50%;background:var(--navy);display:flex;align-items:center;justify-content:center;font-family:var(--head);font-weight:800;color:#fff;}
+  .ptxt{flex:1;min-width:0;font-family:var(--sans);font-weight:700;color:#16314c;line-height:1.16;}
+  .pchk{flex:none;}
+  .ppct{flex:none;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#cfe0f0;color:var(--navy);font-family:var(--head);font-weight:800;}
+
+  /* ===== THUMBNAILS ===== */
+  .thumbs{position:absolute;left:466px;display:flex;gap:12px;}
+  .thumbs .photo-frame{position:static;}
+
+  /* ===== NOTE ===== */
+  .note{position:absolute;left:14px;display:flex;gap:14px;align-items:flex-start;width:446px;}
+  .note .ni{width:44px;height:44px;flex:none;color:var(--navy);}
+  .note .nt b{font-family:var(--head);font-weight:800;font-size:21px;color:var(--navy);}
+  .note .nt p{font-family:var(--sans);font-weight:600;font-size:18px;color:var(--ink);line-height:1.28;margin-top:2px;}
+
+  /* ===== FOOTER (navy shape bottom-left) ===== */
+  .footer{position:absolute;left:36px;top:1426px;width:404px;height:100px;
+    display:flex;align-items:center;gap:14px;z-index:5;}
+  .footer svg{width:40px;height:40px;color:#fff;flex:none;}
+  .footer span{font-family:var(--sans);font-weight:800;font-style:italic;font-size:21px;color:#fff;letter-spacing:.3px;line-height:1.2;text-wrap:balance;}
+</style>
+</head>
 <body>
-  <div class="flyer">
-    <div class="topbar">
-      <div class="brand">
-        <div class="logo">${ICONS.pln}</div>
-        <div class="wm"><b>PLN</b><span>UIT JAWA TIMUR</span></div>
-      </div>
-      <div class="unitbox">${unitHtml}</div>
-    </div>
+<div id="stage">
+  <div id="canvas">
 
-    <div class="titlerow">
-      <div class="titleblock">
-        <div class="kicker">Laporan Progress Pekerjaan</div>
-        <div class="headline">${esc(p.namaPekerjaan || '-')}</div>
-        <div class="banner">${esc(p.lokasi || '-')}</div>
-      </div>
-      <div class="datetime">
-        <div class="dt"><span class="dt-ic">${ICONS.calendar}</span><span><small>Tanggal</small>${esc(fmtDateID(p.timestamp))}</span></div>
-        <div class="dt"><span class="dt-ic">${ICONS.clock}</span><span><small>Jam</small>${esc(p.waktuLaporan || '-')}${p.waktuLaporan ? ' WIB' : ''}</span></div>
-      </div>
-    </div>
+    <!-- HEADER -->
+    <div class="corp"><div class="ct">${unitHtml}</div></div>
 
-    ${photosHtml}
+    <div class="logo"><img src="${logo}" alt="PLN"></div>
 
-    <div class="grid">
-      <div class="col">
-        <div class="card info">
-          ${infoRow(ICONS.wrench, 'Pekerjaan', `<span>${esc(p.namaPekerjaan || '-')}</span>`)}
-          ${infoRow(ICONS.doc, 'No WP', `<span>${esc(p.nomorWP || '-')}</span>`)}
-          ${infoRow(ICONS.clock, 'Jam', `<span>${esc(p.waktuLaporan || '-')}${p.waktuLaporan ? ' WIB' : ''}</span>`)}
-          ${infoRow(ICONS.users, 'Personil', `<span style="font-weight:600">${personil}</span>`)}
-          ${infoRow(ICONS.chart, 'Total Progress', `${total}%`, `big ${done ? '' : 'progress-on'}`)}
-          ${infoRow(ICONS.cloud, 'Kondisi Cuaca', `<span>${esc(p.cuaca || '-')}</span>`)}
-        </div>
-        <div class="card note">
-          <span class="note-ic">${ICONS.note}</span>
-          <span class="note-body"><span class="note-label">Note</span><div class="note-txt">${esc(p.keterangan || '-')}</div></span>
-        </div>
+    <div class="t-pre fitline" data-max="38" data-min="22" data-maxw="600">LAPORAN PROGRESS</div>
+    <div class="t-main fitline" data-max="84" data-min="46" data-maxw="640">PEKERJAAN</div>
+
+    <div class="band-y"><span class="fitline" data-max="33" data-min="20" data-maxw="560">${esc(bandText)}</span></div>
+
+    <div class="hdiv"></div>
+    <div class="dt">
+      <div class="row">
+        <span class="ico">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2.6" fill="currentColor"/><rect x="5.2" y="9.6" width="13.6" height="9.4" rx="1" fill="#fff"/><rect x="6.6" y="2.4" width="2.4" height="4.4" rx="1.2" fill="currentColor"/><rect x="15" y="2.4" width="2.4" height="4.4" rx="1.2" fill="currentColor"/><g fill="currentColor"><rect x="7" y="11.4" width="2.5" height="2.4" rx=".4"/><rect x="10.8" y="11.4" width="2.5" height="2.4" rx=".4"/><rect x="14.5" y="11.4" width="2.5" height="2.4" rx=".4"/><rect x="7" y="15" width="2.5" height="2.4" rx=".4"/><rect x="10.8" y="15" width="2.5" height="2.4" rx=".4"/></g></svg>
+        </span>
+        <div class="info"><span class="cap">TANGGAL</span><b>${esc(dateText)}</b></div>
       </div>
-
-      <div class="col">
-        <div class="card progress">
-          <div class="cardhead">${ICONS.gear}<span>Progress Pekerjaan</span></div>
-          <div class="chk-list">${checklistHtml}</div>
-        </div>
+      <div class="row">
+        <span class="ico">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><circle cx="12" cy="12" r="7.4" fill="#fff"/><path d="M12 7.4v5.1l3.3 2" stroke="currentColor" stroke-width="2.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <div class="info"><span class="cap">WAKTU</span><b>${esc(timeText)}</b></div>
       </div>
     </div>
 
-    <div class="footer">${ICONS.shield}<span>${esc(footerText)}</span></div>
+    <!-- PHOTOS -->
+    <div class="photo-frame" id="pL">${photoImg(photos[0])}</div>
+    <div class="photo-frame" id="pR">${photoImg(photos[1])}</div>
+
+    <!-- LEFT INFO CARD -->
+    <div class="card-left">
+      <div class="irow">
+        <div class="icol"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.34 10.19l1.41-1.41 2.12 2.12c1.17-1.17 1.17-3.07 0-4.24l-3.54-3.54-1.41 1.41V1.71l-.7-.71-3.54 3.54.71.71h2.83l-1.41 1.41 1.06 1.06-2.89 2.89-4.13-4.13V5.06L4.83 2.04 2 4.87 5.03 7.9h1.41l4.13 4.13-.85.85H7.6l-5.3 5.3c-.39.39-.39 1.02 0 1.41l2.12 2.12c.39.39 1.02.39 1.41 0l5.3-5.3v-2.12l5.15-5.15 1.06 1.06z"/></svg></div>
+        <div class="itxt">
+          <div class="lab">PEKERJAAN :</div>
+          <div class="val fitbox" data-max="24" data-min="15" data-maxh="98">${esc(p.namaPekerjaan || '-')}</div>
+        </div>
+      </div>
+      <div class="sep"></div>
+
+      <div class="irow">
+        <div class="icol"><svg viewBox="0 0 24 24"><path d="M6 2.5h7.2L19 8.3V20a1.6 1.6 0 0 1-1.6 1.6H6A1.6 1.6 0 0 1 4.4 20V4.1A1.6 1.6 0 0 1 6 2.5z" fill="currentColor"/><path d="M13 2.6V8h5.4" fill="none" stroke="#eaf3fb" stroke-width="1.4"/><g stroke="#fff" stroke-width="1.7" stroke-linecap="round"><line x1="7.6" y1="12" x2="15.4" y2="12"/><line x1="7.6" y1="15" x2="15.4" y2="15"/><line x1="7.6" y1="18" x2="12.4" y2="18"/></g></svg></div>
+        <div class="itxt">
+          <div class="lab">NO WP :</div>
+          <div class="val fitline" data-max="24" data-min="15" data-maxw="320">${esc(p.nomorWP || '-')}</div>
+        </div>
+      </div>
+      <div class="sep"></div>
+
+      <div class="irow">
+        <div class="icol"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 19c0-3.4 2.8-5.6 6.2-5.6s6.2 2.2 6.2 5.6z"/><circle cx="16.6" cy="9" r="2.7"/><path d="M14.8 19c.1-2.8 1.6-4.7 4-4.7 2.2 0 3.7 1.8 3.7 4.7z"/></svg></div>
+        <div class="itxt">
+          <div class="lab">PERSONIL :</div>
+          <div class="pers">
+            <div class="prow"><span class="av">{{AV0}}</span><span class="k">P. Pekerjaan</span><span>: ${esc(p.pPekerjaan || '-')}</span></div>
+            <div class="prow"><span class="av">{{AV1}}</span><span class="k">P. K3</span><span>: ${esc(p.pK3 || '-')}</span></div>
+            <div class="prow"><span class="av">{{AV2}}</span><span class="k">Piket GI</span><span>: ${esc(p.piketGi || '-')}</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="sep"></div>
+
+      <div class="irow" style="align-items:center;">
+        <div class="icol"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="14" width="3.6" height="6" rx="1"/><rect x="9.2" y="10.5" width="3.6" height="9.5" rx="1"/><rect x="15.4" y="6.5" width="3.6" height="13.5" rx="1"/><path d="M3.5 11.5l5-4 3 2 7-6.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M16.4 3h4v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="itxt">
+          <div class="lab">TOTAL PROGRESS :</div>
+          <div class="tp">${total}%</div>
+        </div>
+      </div>
+      <div class="sep"></div>
+
+      <div class="irow" style="align-items:center;">
+        <div class="icol"><svg viewBox="0 0 24 24"><circle cx="8.4" cy="8.4" r="3.4" fill="#f4b417"/><g stroke="#f4b417" stroke-width="1.7" stroke-linecap="round"><line x1="8.4" y1="1.8" x2="8.4" y2="3.4"/><line x1="3.4" y1="3.4" x2="4.5" y2="4.5"/><line x1="1.6" y1="8.4" x2="3.2" y2="8.4"/><line x1="3.4" y1="13.4" x2="4.5" y2="12.3"/><line x1="13.4" y1="3.4" x2="12.3" y2="4.5"/></g><path d="M8 20a4.2 4.2 0 0 1 0-8.4 5.4 5.4 0 0 1 10.3 1.3A3.6 3.6 0 0 1 18 20H8z" fill="currentColor"/></svg></div>
+        <div class="itxt">
+          <div class="lab">KONDISI CUACA :</div>
+          <div class="val">${esc(p.cuaca || '-')}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROGRESS CARD -->
+    <div class="card-right" id="cardRight">
+      <div class="pr-head">
+        <span class="gc"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.5.5 0 0 0-.61.22L2.74 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.14.24.43.34.7.22l2.39-.96c.49.38 1.03.7 1.62.94l.36 2.54c.05.24.25.42.5.42h3.84c.25 0 .45-.18.5-.42l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.27.12.56.02.7-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg></span>
+        <h3 class="fitline" data-max="31" data-min="20" data-maxw="400">PROGRESS PEKERJAAN</h3>
+      </div>
+      <div class="pr-list" id="prList"></div>
+    </div>
+
+    <!-- THUMBNAILS -->
+    <div class="thumbs" id="thumbs">
+      <div class="photo-frame">${photoImg(photos[2])}</div>
+      <div class="photo-frame">${photoImg(photos[3])}</div>
+    </div>
+
+    <!-- NOTE -->
+    <div class="note" id="note">
+      <span class="ni"><svg viewBox="0 0 24 24"><rect x="4.5" y="4" width="15" height="18" rx="2.4" fill="currentColor"/><rect x="8.4" y="2.4" width="7.2" height="4" rx="1.4" fill="currentColor"/><g stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M7.4 11l1.4 1.4 2.2-2.4"/><line x1="12.6" y1="11.2" x2="16.4" y2="11.2"/><path d="M7.4 15.6l1.4 1.4 2.2-2.4"/><line x1="12.6" y1="15.8" x2="16.4" y2="15.8"/></g></svg></span>
+      <div class="nt">
+        <b>NOTE :</b>
+        <p>${noteHtml}</p>
+      </div>
+    </div>
+
+    <!-- FOOTER -->
+    <div class="footer">
+      <svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.4 8.7-8 10-4.6-1.3-8-5-8-10V5l8-3z" fill="#fff"/><path d="M8.3 12l2.6 2.6 4.8-5" stroke="#0d3f72" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>ALHAMDULILAH PEKERJAAN AMAN DAN LANCAR.</span>
+    </div>
+
   </div>
-</body></html>`
+</div>
+
+<script>
+  function avatar(helmet){
+    return '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#cfe2f4"/><path d="M5.2 13.4a6.8 6.8 0 0 1 13.6 0V15H5.2z" fill="#0d3f72"/><circle cx="12" cy="9.6" r="3.5" fill="#f0c8a0"/><path d="M7.8 8.6a4.2 4.2 0 0 1 8.4 0 .55.55 0 0 1-.55.55H8.35A.55.55 0 0 1 7.8 8.6z" fill="'+helmet+'"/></svg>';
+  }
+  document.body.innerHTML = document.body.innerHTML
+    .replace('{{AV0}}', avatar('#e8392c'))
+    .replace('{{AV1}}', avatar('#2f7fd1'))
+    .replace('{{AV2}}', avatar('#f2f4f7'));
+
+  // Langkah progress dari data laporan
+  const steps = ${JSON.stringify(stepData)};
+
+  function buildProgress(){
+    const card = document.getElementById('cardRight');
+    const list = document.getElementById('prList');
+    const lc = document.querySelector('.card-left');
+    const n = Math.max(1, Math.min(steps.length, 10));
+    const headerH = 74;
+    const targetH = lc.offsetHeight;
+    card.style.height = targetH + 'px';
+    const rowH = (targetH - headerH) / n;
+    const numSize = Math.max(36, Math.min(58, rowH * 0.70));
+    const fontSize = Math.max(19, Math.min(30, rowH * 0.38));
+    const numFont  = Math.max(20, Math.min(30, numSize * 0.52));
+
+    list.innerHTML = steps.slice(0,10).map(function(s,i){
+      const right = s.done
+        ? '<svg class="pchk" style="width:'+numSize+'px;height:'+numSize+'px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#23a94b"/><path d="M6.4 12.3l3.6 3.6 7.1-7.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+        : '<span class="ppct" style="width:'+numSize+'px;height:'+numSize+'px;font-size:'+(numFont*0.78)+'px;">'+s.pct+'%</span>';
+      return '<div class="pstep">'
+        + '<span class="pnum" style="width:'+numSize+'px;height:'+numSize+'px;font-size:'+numFont+'px;">'+(i+1)+'</span>'
+        + '<span class="ptxt" style="font-size:'+fontSize+'px;">'+s.t+'</span>'
+        + right
+        + '</div>';
+    }).join('');
+
+    const thumbs = document.getElementById('thumbs');
+    const cardBottom = lc.offsetTop + targetH;
+    const ty = cardBottom + 12;
+    const FOOTER_TOP = 1418;
+    let th = FOOTER_TOP - ty;
+    th = Math.max(78, Math.min(170, th));
+    thumbs.style.top = ty + 'px';
+    const tw = (550 - 12) / 2;
+    thumbs.querySelectorAll('.photo-frame').forEach(function(f){
+      f.style.width = tw + 'px'; f.style.height = th + 'px';
+    });
+    document.getElementById('note').style.top = (cardBottom + 12) + 'px';
+  }
+
+  function fitLine(el){
+    const max=+el.dataset.max, min=+el.dataset.min||10, maxw=+el.dataset.maxw;
+    let s=max; el.style.fontSize=s+'px'; let g=0;
+    while(s>min && el.scrollWidth>maxw && g<240){ s-=0.5; el.style.fontSize=s+'px'; g++; }
+  }
+  function fitBox(el){
+    const max=+el.dataset.max, min=+el.dataset.min||10, maxh=+el.dataset.maxh;
+    let s=max; el.style.fontSize=s+'px'; let g=0;
+    while(s>min && el.scrollHeight>maxh && g<240){ s-=0.5; el.style.fontSize=s+'px'; g++; }
+  }
+  function fitAll(){
+    document.querySelectorAll('.fitline').forEach(fitLine);
+    document.querySelectorAll('.fitbox').forEach(fitBox);
+  }
+
+  function fitStage(){
+    const c = document.getElementById('canvas');
+    const s = Math.min(window.innerWidth/1024, window.innerHeight/1536);
+    c.style.transform = 'scale('+s+')';
+  }
+
+  function run(){ fitAll(); buildProgress(); fitStage(); window.__flyerReady = true; }
+  window.__run = run;
+  window.addEventListener('resize', fitStage);
+  if(document.fonts && document.fonts.ready){ document.fonts.ready.then(run); }
+  window.addEventListener('load', run);
+  run();
+</script>
+</body>
+</html>`
 }

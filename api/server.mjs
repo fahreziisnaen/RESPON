@@ -560,17 +560,33 @@ function photoToDataUri(url) {
   } catch { return null }
 }
 
+// Aset design (bg.png, logo, font Montserrat) — dibaca sekali, di-cache base64.
+const ASSETS_DIR = join(__dirname, 'assets')
+function fileDataUri(name, mime) {
+  try { return `data:${mime};base64,${readFileSync(join(ASSETS_DIR, name)).toString('base64')}` }
+  catch { return '' }
+}
+const FLYER_ASSETS = {
+  bg:   fileDataUri('flyer-bg.png', 'image/png'),
+  logo: fileDataUri('flyer-logo.png', 'image/png'),
+  font: fileDataUri('Montserrat.ttf', 'font/ttf'),
+}
+
 async function renderFlyerPng(p) {
   const photoUris = (Array.isArray(p.photoUrls) ? p.photoUrls : [])
     .map(photoToDataUri).filter(Boolean)
-  const html = buildFlyerHtml(p, photoUris)
+  const html = buildFlyerHtml(p, photoUris, FLYER_ASSETS)
   const browser = await getPdfBrowser()
   const page = await browser.newPage()
   try {
-    await page.setViewport({ width: 820, height: 2400, deviceScaleFactor: 2 })
+    await page.setViewport({ width: 1024, height: 1536, deviceScaleFactor: 2 })
     await page.setContent(html, { waitUntil: 'load', timeout: 30000 })
-    const el = await page.$('.flyer')
-    if (!el) throw new Error('Render gagal: elemen flyer tidak ditemukan.')
+    // Tunggu font embed siap, lalu jalankan layout final (auto-fit + progress).
+    await page.evaluate(async () => { if (document.fonts && document.fonts.ready) await document.fonts.ready })
+    await page.evaluate(() => { if (window.__run) window.__run() })
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+    const el = await page.$('#canvas')
+    if (!el) throw new Error('Render gagal: elemen #canvas tidak ditemukan.')
     const buf = await el.screenshot({ type: 'png' })
     const filename = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}_flyer.png`
     writeFileSync(join(UPLOADS_DIR, filename), buf)
