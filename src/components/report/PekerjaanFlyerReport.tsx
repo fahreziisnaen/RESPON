@@ -215,8 +215,8 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
     : records
 
   return (
-    <div className="space-y-4">
-      {/* Pemilihan laporan — dropdown searchable */}
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:items-start">
+      {/* Kiri — pemilihan laporan (dropdown searchable) */}
       <div className="card-section">
         <div className="card-section-header">
           <div className="section-dot bg-indigo-50"><ClipboardList className="h-3.5 w-3.5 text-indigo-600" /></div>
@@ -276,8 +276,8 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
         </div>
       </div>
 
-      {/* Generate flyer + hasil */}
-      {selectedId && (
+      {/* Kanan — generate flyer + preview + edit (sticky di desktop) */}
+      <div className="lg:sticky lg:top-6 lg:self-start">
         <div className="card-section">
           <div className="card-section-header">
             <div className="section-dot bg-violet-50"><Sparkles className="h-3.5 w-3.5 text-violet-600" /></div>
@@ -285,7 +285,12 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
             <span className="ml-auto text-[10px] text-gray-400">Render HTML · presisi</span>
           </div>
           <div className="card-section-body space-y-3">
-            {loadingForm ? (
+            {!selectedId ? (
+              <div className="py-16 text-center text-sm text-gray-400">
+                <Sparkles className="h-10 w-10 mx-auto mb-2 text-gray-300" />
+                Pilih laporan untuk membuat flyer.
+              </div>
+            ) : loadingForm ? (
               <div className="flex items-center justify-center gap-2 py-16 text-gray-400 text-sm">
                 <Loader2 className="h-4 w-4 animate-spin" /> Memuat data…
               </div>
@@ -403,7 +408,7 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
             ) : null}
           </div>
         </div>
-      )}
+      </div>
     </div>
   )
 }
