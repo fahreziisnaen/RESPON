@@ -82,6 +82,7 @@ export interface GangguanRecord {
   waktu: string
   lokasi: string
   jenis_gangguan: string
+  nama?: string   // namaPekerjaan (hanya untuk list type=laporan_pekerjaan)
   data?: unknown
 }
 

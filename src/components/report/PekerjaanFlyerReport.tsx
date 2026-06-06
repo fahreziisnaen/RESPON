@@ -1,13 +1,14 @@
 import { useState, useEffect, useCallback, useMemo, useRef, type CSSProperties } from 'react'
 import { format, parseISO } from 'date-fns'
 import { id as idLocale } from 'date-fns/locale'
-import { Sparkles, Loader2, Download, Send, WifiOff, RefreshCw, ClipboardList, ArrowUp, ArrowDown, Images, Crop } from 'lucide-react'
+import { Sparkles, Loader2, Download, Send, WifiOff, RefreshCw, ClipboardList, ArrowUp, ArrowDown, Images, Crop, ChevronDown, Search } from 'lucide-react'
 import type { GangguanRecord, LaporanPekerjaanFormData, PhotoFrame } from '../../types'
 import { listGangguan, getGangguan } from '../../lib/gangguan-api'
 import { renderFlyer } from '../../lib/ai-flyer'
 import { Button } from '../ui/Button'
 
 const DEFAULT_FRAME: PhotoFrame = { s: 1, x: 0, y: 0 }
+const GEN_STAGES = ['Menyiapkan data laporan…', 'Menyusun tata letak flyer…', 'Menempelkan foto asli…', 'Merender gambar resolusi tinggi…', 'Menyelesaikan…']
 
 /** Aspect rasio slot foto di flyer sesuai posisi (i) & jumlah (n). */
 function slotAspect(i: number, n: number): number {
@@ -95,6 +96,10 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
   const [photoOrder, setPhotoOrder] = useState<string[]>([])   // urutan foto → menentukan slot di flyer
   const [frames, setFrames] = useState<Record<string, PhotoFrame>>({})   // framing (zoom/geser) per URL foto
   const [editIdx, setEditIdx] = useState<number | null>(null)   // foto yang sedang diatur framing-nya
+  const [ddOpen, setDdOpen] = useState(false)   // dropdown pemilihan laporan
+  const [query, setQuery] = useState('')        // teks pencarian dropdown
+  const [genStage, setGenStage] = useState(0)   // tahapan proses generate (indikator)
+  const stageTimer = useRef<number | null>(null)
   const selRef = useRef<number | null>(null)   // record yang sedang dipilih (guard async)
 
   const loadList = useCallback(async () => {
@@ -109,6 +114,7 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
 
   const selectRecord = useCallback(async (id: number) => {
     selRef.current = id
+    setDdOpen(false); setQuery('')
     setSelectedId(id); setForm(null); setAiUrl(null); setError(''); setBusy(null); setLoadingForm(true)
     const rec = await getGangguan(id)
     if (selRef.current !== id) return
@@ -163,7 +169,11 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
   const handleGenerate = useCallback(async () => {
     if (!form || busy || !selectedId) return
     const id = selectedId
-    setBusy('gen'); setError('')
+    setBusy('gen'); setError(''); setGenStage(0)
+    // Indikator tahapan (render sinkron tanpa progress nyata → tampilkan tahap berjalan).
+    let st = 0
+    if (stageTimer.current) clearInterval(stageTimer.current)
+    stageTimer.current = window.setInterval(() => { st = Math.min(st + 1, GEN_STAGES.length - 1); setGenStage(st) }, 1200)
     try {
       const photoFrames = photoOrder.map(u => frames[u] || DEFAULT_FRAME)
       const url = await renderFlyer({ ...form, photoUrls: photoOrder, photoFrames }, id)
@@ -171,6 +181,7 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
     } catch (e) {
       if (selRef.current === id) setError(e instanceof Error ? e.message : 'Gagal membuat flyer')
     } finally {
+      if (stageTimer.current) { clearInterval(stageTimer.current); stageTimer.current = null }
       if (selRef.current === id) setBusy(null)
     }
   }, [form, busy, selectedId, photoOrder, frames])
@@ -198,9 +209,14 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
     : gatewayOnline === null ? 'Mengecek gateway...'
     : 'Kirim ke WhatsApp'
 
+  const selectedRec = records.find(r => r.id === selectedId) || null
+  const filtered = query.trim()
+    ? records.filter(r => `${r.nama || ''} ${r.lokasi || ''}`.toLowerCase().includes(query.trim().toLowerCase()))
+    : records
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      {/* Kiri — daftar laporan tersimpan */}
+    <div className="space-y-4">
+      {/* Pemilihan laporan — dropdown searchable */}
       <div className="card-section">
         <div className="card-section-header">
           <div className="section-dot bg-indigo-50"><ClipboardList className="h-3.5 w-3.5 text-indigo-600" /></div>
@@ -211,39 +227,57 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
           </button>
         </div>
         <div className="card-section-body">
-          {loadingList ? (
-            <div className="flex items-center justify-center gap-2 py-10 text-gray-400 text-sm">
-              <Loader2 className="h-4 w-4 animate-spin" /> Memuat laporan…
-            </div>
-          ) : records.length === 0 ? (
-            <div className="py-10 text-center text-sm text-gray-400">Belum ada laporan pekerjaan tersimpan.</div>
-          ) : (
-            <div className="space-y-1.5 max-h-[460px] overflow-y-auto pr-1">
-              {records.map(r => {
-                const active = r.id === selectedId
-                return (
-                  <button key={r.id} type="button" onClick={() => selectRecord(r.id)}
-                    className={[
-                      'w-full text-left rounded-xl border px-3 py-2.5 transition-colors',
-                      active ? 'border-pln-blue bg-blue-50' : 'border-pln-border bg-white hover:border-pln-blue/50 hover:bg-pln-surface',
-                    ].join(' ')}>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-gray-800 truncate">{r.lokasi || '—'}</span>
-                      <span className="text-[11px] text-gray-400 flex-shrink-0">{fmtShort(r.tanggal)}</span>
+          <div className="relative">
+            <button type="button" onClick={() => setDdOpen(o => !o)} disabled={loadingList}
+              className="w-full flex items-center gap-2 rounded-xl border border-pln-border bg-white px-3 py-2.5 text-left hover:border-pln-blue/50 transition-colors disabled:opacity-50">
+              <div className="flex-1 min-w-0">
+                {selectedRec ? (
+                  <>
+                    <p className="text-sm font-semibold text-gray-800 truncate">{selectedRec.nama || selectedRec.lokasi || 'Laporan'}</p>
+                    <p className="text-[11px] text-gray-500 truncate">{selectedRec.lokasi}{selectedRec.jenis_gangguan ? ` · ${selectedRec.jenis_gangguan}` : ''} · {fmtShort(selectedRec.tanggal)}</p>
+                  </>
+                ) : (
+                  <span className="text-sm text-gray-400">{loadingList ? 'Memuat laporan…' : 'Pilih laporan…'}</span>
+                )}
+              </div>
+              <ChevronDown className={`h-4 w-4 text-gray-400 flex-shrink-0 transition-transform ${ddOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {ddOpen && (
+              <>
+                <div className="fixed inset-0 z-10" onClick={() => setDdOpen(false)} />
+                <div className="absolute z-20 mt-1 w-full rounded-xl border border-pln-border bg-white shadow-lg overflow-hidden">
+                  <div className="p-2 border-b border-pln-border">
+                    <div className="relative">
+                      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
+                      <input autoFocus value={query} onChange={e => setQuery(e.target.value)}
+                        placeholder="Cari nama pekerjaan / lokasi…"
+                        className="w-full rounded-lg border border-pln-border pl-8 pr-2 py-1.5 text-sm focus:border-pln-blue outline-none" />
                     </div>
-                    <div className="text-[11px] text-gray-500 mt-0.5 truncate">
-                      {r.jenis_deklarasi}{r.jenis_gangguan ? ` · ${r.jenis_gangguan}` : ''}
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-          )}
+                  </div>
+                  <div className="max-h-[320px] overflow-y-auto">
+                    {filtered.length === 0 ? (
+                      <div className="py-8 text-center text-sm text-gray-400">{records.length === 0 ? 'Belum ada laporan pekerjaan.' : 'Tidak ada yang cocok.'}</div>
+                    ) : filtered.map(r => (
+                      <button key={r.id} type="button" onClick={() => selectRecord(r.id)}
+                        className={`w-full text-left px-3 py-2 border-b border-pln-surface last:border-0 hover:bg-pln-surface transition-colors ${r.id === selectedId ? 'bg-blue-50' : ''}`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-gray-800 truncate">{r.nama || r.lokasi || '—'}</span>
+                          <span className="text-[11px] text-gray-400 flex-shrink-0">{fmtShort(r.tanggal)}</span>
+                        </div>
+                        <p className="text-[11px] text-gray-500 truncate">{r.lokasi || '-'}{r.jenis_gangguan ? ` · ${r.jenis_gangguan}` : ''}</p>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Kanan — generate flyer + hasil */}
-      <div className="lg:sticky lg:top-6 lg:self-start">
+      {/* Generate flyer + hasil */}
+      {selectedId && (
         <div className="card-section">
           <div className="card-section-header">
             <div className="section-dot bg-violet-50"><Sparkles className="h-3.5 w-3.5 text-violet-600" /></div>
@@ -251,12 +285,7 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
             <span className="ml-auto text-[10px] text-gray-400">Render HTML · presisi</span>
           </div>
           <div className="card-section-body space-y-3">
-            {!selectedId ? (
-              <div className="py-16 text-center text-sm text-gray-400">
-                <Sparkles className="h-10 w-10 mx-auto mb-2 text-gray-300" />
-                Pilih laporan di sebelah kiri untuk membuat flyer.
-              </div>
-            ) : loadingForm ? (
+            {loadingForm ? (
               <div className="flex items-center justify-center gap-2 py-16 text-gray-400 text-sm">
                 <Loader2 className="h-4 w-4 animate-spin" /> Memuat data…
               </div>
@@ -323,10 +352,18 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
                 )}
 
                 {busy === 'gen' ? (
-                  <div className="rounded-xl border border-violet-200 bg-violet-50/60 py-10 px-4 text-center">
-                    <Loader2 className="h-8 w-8 mx-auto mb-3 text-violet-500 animate-spin" />
-                    <p className="text-sm font-semibold text-violet-700">Merender flyer…</p>
-                    <p className="text-[11px] text-gray-400 mt-2">Foto & teks ditempel apa adanya. Sebentar saja.</p>
+                  <div className="rounded-xl border border-violet-200 bg-violet-50/60 p-4">
+                    <div className="flex items-center gap-3">
+                      <Loader2 className="h-6 w-6 text-violet-500 animate-spin flex-shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-semibold text-violet-700">{GEN_STAGES[genStage]}</p>
+                        <div className="mt-2 h-1.5 rounded-full bg-violet-100 overflow-hidden">
+                          <div className="h-full bg-violet-500 rounded-full transition-all duration-700"
+                            style={{ width: `${((genStage + 1) / GEN_STAGES.length) * 100}%` }} />
+                        </div>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-gray-400 mt-2.5">Foto &amp; teks ditempel apa adanya — mohon tunggu sebentar.</p>
                   </div>
                 ) : aiUrl ? (
                   <div className="rounded-xl overflow-hidden border border-pln-border shadow-sm">
@@ -366,7 +403,7 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
             ) : null}
           </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }

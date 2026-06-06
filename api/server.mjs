@@ -934,8 +934,17 @@ app.get('/api/gangguan', requireAnyAuth, h(async (req, res) => {
   if (giFilter) { conditions.push(`lokasi IN (${giFilter.map(() => '?').join(',')})`); params.push(...giFilter) }
 
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
-  const sql = `SELECT id, created_at, type, jenis_deklarasi, tanggal, waktu, lokasi, jenis_gangguan FROM gangguan ${where} ORDER BY id DESC`
+  // laporan_pekerjaan: sertakan namaPekerjaan (dari data_json) utk dropdown, lalu buang data_json (payload ringan).
+  const needNama = type === 'laporan_pekerjaan'
+  const cols = 'id, created_at, type, jenis_deklarasi, tanggal, waktu, lokasi, jenis_gangguan' + (needNama ? ', data_json' : '')
+  const sql = `SELECT ${cols} FROM gangguan ${where} ORDER BY id DESC`
   const [rows] = await pool.execute(sql, params)
+  if (needNama) {
+    for (const r of rows) {
+      try { r.nama = JSON.parse(r.data_json)?.namaPekerjaan || '' } catch { r.nama = '' }
+      delete r.data_json
+    }
+  }
   res.json(rows)
 }))
 
