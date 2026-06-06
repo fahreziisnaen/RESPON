@@ -4,15 +4,8 @@ import { id as idLocale } from 'date-fns/locale'
 import { Sparkles, Loader2, Download, Send, WifiOff, RefreshCw, ClipboardList } from 'lucide-react'
 import type { GangguanRecord, LaporanPekerjaanFormData } from '../../types'
 import { listGangguan, getGangguan } from '../../lib/gangguan-api'
-import { generateAiFlyer, checkAiFlyerStatus, pollAiFlyer } from '../../lib/ai-flyer'
+import { renderFlyer } from '../../lib/ai-flyer'
 import { Button } from '../ui/Button'
-
-const STAGE_LABEL: Record<string, string> = {
-  starting:   'Memulai…',
-  pending:    'Memproses…',
-  analyzing:  'Menganalisis template & menyusun prompt…',
-  generating: 'Membuat gambar flyer…',
-}
 
 interface Props {
   lockedGis?: string[]
@@ -32,7 +25,6 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
   const [loadingForm, setLoadingForm] = useState(false)
   const [aiUrl, setAiUrl] = useState<string | null>(null)
   const [busy, setBusy] = useState<'gen' | 'png' | null>(null)
-  const [aiStage, setAiStage] = useState('')
   const [error, setError] = useState('')
   const selRef = useRef<number | null>(null)   // record yang sedang dipilih (guard async)
 
@@ -48,28 +40,15 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
 
   const selectRecord = useCallback(async (id: number) => {
     selRef.current = id
-    setSelectedId(id); setForm(null); setAiUrl(null); setError(''); setAiStage(''); setBusy(null); setLoadingForm(true)
+    setSelectedId(id); setForm(null); setAiUrl(null); setError(''); setBusy(null); setLoadingForm(true)
     const rec = await getGangguan(id)
     if (selRef.current !== id) return
     setLoadingForm(false)
     if (!rec?.data) { setError('Gagal memuat data laporan.'); return }
     const d = rec.data as LaporanPekerjaanFormData
     setForm(d)
-
-    // Cek server: ada job berjalan (resume progress) / hasil sudah tersimpan?
-    const st = await checkAiFlyerStatus(id)
-    if (selRef.current !== id) return
-    if (st.status === 'pending') {
-      setBusy('gen'); setAiStage(st.stage || 'pending')
-      pollAiFlyer(id, s => { if (selRef.current === id) setAiStage(s) })
-        .then(url => { if (selRef.current === id) setAiUrl(url) })
-        .catch(e => { if (selRef.current === id) setError(e instanceof Error ? e.message : 'Gagal membuat flyer') })
-        .finally(() => { if (selRef.current === id) { setBusy(null); setAiStage('') } })
-    } else if (st.status === 'done' && st.url) {
-      setAiUrl(st.url)
-    } else if (d.aiFlyerUrl) {
-      setAiUrl(d.aiFlyerUrl)
-    }
+    // Flyer tersimpan dari render sebelumnya → tampilkan (tahan refresh)
+    if (d.aiFlyerUrl) setAiUrl(d.aiFlyerUrl)
   }, [])
 
   const totalProgress = useMemo(() => {
@@ -91,14 +70,14 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
   const handleGenerate = useCallback(async () => {
     if (!form || busy || !selectedId) return
     const id = selectedId
-    setBusy('gen'); setError(''); setAiStage('starting')
+    setBusy('gen'); setError('')
     try {
-      const url = await generateAiFlyer(form, id, s => { if (selRef.current === id) setAiStage(s) })
-      if (selRef.current === id) setAiUrl(url)
+      const url = await renderFlyer(form, id)
+      if (selRef.current === id) setAiUrl(`${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}`)
     } catch (e) {
-      if (selRef.current === id) setError(e instanceof Error ? e.message : 'Gagal membuat flyer dengan AI')
+      if (selRef.current === id) setError(e instanceof Error ? e.message : 'Gagal membuat flyer')
     } finally {
-      if (selRef.current === id) { setBusy(null); setAiStage('') }
+      if (selRef.current === id) setBusy(null)
     }
   }, [form, busy, selectedId])
 
@@ -111,7 +90,7 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `Flyer_AI_${form?.timestamp ?? 'pekerjaan'}.png`
+      a.download = `Flyer_${form?.timestamp ?? 'pekerjaan'}.png`
       document.body.appendChild(a); a.click(); document.body.removeChild(a)
       URL.revokeObjectURL(url)
     } catch (e) {
@@ -169,13 +148,13 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
         </div>
       </div>
 
-      {/* Kanan — generate AI + hasil */}
+      {/* Kanan — generate flyer + hasil */}
       <div className="lg:sticky lg:top-6 lg:self-start">
         <div className="card-section">
           <div className="card-section-header">
             <div className="section-dot bg-violet-50"><Sparkles className="h-3.5 w-3.5 text-violet-600" /></div>
-            <span className="text-sm font-semibold text-gray-700">Flyer AI</span>
-            <span className="ml-auto text-[10px] text-gray-400">OpenAI gpt-image-1</span>
+            <span className="text-sm font-semibold text-gray-700">Flyer Laporan</span>
+            <span className="ml-auto text-[10px] text-gray-400">Render HTML · presisi</span>
           </div>
           <div className="card-section-body space-y-3">
             {!selectedId ? (
@@ -196,24 +175,15 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
                   <p className="text-gray-500">Progress <b className="text-gray-700">{totalProgress}%</b> · {form.items.filter(i => i.pekerjaan.trim()).length} langkah · {form.photoUrls.length} foto</p>
                 </div>
 
-                <div className="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-[11px] text-amber-700">
-                  Hasil AI bisa kurang akurat pada teks/angka — verifikasi sebelum dikirim. Tiap generate dikenakan biaya OpenAI.
-                </div>
-
                 {busy === 'gen' ? (
                   <div className="rounded-xl border border-violet-200 bg-violet-50/60 py-10 px-4 text-center">
                     <Loader2 className="h-8 w-8 mx-auto mb-3 text-violet-500 animate-spin" />
-                    <p className="text-sm font-semibold text-violet-700">{STAGE_LABEL[aiStage] || 'Memproses…'}</p>
-                    <div className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-violet-400">
-                      <span className={aiStage === 'analyzing' ? 'font-bold text-violet-600' : ''}>1. Analisis</span>
-                      <span>→</span>
-                      <span className={aiStage === 'generating' ? 'font-bold text-violet-600' : ''}>2. Generate gambar</span>
-                    </div>
-                    <p className="text-[11px] text-gray-400 mt-3">Bisa makan beberapa menit. Jangan tutup halaman.</p>
+                    <p className="text-sm font-semibold text-violet-700">Merender flyer…</p>
+                    <p className="text-[11px] text-gray-400 mt-2">Foto & teks ditempel apa adanya. Sebentar saja.</p>
                   </div>
                 ) : aiUrl ? (
                   <div className="rounded-xl overflow-hidden border border-pln-border shadow-sm">
-                    <img src={aiUrl} alt="Flyer AI" className="w-full block" />
+                    <img src={aiUrl} alt="Flyer Laporan" className="w-full block" />
                   </div>
                 ) : (
                   <div className="rounded-xl border border-dashed border-pln-border bg-pln-surface/50 py-12 text-center text-sm text-gray-400">
@@ -228,7 +198,7 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
                   variant="outline" size="md" fullWidth disabled={!!busy}
                   icon={busy === 'gen' ? <Loader2 className="h-4 w-4 animate-spin" /> : aiUrl ? <RefreshCw className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
                   onClick={handleGenerate}>
-                  {busy === 'gen' ? (STAGE_LABEL[aiStage] || 'Memproses…') : aiUrl ? 'Generate Ulang' : 'Generate Flyer dengan AI'}
+                  {busy === 'gen' ? 'Merender…' : aiUrl ? 'Generate Ulang' : 'Generate Flyer'}
                 </Button>
 
                 {aiUrl && (

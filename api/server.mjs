@@ -6,10 +6,10 @@ import { createHash, randomUUID } from 'crypto'
 import { dirname, join, extname } from 'path'
 import { fileURLToPath }  from 'url'
 import { mkdirSync, existsSync, unlink, readdirSync, statSync, writeFileSync, readFileSync } from 'fs'
+import { buildFlyerHtml } from './flyer-template.mjs'
 
 const __dirname   = dirname(fileURLToPath(import.meta.url))
 const UPLOADS_DIR = process.env.UPLOADS_DIR ?? join(__dirname, 'uploads')
-const FLYER_TEMPLATE = join(__dirname, 'assets', 'template-ai.jpg')  // referensi layout flyer untuk AI
 const PORT        = parseInt(process.env.PORT ?? '8080')
 const MAX_UPLOAD  = parseInt(process.env.MAX_UPLOAD_BYTES ?? String(10 * 1024 * 1024))
 
@@ -547,176 +547,40 @@ app.post('/api/reports/pdf', requireAnyAuth, h(async (req, res) => {
   }
 }))
 
-// ── Flyer via AI (OpenAI gpt-image-1) ─────────────────────────
-async function getAiConfig() {
-  const [[row]] = await pool.execute("SELECT value FROM settings WHERE `key` = 'ai_config'")
-  if (!row) return null
-  try { return JSON.parse(row.value) } catch { return null }
-}
-
-function buildAiFlyerPrompt(p, hasTemplate, hasPhotos) {
-  const items = (p.items || []).filter(i => i && String(i.pekerjaan || '').trim())
-  const total = items.length ? Math.round(items.reduce((s, i) => s + Number(i.persentase || 0), 0) / items.length) : 0
-  const steps = items.map((i, idx) => {
-    const pct = Number(i.persentase || 0)
-    return `${idx + 1}. ${i.pekerjaan} — ${pct >= 100 ? 'Completed (green checkmark)' : `${pct}% in progress`}`
-  }).join('\n')
-  const footer = total >= 100 ? 'ALHAMDULILLAH PEKERJAAN AMAN DAN LANCAR' : 'PEKERJAAN BERLANGSUNG — UTAMAKAN K3'
-  const unitBox = [p.uptUltg || '', p.bidangLaporan ? `BID. ${String(p.bidangLaporan).toUpperCase()}` : ''].filter(Boolean).join('\n') || '-'
-
-  return `Create a highly professional corporate maintenance progress flyer for PLN (Perusahaan Listrik Negara Indonesia).
-
-IMPORTANT:
-${hasTemplate
-  ? '- The FIRST provided image is the official PLN flyer TEMPLATE. Replicate its visual layout, composition, spacing, alignment, hierarchy, proportions, color usage, and overall design language AS CLOSELY AS POSSIBLE.\n- Use the template ONLY as a design/layout reference. Do NOT copy its text or its photos — REPLACE every text field and every photo with the new data and reference photos given below.'
-  : '- Replicate a professional PLN corporate flyer layout with strong grid, spacing, alignment, hierarchy and proportions.'}
-- Keep the same professional corporate appearance and the same visual structure / grid system.
-- Use PLN corporate branding colors. Use clean modern typography. Realistic corporate infographic styling.
-- Maintain the same placement style for logo, title, progress information, maintenance details, status indicators, and footer sections.
-- High readability. Print-ready quality. Professional Indonesian utility company design.
-- Portrait orientation (match the reference template proportions). Ultra sharp text rendering. High resolution.
-
-TEMPLATE LAYOUT TO REPLICATE:
-- Top-left: PLN lightning-bolt logo with wordmark "PLN UIT JBM".
-- Top-right (dark blue band): right-aligned unit information box.
-- Title block (left): small uppercase kicker, very large bold dark-navy headline, a YELLOW highlight banner line, then a blue location sub-line.
-- Right of the title: a date & time panel with calendar and clock icons.
-- Upper area: large maintenance activity photo(s).
-- Lower-left: vertical maintenance info panel — rows, each with a round blue icon (Pekerjaan, No WP, Jam, Personil, a big Total Progress number, Kondisi Cuaca).
-- Lower-right: a "PROGRESS PEKERJAAN" card with a blue header bar and a numbered checklist; each completed step shows a green circular checkmark on the right.
-- Bottom: a 3-photo gallery strip and a NOTE box.
-- Footer: a full-width dark blue banner with a shield icon and a centered closing statement.
-
-COLOR PALETTE: PLN Blue (#0b4da2 / #005BAA), dark navy, white, yellow accents, green completion indicators.
-
-DATA TO PLACE — Indonesian text, keep EXACTLY as written, correct spelling, no typos, no overlapping text:
-HEADER UNIT BOX (top-right):
-${unitBox}
-TITLE (large bold headline): "${p.namaPekerjaan || '-'}"
-LOCATION SUB-LINE: "${p.lokasi || '-'}"
-DATE: ${p.timestamp || '-'}    TIME: ${p.waktuLaporan ? `${p.waktuLaporan} WIB` : '-'}
-
-INFO PANEL (lower-left):
-- Pekerjaan: ${p.namaPekerjaan || '-'}
-- No Working Permit: ${p.nomorWP || '-'}
-- Jam: ${p.waktuLaporan ? `${p.waktuLaporan} WIB` : '-'}
-- Personil: P. Pekerjaan ${p.pPekerjaan || '-'}; P. K3 ${p.pK3 || '-'}; Piket GI ${p.piketGi || '-'}
-- Total Progress: ${total}%
-- Kondisi Cuaca: ${p.cuaca || '-'}
-
-PROGRESS PEKERJAAN checklist (numbered; green checkmark when completed):
-${steps || '-'}
-
-NOTE BOX: ${p.keterangan || '-'}
-
-FOOTER BANNER TEXT: "${footer}"
-
-PHOTOS:
-${hasPhotos
-  ? 'Real field photos are provided as additional input images (after the template). Place those exact real photos into the photo areas (large hero photo + bottom 3-photo gallery strip). Do NOT invent or alter them.'
-  : 'Generate realistic documentary photos of PLN technicians wearing orange coverall uniforms and safety helmets, working on a relay protection panel inside a GIS / electrical substation; industrial cabinet, sharp focus, professional lighting.'}
-
-Avoid: generic AI poster, random decorations, cartoon appearance, unbalanced layout, text misalignment, misspelled text, low-quality typography. The final result must look like a flyer created by an experienced corporate graphic designer working for PLN.`
-}
-
-// Job store async — generate flyer dijalankan di background lalu di-polling,
-// supaya koneksi tidak ditahan lama (hindari timeout Cloudflare 524 / proxy).
-const flyerJobs = new Map()  // jobId -> { status:'pending'|'done'|'error', url?, prompt?, error?, ts }
-const flyerCleanup = setInterval(() => {
-  const cutoff = Date.now() - 30 * 60 * 1000
-  for (const [id, j] of flyerJobs) if (j.ts < cutoff) flyerJobs.delete(id)
-}, 5 * 60 * 1000)
-flyerCleanup.unref?.()
-
-async function runFlyerJob(p, cfg, setStage) {
-  const quality = ['low', 'medium', 'high', 'auto'].includes(cfg.quality) ? cfg.quality : 'medium'
-  const size = '1024x1536'
-  const photos = Array.isArray(p.photoUrls) ? p.photoUrls.slice(0, 4) : []
-
-  // Kumpulkan gambar input: template (referensi layout) lebih dulu, lalu foto asli
-  const inputImages = []
-  let hasTemplate = false
+// ── Flyer render deterministik (HTML/CSS + Puppeteer) ─────────
+// Foto ASLI ditempel sebagai data-URI base64; teks/angka/layout
+// di-render apa adanya. TIDAK ada AI image generation.
+function photoToDataUri(url) {
+  const m = String(url || '').match(/\/api\/uploads\/([^/?#]+)$/)
+  if (!m) return null
   try {
-    inputImages.push({ buf: readFileSync(FLYER_TEMPLATE), type: 'image/jpeg', name: 'template.jpg' })
-    hasTemplate = true
-  } catch { /* template tidak tersedia → lanjut tanpa referensi */ }
-  for (const url of photos) {
-    try {
-      const local = String(url).match(/\/api\/uploads\/([^/?#]+)$/)
-      if (local) {
-        inputImages.push({ buf: readFileSync(join(UPLOADS_DIR, local[1])), type: 'image/jpeg', name: local[1] })
-      } else {
-        const r = await fetch(url)
-        if (!r.ok) continue
-        inputImages.push({ buf: Buffer.from(await r.arrayBuffer()), type: r.headers.get('content-type') || 'image/jpeg', name: 'photo.jpg' })
-      }
-    } catch { /* skip foto bermasalah */ }
-  }
-
-  const draftPrompt = buildAiFlyerPrompt(p, hasTemplate, photos.length > 0)
-  const textModel = (cfg.textModel && String(cfg.textModel).trim()) || 'gpt-5.5'
-
-  // ── Step 1: Prompt Builder — LLM (vision) lihat template + draft → prompt optimal ──
-  setStage?.('analyzing')
-  let finalPrompt = draftPrompt
-  try {
-    const builderContent = [{
-      type: 'text',
-      text: `You are an expert prompt engineer for the image model gpt-image-1. The attached image is the reference PLN flyer TEMPLATE that must be replicated. Rewrite the DRAFT below into ONE cohesive, highly-detailed English image-generation prompt that makes gpt-image-1 reproduce the template's exact layout, composition, spacing, alignment, hierarchy, colors and typography, while REPLACING all text with the given data and using the provided real photos. Keep every Indonesian word and number EXACTLY. Output ONLY the final prompt text — no preamble, no quotes, no explanations.\n\nDRAFT:\n${draftPrompt}`,
-    }]
-    if (hasTemplate) {
-      builderContent.push({ type: 'image_url', image_url: { url: `data:${inputImages[0].type};base64,${inputImages[0].buf.toString('base64')}` } })
-    }
-    const r1 = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${cfg.apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: textModel, messages: [{ role: 'user', content: builderContent }] }),
-    })
-    const d1 = await r1.json()
-    if (!r1.ok) throw new Error(d1?.error?.message || `OpenAI error ${r1.status}`)
-    const built = d1?.choices?.[0]?.message?.content
-    if (built && String(built).trim()) finalPrompt = String(built).trim()
-  } catch (e) {
-    console.error('[flyer/ai] Prompt builder gagal, pakai draft:', e?.message || e)
-    // tetap lanjut dengan draftPrompt
-  }
-
-  // ── Step 2: gpt-image-1 — template + foto sebagai referensi gambar ──
-  setStage?.('generating')
-  let b64
-  if (inputImages.length) {
-    const fd = new FormData()
-    fd.append('model', 'gpt-image-1')
-    fd.append('prompt', finalPrompt)
-    fd.append('size', size)
-    fd.append('quality', quality)
-    for (const im of inputImages) fd.append('image[]', new Blob([im.buf], { type: im.type }), im.name)
-    const r2 = await fetch('https://api.openai.com/v1/images/edits', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${cfg.apiKey}` },
-      body: fd,
-    })
-    const d2 = await r2.json()
-    if (!r2.ok) throw new Error(d2?.error?.message || `OpenAI error ${r2.status}`)
-    b64 = d2?.data?.[0]?.b64_json
-  } else {
-    const r2 = await fetch('https://api.openai.com/v1/images/generations', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${cfg.apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'gpt-image-1', prompt: finalPrompt, size, quality, n: 1 }),
-    })
-    const d2 = await r2.json()
-    if (!r2.ok) throw new Error(d2?.error?.message || `OpenAI error ${r2.status}`)
-    b64 = d2?.data?.[0]?.b64_json
-  }
-  if (!b64) throw new Error('OpenAI tidak mengembalikan gambar.')
-
-  const filename = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}_aiflyer.png`
-  writeFileSync(join(UPLOADS_DIR, filename), Buffer.from(b64, 'base64'))
-  return { url: `/api/uploads/${filename}`, prompt: finalPrompt }
+    const buf = readFileSync(join(UPLOADS_DIR, m[1]))
+    const ext = extname(m[1]).toLowerCase()
+    const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg'
+    return `data:${mime};base64,${buf.toString('base64')}`
+  } catch { return null }
 }
 
-// Mulai job (balas cepat dengan jobId) — kerja berat jalan di background
+async function renderFlyerPng(p) {
+  const photoUris = (Array.isArray(p.photoUrls) ? p.photoUrls : [])
+    .map(photoToDataUri).filter(Boolean)
+  const html = buildFlyerHtml(p, photoUris)
+  const browser = await getPdfBrowser()
+  const page = await browser.newPage()
+  try {
+    await page.setViewport({ width: 820, height: 1200, deviceScaleFactor: 2 })
+    await page.setContent(html, { waitUntil: 'load', timeout: 30000 })
+    const el = await page.$('.flyer')
+    if (!el) throw new Error('Render gagal: elemen flyer tidak ditemukan.')
+    const buf = await el.screenshot({ type: 'png' })
+    const filename = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}_flyer.png`
+    writeFileSync(join(UPLOADS_DIR, filename), buf)
+    return `/api/uploads/${filename}`
+  } finally {
+    await page.close()
+  }
+}
+
 // Simpan URL flyer ke record (server-side, agar persist walau client tutup/refresh)
 async function persistFlyerUrl(recordId, url) {
   const [[row]] = await pool.execute('SELECT data_json FROM gangguan WHERE id = ?', [recordId])
@@ -727,56 +591,34 @@ async function persistFlyerUrl(recordId, url) {
   await pool.execute('UPDATE gangguan SET data_json = ? WHERE id = ?', [JSON.stringify(data), recordId])
 }
 
-// Mulai job per-record. Kalau sudah ada job berjalan untuk record itu → pakai yang ada.
-app.post('/api/flyer/ai', requireAnyAuth, h(async (req, res) => {
+// Render flyer untuk sebuah record — sinkron, cepat & deterministik.
+app.post('/api/flyer/render', requireAnyAuth, h(async (req, res) => {
   const p = req.body ?? {}
   const recordId = p.recordId
-  if (!recordId) return res.status(400).json({ error: 'recordId wajib diisi.' })
-  const cfg = await getAiConfig()
-  if (!cfg?.apiKey) return res.status(400).json({ error: 'AI belum dikonfigurasi. Isi OpenAI API Key di Pengaturan.' })
 
-  // Scope check (admin_gi)
-  const [[row]] = await pool.execute('SELECT lokasi FROM gangguan WHERE id = ?', [recordId])
-  if (!row) return res.status(404).json({ error: 'Laporan tidak ditemukan.' })
-  const session = req.authSession
-  if (session.role === 'admin_gi' && session.gi) {
-    const giList = session.gi.split(',').map(s => s.trim()).filter(Boolean)
-    if (!giList.includes(row.lokasi)) return res.status(403).json({ error: 'Forbidden' })
+  // Scope check (admin_gi) bila terkait record
+  if (recordId) {
+    const [[row]] = await pool.execute('SELECT lokasi FROM gangguan WHERE id = ?', [recordId])
+    if (!row) return res.status(404).json({ error: 'Laporan tidak ditemukan.' })
+    const session = req.authSession
+    if (session.role === 'admin_gi' && session.gi) {
+      const giList = session.gi.split(',').map(s => s.trim()).filter(Boolean)
+      if (!giList.includes(row.lokasi)) return res.status(403).json({ error: 'Forbidden' })
+    }
   }
 
-  const key = String(recordId)
-  const existing = flyerJobs.get(key)
-  if (existing && existing.status === 'pending') {
-    return res.json({ status: 'pending', stage: existing.stage })  // sudah ada job berjalan
+  let url
+  try {
+    url = await renderFlyerPng(p)
+  } catch (e) {
+    console.error('[flyer/render] gagal:', e?.message || e)
+    return res.status(500).json({ error: e?.message || 'Gagal membuat flyer.' })
   }
-
-  flyerJobs.set(key, { status: 'pending', stage: 'starting', ts: Date.now() })
-  const setStage = (stage) => {
-    const j = flyerJobs.get(key)
-    if (j && j.status === 'pending') flyerJobs.set(key, { ...j, stage, ts: Date.now() })
+  if (recordId) {
+    try { await persistFlyerUrl(recordId, url) }
+    catch (e) { console.error('[flyer/render] persist gagal:', e?.message || e) }
   }
-  runFlyerJob(p, cfg, setStage)
-    .then(async r => {
-      try { await persistFlyerUrl(recordId, r.url) } catch (e) { console.error('[flyer/ai] persist gagal:', e?.message || e) }
-      flyerJobs.set(key, { status: 'done', stage: 'done', url: r.url, prompt: r.prompt, ts: Date.now() })
-    })
-    .catch(e => {
-      console.error('[flyer/ai] gagal:', e?.message || e)
-      flyerJobs.set(key, { status: 'error', stage: 'error', error: e?.message || 'Gagal membuat flyer', ts: Date.now() })
-    })
-  res.json({ status: 'pending', stage: 'starting' })
-}))
-
-// Status job per-record (untuk resume progress setelah refresh)
-app.get('/api/flyer/ai/status/:recordId', requireAnyAuth, h(async (req, res) => {
-  const job = flyerJobs.get(String(req.params.recordId))
-  if (job) return res.json({ status: job.status, stage: job.stage, url: job.url, error: job.error })
-  // tidak ada job aktif → cek apakah record sudah punya flyer tersimpan
-  const [[row]] = await pool.execute('SELECT data_json FROM gangguan WHERE id = ?', [req.params.recordId])
-  if (row) {
-    try { const d = JSON.parse(row.data_json); if (d.aiFlyerUrl) return res.json({ status: 'done', url: d.aiFlyerUrl }) } catch { /* ignore */ }
-  }
-  res.json({ status: 'idle' })
+  res.json({ url })
 }))
 
 // ── Auth ──────────────────────────────────────────────────────
