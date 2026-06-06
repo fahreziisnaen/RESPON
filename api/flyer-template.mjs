@@ -44,6 +44,11 @@ export function buildFlyerHtml(p, photos = [], assets = {}, frames = []) {
   // Band kuning: BID. {bidang} bila ada, jika tidak → lokasi (GI).
   const bandText = p.bidangLaporan ? `BID. ${String(p.bidangLaporan).toUpperCase()}` : (p.lokasi || '-')
 
+  // Footer dinamis: syukur bila 100%, doa bila masih berlangsung.
+  const footerText = done
+    ? 'ALHAMDULILAH PEKERJAAN AMAN DAN LANCAR.'
+    : 'SEMOGA PEKERJAAN BERJALAN AMAN DAN LANCAR.'
+
   const dateText = fmtDateID(p.timestamp)
   const timeText = p.waktuLaporan ? `${p.waktuLaporan} WIB` : '-'
   const noteHtml = esc(p.keterangan || '-').replace(/\r?\n/g, '<br>')
@@ -305,7 +310,7 @@ export function buildFlyerHtml(p, photos = [], assets = {}, frames = []) {
     <!-- FOOTER -->
     <div class="footer">
       <svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.4 8.7-8 10-4.6-1.3-8-5-8-10V5l8-3z" fill="#fff"/><path d="M8.3 12l2.6 2.6 4.8-5" stroke="#0d3f72" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span>ALHAMDULILAH PEKERJAAN AMAN DAN LANCAR.</span>
+      <span>${esc(footerText)}</span>
     </div>
 
   </div>

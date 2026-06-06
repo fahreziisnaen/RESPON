@@ -603,14 +603,23 @@ async function renderFlyerPng(p) {
   }
 }
 
-// Simpan URL flyer ke record (server-side, agar persist walau client tutup/refresh)
+// Simpan URL flyer ke record (server-side, agar persist walau client tutup/refresh).
+// Generate ulang → hapus file flyer LAMA record itu agar tidak jadi orphan.
 async function persistFlyerUrl(recordId, url) {
   const [[row]] = await pool.execute('SELECT data_json FROM gangguan WHERE id = ?', [recordId])
   if (!row) return
   let data
   try { data = JSON.parse(row.data_json) } catch { data = {} }
+  const oldUrl = data.aiFlyerUrl
   data.aiFlyerUrl = url
   await pool.execute('UPDATE gangguan SET data_json = ? WHERE id = ?', [JSON.stringify(data), recordId])
+  // Hapus HANYA file flyer lama kita (pola *_flyer.png), tak pernah foto upload user.
+  if (oldUrl && oldUrl !== url) {
+    const m = String(oldUrl).match(/\/api\/uploads\/([^/?#]+)$/)
+    if (m && /_flyer\.png$/.test(m[1])) {
+      unlink(join(UPLOADS_DIR, m[1]), () => { /* abaikan bila sudah tak ada */ })
+    }
+  }
 }
 
 // Render flyer untuk sebuah record — sinkron, cepat & deterministik.
