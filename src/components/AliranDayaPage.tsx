@@ -396,8 +396,7 @@ function SldGiDiagram({ gi }: { gi: GiFlow }) {
 // Canvas sesuai proporsi referensi ULTG Surabaya Selatan
 const GCVS_W = 1100
 const GCVS_H = 740
-const GND_W  = 170   // lebar node GI
-const GND_H  = 44    // tinggi node GI
+const GND_W  = 170   // lebar acuan (fallback) untuk clamp drag
 const GTRF_R = 13    // radius lingkaran trafo
 
 /**
@@ -529,17 +528,18 @@ function connColor(persen: number): string {
   return '#0369a1'   // biru = pembebanan normal (<60%)
 }
 
-/** Trafo satu kolom vertikal di bawah busbar */
-function GiTrafoSvg({ x, trafos, busBottom }: { x: number; trafos: FlowItem[]; busBottom: number }) {
-  const maxShow = Math.min(trafos.length, 5)
-  const spacing = Math.min(52, (GND_W - 20) / Math.max(maxShow, 1))
-  const startX  = x - GND_W / 2 + spacing / 2 + 10
+/** Trafo menggantung di bawah rel busbar, tersebar di sepanjang rel */
+function GiTrafoSvg({ x, trafos, busBottom, width }: { x: number; trafos: FlowItem[]; busBottom: number; width: number }) {
+  const n = trafos.length
+  if (!n) return null
+  const spacing = Math.min(36, (width - 20) / Math.max(n, 1))
+  const startX  = x - (spacing * (n - 1)) / 2   // trafo terpusat di bawah rel
 
   return (
     <>
-      {trafos.slice(0, maxShow).map((t, i) => {
+      {trafos.map((t, i) => {
         const tx    = startX + i * spacing
-        const ty    = busBottom + 18
+        const ty    = busBottom + 16
         const tcol  = bayLineColor(t.persen, t.daya)
         const isRev = t.daya < 0
         return (
@@ -617,9 +617,13 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
   // ── Posisi: pakai layout user bila ada, jika tidak pakai default referensi/grid ──
   const giPos: Record<string, XY> = {}
   gis.forEach((gi, i) => {
-    const def = findGiPos(gi.gi) || { cx: 110 + (i % 5) * 200, cy: GCVS_H - 70 }
+    const def = findGiPos(gi.gi) || { cx: 160 + (i % 4) * 250, cy: 95 + Math.floor(i / 4) * 165 }
     giPos[gi.gi] = layout[gi.gi] || def
   })
+
+  // Lebar rel busbar tiap GI — menyesuaikan jumlah trafo (lebih banyak trafo → rel lebih panjang)
+  const busW: Record<string, number> = {}
+  gis.forEach(gi => { busW[gi.gi] = Math.max(150, Math.min(300, gi.trafo.length * 30 + 56)) })
 
   const { internal } = buildConnections(gis)
 
@@ -641,35 +645,44 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
           onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
           style={{ minWidth: GCVS_W, display: 'block', touchAction: 'none' }}>
 
-          {/* ── Garis koneksi per sirkit (line) TL Bay ── */}
+          {/* ── Koneksi per sirkit (line) TL Bay — mencabang dari rel ke rel ── */}
           {internal.map((conn, i) => {
-            const p1 = giPos[conn.gi1]; const p2 = giPos[conn.gi2]   // sumber → tujuan
-            if (!p1 || !p2) return null
+            const A = giPos[conn.gi1]; const B = giPos[conn.gi2]   // sumber → tujuan
+            if (!A || !B) return null
             const col = connColor(conn.persen)
+            const wA = busW[conn.gi1] ?? GND_W, wB = busW[conn.gi2] ?? GND_W
+            const off = conn.idx - (conn.count - 1) / 2   // mis. −0.5/+0.5 utk 2 sirkit
 
-            // Vektor garis lurus sumber→tujuan + offset tegak lurus untuk garis paralel
-            const dx = p2.cx - p1.cx, dy = p2.cy - p1.cy
-            const len = Math.hypot(dx, dy) || 1
-            const ux = dx / len, uy = dy / len          // arah
-            const nx = -uy, ny = ux                     // tegak lurus (perpendicular)
-            const off = (conn.idx - (conn.count - 1) / 2) * 22   // jarak antar sirkit
-            const x1 = p1.cx + nx * off, y1 = p1.cy + ny * off
-            const x2 = p2.cx + nx * off, y2 = p2.cy + ny * off
+            // Tap di UJUNG rel yang menghadap lawan (tengah rel dibiarkan untuk trafo),
+            // sedikit masuk ke dalam per sirkit agar L1/L2 tidak menumpuk.
+            const sgn = (B.cx - A.cx) >= 0 ? 1 : -1
+            const tapA = A.cx + sgn * (wA/2 - 10) - sgn * Math.abs(off) * 13
+            const tapB = B.cx - sgn * (wB/2 - 10) + sgn * Math.abs(off) * 13
 
-            // Label di tengah; panah digeser ke 38% jalur agar tak ketutup label
-            const mx = (x1 + x2) / 2, my = (y1 + y2) / 2
-            const ax = x1 + (x2 - x1) * 0.38, ay = y1 + (y2 - y1) * 0.38
-            const S = 8
-            const pts = `${ax+ux*S},${ay+uy*S} ${ax-ux*S+nx*5},${ay-uy*S+ny*5} ${ax-ux*S-nx*5},${ay-uy*S-ny*5}`
+            // Jalur orthogonal: turun/naik dari rel A → mendatar → masuk rel B
+            const sameRow = Math.abs(A.cy - B.cy) < 40
+            const midY = sameRow
+              ? Math.min(A.cy, B.cy) - 30 - conn.idx * 16        // mencabang ke atas bila sebaris
+              : (A.cy + B.cy) / 2 + off * 14
+            const d = `M ${tapA} ${A.cy} L ${tapA} ${midY} L ${tapB} ${midY} L ${tapB} ${B.cy}`
+
+            // Panah di segmen mendatar menuju sink (rel B)
+            const hx = (tapA + tapB) / 2
+            const dir = Math.sign(tapB - tapA) || 1
+            const S = 7
+            const pts = `${hx+dir*S},${midY} ${hx-dir*S},${midY-5} ${hx-dir*S},${midY+5}`
             const label = `${conn.circuit ? `L${conn.circuit} ` : ''}${conn.daya.toFixed(0)}MW · ${conn.arus.toFixed(0)}A`
             const lw = label.length * 4.6 + 8
 
             return (
               <g key={i}>
-                <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={col} strokeWidth={conn.persen >= 80 ? 3 : 2} strokeLinecap="round" />
+                <path d={d} stroke={col} strokeWidth={conn.persen >= 80 ? 2.5 : 1.8} fill="none" strokeLinejoin="round" />
+                {/* titik sambung ke rel */}
+                <rect x={tapA-2.5} y={A.cy-2.5} width={5} height={5} fill={col} />
+                <rect x={tapB-2.5} y={B.cy-2.5} width={5} height={5} fill={col} />
                 <polygon points={pts} fill={col} />
-                <rect x={mx - lw / 2} y={my - 9} width={lw} height={17} rx={4} fill="white" stroke={col} strokeWidth={0.5} opacity={0.96} />
-                <text x={mx} y={my + 4} textAnchor="middle" fontSize={8} fontWeight="700" fill={col}>
+                <rect x={hx - lw/2} y={midY - 9} width={lw} height={17} rx={4} fill="white" stroke={col} strokeWidth={0.5} opacity={0.96} />
+                <text x={hx} y={midY + 4} textAnchor="middle" fontSize={8} fontWeight="700" fill={col}>
                   {label}
                 </text>
               </g>
@@ -679,43 +692,35 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
           {/* Node eksternal (SUTT ke luar dataset) sengaja TIDAK ditampilkan —
               hanya GI dari data + koneksi antar-GI, agar bersih & tidak menumpuk. */}
 
-          {/* ── Node GI (bisa di-drag) ── */}
+          {/* ── Rel busbar GI (bisa di-drag) ── */}
           {gis.map(gi => {
             const { cx, cy } = giPos[gi.gi]
-            const nx   = cx - GND_W / 2
-            const ny   = cy - GND_H / 2
-            const bBot = cy + GND_H / 2
-            const st   = overallStatus(gi)
+            const w  = busW[gi.gi]
+            const x1 = cx - w/2, x2 = cx + w/2
+            const st = overallStatus(gi)
             const busKv    = gi.busbar[0]?.kv ?? 0
             const busColor = busKv >= 100 ? '#dc2626' : busKv >= 50 ? '#0369a1' : '#dc2626'
-            // Nama lokasi ASLI lengkap (mis. "GI 150kV Buduran") — auto-fit agar muat
             const fullName = gi.gi.trim()
-            const nameFs   = Math.max(6.5, Math.min(9, (GND_W - 14) / (fullName.length * 0.56)))
+            const nameFs   = Math.max(7, Math.min(11, (w - 8) / (fullName.length * 0.56)))
 
             return (
               <g key={gi.gi} onPointerDown={e => startDrag(e, gi.gi, { cx, cy })} style={{ cursor: 'grab' }}>
-                {/* Node background */}
-                <rect x={nx} y={ny} width={GND_W} height={GND_H} rx={6}
-                  fill="white" stroke="#cbd5e1" strokeWidth={1.5} />
-                {/* Busbar (tebal, warna sesuai tegangan) */}
-                <line x1={nx+10} y1={cy} x2={nx+GND_W-10} y2={cy}
-                  stroke={busColor} strokeWidth={6} strokeLinecap="round" />
-                {/* Status indicator */}
-                <circle cx={nx+GND_W-12} cy={ny+12} r={5} fill={stColors[st]} />
-                {/* Nama GI (asli, lengkap) */}
-                <text x={cx} y={ny+14} textAnchor="middle" fontSize={nameFs} fontWeight="800" fill="#1e293b">
+                {/* Nama lokasi ASLI lengkap + status, di atas rel */}
+                <text x={cx} y={cy - 12} textAnchor="middle" fontSize={nameFs} fontWeight="800" fill="#1e293b">
                   {fullName}
                 </text>
-                {/* kV + waktu */}
-                <text x={nx+8} y={bBot-5} fontSize={7.5} fill={busColor} fontWeight="600">
-                  {busKv>0?`${busKv} kV`:'150 kV'}
+                <circle cx={x2 + 6} cy={cy - 15} r={4} fill={stColors[st]} />
+                {/* Rel busbar panjang (warna sesuai tegangan) */}
+                <line x1={x1} y1={cy} x2={x2} y2={cy} stroke={busColor} strokeWidth={6} strokeLinecap="round" />
+                {/* kV (kiri) + waktu (kanan) */}
+                <text x={x1 + 2} y={cy - 4} fontSize={7.5} fill={busColor} fontWeight="700">
+                  {busKv > 0 ? `${busKv} kV` : ''}
                 </text>
-                <text x={nx+GND_W-8} y={bBot-5} textAnchor="end" fontSize={7} fill="#94a3b8">
+                <text x={x2 - 2} y={cy - 4} textAnchor="end" fontSize={7} fill="#94a3b8">
                   {gi.waktu}
                 </text>
-
-                {/* Trafo di bawah node */}
-                <GiTrafoSvg x={cx} trafos={gi.trafo} busBottom={bBot} />
+                {/* Trafo menggantung di bawah rel */}
+                <GiTrafoSvg x={cx} trafos={gi.trafo} busBottom={cy} width={w} />
               </g>
             )
           })}
