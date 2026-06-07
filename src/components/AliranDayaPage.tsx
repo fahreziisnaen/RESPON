@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { RefreshCw, Zap, Clock, ArrowRight, ArrowLeft, ArrowDown, ArrowUp, Minus, MapPin, LayoutList, GitBranch } from 'lucide-react'
+import { RefreshCw, Zap, Clock, ArrowRight, ArrowLeft, ArrowDown, ArrowUp, Minus, MapPin, LayoutList, GitBranch, Pencil, Check } from 'lucide-react'
 import { authHeaders } from '../lib/gangguan-api'
 import { SearchableSelect } from './ui/SearchableSelect'
 
@@ -397,7 +397,8 @@ function SldGiDiagram({ gi }: { gi: GiFlow }) {
 const GCVS_W = 1100
 const GCVS_H = 740
 const GND_W  = 170   // lebar acuan (fallback) untuk clamp drag
-const GTRF_R = 13    // radius lingkaran trafo
+const GTRF_R = 8     // radius lingkaran trafo (kecil)
+const TRSPACE = 26   // jarak maksimal antar trafo
 
 /**
  * Posisi tiap GI berdasarkan referensi ULTG SBS (cx,cy = tengah busbar).
@@ -460,11 +461,15 @@ function matchGiName(phtName: string, gis: GiFlow[], selfGi: string): string | n
   return best?.gi ?? null
 }
 
+interface SideRead { gi: string; name: string; daya: number; mvar: number; arus: number; persen: number }
 interface GlobalConn {
-  gi1: string; gi2: string   // gi1 = sumber (pengirim), gi2 = tujuan (penerima)
-  daya: number; persen: number; arus: number
-  circuit: string            // nomor line/sirkit ('1','2', '' jika tak ada)
-  idx: number; count: number // posisi & jumlah sirkit di koridor (utk offset garis paralel)
+  key: string                // `${giA}↔${giB}#${circuit}` (stabil utk simpan offset garis)
+  giA: string; giB: string   // endpoint terurut (identitas tetap)
+  circuit: string            // nomor line/sirkit
+  sideA: SideRead | null     // pembacaan dari giA
+  sideB: SideRead | null     // pembacaan dari giB
+  source: string; sink: string  // arah aliran daya (sumber → tujuan)
+  persen: number
 }
 
 /** Nomor sirkit dari nama TL Bay (mis. "...SUTT Waru 1" → "1"). */
@@ -473,15 +478,12 @@ function circuitNo(name: string): string {
 }
 
 /**
- * Bangun koneksi antar-GI PER SIRKIT (line) dari TL Bay penghantar.
- *   tanda + (keluar) → pelapor = sumber  ·  tanda − (masuk) → lawan = sumber.
- * Tiap line dicocokkan via nama GI + nomor sirkit (line 1↔1, 2↔2). Satu line
- * bisa dilaporkan dari dua sisi (beda krn rugi-rugi & jam jurnal) → dipakai sisi
- * pengirim (|MW| terbesar) untuk arah, MW, & arus yang ditampilkan.
+ * Bangun koneksi antar-GI PER SIRKIT (line) dari TL Bay penghantar, menyimpan
+ * pembacaan KEDUA sisi (nama bay, MW, MVAR, A). Arah aliran = sisi dgn tanda +
+ * (keluar). Dicocokkan via nama GI + tegangan + nomor sirkit (line 1↔1, 2↔2).
  */
 function buildConnections(gis: GiFlow[]): { internal: GlobalConn[] } {
-  // key = pair↔circuit → pembacaan dari kedua sisi
-  const lines = new Map<string, { a: string; b: string; circuit: string; readings: { reporter: string; daya: number; persen: number; arus: number }[] }>()
+  const lines = new Map<string, { giA: string; giB: string; circuit: string; sideA: SideRead | null; sideB: SideRead | null }>()
 
   for (const gi of gis) {
     for (const pht of gi.penghantar) {   // fokus TL Bay (penghantar), bukan kopel
@@ -489,34 +491,28 @@ function buildConnections(gis: GiFlow[]): { internal: GlobalConn[] } {
       const lawan = matchGiName(pht.nama, gis, gi.gi)
       if (!lawan) continue
       const circuit = circuitNo(pht.nama)
-      const [a, b] = [gi.gi, lawan].sort()
-      const key = `${a}↔${b}#${circuit}`
-      const e = lines.get(key) ?? { a, b, circuit, readings: [] }
-      e.readings.push({ reporter: gi.gi, daya: pht.daya, persen: pht.persen, arus: pht.arus })
+      const [giA, giB] = [gi.gi, lawan].sort()
+      const key = `${giA}↔${giB}#${circuit}`
+      const e = lines.get(key) ?? { giA, giB, circuit, sideA: null, sideB: null }
+      const r: SideRead = { gi: gi.gi, name: pht.nama.trim(), daya: pht.daya, mvar: pht.mvar, arus: pht.arus, persen: pht.persen }
+      if (gi.gi === giA) e.sideA = r; else e.sideB = r
       lines.set(key, e)
     }
   }
 
-  // Bentuk koneksi per line, lalu kelompokkan per koridor untuk offset garis paralel
-  const byPair = new Map<string, GlobalConn[]>()
-  for (const { a, b, circuit, readings } of lines.values()) {
-    const rep = readings.reduce((x, y) => (Math.abs(y.daya) > Math.abs(x.daya) ? y : x))
-    const source = rep.daya > 0 ? rep.reporter : (rep.reporter === a ? b : a)
-    const conn: GlobalConn = {
-      gi1: source, gi2: source === a ? b : a,
-      daya: Math.abs(rep.daya), persen: rep.persen, arus: rep.arus,
-      circuit, idx: 0, count: 1,
-    }
-    const pk = `${a}↔${b}`
-    const arr = byPair.get(pk) ?? []
-    arr.push(conn)
-    byPair.set(pk, arr)
-  }
-
   const internal: GlobalConn[] = []
-  for (const arr of byPair.values()) {
-    arr.sort((x, y) => x.circuit.localeCompare(y.circuit, undefined, { numeric: true }))
-    arr.forEach((c, i) => { c.idx = i; c.count = arr.length; internal.push(c) })
+  for (const e of lines.values()) {
+    const reads = [e.sideA, e.sideB].filter(Boolean) as SideRead[]
+    if (!reads.length) continue
+    const rep = reads.reduce((x, y) => (Math.abs(y.daya) > Math.abs(x.daya) ? y : x))
+    const source = rep.daya > 0 ? rep.gi : (rep.gi === e.giA ? e.giB : e.giA)
+    internal.push({
+      key: `${e.giA}↔${e.giB}#${e.circuit}`,
+      giA: e.giA, giB: e.giB, circuit: e.circuit,
+      sideA: e.sideA, sideB: e.sideB,
+      source, sink: source === e.giA ? e.giB : e.giA,
+      persen: Math.max(e.sideA?.persen ?? 0, e.sideB?.persen ?? 0),
+    })
   }
   return { internal }
 }
@@ -532,7 +528,7 @@ function connColor(persen: number): string {
 function GiTrafoSvg({ x, trafos, busBottom, width }: { x: number; trafos: FlowItem[]; busBottom: number; width: number }) {
   const n = trafos.length
   if (!n) return null
-  const spacing = Math.min(36, (width - 20) / Math.max(n, 1))
+  const spacing = Math.min(TRSPACE, (width - 20) / Math.max(n, 1))
   const startX  = x - (spacing * (n - 1)) / 2   // trafo terpusat di bawah rel
 
   return (
@@ -562,24 +558,37 @@ function GiTrafoSvg({ x, trafos, busBottom, width }: { x: number; trafos: FlowIt
 }
 
 type XY = { cx: number; cy: number }
+type LayoutVal = { cx?: number; cy?: number; w?: number; off?: number }
+type DragState = { kind: 'move' | 'resize' | 'line'; id: string; sx: number; sy: number; scale: number; v0: number; v1: number }
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
+const sgnMw = (v: number) => (v > 0 ? '+' : '') + v.toFixed(0)
+/** Format dua-sisi bertanda, mis. "−28.7 / +27.0 MVAR" */
+function bothSided(a: number | undefined, b: number | undefined, unit: string, dec: number): string {
+  const f = (v: number) => (v > 0 ? '+' : '') + v.toFixed(dec)
+  const parts: string[] = []
+  if (a !== undefined) parts.push(f(a))
+  if (b !== undefined) parts.push(f(b))
+  return parts.length ? `${parts.join(' / ')} ${unit}` : ''
+}
 
 function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
   const svgRef = useRef<SVGSVGElement | null>(null)
-  const dragRef = useRef<{ id: string; sx: number; sy: number; ox: number; oy: number; scale: number } | null>(null)
+  const dragRef = useRef<DragState | null>(null)
   const saveTimer = useRef<number | null>(null)
-  // Tata letak yang bisa diatur user (disimpan ke settings). Key: nama GI / "ext:<label>".
-  const [layout, setLayout] = useState<Record<string, XY>>({})
+  const [layout, setLayout] = useState<Record<string, LayoutVal>>({})
+  const [editing, setEditing] = useState(false)
 
   useEffect(() => {
     let alive = true
     fetch('/api/settings/sld_layout', { headers: authHeaders() })
       .then(r => (r.ok ? r.json() : null))
-      .then(d => { if (alive && d?.value && typeof d.value === 'object') setLayout(d.value as Record<string, XY>) })
+      .then(d => { if (alive && d?.value && typeof d.value === 'object') setLayout(d.value as Record<string, LayoutVal>) })
       .catch(() => {})
     return () => { alive = false }
   }, [])
 
-  const persist = useCallback((lay: Record<string, XY>) => {
+  const persist = useCallback((lay: Record<string, LayoutVal>) => {
     if (saveTimer.current) clearTimeout(saveTimer.current)
     saveTimer.current = window.setTimeout(() => {
       fetch('/api/settings/sld_layout', {
@@ -590,19 +599,30 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
     }, 600)
   }, [])
 
-  const startDrag = useCallback((e: React.PointerEvent, id: string, cur: XY) => {
+  const beginDrag = useCallback((e: React.PointerEvent, st: Omit<DragState, 'sx' | 'sy' | 'scale'>) => {
     e.stopPropagation()
     const rect = svgRef.current?.getBoundingClientRect()
     const scale = rect && rect.width ? GCVS_W / rect.width : 1
-    dragRef.current = { id, sx: e.clientX, sy: e.clientY, ox: cur.cx, oy: cur.cy, scale }
+    dragRef.current = { ...st, sx: e.clientX, sy: e.clientY, scale }
     try { svgRef.current?.setPointerCapture(e.pointerId) } catch { /* ignore */ }
   }, [])
 
   const onMove = useCallback((e: React.PointerEvent) => {
     const d = dragRef.current; if (!d) return
-    const cx = Math.max(GND_W / 2, Math.min(GCVS_W - GND_W / 2, Math.round(d.ox + (e.clientX - d.sx) * d.scale)))
-    const cy = Math.max(28, Math.min(GCVS_H - 28, Math.round(d.oy + (e.clientY - d.sy) * d.scale)))
-    setLayout(prev => ({ ...prev, [d.id]: { cx, cy } }))
+    const dx = (e.clientX - d.sx) * d.scale
+    const dy = (e.clientY - d.sy) * d.scale
+    setLayout(prev => {
+      const cur = prev[d.id] ?? {}
+      if (d.kind === 'move') {
+        const cx = clamp(Math.round(d.v0 + dx), GND_W / 2, GCVS_W - GND_W / 2)
+        const cy = clamp(Math.round(d.v1 + dy), 40, GCVS_H - 40)
+        return { ...prev, [d.id]: { ...cur, cx, cy } }
+      }
+      if (d.kind === 'resize') {
+        return { ...prev, [d.id]: { ...cur, w: clamp(Math.round(d.v0 + 2 * dx), 120, 560) } }
+      }
+      return { ...prev, [d.id]: { ...cur, off: clamp(Math.round(d.v0 + dy), -340, 340) } }
+    })
   }, [])
 
   const onUp = useCallback((e: React.PointerEvent) => {
@@ -614,18 +634,40 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
 
   if (gis.length === 0) return null
 
-  // ── Posisi: pakai layout user bila ada, jika tidak pakai default referensi/grid ──
+  // ── Posisi & lebar rel: pakai layout user bila ada, jika tidak pakai default ──
   const giPos: Record<string, XY> = {}
+  const busW: Record<string, number> = {}
   gis.forEach((gi, i) => {
     const def = findGiPos(gi.gi) || { cx: 160 + (i % 4) * 250, cy: 95 + Math.floor(i / 4) * 165 }
-    giPos[gi.gi] = layout[gi.gi] || def
+    const l = layout[gi.gi]
+    giPos[gi.gi] = { cx: l?.cx ?? def.cx, cy: l?.cy ?? def.cy }
+    const defW = Math.max(150, Math.min(320, gi.trafo.length * TRSPACE + 84))
+    busW[gi.gi] = clamp(l?.w ?? defW, 120, 560)
   })
 
-  // Lebar rel busbar tiap GI — menyesuaikan jumlah trafo (lebih banyak trafo → rel lebih panjang)
-  const busW: Record<string, number> = {}
-  gis.forEach(gi => { busW[gi.gi] = Math.max(150, Math.min(300, gi.trafo.length * 30 + 56)) })
-
   const { internal } = buildConnections(gis)
+
+  // ── Sebar titik tap di sepanjang rel (tidak menyatu di ujung) ──
+  // Sisi kiri rel utk lawan di kiri, sisi kanan utk lawan di kanan; bagian tengah
+  // (band trafo) dihindari agar garis tak menembus trafo.
+  const otherOf = (c: GlobalConn, g: string) => (c.giA === g ? c.giB : c.giA)
+  const tapAt: Record<string, number> = {}   // `${c.key}@${gi}` → x
+  gis.forEach(gi => {
+    const cx = giPos[gi.gi].cx, w = busW[gi.gi]
+    const conns = internal.filter(c => c.giA === gi.gi || c.giB === gi.gi)
+    const nT = gi.trafo.length
+    const tsp = nT ? Math.min(TRSPACE, (w - 20) / Math.max(nT, 1)) : 0
+    const tHalf = nT ? ((nT - 1) / 2) * tsp + GTRF_R + 10 : 0
+    const left: GlobalConn[] = [], right: GlobalConn[] = []
+    conns.forEach(c => { (giPos[otherOf(c, gi.gi)].cx < cx ? left : right).push(c) })
+    const place = (arr: GlobalConn[], lo: number, hi: number) => {
+      arr.sort((p, q) => giPos[otherOf(p, gi.gi)].cy - giPos[otherOf(q, gi.gi)].cy)
+      const m = arr.length
+      arr.forEach((c, i) => { tapAt[`${c.key}@${gi.gi}`] = lo + (m === 1 ? 0.5 : i / (m - 1)) * (hi - lo) })
+    }
+    place(left, cx - w / 2 + 8, Math.max(cx - w / 2 + 8, cx - tHalf - 6))
+    place(right, Math.min(cx + w / 2 - 8, cx + tHalf + 6), cx + w / 2 - 8)
+  })
 
   const stColors = { trip: '#dc2626', alarm: '#ea580c', waspada: '#d97706', normal: '#16a34a' }
 
@@ -634,65 +676,90 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
       <div className="px-4 py-2.5 bg-pln-surface border-b border-pln-border flex items-center gap-2">
         <Zap className="h-3.5 w-3.5 text-pln-blue" />
         <span className="text-sm font-bold text-gray-800">Single Line Diagram Global — {gis.length} GI</span>
-        <span className="text-[10px] text-gray-400 ml-1 hidden sm:inline">Seret kotak untuk mengatur tata letak</span>
-        <button type="button" onClick={() => { setLayout({}); persist({}) }}
-          className="ml-auto text-[11px] text-gray-500 hover:text-pln-blue flex items-center gap-1" title="Kembalikan tata letak default">
-          <RefreshCw className="h-3 w-3" /> Reset tata letak
+        <span className="text-[10px] text-gray-400 ml-1 hidden sm:inline">
+          {editing ? 'Mode edit: seret rel, ujung rel untuk panjangkan, garis untuk geser' : 'Klik Edit untuk mengatur tata letak'}
+        </span>
+        <button type="button" onClick={() => setEditing(v => !v)}
+          className={['ml-auto text-[11px] flex items-center gap-1 px-2 py-1 rounded-lg border transition-colors',
+            editing ? 'bg-pln-blue text-white border-pln-blue' : 'text-gray-600 border-pln-border hover:text-pln-blue hover:border-pln-blue'].join(' ')}
+          title={editing ? 'Selesai mengedit' : 'Edit tata letak SLD'}>
+          {editing ? <><Check className="h-3 w-3" /> Selesai</> : <><Pencil className="h-3 w-3" /> Edit</>}
         </button>
+        {editing && (
+          <button type="button" onClick={() => { setLayout({}); persist({}) }}
+            className="text-[11px] text-gray-500 hover:text-red-600 flex items-center gap-1" title="Kembalikan tata letak default">
+            <RefreshCw className="h-3 w-3" /> Reset
+          </button>
+        )}
       </div>
       <div className="overflow-auto bg-white">
         <svg ref={svgRef} viewBox={`0 0 ${GCVS_W} ${GCVS_H}`} width={GCVS_W} height={GCVS_H}
           onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
-          style={{ minWidth: GCVS_W, display: 'block', touchAction: 'none' }}>
+          style={{ minWidth: GCVS_W, display: 'block', touchAction: editing ? 'none' : 'auto' }}>
 
           {/* ── Koneksi per sirkit (line) TL Bay — mencabang dari rel ke rel ── */}
-          {internal.map((conn, i) => {
-            const A = giPos[conn.gi1]; const B = giPos[conn.gi2]   // sumber → tujuan
+          {internal.map(conn => {
+            const A = giPos[conn.giA]; const B = giPos[conn.giB]
             if (!A || !B) return null
             const col = connColor(conn.persen)
-            const wA = busW[conn.gi1] ?? GND_W, wB = busW[conn.gi2] ?? GND_W
-            const off = conn.idx - (conn.count - 1) / 2   // mis. −0.5/+0.5 utk 2 sirkit
+            const tA = tapAt[`${conn.key}@${conn.giA}`] ?? A.cx
+            const tB = tapAt[`${conn.key}@${conn.giB}`] ?? B.cx
 
-            // Tap di UJUNG rel yang menghadap lawan (tengah rel dibiarkan untuk trafo),
-            // sedikit masuk ke dalam per sirkit agar L1/L2 tidak menumpuk.
-            const sgn = (B.cx - A.cx) >= 0 ? 1 : -1
-            const tapA = A.cx + sgn * (wA/2 - 10) - sgn * Math.abs(off) * 13
-            const tapB = B.cx - sgn * (wB/2 - 10) + sgn * Math.abs(off) * 13
+            const sameRow = Math.abs(A.cy - B.cy) < 44
+            const baseMid = sameRow ? Math.min(A.cy, B.cy) - 36 : (A.cy + B.cy) / 2
+            const midY = baseMid + (layout['ln:' + conn.key]?.off ?? 0)
+            const d = `M ${tA} ${A.cy} L ${tA} ${midY} L ${tB} ${midY} L ${tB} ${B.cy}`
 
-            // Jalur orthogonal: turun/naik dari rel A → mendatar → masuk rel B
-            const sameRow = Math.abs(A.cy - B.cy) < 40
-            const midY = sameRow
-              ? Math.min(A.cy, B.cy) - 30 - conn.idx * 16        // mencabang ke atas bila sebaris
-              : (A.cy + B.cy) / 2 + off * 14
-            const d = `M ${tapA} ${A.cy} L ${tapA} ${midY} L ${tapB} ${midY} L ${tapB} ${B.cy}`
+            // Arah panah: sumber → tujuan
+            const flowAtoB = conn.source === conn.giA
+            const axp = tA + (tB - tA) * 0.66
+            const dir = (flowAtoB ? Math.sign(tB - tA) : Math.sign(tA - tB)) || 1
+            const S = 6
+            const pts = `${axp+dir*S},${midY} ${axp-dir*S},${midY-4.5} ${axp-dir*S},${midY+4.5}`
 
-            // Panah di segmen mendatar menuju sink (rel B)
-            const hx = (tapA + tapB) / 2
-            const dir = Math.sign(tapB - tapA) || 1
-            const S = 7
-            const pts = `${hx+dir*S},${midY} ${hx-dir*S},${midY-5} ${hx-dir*S},${midY+5}`
-            const label = `${conn.circuit ? `L${conn.circuit} ` : ''}${conn.daya.toFixed(0)}MW · ${conn.arus.toFixed(0)}A`
-            const lw = label.length * 4.6 + 8
+            // Label tengah: MVAR dua-sisi
+            const mvarLabel = bothSided(conn.sideA?.mvar, conn.sideB?.mvar, 'MVAR', 1)
+            const mlw = mvarLabel.length * 4.4 + 8
+
+            // Label ujung dekat tiap rel: nama bay lengkap + MW·A bertanda, ditulis
+            // VERTIKAL sepanjang cabang (seperti SLD asli) agar tidak tumpang tindih.
+            const endLabel = (side: SideRead | null, tx: number, busY: number) => {
+              if (!side) return null
+              const toMid = Math.sign(midY - busY) || -1
+              const ly = busY + toMid * 34
+              return (
+                <g transform={`rotate(-90 ${tx} ${ly})`}>
+                  <text x={tx} y={ly - 4} textAnchor="middle" fontSize={6} fill="#475569" fontWeight="600">{side.name}</text>
+                  <text x={tx} y={ly + 5} textAnchor="middle" fontSize={6.4} fill={col} fontWeight="800">
+                    {sgnMw(side.daya)}MW {side.arus.toFixed(0)}A
+                  </text>
+                </g>
+              )
+            }
 
             return (
-              <g key={i}>
+              <g key={conn.key}>
                 <path d={d} stroke={col} strokeWidth={conn.persen >= 80 ? 2.5 : 1.8} fill="none" strokeLinejoin="round" />
-                {/* titik sambung ke rel */}
-                <rect x={tapA-2.5} y={A.cy-2.5} width={5} height={5} fill={col} />
-                <rect x={tapB-2.5} y={B.cy-2.5} width={5} height={5} fill={col} />
+                <rect x={tA-2.3} y={A.cy-2.3} width={4.6} height={4.6} fill={col} />
+                <rect x={tB-2.3} y={B.cy-2.3} width={4.6} height={4.6} fill={col} />
                 <polygon points={pts} fill={col} />
-                <rect x={hx - lw/2} y={midY - 9} width={lw} height={17} rx={4} fill="white" stroke={col} strokeWidth={0.5} opacity={0.96} />
-                <text x={hx} y={midY + 4} textAnchor="middle" fontSize={8} fontWeight="700" fill={col}>
-                  {label}
-                </text>
+                {mvarLabel && <>
+                  <rect x={(tA+tB)/2 - mlw/2} y={midY - 8} width={mlw} height={15} rx={3} fill="white" stroke={col} strokeWidth={0.5} opacity={0.96} />
+                  <text x={(tA+tB)/2} y={midY + 3.5} textAnchor="middle" fontSize={7} fontWeight="700" fill={col}>{mvarLabel}</text>
+                </>}
+                {endLabel(conn.sideA, tA, A.cy)}
+                {endLabel(conn.sideB, tB, B.cy)}
+                {/* area geser garis (mode edit) */}
+                {editing && (
+                  <line x1={tA} y1={midY} x2={tB} y2={midY} stroke="transparent" strokeWidth={12}
+                    style={{ cursor: 'ns-resize' }}
+                    onPointerDown={e => beginDrag(e, { kind: 'line', id: 'ln:' + conn.key, v0: layout['ln:' + conn.key]?.off ?? 0, v1: 0 })} />
+                )}
               </g>
             )
           })}
 
-          {/* Node eksternal (SUTT ke luar dataset) sengaja TIDAK ditampilkan —
-              hanya GI dari data + koneksi antar-GI, agar bersih & tidak menumpuk. */}
-
-          {/* ── Rel busbar GI (bisa di-drag) ── */}
+          {/* ── Rel busbar GI ── */}
           {gis.map(gi => {
             const { cx, cy } = giPos[gi.gi]
             const w  = busW[gi.gi]
@@ -704,7 +771,9 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
             const nameFs   = Math.max(7, Math.min(11, (w - 8) / (fullName.length * 0.56)))
 
             return (
-              <g key={gi.gi} onPointerDown={e => startDrag(e, gi.gi, { cx, cy })} style={{ cursor: 'grab' }}>
+              <g key={gi.gi}
+                onPointerDown={editing ? e => beginDrag(e, { kind: 'move', id: gi.gi, v0: cx, v1: cy }) : undefined}
+                style={{ cursor: editing ? 'grab' : 'default' }}>
                 {/* Nama lokasi ASLI lengkap + status, di atas rel */}
                 <text x={cx} y={cy - 12} textAnchor="middle" fontSize={nameFs} fontWeight="800" fill="#1e293b">
                   {fullName}
@@ -721,6 +790,12 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
                 </text>
                 {/* Trafo menggantung di bawah rel */}
                 <GiTrafoSvg x={cx} trafos={gi.trafo} busBottom={cy} width={w} />
+                {/* Handle panjangkan rel (mode edit) */}
+                {editing && (
+                  <rect x={x2 - 4} y={cy - 5} width={10} height={10} rx={2} fill="white" stroke={busColor} strokeWidth={1.5}
+                    style={{ cursor: 'ew-resize' }}
+                    onPointerDown={e => beginDrag(e, { kind: 'resize', id: gi.gi, v0: w, v1: 0 })} />
+                )}
               </g>
             )
           })}

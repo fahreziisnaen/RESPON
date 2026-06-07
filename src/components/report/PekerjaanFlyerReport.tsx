@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef, type CSSProperties } from 'react'
 import { format, parseISO } from 'date-fns'
 import { id as idLocale } from 'date-fns/locale'
-import { Sparkles, Loader2, Download, Send, WifiOff, RefreshCw, ClipboardList, ArrowUp, ArrowDown, Images, Crop, ChevronDown, Search } from 'lucide-react'
+import { Sparkles, Loader2, Download, Send, WifiOff, RefreshCw, ClipboardList, ArrowUp, ArrowDown, Images, Crop, ChevronDown, Search, Eye, EyeOff } from 'lucide-react'
 import type { GangguanRecord, LaporanPekerjaanFormData, PhotoFrame } from '../../types'
 import { listGangguan, getGangguan } from '../../lib/gangguan-api'
 import { renderFlyer } from '../../lib/ai-flyer'
@@ -96,6 +96,7 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
   const [photoOrder, setPhotoOrder] = useState<string[]>([])   // urutan foto → menentukan slot di flyer
   const [frames, setFrames] = useState<Record<string, PhotoFrame>>({})   // framing (zoom/geser) per URL foto
   const [editIdx, setEditIdx] = useState<number | null>(null)   // foto yang sedang diatur framing-nya
+  const [hideThumbs, setHideThumbs] = useState(false)   // sembunyikan foto pojok kanan-bawah
   const [ddOpen, setDdOpen] = useState(false)   // dropdown pemilihan laporan
   const [query, setQuery] = useState('')        // teks pencarian dropdown
   const [genStage, setGenStage] = useState(0)   // tahapan proses generate (indikator)
@@ -123,7 +124,7 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
     const d = rec.data as LaporanPekerjaanFormData
     setForm(d)
     setPhotoOrder(Array.isArray(d.photoUrls) ? d.photoUrls : [])
-    setFrames({}); setEditIdx(null)
+    setFrames({}); setEditIdx(null); setHideThumbs(!!d.hideThumbs)
     // Flyer tersimpan dari render sebelumnya → tampilkan (tahan refresh)
     if (d.aiFlyerUrl) setAiUrl(d.aiFlyerUrl)
   }, [])
@@ -176,7 +177,7 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
     stageTimer.current = window.setInterval(() => { st = Math.min(st + 1, GEN_STAGES.length - 1); setGenStage(st) }, 1200)
     try {
       const photoFrames = photoOrder.map(u => frames[u] || DEFAULT_FRAME)
-      const url = await renderFlyer({ ...form, photoUrls: photoOrder, photoFrames }, id)
+      const url = await renderFlyer({ ...form, photoUrls: photoOrder, photoFrames, hideThumbs }, id)
       if (selRef.current === id) setAiUrl(`${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}`)
     } catch (e) {
       if (selRef.current === id) setError(e instanceof Error ? e.message : 'Gagal membuat flyer')
@@ -184,7 +185,7 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
       if (stageTimer.current) { clearInterval(stageTimer.current); stageTimer.current = null }
       if (selRef.current === id) setBusy(null)
     }
-  }, [form, busy, selectedId, photoOrder, frames])
+  }, [form, busy, selectedId, photoOrder, frames, hideThumbs])
 
   const handleDownload = useCallback(async () => {
     if (!aiUrl || busy) return
@@ -315,16 +316,28 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
                         : photoOrder.length === 3 ? '2 besar di atas, 1 besar di bawah.'
                         : '2 besar di atas, 2 kecil di bawah.'}
                     </p>
+
+                    {/* Sembunyikan foto pojok kanan-bawah → note melebar ke area itu */}
+                    {photoOrder.length >= 3 && (
+                      <button type="button" disabled={!!busy} onClick={() => setHideThumbs(v => !v)}
+                        className={`w-full flex items-center gap-2 rounded-lg border px-2.5 py-2 text-[11px] font-medium transition-colors ${hideThumbs ? 'border-pln-blue bg-blue-50 text-pln-blue' : 'border-pln-border text-gray-500 hover:border-pln-blue/50'}`}>
+                        {hideThumbs ? <EyeOff className="h-3.5 w-3.5 flex-shrink-0" /> : <Eye className="h-3.5 w-3.5 flex-shrink-0" />}
+                        <span className="flex-1 text-left">
+                          {hideThumbs ? `Foto ${photoOrder.length >= 4 ? '3 & 4' : '3'} disembunyikan — note mengisi area itu` : `Sembunyikan foto ${photoOrder.length >= 4 ? '3 & 4' : '3'} (pojok kanan-bawah)`}
+                        </span>
+                      </button>
+                    )}
                     <div className="space-y-1.5">
                       {photoOrder.map((url, i) => {
                         const framed = frames[url] && (frames[url].s !== 1 || frames[url].x !== 0 || frames[url].y !== 0)
+                        const hidden = hideThumbs && i >= 2   // foto pojok kanan-bawah yg disembunyikan
                         return (
-                        <div key={url} className="rounded-lg border border-pln-border bg-white overflow-hidden">
+                        <div key={url} className={`rounded-lg border bg-white overflow-hidden ${hidden ? 'border-dashed border-gray-300 opacity-60' : 'border-pln-border'}`}>
                           <div className="flex items-center gap-2 p-1.5">
                             <img src={url} alt="" className="h-11 w-11 rounded object-cover flex-shrink-0 bg-pln-surface" />
                             <div className="flex-1 min-w-0">
                               <p className="text-[11px] font-semibold text-gray-700">Foto {i + 1}{framed && <span className="text-pln-blue"> · diatur</span>}</p>
-                              <p className="text-[10px] text-pln-blue font-medium">{slotLabel(i, photoOrder.length)}</p>
+                              <p className={`text-[10px] font-medium ${hidden ? 'text-gray-400' : 'text-pln-blue'}`}>{hidden ? 'Disembunyikan — note mengisi area' : slotLabel(i, photoOrder.length)}</p>
                             </div>
                             <button type="button" disabled={!!busy} onClick={() => setEditIdx(editIdx === i ? null : i)}
                               className={`h-7 w-7 flex items-center justify-center rounded-lg transition-colors flex-shrink-0 ${editIdx === i ? 'bg-pln-blue text-white' : 'text-gray-400 hover:bg-pln-surface hover:text-pln-blue'}`}

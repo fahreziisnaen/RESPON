@@ -72,15 +72,20 @@ export function buildFlyerHtml(p, photos = [], assets = {}, frames = []) {
   //  1 → satu besar penuh di atas; 2 → dua besar; 3 → dua besar + 1 besar bawah;
   //  4 → dua besar + 2 kecil. (0 → dua slot kosong placeholder.)
   const n = photos.length
+  // Sembunyikan foto pojok kanan-bawah (thumbs) bila diminta → note bisa melebar ke area itu.
+  const hideThumbs = !!p.hideThumbs && n >= 3
+  const noteWide = hideThumbs
   const topPhotosHtml = n === 1
     ? `<div class="photo-frame" id="pBig">${photoImg(photos[0], 0)}</div>`
     : `<div class="photo-frame" id="pL">${photoImg(photos[0], 0)}</div>
     <div class="photo-frame" id="pR">${photoImg(photos[1], 1)}</div>`
-  const bottomPhotosHtml = n >= 4
-    ? `<div class="thumbs" id="thumbs"><div class="photo-frame">${photoImg(photos[2], 2)}</div><div class="photo-frame">${photoImg(photos[3], 3)}</div></div>`
-    : n === 3
-      ? `<div class="thumbs" id="thumbs"><div class="photo-frame">${photoImg(photos[2], 2)}</div></div>`
-      : ''
+  const bottomPhotosHtml = hideThumbs
+    ? ''
+    : n >= 4
+      ? `<div class="thumbs" id="thumbs"><div class="photo-frame">${photoImg(photos[2], 2)}</div><div class="photo-frame">${photoImg(photos[3], 3)}</div></div>`
+      : n === 3
+        ? `<div class="thumbs" id="thumbs"><div class="photo-frame">${photoImg(photos[2], 2)}</div></div>`
+        : ''
 
   const bg = assets.bg || ''
   const logo = assets.logo || ''
@@ -327,6 +332,7 @@ export function buildFlyerHtml(p, photos = [], assets = {}, frames = []) {
 
   // Langkah progress dari data laporan
   const steps = ${JSON.stringify(stepData)};
+  const NOTE_WIDE = ${noteWide ? 'true' : 'false'};   // note melebar ke area foto yg disembunyikan
 
   function buildProgress(){
     const card = document.getElementById('cardRight');
@@ -371,11 +377,24 @@ export function buildFlyerHtml(p, photos = [], assets = {}, frames = []) {
       note.style.top = ny + 'px';
       const NOTE_BOTTOM = 1450;                 // batas atas shape footer navy
       const avail = NOTE_BOTTOM - ny;
-      const p = note.querySelector('.nt p');
-      if (p && avail > 0) {
-        let fs = 18; p.style.fontSize = fs + 'px';
-        let g = 0;
-        while (fs > 9 && note.offsetHeight > avail && g < 80) { fs -= 0.5; p.style.fontSize = fs + 'px'; g++; }
+      const pEl = note.querySelector('.nt p');
+      const nt = note.querySelector('.nt');
+      if (NOTE_WIDE && nt && pEl) {
+        // Foto pojok kanan-bawah disembunyikan → note jadi 2 KOLOM. Isi kolom kiri
+        // dulu (column-fill:auto), lanjutannya mengalir ke kolom kanan (area foto tadi).
+        note.style.width = '1002px';
+        nt.style.columnCount = '2';
+        nt.style.columnGap = '28px';
+        nt.style.columnFill = 'auto';
+        nt.style.height = Math.max(0, avail) + 'px';
+        if (avail > 0) {
+          let fs = 18; pEl.style.fontSize = fs + 'px'; let g = 0;
+          // kecilkan font sampai isi muat 2 kolom (tak meluap ke kolom ke-3)
+          while (fs > 9 && nt.scrollWidth > nt.clientWidth + 1 && g < 120) { fs -= 0.5; pEl.style.fontSize = fs + 'px'; g++; }
+        }
+      } else if (pEl && avail > 0) {
+        let fs = 18; pEl.style.fontSize = fs + 'px'; let g = 0;
+        while (fs > 9 && note.offsetHeight > avail && g < 80) { fs -= 0.5; pEl.style.fontSize = fs + 'px'; g++; }
       }
     }
   }

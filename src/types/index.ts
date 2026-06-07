@@ -263,6 +263,7 @@ export interface LaporanPekerjaanFormData {
   keterangan: string
   aiFlyerUrl?: string   // URL flyer hasil render (disimpan agar persist)
   photoFrames?: PhotoFrame[]   // framing (zoom/geser) per foto, sejajar photoUrls saat render
+  hideThumbs?: boolean   // sembunyikan foto pojok kanan-bawah (thumbs); note melebar ke area itu
 }
 
 /** Framing foto di flyer: s=zoom(≥1), x/y=geser (% dari frame). */
