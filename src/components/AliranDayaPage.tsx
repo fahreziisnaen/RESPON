@@ -558,11 +558,12 @@ function GiTrafoSvg({ x, trafos, busBottom, width }: { x: number; trafos: FlowIt
 }
 
 type XY = { cx: number; cy: number }
-type LayoutVal = { cx?: number; cy?: number; w?: number; off?: number }
-type DragState = { kind: 'move' | 'resize' | 'line'; id: string; sx: number; sy: number; scale: number; v0: number; v1: number }
+type LayoutVal = { cx?: number; cy?: number; w?: number; off?: number; ax?: number; bx?: number }
+type DragState = { kind: 'move' | 'resize' | 'line' | 'tapA' | 'tapB'; id: string; sx: number; sy: number; scale: number; v0: number; v1: number }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
-const sgnMw = (v: number) => (v > 0 ? '+' : '') + v.toFixed(0)
+/** Buang prefix "TL Bay 150 kV " → sisakan "SUTT Waru 1". */
+const shortBay = (name: string) => name.replace(/^\s*TL\s*Bay\s*\d+\s*kV\s*/i, '').trim() || name
 /** Format dua-sisi bertanda, mis. "−28.7 / +27.0 MVAR" */
 function bothSided(a: number | undefined, b: number | undefined, unit: string, dec: number): string {
   const f = (v: number) => (v > 0 ? '+' : '') + v.toFixed(dec)
@@ -621,6 +622,12 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
       if (d.kind === 'resize') {
         return { ...prev, [d.id]: { ...cur, w: clamp(Math.round(d.v0 + 2 * dx), 120, 560) } }
       }
+      if (d.kind === 'tapA') {   // geser titik tap di sisi giA (kiri-kanan)
+        return { ...prev, [d.id]: { ...cur, ax: Math.round(d.v0 + dx) } }
+      }
+      if (d.kind === 'tapB') {   // geser titik tap di sisi giB (kiri-kanan)
+        return { ...prev, [d.id]: { ...cur, bx: Math.round(d.v0 + dx) } }
+      }
       return { ...prev, [d.id]: { ...cur, off: clamp(Math.round(d.v0 + dy), -340, 340) } }
     })
   }, [])
@@ -677,7 +684,7 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
         <Zap className="h-3.5 w-3.5 text-pln-blue" />
         <span className="text-sm font-bold text-gray-800">Single Line Diagram Global — {gis.length} GI</span>
         <span className="text-[10px] text-gray-400 ml-1 hidden sm:inline">
-          {editing ? 'Mode edit: seret rel, ujung rel untuk panjangkan, garis untuk geser' : 'Klik Edit untuk mengatur tata letak'}
+          {editing ? 'Mode edit: seret rel · ujung rel = panjangkan · cabang vertikal = geser kiri-kanan · garis mendatar = geser atas-bawah' : 'Klik Edit untuk mengatur tata letak'}
         </span>
         <button type="button" onClick={() => setEditing(v => !v)}
           className={['ml-auto text-[11px] flex items-center gap-1 px-2 py-1 rounded-lg border transition-colors',
@@ -702,12 +709,15 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
             const A = giPos[conn.giA]; const B = giPos[conn.giB]
             if (!A || !B) return null
             const col = connColor(conn.persen)
-            const tA = tapAt[`${conn.key}@${conn.giA}`] ?? A.cx
-            const tB = tapAt[`${conn.key}@${conn.giB}`] ?? B.cx
+            const adj = layout['ln:' + conn.key] || {}
+            const wA = busW[conn.giA] ?? GND_W, wB = busW[conn.giB] ?? GND_W
+            // Tap auto + geseran user (kiri-kanan), dibatasi tetap di rel.
+            const tA = clamp((tapAt[`${conn.key}@${conn.giA}`] ?? A.cx) + (adj.ax ?? 0), A.cx - wA/2 + 6, A.cx + wA/2 - 6)
+            const tB = clamp((tapAt[`${conn.key}@${conn.giB}`] ?? B.cx) + (adj.bx ?? 0), B.cx - wB/2 + 6, B.cx + wB/2 - 6)
 
             const sameRow = Math.abs(A.cy - B.cy) < 44
             const baseMid = sameRow ? Math.min(A.cy, B.cy) - 36 : (A.cy + B.cy) / 2
-            const midY = baseMid + (layout['ln:' + conn.key]?.off ?? 0)
+            const midY = baseMid + (adj.off ?? 0)
             const d = `M ${tA} ${A.cy} L ${tA} ${midY} L ${tB} ${midY} L ${tB} ${B.cy}`
 
             // Arah panah: sumber → tujuan
@@ -717,22 +727,20 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
             const S = 6
             const pts = `${axp+dir*S},${midY} ${axp-dir*S},${midY-4.5} ${axp-dir*S},${midY+4.5}`
 
-            // Label tengah: MVAR dua-sisi
-            const mvarLabel = bothSided(conn.sideA?.mvar, conn.sideB?.mvar, 'MVAR', 1)
-            const mlw = mvarLabel.length * 4.4 + 8
+            // Label tengah: MW dua-sisi (satu +, satu −)
+            const mwLabel = bothSided(conn.sideA?.daya, conn.sideB?.daya, 'MW', 0)
+            const mlw = mwLabel.length * 4.4 + 8
 
-            // Label ujung dekat tiap rel: nama bay lengkap + MW·A bertanda, ditulis
-            // VERTIKAL sepanjang cabang (seperti SLD asli) agar tidak tumpang tindih.
+            // Label ujung dekat tiap rel: nama bay (tanpa prefix "TL Bay … kV") + Arus,
+            // ditulis VERTIKAL sepanjang cabang (seperti SLD asli) agar tidak tumpang tindih.
             const endLabel = (side: SideRead | null, tx: number, busY: number) => {
               if (!side) return null
               const toMid = Math.sign(midY - busY) || -1
               const ly = busY + toMid * 34
               return (
                 <g transform={`rotate(-90 ${tx} ${ly})`}>
-                  <text x={tx} y={ly - 4} textAnchor="middle" fontSize={6} fill="#475569" fontWeight="600">{side.name}</text>
-                  <text x={tx} y={ly + 5} textAnchor="middle" fontSize={6.4} fill={col} fontWeight="800">
-                    {sgnMw(side.daya)}MW {side.arus.toFixed(0)}A
-                  </text>
+                  <text x={tx} y={ly - 4} textAnchor="middle" fontSize={6.2} fill="#475569" fontWeight="700">{shortBay(side.name)}</text>
+                  <text x={tx} y={ly + 5} textAnchor="middle" fontSize={6.2} fill={col} fontWeight="700">{side.arus.toFixed(0)} A</text>
                 </g>
               )
             }
@@ -743,18 +751,24 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
                 <rect x={tA-2.3} y={A.cy-2.3} width={4.6} height={4.6} fill={col} />
                 <rect x={tB-2.3} y={B.cy-2.3} width={4.6} height={4.6} fill={col} />
                 <polygon points={pts} fill={col} />
-                {mvarLabel && <>
+                {mwLabel && <>
                   <rect x={(tA+tB)/2 - mlw/2} y={midY - 8} width={mlw} height={15} rx={3} fill="white" stroke={col} strokeWidth={0.5} opacity={0.96} />
-                  <text x={(tA+tB)/2} y={midY + 3.5} textAnchor="middle" fontSize={7} fontWeight="700" fill={col}>{mvarLabel}</text>
+                  <text x={(tA+tB)/2} y={midY + 3.5} textAnchor="middle" fontSize={7} fontWeight="700" fill={col}>{mwLabel}</text>
                 </>}
                 {endLabel(conn.sideA, tA, A.cy)}
                 {endLabel(conn.sideB, tB, B.cy)}
-                {/* area geser garis (mode edit) */}
-                {editing && (
+                {/* area seret (mode edit): stub kiri/kanan → geser tap kiri-kanan; mendatar → geser atas-bawah */}
+                {editing && <>
+                  <line x1={tA} y1={A.cy} x2={tA} y2={midY} stroke="transparent" strokeWidth={12}
+                    style={{ cursor: 'ew-resize' }}
+                    onPointerDown={e => beginDrag(e, { kind: 'tapA', id: 'ln:' + conn.key, v0: adj.ax ?? 0, v1: 0 })} />
+                  <line x1={tB} y1={B.cy} x2={tB} y2={midY} stroke="transparent" strokeWidth={12}
+                    style={{ cursor: 'ew-resize' }}
+                    onPointerDown={e => beginDrag(e, { kind: 'tapB', id: 'ln:' + conn.key, v0: adj.bx ?? 0, v1: 0 })} />
                   <line x1={tA} y1={midY} x2={tB} y2={midY} stroke="transparent" strokeWidth={12}
                     style={{ cursor: 'ns-resize' }}
-                    onPointerDown={e => beginDrag(e, { kind: 'line', id: 'ln:' + conn.key, v0: layout['ln:' + conn.key]?.off ?? 0, v1: 0 })} />
-                )}
+                    onPointerDown={e => beginDrag(e, { kind: 'line', id: 'ln:' + conn.key, v0: adj.off ?? 0, v1: 0 })} />
+                </>}
               </g>
             )
           })}
