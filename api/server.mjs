@@ -1006,10 +1006,31 @@ app.post('/api/gangguan', requireAnyAuth, h(async (req, res) => {
     return res.status(403).json({ error: 'Forbidden: lokasi bukan milik GI Anda' })
   }
 
-  // Cek duplikat: type + tanggal + waktu + lokasi + jenis_gangguan harus unik
-  // jenis_gangguan membedakan manuver Pembebasan vs Penormalan (keduanya valid di hari yang sama)
-  // Normalise waktu: NULL dan '' keduanya dianggap "tanpa waktu" agar perbandingan konsisten
-  if (p.tanggal) {
+  // Cek duplikat.
+  // - laporan_pekerjaan: tanggal + lokasi + JUDUL pekerjaan (jam simpan diabaikan, krn selalu berubah).
+  // - lainnya: type + tanggal + waktu + lokasi + jenis_gangguan (jenis_gangguan memisahkan
+  //   manuver Pembebasan vs Penormalan; waktu NULL & '' dianggap sama).
+  if (p.type === 'laporan_pekerjaan' && p.tanggal) {
+    let nama = ''
+    try { nama = String(JSON.parse(p.data_json)?.namaPekerjaan || '').trim().toLowerCase() } catch { /* ignore */ }
+    if (nama) {
+      const [rows] = await pool.execute(
+        "SELECT id, created_at, data_json FROM gangguan WHERE type = 'laporan_pekerjaan' AND tanggal = ? AND lokasi = ? ORDER BY id DESC",
+        [p.tanggal, p.lokasi],
+      )
+      const dup = rows.find(r => {
+        try { return String(JSON.parse(r.data_json)?.namaPekerjaan || '').trim().toLowerCase() === nama } catch { return false }
+      })
+      if (dup) {
+        return res.status(409).json({
+          conflict: true,
+          existingId: dup.id,
+          existingCreatedAt: dup.created_at,
+          message: `Laporan pekerjaan dengan tanggal & judul yang sama sudah ada (ID #${dup.id})`,
+        })
+      }
+    }
+  } else if (p.tanggal) {
     const waktuVal = p.waktu || null
     const [[dup]] = await pool.execute(
       `SELECT id, created_at FROM gangguan

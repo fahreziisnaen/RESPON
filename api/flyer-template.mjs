@@ -364,7 +364,20 @@ export function buildFlyerHtml(p, photos = [], assets = {}, frames = []) {
       const tw = cnt <= 1 ? 550 : (550 - 12 * (cnt - 1)) / cnt;   // 1 besar / 2 kecil
       frames.forEach(function(f){ f.style.width = tw + 'px'; f.style.height = th + 'px'; });
     }
-    document.getElementById('note').style.top = (cardBottom + 12) + 'px';
+    // NOTE: posisikan di bawah kartu kiri lalu AUTO-FIT font agar tak terpotong footer.
+    const note = document.getElementById('note');
+    if (note) {
+      const ny = cardBottom + 12;
+      note.style.top = ny + 'px';
+      const NOTE_BOTTOM = 1450;                 // batas atas shape footer navy
+      const avail = NOTE_BOTTOM - ny;
+      const p = note.querySelector('.nt p');
+      if (p && avail > 0) {
+        let fs = 18; p.style.fontSize = fs + 'px';
+        let g = 0;
+        while (fs > 9 && note.offsetHeight > avail && g < 80) { fs -= 0.5; p.style.fontSize = fs + 'px'; g++; }
+      }
+    }
   }
 
   function fitLine(el){
