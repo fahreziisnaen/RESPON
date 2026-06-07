@@ -432,10 +432,23 @@ function giKeywords(giName: string): string[] {
     .filter(w => w.length >= 4)
 }
 
-/** Cek apakah nama penghantar merujuk ke suatu GI */
-function phtMatchesGi(phtName: string, giName: string): boolean {
+/**
+ * GI yang paling cocok dirujuk oleh nama penghantar.
+ * SEMUA kata kunci nama GI harus muncul di nama penghantar (mencegah
+ * salah-cocok mis. "Surabaya Selatan" vs "Surabaya Barat"). Bila beberapa
+ * GI cocok, pilih yang paling spesifik (gabungan kata kunci terpanjang).
+ */
+function matchGiName(phtName: string, gis: GiFlow[], selfGi: string): string | null {
   const phtLow = phtName.toLowerCase()
-  return giKeywords(giName).some(kw => phtLow.includes(kw))
+  let best: { gi: string; score: number } | null = null
+  for (const g of gis) {
+    if (g.gi === selfGi) continue
+    const kws = giKeywords(g.gi)
+    if (!kws.length || !kws.every(kw => phtLow.includes(kw))) continue
+    const score = kws.join('').length
+    if (!best || score > best.score) best = { gi: g.gi, score }
+  }
+  return best?.gi ?? null
 }
 
 /** Routing orthogonal antara dua titik (Z-shape atau L-shape) */
@@ -447,41 +460,55 @@ function routePath(x1: number, y1: number, x2: number, y2: number): string {
 }
 
 interface GlobalConn {
-  gi1: string; gi2: string
-  daya: number; persen: number
-}
-interface ExtConn {
-  gi1: string; extLabel: string
+  gi1: string; gi2: string   // gi1 = sumber (pengirim), gi2 = tujuan (penerima)
   daya: number; persen: number
 }
 
-function buildConnections(gis: GiFlow[]): { internal: GlobalConn[]; external: ExtConn[] } {
-  const internal: GlobalConn[] = []
-  const external: ExtConn[]    = []
-  const seen = new Set<string>()
+/**
+ * Bangun koneksi antar-GI dari nama + tanda MW penghantar.
+ *   tanda + (keluar) → pelapor = sumber  ·  tanda − (masuk) → lawan = sumber.
+ * Suffix sirkit (1/2 dari nomor arus nominal di template manuver) diabaikan
+ * untuk pencocokan; daya tiap sirkit DIJUMLAH per sisi pelapor sebagai total
+ * koridor. Satu koridor bisa dilaporkan dari dua sisi (beda krn rugi-rugi &
+ * jam jurnal) → dipakai sisi pengirim (|net| terbesar) untuk arah & total MW.
+ */
+function buildConnections(gis: GiFlow[]): { internal: GlobalConn[] } {
+  const pairs = new Map<string, { a: string; b: string; readings: { reporter: string; daya: number; persen: number }[] }>()
 
   for (const gi of gis) {
     for (const pht of [...gi.penghantar, ...gi.anotherBay]) {
-      if (!pht.nama.trim()) continue
-      const matched = gis.find(g => g.gi !== gi.gi && phtMatchesGi(pht.nama, g.gi))
-
-      if (matched) {
-        const key = [gi.gi, matched.gi].sort().join('↔')
-        if (seen.has(key)) continue
-        seen.add(key)
-        internal.push({ gi1: gi.gi, gi2: matched.gi, daya: pht.daya, persen: pht.persen })
-      } else {
-        const extKey = `${gi.gi}|${pht.nama}`
-        if (seen.has(extKey)) continue
-        seen.add(extKey)
-        const shortLabel = pht.nama
-          .replace(/^.*?(?:SUTT|SKTT|SUTM|TL\s*Bay\s*\d+\s*kV\s*)/i, '')
-          .replace(/#\d+$/, '').trim() || pht.nama
-        external.push({ gi1: gi.gi, extLabel: shortLabel, daya: pht.daya, persen: pht.persen })
-      }
+      if (!pht.nama.trim() || pht.daya === 0) continue
+      const lawan = matchGiName(pht.nama, gis, gi.gi)
+      if (!lawan) continue
+      const [a, b] = [gi.gi, lawan].sort()
+      const entry = pairs.get(`${a}↔${b}`) ?? { a, b, readings: [] }
+      entry.readings.push({ reporter: gi.gi, daya: pht.daya, persen: pht.persen })
+      pairs.set(`${a}↔${b}`, entry)
     }
   }
-  return { internal, external }
+
+  const internal: GlobalConn[] = []
+  for (const { a, b, readings } of pairs.values()) {
+    // net per pelapor pada arah referensi a→b (positif = a→b), jumlah semua sirkit
+    const byRep = new Map<string, { net: number; persen: number }>()
+    for (const r of readings) {
+      const contrib = r.reporter === a ? r.daya : -r.daya
+      const cur = byRep.get(r.reporter) ?? { net: 0, persen: 0 }
+      cur.net += contrib
+      cur.persen = Math.max(cur.persen, r.persen)
+      byRep.set(r.reporter, cur)
+    }
+    // sisi pengirim = pelapor dgn |net| terbesar (rugi-rugi minimal)
+    let rep: { net: number; persen: number } | null = null
+    for (const v of byRep.values()) if (!rep || Math.abs(v.net) > Math.abs(rep.net)) rep = v
+    if (!rep || rep.net === 0) continue
+    internal.push({
+      gi1: rep.net > 0 ? a : b,
+      gi2: rep.net > 0 ? b : a,
+      daya: Math.abs(rep.net), persen: rep.persen,
+    })
+  }
+  return { internal }
 }
 
 function connColor(persen: number): string {
@@ -583,12 +610,7 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
     giPos[gi.gi] = layout[gi.gi] || def
   })
 
-  const { internal, external } = buildConnections(gis)
-  const extLabels = Array.from(new Set(external.map(e => e.extLabel)))
-  const extPos: Record<string, XY> = {}
-  extLabels.forEach((lbl, i) => {
-    extPos[lbl] = layout['ext:' + lbl] || { cx: GCVS_W - 90, cy: 80 + i * 60 }
-  })
+  const { internal } = buildConnections(gis)
 
   const stColors = { trip: '#dc2626', alarm: '#ea580c', waspada: '#d97706', normal: '#16a34a' }
 
@@ -615,10 +637,8 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
             const col   = connColor(conn.persen)
             const path  = routePath(p1.cx, p1.cy, p2.cx, p2.cy)
 
-            // Arah panah berdasarkan nilai daya (bukan referensi gambar):
-            //   daya > 0 → power keluar dari gi1 menuju gi2  → panah ke arah gi2
-            //   daya < 0 → power masuk ke gi1 dari gi2       → panah ke arah gi1
-            const isOut = conn.daya >= 0
+            // gi1 = sumber, gi2 = tujuan (sudah dinormalkan di buildConnections):
+            // panah selalu mengalir gi1 → gi2.
             const ddx = p2.cx - p1.cx; const ddy = p2.cy - p1.cy
             const isVert = Math.abs(ddx) < 15
 
@@ -627,16 +647,16 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
             if (isVert) {
               // Jalur vertikal: panah di tengah garis vertikal
               arX = p1.cx; arY = (p1.cy + p2.cy) / 2
-              dirX = 0; dirY = isOut ? Math.sign(ddy) : -Math.sign(ddy)
+              dirX = 0; dirY = Math.sign(ddy)
             } else if (Math.abs(ddy) < 15) {
               // Jalur horizontal: panah di tengah
               arX = (p1.cx + p2.cx) / 2; arY = p1.cy
-              dirX = isOut ? Math.sign(ddx) : -Math.sign(ddx); dirY = 0
+              dirX = Math.sign(ddx); dirY = 0
             } else {
               // Z-shape: panah di segmen horizontal (midY)
               const midY = (p1.cy + p2.cy) / 2
               arX = (p1.cx + p2.cx) / 2; arY = midY
-              dirX = isOut ? Math.sign(ddx) : -Math.sign(ddx); dirY = 0
+              dirX = Math.sign(ddx); dirY = 0
             }
 
             const S = 8  // ukuran panah
@@ -656,36 +676,8 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
             )
           })}
 
-          {/* ── Koneksi eksternal (dari data penghantar) ── */}
-          {external.map((ext, i) => {
-            const src = giPos[ext.gi1]; const dst = extPos[ext.extLabel]
-            if (!src || !dst) return null
-            const col = connColor(ext.persen)
-            const path = routePath(src.cx, src.cy, dst.cx, dst.cy)
-            const mx = (src.cx + dst.cx) / 2; const my = (src.cy + dst.cy) / 2
-            return (
-              <g key={'el' + i}>
-                <path d={path} stroke={col} strokeWidth={1.5} fill="none" strokeDasharray="5 3" />
-                <polygon points={`${mx},${my+6} ${mx-4},${my-2} ${mx+4},${my-2}`} fill={col} opacity={0.7} />
-                <text x={mx+4} y={my-4} fontSize={7.5} fill={col} fontWeight="600">{fmtMw(ext.daya)}MW</text>
-              </g>
-            )
-          })}
-
-          {/* ── Node eksternal (label dari data, bisa di-drag) ── */}
-          {extLabels.map(lbl => {
-            const { cx, cy } = extPos[lbl]
-            const up = lbl.toUpperCase()
-            const text = up.length > 14 ? up.slice(0, 13) + '…' : up
-            const bw = 90; const bh = 22
-            return (
-              <g key={'eb' + lbl} onPointerDown={e => startDrag(e, 'ext:' + lbl, { cx, cy })} style={{ cursor: 'grab' }}>
-                <rect x={cx-bw/2} y={cy-bh/2} width={bw} height={bh} rx={4}
-                  fill="#f0f9ff" stroke="#93c5fd" strokeWidth={1.5} strokeDasharray="4 2" />
-                <text x={cx} y={cy+3.5} textAnchor="middle" fontSize={8.5} fontWeight="700" fill="#1e40af">{text}</text>
-              </g>
-            )
-          })}
+          {/* Node eksternal (SUTT ke luar dataset) sengaja TIDAK ditampilkan —
+              hanya GI dari data + koneksi antar-GI, agar bersih & tidak menumpuk. */}
 
           {/* ── Node GI (bisa di-drag) ── */}
           {gis.map(gi => {
