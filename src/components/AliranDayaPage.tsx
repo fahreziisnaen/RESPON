@@ -433,20 +433,29 @@ function giKeywords(giName: string): string[] {
     .filter(w => w.length >= 4)
 }
 
+/** Tegangan (kV) dari nama: "GI 150kV Buduran" / "TL Bay 70 kV SUTT ..." → "150"/"70". */
+function voltOf(name: string): string {
+  return name.toLowerCase().match(/(\d+)\s*kv/)?.[1] ?? ''
+}
+
 /**
  * GI yang paling cocok dirujuk oleh nama penghantar.
- * SEMUA kata kunci nama GI harus muncul di nama penghantar (mencegah
- * salah-cocok mis. "Surabaya Selatan" vs "Surabaya Barat"). Bila beberapa
- * GI cocok, pilih yang paling spesifik (gabungan kata kunci terpanjang).
+ * SEMUA kata kunci nama GI harus muncul di nama penghantar (mencegah salah-cocok
+ * "Surabaya Selatan" vs "Barat"). Tegangan harus sama bila keduanya punya — ini
+ * yang membedakan GI senama beda tegangan (GI 150kV Buduran vs GI 70kV Buduran).
+ * Bila beberapa cocok, pilih yang paling spesifik (tegangan cocok + kata terpanjang).
  */
 function matchGiName(phtName: string, gis: GiFlow[], selfGi: string): string | null {
   const phtLow = phtName.toLowerCase()
+  const phtVolt = voltOf(phtName)
   let best: { gi: string; score: number } | null = null
   for (const g of gis) {
     if (g.gi === selfGi) continue
     const kws = giKeywords(g.gi)
     if (!kws.length || !kws.every(kw => phtLow.includes(kw))) continue
-    const score = kws.join('').length
+    const giVolt = voltOf(g.gi)
+    if (phtVolt && giVolt && phtVolt !== giVolt) continue   // beda tegangan → bukan GI ini
+    const score = kws.join('').length + (phtVolt && phtVolt === giVolt ? 100 : 0)
     if (!best || score > best.score) best = { gi: g.gi, score }
   }
   return best?.gi ?? null
@@ -679,7 +688,9 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
             const st   = overallStatus(gi)
             const busKv    = gi.busbar[0]?.kv ?? 0
             const busColor = busKv >= 100 ? '#dc2626' : busKv >= 50 ? '#0369a1' : '#dc2626'
-            const nameShort = gi.gi.replace(/^GIS?\s+\d+\s*kV\s*/i, '').replace(/^GIS?\s+/i, '')
+            // Nama lokasi ASLI lengkap (mis. "GI 150kV Buduran") — auto-fit agar muat
+            const fullName = gi.gi.trim()
+            const nameFs   = Math.max(6.5, Math.min(9, (GND_W - 14) / (fullName.length * 0.56)))
 
             return (
               <g key={gi.gi} onPointerDown={e => startDrag(e, gi.gi, { cx, cy })} style={{ cursor: 'grab' }}>
@@ -691,9 +702,9 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
                   stroke={busColor} strokeWidth={6} strokeLinecap="round" />
                 {/* Status indicator */}
                 <circle cx={nx+GND_W-12} cy={ny+12} r={5} fill={stColors[st]} />
-                {/* Nama GI */}
-                <text x={cx} y={ny+14} textAnchor="middle" fontSize={9} fontWeight="800" fill="#1e293b">
-                  {nameShort.length > 18 ? nameShort.slice(0, 17)+'…' : nameShort}
+                {/* Nama GI (asli, lengkap) */}
+                <text x={cx} y={ny+14} textAnchor="middle" fontSize={nameFs} fontWeight="800" fill="#1e293b">
+                  {fullName}
                 </text>
                 {/* kV + waktu */}
                 <text x={nx+8} y={bBot-5} fontSize={7.5} fill={busColor} fontWeight="600">
