@@ -911,6 +911,16 @@ app.get('/api/settings/:key', requireAnyAuth, h(async (req, res) => {
   res.json({ value: row ? JSON.parse(row.value) : null })
 }))
 
+// Tata letak SLD global — boleh disimpan oleh semua user login (bukan setting sensitif).
+// Harus didefinisikan SEBELUM route :key generik (yang requireAdmin).
+app.put('/api/settings/sld_layout', requireAnyAuth, h(async (req, res) => {
+  await pool.execute(
+    "INSERT INTO settings (`key`, value) VALUES ('sld_layout', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)",
+    [JSON.stringify(req.body)],
+  )
+  res.json({ ok: true })
+}))
+
 app.put('/api/settings/:key', requireAdmin, h(async (req, res) => {
   await pool.execute(
     'INSERT INTO settings (`key`, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)',

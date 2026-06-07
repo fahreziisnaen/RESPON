@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { RefreshCw, Zap, Clock, ArrowRight, ArrowLeft, ArrowDown, ArrowUp, Minus, MapPin, LayoutList, GitBranch } from 'lucide-react'
 import { authHeaders } from '../lib/gangguan-api'
 import { SearchableSelect } from './ui/SearchableSelect'
@@ -413,31 +413,10 @@ const GI_LAYOUT: { kw: string[]; cx: number; cy: number }[] = [
   { kw: ['sedati', 'sdati'],            cx: 100,  cy: 575 },
 ]
 
-/** External nodes yang ditampilkan sebagai kotak putus-putus */
-const EXT_NODES: { kw: string[]; label: string; cx: number; cy: number }[] = [
-  { kw: ['sby barat', 'sbybarat'],  label: 'SBY BARAT',   cx: 290,  cy: 35  },
-  { kw: ['sawahan'],                label: 'SAWAHAN',      cx: 790,  cy: 105 },
-  { kw: ['sukolilo'],               label: 'SUKOLILO',     cx: 900,  cy: 320 },
-  { kw: ['karang pilang', 'kttpilang'], label: 'KTT\nKARPIL', cx: 800, cy: 455 },
-  { kw: ['haril', 'kttharil'],      label: 'KTT\nHARIL',  cx: 640,  cy: 545 },
-  { kw: ['rnkut', 'rangkut'],       label: 'RNKUT',        cx: 900,  cy: 480 },
-  { kw: ['sby selatan', 'sbyselatan'], label: 'SBY\nSELATAN', cx: 900, cy: 575 },
-  { kw: ['jts', 'joyoboyo'],        label: 'KTT JTS',     cx: 290,  cy: 265 },
-  { kw: ['mpion', 'kampion'],       label: 'KTT\nMPION',  cx: 290,  cy: 660 },
-]
-
 function findGiPos(giName: string): { cx: number; cy: number } | null {
   const lower = giName.toLowerCase()
   for (const e of GI_LAYOUT) {
     if (e.kw.some(k => lower.includes(k))) return { cx: e.cx, cy: e.cy }
-  }
-  return null
-}
-
-function findExtPos(extLabel: string): { cx: number; cy: number; label: string } | null {
-  const lower = extLabel.toLowerCase()
-  for (const e of EXT_NODES) {
-    if (e.kw.some(k => lower.includes(k))) return { cx: e.cx, cy: e.cy, label: e.label }
   }
   return null
 }
@@ -472,7 +451,7 @@ interface GlobalConn {
   daya: number; persen: number
 }
 interface ExtConn {
-  gi1: string; extLabel: string; extPos: { cx: number; cy: number; label: string } | null
+  gi1: string; extLabel: string
   daya: number; persen: number
 }
 
@@ -498,7 +477,7 @@ function buildConnections(gis: GiFlow[]): { internal: GlobalConn[]; external: Ex
         const shortLabel = pht.nama
           .replace(/^.*?(?:SUTT|SKTT|SUTM|TL\s*Bay\s*\d+\s*kV\s*)/i, '')
           .replace(/#\d+$/, '').trim() || pht.nama
-        external.push({ gi1: gi.gi, extLabel: shortLabel, extPos: findExtPos(shortLabel), daya: pht.daya, persen: pht.persen })
+        external.push({ gi1: gi.gi, extLabel: shortLabel, daya: pht.daya, persen: pht.persen })
       }
     }
   }
@@ -544,25 +523,73 @@ function GiTrafoSvg({ x, trafos, busBottom }: { x: number; trafos: FlowItem[]; b
   )
 }
 
+type XY = { cx: number; cy: number }
+
 function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
+  const svgRef = useRef<SVGSVGElement | null>(null)
+  const dragRef = useRef<{ id: string; sx: number; sy: number; ox: number; oy: number; scale: number } | null>(null)
+  const saveTimer = useRef<number | null>(null)
+  // Tata letak yang bisa diatur user (disimpan ke settings). Key: nama GI / "ext:<label>".
+  const [layout, setLayout] = useState<Record<string, XY>>({})
+
+  useEffect(() => {
+    let alive = true
+    fetch('/api/settings/sld_layout', { headers: authHeaders() })
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (alive && d?.value && typeof d.value === 'object') setLayout(d.value as Record<string, XY>) })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [])
+
+  const persist = useCallback((lay: Record<string, XY>) => {
+    if (saveTimer.current) clearTimeout(saveTimer.current)
+    saveTimer.current = window.setTimeout(() => {
+      fetch('/api/settings/sld_layout', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify(lay),
+      }).catch(() => {})
+    }, 600)
+  }, [])
+
+  const startDrag = useCallback((e: React.PointerEvent, id: string, cur: XY) => {
+    e.stopPropagation()
+    const rect = svgRef.current?.getBoundingClientRect()
+    const scale = rect && rect.width ? GCVS_W / rect.width : 1
+    dragRef.current = { id, sx: e.clientX, sy: e.clientY, ox: cur.cx, oy: cur.cy, scale }
+    try { svgRef.current?.setPointerCapture(e.pointerId) } catch { /* ignore */ }
+  }, [])
+
+  const onMove = useCallback((e: React.PointerEvent) => {
+    const d = dragRef.current; if (!d) return
+    const cx = Math.max(GND_W / 2, Math.min(GCVS_W - GND_W / 2, Math.round(d.ox + (e.clientX - d.sx) * d.scale)))
+    const cy = Math.max(28, Math.min(GCVS_H - 28, Math.round(d.oy + (e.clientY - d.sy) * d.scale)))
+    setLayout(prev => ({ ...prev, [d.id]: { cx, cy } }))
+  }, [])
+
+  const onUp = useCallback((e: React.PointerEvent) => {
+    if (!dragRef.current) return
+    try { svgRef.current?.releasePointerCapture(e.pointerId) } catch { /* ignore */ }
+    dragRef.current = null
+    setLayout(prev => { persist(prev); return prev })
+  }, [persist])
+
   if (gis.length === 0) return null
 
-  // ── Assign posisi ke setiap GI ──────────────────────────────────────────────
-  const pos: Record<string, { cx: number; cy: number }> = {}
-  let gridX = 20, gridY = 60
-  for (const gi of gis) {
-    const found = findGiPos(gi.gi)
-    if (found) {
-      pos[gi.gi] = found
-    } else {
-      // GI tidak dikenal: taruh di baris grid di bawah canvas
-      pos[gi.gi] = { cx: gridX + GND_W / 2, cy: GCVS_H - 60 }
-      gridX += GND_W + 20
-      if (gridX > GCVS_W - GND_W) { gridX = 20; gridY -= 80 }
-    }
-  }
+  // ── Posisi: pakai layout user bila ada, jika tidak pakai default referensi/grid ──
+  const giPos: Record<string, XY> = {}
+  gis.forEach((gi, i) => {
+    const def = findGiPos(gi.gi) || { cx: 110 + (i % 5) * 200, cy: GCVS_H - 70 }
+    giPos[gi.gi] = layout[gi.gi] || def
+  })
 
   const { internal, external } = buildConnections(gis)
+  const extLabels = Array.from(new Set(external.map(e => e.extLabel)))
+  const extPos: Record<string, XY> = {}
+  extLabels.forEach((lbl, i) => {
+    extPos[lbl] = layout['ext:' + lbl] || { cx: GCVS_W - 90, cy: 80 + i * 60 }
+  })
+
   const stColors = { trip: '#dc2626', alarm: '#ea580c', waspada: '#d97706', normal: '#16a34a' }
 
   return (
@@ -570,15 +597,20 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
       <div className="px-4 py-2.5 bg-pln-surface border-b border-pln-border flex items-center gap-2">
         <Zap className="h-3.5 w-3.5 text-pln-blue" />
         <span className="text-sm font-bold text-gray-800">Single Line Diagram Global — {gis.length} GI</span>
-        <span className="text-[10px] text-gray-400 ml-1">Layout berdasarkan ULTG Surabaya Selatan</span>
+        <span className="text-[10px] text-gray-400 ml-1 hidden sm:inline">Seret kotak untuk mengatur tata letak</span>
+        <button type="button" onClick={() => { setLayout({}); persist({}) }}
+          className="ml-auto text-[11px] text-gray-500 hover:text-pln-blue flex items-center gap-1" title="Kembalikan tata letak default">
+          <RefreshCw className="h-3 w-3" /> Reset tata letak
+        </button>
       </div>
       <div className="overflow-auto bg-white">
-        <svg viewBox={`0 0 ${GCVS_W} ${GCVS_H}`} width={GCVS_W} height={GCVS_H}
-          style={{ minWidth: GCVS_W, display: 'block' }}>
+        <svg ref={svgRef} viewBox={`0 0 ${GCVS_W} ${GCVS_H}`} width={GCVS_W} height={GCVS_H}
+          onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+          style={{ minWidth: GCVS_W, display: 'block', touchAction: 'none' }}>
 
           {/* ── Garis koneksi internal ── */}
           {internal.map((conn, i) => {
-            const p1 = pos[conn.gi1]; const p2 = pos[conn.gi2]
+            const p1 = giPos[conn.gi1]; const p2 = giPos[conn.gi2]
             if (!p1 || !p2) return null
             const col   = connColor(conn.persen)
             const path  = routePath(p1.cx, p1.cy, p2.cx, p2.cy)
@@ -624,44 +656,40 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
             )
           })}
 
-          {/* ── External nodes (kotak putus-putus) + koneksi ── */}
+          {/* ── Koneksi eksternal (dari data penghantar) ── */}
           {external.map((ext, i) => {
-            const src = pos[ext.gi1]
-            if (!src) return null
+            const src = giPos[ext.gi1]; const dst = extPos[ext.extLabel]
+            if (!src || !dst) return null
             const col = connColor(ext.persen)
-
-            if (ext.extPos) {
-              // Tampilkan sebagai kotak external + garis
-              const { cx, cy, label } = ext.extPos
-              const lines = label.split('\n')
-              const bw = 80; const bh = lines.length > 1 ? 34 : 22
-              const path = routePath(src.cx, src.cy, cx, cy)
-              const mx = (src.cx + cx) / 2; const my = (src.cy + cy) / 2
-              return (
-                <g key={i}>
-                  <path d={path} stroke={col} strokeWidth={1.5} fill="none" strokeDasharray="5 3" />
-                  {/* Arrow */}
-                  <polygon points={`${mx},${my+6} ${mx-4},${my-2} ${mx+4},${my-2}`} fill={col} opacity={0.7} />
-                  {/* External node box */}
-                  <rect x={cx-bw/2} y={cy-bh/2} width={bw} height={bh} rx={4}
-                    fill="#f0f9ff" stroke="#93c5fd" strokeWidth={1.5} strokeDasharray="4 2" />
-                  {lines.map((ln, li) => (
-                    <text key={li} x={cx} y={cy - (lines.length-1)*7 + li*14}
-                      textAnchor="middle" fontSize={8.5} fontWeight="700" fill="#1e40af">{ln}</text>
-                  ))}
-                  {/* MW label */}
-                  <text x={(src.cx+cx)/2+4} y={(src.cy+cy)/2-4} fontSize={7.5} fill={col} fontWeight="600">
-                    {fmtMw(ext.daya)}MW
-                  </text>
-                </g>
-              )
-            }
-            return null
+            const path = routePath(src.cx, src.cy, dst.cx, dst.cy)
+            const mx = (src.cx + dst.cx) / 2; const my = (src.cy + dst.cy) / 2
+            return (
+              <g key={'el' + i}>
+                <path d={path} stroke={col} strokeWidth={1.5} fill="none" strokeDasharray="5 3" />
+                <polygon points={`${mx},${my+6} ${mx-4},${my-2} ${mx+4},${my-2}`} fill={col} opacity={0.7} />
+                <text x={mx+4} y={my-4} fontSize={7.5} fill={col} fontWeight="600">{fmtMw(ext.daya)}MW</text>
+              </g>
+            )
           })}
 
-          {/* ── Node GI ── */}
+          {/* ── Node eksternal (label dari data, bisa di-drag) ── */}
+          {extLabels.map(lbl => {
+            const { cx, cy } = extPos[lbl]
+            const up = lbl.toUpperCase()
+            const text = up.length > 14 ? up.slice(0, 13) + '…' : up
+            const bw = 90; const bh = 22
+            return (
+              <g key={'eb' + lbl} onPointerDown={e => startDrag(e, 'ext:' + lbl, { cx, cy })} style={{ cursor: 'grab' }}>
+                <rect x={cx-bw/2} y={cy-bh/2} width={bw} height={bh} rx={4}
+                  fill="#f0f9ff" stroke="#93c5fd" strokeWidth={1.5} strokeDasharray="4 2" />
+                <text x={cx} y={cy+3.5} textAnchor="middle" fontSize={8.5} fontWeight="700" fill="#1e40af">{text}</text>
+              </g>
+            )
+          })}
+
+          {/* ── Node GI (bisa di-drag) ── */}
           {gis.map(gi => {
-            const { cx, cy } = pos[gi.gi]
+            const { cx, cy } = giPos[gi.gi]
             const nx   = cx - GND_W / 2
             const ny   = cy - GND_H / 2
             const bBot = cy + GND_H / 2
@@ -671,7 +699,7 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
             const nameShort = gi.gi.replace(/^GIS?\s+\d+\s*kV\s*/i, '').replace(/^GIS?\s+/i, '')
 
             return (
-              <g key={gi.gi}>
+              <g key={gi.gi} onPointerDown={e => startDrag(e, gi.gi, { cx, cy })} style={{ cursor: 'grab' }}>
                 {/* Node background */}
                 <rect x={nx} y={ny} width={GND_W} height={GND_H} rx={6}
                   fill="white" stroke="#cbd5e1" strokeWidth={1.5} />
