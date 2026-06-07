@@ -25,6 +25,7 @@ interface FlowItem {
   daya: number   // MW (negatif = masuk ke busbar)
   persen: number // % loading
   mvar: number
+  arus: number   // A (arus beban)
 }
 interface BusItem { nama: string; kv: number }
 interface GiFlow {
@@ -48,7 +49,7 @@ function parseRecord(r: RawRecord): GiFlow {
   const parseItems = (items?: RawItem[]): FlowItem[] =>
     (items ?? [])
       .filter(i => i.nama.trim())
-      .map(i => ({ nama: i.nama, daya: n(i.daya), persen: n(i.persen), mvar: n(i.mvar) }))
+      .map(i => ({ nama: i.nama, daya: n(i.daya), persen: n(i.persen), mvar: n(i.mvar), arus: n(i.arus) }))
 
   return {
     id: r.id, gi: r.gi, tanggal: r.tanggal, waktu: r.data.jam ?? r.waktu,
@@ -451,62 +452,63 @@ function matchGiName(phtName: string, gis: GiFlow[], selfGi: string): string | n
   return best?.gi ?? null
 }
 
-/** Routing orthogonal antara dua titik (Z-shape atau L-shape) */
-function routePath(x1: number, y1: number, x2: number, y2: number): string {
-  if (Math.abs(x1 - x2) < 15) return `M${x1} ${y1} L${x2} ${y2}`
-  if (Math.abs(y1 - y2) < 15) return `M${x1} ${y1} L${x2} ${y2}`
-  const my = (y1 + y2) / 2
-  return `M${x1} ${y1} L${x1} ${my} L${x2} ${my} L${x2} ${y2}`
-}
-
 interface GlobalConn {
   gi1: string; gi2: string   // gi1 = sumber (pengirim), gi2 = tujuan (penerima)
-  daya: number; persen: number
+  daya: number; persen: number; arus: number
+  circuit: string            // nomor line/sirkit ('1','2', '' jika tak ada)
+  idx: number; count: number // posisi & jumlah sirkit di koridor (utk offset garis paralel)
+}
+
+/** Nomor sirkit dari nama TL Bay (mis. "...SUTT Waru 1" → "1"). */
+function circuitNo(name: string): string {
+  return name.trim().match(/(\d+)\s*$/)?.[1] ?? ''
 }
 
 /**
- * Bangun koneksi antar-GI dari nama + tanda MW penghantar.
+ * Bangun koneksi antar-GI PER SIRKIT (line) dari TL Bay penghantar.
  *   tanda + (keluar) → pelapor = sumber  ·  tanda − (masuk) → lawan = sumber.
- * Suffix sirkit (1/2 dari nomor arus nominal di template manuver) diabaikan
- * untuk pencocokan; daya tiap sirkit DIJUMLAH per sisi pelapor sebagai total
- * koridor. Satu koridor bisa dilaporkan dari dua sisi (beda krn rugi-rugi &
- * jam jurnal) → dipakai sisi pengirim (|net| terbesar) untuk arah & total MW.
+ * Tiap line dicocokkan via nama GI + nomor sirkit (line 1↔1, 2↔2). Satu line
+ * bisa dilaporkan dari dua sisi (beda krn rugi-rugi & jam jurnal) → dipakai sisi
+ * pengirim (|MW| terbesar) untuk arah, MW, & arus yang ditampilkan.
  */
 function buildConnections(gis: GiFlow[]): { internal: GlobalConn[] } {
-  const pairs = new Map<string, { a: string; b: string; readings: { reporter: string; daya: number; persen: number }[] }>()
+  // key = pair↔circuit → pembacaan dari kedua sisi
+  const lines = new Map<string, { a: string; b: string; circuit: string; readings: { reporter: string; daya: number; persen: number; arus: number }[] }>()
 
   for (const gi of gis) {
-    for (const pht of [...gi.penghantar, ...gi.anotherBay]) {
+    for (const pht of gi.penghantar) {   // fokus TL Bay (penghantar), bukan kopel
       if (!pht.nama.trim() || pht.daya === 0) continue
       const lawan = matchGiName(pht.nama, gis, gi.gi)
       if (!lawan) continue
+      const circuit = circuitNo(pht.nama)
       const [a, b] = [gi.gi, lawan].sort()
-      const entry = pairs.get(`${a}↔${b}`) ?? { a, b, readings: [] }
-      entry.readings.push({ reporter: gi.gi, daya: pht.daya, persen: pht.persen })
-      pairs.set(`${a}↔${b}`, entry)
+      const key = `${a}↔${b}#${circuit}`
+      const e = lines.get(key) ?? { a, b, circuit, readings: [] }
+      e.readings.push({ reporter: gi.gi, daya: pht.daya, persen: pht.persen, arus: pht.arus })
+      lines.set(key, e)
     }
   }
 
-  const internal: GlobalConn[] = []
-  for (const { a, b, readings } of pairs.values()) {
-    // net per pelapor pada arah referensi a→b (positif = a→b), jumlah semua sirkit
-    const byRep = new Map<string, { net: number; persen: number }>()
-    for (const r of readings) {
-      const contrib = r.reporter === a ? r.daya : -r.daya
-      const cur = byRep.get(r.reporter) ?? { net: 0, persen: 0 }
-      cur.net += contrib
-      cur.persen = Math.max(cur.persen, r.persen)
-      byRep.set(r.reporter, cur)
+  // Bentuk koneksi per line, lalu kelompokkan per koridor untuk offset garis paralel
+  const byPair = new Map<string, GlobalConn[]>()
+  for (const { a, b, circuit, readings } of lines.values()) {
+    const rep = readings.reduce((x, y) => (Math.abs(y.daya) > Math.abs(x.daya) ? y : x))
+    const source = rep.daya > 0 ? rep.reporter : (rep.reporter === a ? b : a)
+    const conn: GlobalConn = {
+      gi1: source, gi2: source === a ? b : a,
+      daya: Math.abs(rep.daya), persen: rep.persen, arus: rep.arus,
+      circuit, idx: 0, count: 1,
     }
-    // sisi pengirim = pelapor dgn |net| terbesar (rugi-rugi minimal)
-    let rep: { net: number; persen: number } | null = null
-    for (const v of byRep.values()) if (!rep || Math.abs(v.net) > Math.abs(rep.net)) rep = v
-    if (!rep || rep.net === 0) continue
-    internal.push({
-      gi1: rep.net > 0 ? a : b,
-      gi2: rep.net > 0 ? b : a,
-      daya: Math.abs(rep.net), persen: rep.persen,
-    })
+    const pk = `${a}↔${b}`
+    const arr = byPair.get(pk) ?? []
+    arr.push(conn)
+    byPair.set(pk, arr)
+  }
+
+  const internal: GlobalConn[] = []
+  for (const arr of byPair.values()) {
+    arr.sort((x, y) => x.circuit.localeCompare(y.circuit, undefined, { numeric: true }))
+    arr.forEach((c, i) => { c.idx = i; c.count = arr.length; internal.push(c) })
   }
   return { internal }
 }
@@ -630,47 +632,36 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
           onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
           style={{ minWidth: GCVS_W, display: 'block', touchAction: 'none' }}>
 
-          {/* ── Garis koneksi internal ── */}
+          {/* ── Garis koneksi per sirkit (line) TL Bay ── */}
           {internal.map((conn, i) => {
-            const p1 = giPos[conn.gi1]; const p2 = giPos[conn.gi2]
+            const p1 = giPos[conn.gi1]; const p2 = giPos[conn.gi2]   // sumber → tujuan
             if (!p1 || !p2) return null
-            const col   = connColor(conn.persen)
-            const path  = routePath(p1.cx, p1.cy, p2.cx, p2.cy)
+            const col = connColor(conn.persen)
 
-            // gi1 = sumber, gi2 = tujuan (sudah dinormalkan di buildConnections):
-            // panah selalu mengalir gi1 → gi2.
-            const ddx = p2.cx - p1.cx; const ddy = p2.cy - p1.cy
-            const isVert = Math.abs(ddx) < 15
+            // Vektor garis lurus sumber→tujuan + offset tegak lurus untuk garis paralel
+            const dx = p2.cx - p1.cx, dy = p2.cy - p1.cy
+            const len = Math.hypot(dx, dy) || 1
+            const ux = dx / len, uy = dy / len          // arah
+            const nx = -uy, ny = ux                     // tegak lurus (perpendicular)
+            const off = (conn.idx - (conn.count - 1) / 2) * 22   // jarak antar sirkit
+            const x1 = p1.cx + nx * off, y1 = p1.cy + ny * off
+            const x2 = p2.cx + nx * off, y2 = p2.cy + ny * off
 
-            // Titik & arah panah di tengah jalur orthogonal
-            let arX: number, arY: number, dirX: number, dirY: number
-            if (isVert) {
-              // Jalur vertikal: panah di tengah garis vertikal
-              arX = p1.cx; arY = (p1.cy + p2.cy) / 2
-              dirX = 0; dirY = Math.sign(ddy)
-            } else if (Math.abs(ddy) < 15) {
-              // Jalur horizontal: panah di tengah
-              arX = (p1.cx + p2.cx) / 2; arY = p1.cy
-              dirX = Math.sign(ddx); dirY = 0
-            } else {
-              // Z-shape: panah di segmen horizontal (midY)
-              const midY = (p1.cy + p2.cy) / 2
-              arX = (p1.cx + p2.cx) / 2; arY = midY
-              dirX = Math.sign(ddx); dirY = 0
-            }
-
-            const S = 8  // ukuran panah
-            const px = -dirY; const py = dirX  // perpendicular
-            const pts = `${arX+dirX*S},${arY+dirY*S} ${arX-dirX*S+px*5},${arY-dirY*S+py*5} ${arX-dirX*S-px*5},${arY-dirY*S-py*5}`
-            const mx = arX; const my = arY
+            // Label di tengah; panah digeser ke 38% jalur agar tak ketutup label
+            const mx = (x1 + x2) / 2, my = (y1 + y2) / 2
+            const ax = x1 + (x2 - x1) * 0.38, ay = y1 + (y2 - y1) * 0.38
+            const S = 8
+            const pts = `${ax+ux*S},${ay+uy*S} ${ax-ux*S+nx*5},${ay-uy*S+ny*5} ${ax-ux*S-nx*5},${ay-uy*S-ny*5}`
+            const label = `${conn.circuit ? `L${conn.circuit} ` : ''}${conn.daya.toFixed(0)}MW · ${conn.arus.toFixed(0)}A`
+            const lw = label.length * 4.6 + 8
 
             return (
               <g key={i}>
-                <path d={path} stroke={col} strokeWidth={conn.persen >= 80 ? 3 : 2} fill="none" />
+                <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={col} strokeWidth={conn.persen >= 80 ? 3 : 2} strokeLinecap="round" />
                 <polygon points={pts} fill={col} />
-                <rect x={mx-28} y={my-9} width={56} height={17} rx={4} fill="white" opacity={0.92} />
-                <text x={mx} y={my+4} textAnchor="middle" fontSize={8} fontWeight="700" fill={col}>
-                  {fmtMw(conn.daya)}MW {conn.persen>0?`${conn.persen.toFixed(0)}%`:''}
+                <rect x={mx - lw / 2} y={my - 9} width={lw} height={17} rx={4} fill="white" stroke={col} strokeWidth={0.5} opacity={0.96} />
+                <text x={mx} y={my + 4} textAnchor="middle" fontSize={8} fontWeight="700" fill={col}>
+                  {label}
                 </text>
               </g>
             )
