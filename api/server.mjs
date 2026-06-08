@@ -5,12 +5,10 @@ import puppeteer        from 'puppeteer-core'
 import { createHash, randomUUID } from 'crypto'
 import { dirname, join, extname } from 'path'
 import { fileURLToPath }  from 'url'
-import { mkdirSync, existsSync, unlink, readdirSync, statSync, writeFileSync, readFileSync } from 'fs'
+import { mkdirSync, existsSync, unlink, readdirSync, statSync, writeFileSync, readFileSync, mkdtempSync, rmSync } from 'fs'
+import { spawn } from 'child_process'
+import { tmpdir } from 'os'
 import { buildFlyerHtml } from './flyer-template.mjs'
-import gifenc from 'gifenc'
-import pkgPng from 'pngjs'
-const { GIFEncoder, quantize, applyPalette } = gifenc
-const { PNG } = pkgPng
 
 const __dirname   = dirname(fileURLToPath(import.meta.url))
 const UPLOADS_DIR = process.env.UPLOADS_DIR ?? join(__dirname, 'uploads')
@@ -558,19 +556,30 @@ app.post('/api/reports/pdf', requireAnyAuth, h(async (req, res) => {
   }
 }))
 
-// ── SLD Global → GIF animasi (Puppeteer step SMIL + encode GIF) ─
-// Frontend kirim markup <svg> apa adanya; server menyusuri satu siklus
-// animasi dash (setCurrentTime) lalu screenshot tiap frame & encode GIF loop.
-app.post('/api/sld/gif', requireAnyAuth, h(async (req, res) => {
-  const { svg, frames = 18, scale = 2, maxWidth = 2600 } = req.body ?? {}
+// ── SLD Global → MP4 (loop di WA seperti GIF Giphy) ─────────────
+// Render 1 siklus animasi (0,9 dtk) sbg frame PNG resolusi tinggi, lalu
+// ffmpeg loop ke `duration` detik → H.264/yuv420p, mulus & auto-loop di WA.
+function runFfmpeg(args) {
+  return new Promise((resolve, reject) => {
+    const ff = spawn(process.env.FFMPEG_PATH || 'ffmpeg', args)
+    let err = ''
+    ff.stderr.on('data', d => { err += d.toString() })
+    ff.on('error', reject)
+    ff.on('close', code => code === 0 ? resolve() : reject(new Error('ffmpeg exit ' + code + ': ' + err.slice(-600))))
+  })
+}
+
+app.post('/api/sld/mp4', requireAnyAuth, h(async (req, res) => {
+  const { svg, frames = 18, scale = 2, maxWidth = 2600, duration = 6 } = req.body ?? {}
   if (!svg || typeof svg !== 'string') return res.status(400).json({ error: 'svg wajib diisi' })
 
-  const N = Math.min(40, Math.max(6, Math.round(frames)))
+  const N = Math.min(40, Math.max(6, Math.round(frames)))       // frame per siklus animasi
   const SC = Math.min(4, Math.max(1, Number(scale) || 2))
   const MAXW = Math.min(4000, Math.max(700, Math.round(maxWidth)))
-  const DUR = 0.9                       // detik — satu siklus animasi dash
-  const dt = DUR / N
-  const delay = Math.round(dt * 1000)   // ms per frame
+  const DUROUT = Math.min(15, Math.max(1, Number(duration) || 6)) // panjang video (detik)
+  const CYCLE = 0.9                                              // detik — satu siklus animasi dash
+  const dt = CYCLE / N
+  const fps = N / CYCLE                                          // ≈20 fps utk N=18
 
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>
     *{margin:0;padding:0;box-sizing:border-box} html,body{background:#fff}
@@ -579,12 +588,10 @@ app.post('/api/sld/gif', requireAnyAuth, h(async (req, res) => {
 
   const browser = await getPdfBrowser()
   const page = await browser.newPage()
+  const tmp = mkdtempSync(join(tmpdir(), 'sldmp4-'))
   try {
     await page.setViewport({ width: 1200, height: 800, deviceScaleFactor: 1 })
     await page.setContent(html, { waitUntil: 'load', timeout: 30000 })
-
-    // Pas-kan viewBox ke BOUNDING BOX asli seluruh konten → tidak ada yang terpotong,
-    // lalu perbesar (vektor) ke resolusi tinggi → teks/garis tetap tajam (tidak pecah).
     const dims = await page.evaluate((sc, maxW) => {
       const s = document.querySelector('svg')
       if (!s) return null
@@ -603,29 +610,37 @@ app.post('/api/sld/gif', requireAnyAuth, h(async (req, res) => {
     const { outW: W, outH: H } = dims
     await page.setViewport({ width: W, height: H, deviceScaleFactor: 1 })
 
-    const gif = GIFEncoder()
     for (let i = 0; i < N; i++) {
       await page.evaluate(t => { const s = document.querySelector('svg'); if (s) s.setCurrentTime(t) }, i * dt)
       const shot = await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: W, height: H } })
-      const png = PNG.sync.read(Buffer.from(shot))
-      const rgba = new Uint8Array(png.data.buffer, png.data.byteOffset, png.data.length)
-      const palette = quantize(rgba, 256)
-      const index = applyPalette(rgba, palette)
-      gif.writeFrame(index, png.width, png.height, { palette, delay, repeat: i === 0 ? 0 : undefined })
+      writeFileSync(join(tmp, `frame_${String(i).padStart(3, '0')}.png`), shot)
     }
-    gif.finish()
-    const bytes = Buffer.from(gif.bytes())
+
+    const outPath = join(tmp, 'out.mp4')
+    await runFfmpeg([
+      '-y',
+      '-framerate', String(fps),
+      '-stream_loop', '-1',                 // ulang urutan frame 1 siklus
+      '-i', join(tmp, 'frame_%03d.png'),
+      '-t', String(DUROUT),                 // potong ke durasi total
+      '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p',
+      '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'veryfast',
+      '-movflags', '+faststart',
+      outPath,
+    ])
+    const buf = readFileSync(outPath)
     res.set({
-      'Content-Type': 'image/gif',
-      'Content-Disposition': 'attachment; filename="sld-global.gif"',
-      'Content-Length': bytes.length,
+      'Content-Type': 'video/mp4',
+      'Content-Disposition': 'attachment; filename="sld-global.mp4"',
+      'Content-Length': buf.length,
     })
-    res.send(bytes)
+    res.send(buf)
   } catch (e) {
-    console.error('[sld/gif] gagal:', e?.message || e)
-    res.status(500).json({ error: 'Gagal membuat GIF' })
+    console.error('[sld/mp4] gagal:', e?.message || e)
+    if (!res.headersSent) res.status(500).json({ error: 'Gagal membuat MP4' })
   } finally {
     await page.close()
+    try { rmSync(tmp, { recursive: true, force: true }) } catch { /* ignore */ }
   }
 }))
 

@@ -623,7 +623,7 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
   const [extConnSel, setExtConnSel] = useState('')                       // pilihan GI tujuan di modal sambung
   const [pairName, setPairName] = useState('')                          // rename nama line (modal pasangan)
   const [extConnName, setExtConnName] = useState('')                    // rename nama line luar (modal sambung)
-  const [gifBusy, setGifBusy] = useState(false)                         // sedang generate GIF animasi
+  const [mp4Busy, setMp4Busy] = useState(false)                         // sedang generate MP4 animasi
 
   useEffect(() => {
     let alive = true
@@ -786,30 +786,29 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
   // Nama line custom bila ada (override rename), jika tidak pakai shortBay otomatis.
   const lineName = (key: string, fallback: string) => layout['lnname:' + key]?.to || shortBay(fallback)
 
-  // Generate GIF animasi (server menyusuri siklus animasi & encode loop).
-  const downloadGif = async () => {
+  // Generate MP4 animasi (loop di WA spt GIF Giphy). Server auto-fit bbox + resolusi tinggi.
+  const downloadMp4 = async () => {
     const svgEl = svgRef.current
-    if (!svgEl || gifBusy) return
-    setGifBusy(true)
+    if (!svgEl || mp4Busy) return
+    setMp4Busy(true)
     try {
       const svgStr = new XMLSerializer().serializeToString(svgEl)
-      const res = await window.fetch('/api/sld/gif', {
+      const res = await window.fetch('/api/sld/mp4', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders() },
-        // scale=2 + maxWidth tinggi → resolusi tajam; server auto-fit ke bounding box (tak terpotong)
-        body: JSON.stringify({ svg: svgStr, frames: 18, scale: 2, maxWidth: 2600 }),
+        body: JSON.stringify({ svg: svgStr, frames: 18, scale: 2, maxWidth: 2600, duration: 6 }),
       })
       if (!res.ok) throw new Error('Server menolak permintaan')
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
-      a.href = url; a.download = 'sld-global.gif'
+      a.href = url; a.download = 'sld-global.mp4'
       document.body.appendChild(a); a.click(); a.remove()
       URL.revokeObjectURL(url)
     } catch (e) {
-      window.alert('Gagal membuat GIF: ' + ((e as Error)?.message || e))
+      window.alert('Gagal membuat MP4: ' + ((e as Error)?.message || e))
     } finally {
-      setGifBusy(false)
+      setMp4Busy(false)
     }
   }
 
@@ -898,10 +897,10 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
           {editing ? 'Mode edit: seret rel · ujung rel = panjangkan · cabang vertikal = geser kiri-kanan · garis mendatar = geser atas-bawah' : 'Klik Edit untuk mengatur tata letak'}
         </span>
         {!editing && (
-          <button type="button" onClick={downloadGif} disabled={gifBusy}
+          <button type="button" onClick={downloadMp4} disabled={mp4Busy}
             className="ml-auto text-[11px] flex items-center gap-1 px-2 py-1 rounded-lg border bg-pln-blue/5 text-pln-blue border-pln-blue/30 hover:bg-pln-blue/10 transition-colors disabled:opacity-50"
-            title="Unduh SLD global sebagai GIF animasi (siap kirim ke WA)">
-            {gifBusy ? <><Loader2 className="h-3 w-3 animate-spin" /> Membuat GIF…</> : <><Film className="h-3 w-3" /> GIF</>}
+            title="Unduh SLD global sebagai video MP4 6 detik (loop di WA seperti GIF)">
+            {mp4Busy ? <><Loader2 className="h-3 w-3 animate-spin" /> Membuat MP4…</> : <><Film className="h-3 w-3" /> MP4</>}
           </button>
         )}
         <button type="button" onClick={() => setShowExt(v => !v)}

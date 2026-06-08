@@ -13,7 +13,8 @@ RUN apk add --no-cache \
     harfbuzz \
     ca-certificates \
     font-liberation \
-    ttf-freefont
+    ttf-freefont \
+    ffmpeg
 WORKDIR /app
 COPY --from=builder /build/node_modules     ./node_modules
 COPY --from=builder /build/server.mjs        ./
