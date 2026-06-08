@@ -44,6 +44,11 @@ const avg3 = (v1: string, v2: string, v3: string) => {
   return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0
 }
 const fmtMw = (v: number) => (v >= 0 ? '+' : '') + v.toFixed(1)
+/** Nama trafo ringkas: "TR Bay 150/20 kV Trafo 1" → "Trafo 1". */
+const shortTrafo = (name: string) => {
+  const m = name.match(/(?:trafo|ibt)\s*\d+[a-z]?/i)
+  return (m ? m[0].replace(/\s+/g, ' ') : name.replace(/^\s*TR\s*Bay\s*[\d/]+\s*kV\s*/i, '').trim()) || name
+}
 
 function parseRecord(r: RawRecord): GiFlow {
   const parseItems = (items?: RawItem[]): FlowItem[] =>
@@ -248,7 +253,8 @@ function bayLineColor(persen: number, daya: number) {
 function UpBay({ x, item }: { x: number; item: FlowItem }) {
   const col = bayLineColor(item.persen, item.daya)
   const isIn = item.daya < 0  // arus masuk ke busbar (negatif)
-  const nameShort = item.nama.length > 15 ? item.nama.slice(0, 14) + '…' : item.nama
+  const sName = shortBay(item.nama)
+  const nameShort = sName.length > 20 ? sName.slice(0, 19) + '…' : sName
 
   // Panah: masuk = mengarah ke bawah (ke busbar), keluar = mengarah ke atas
   const arrowY = 62
@@ -287,7 +293,8 @@ function DownBay({ x, item }: { x: number; item: FlowItem }) {
   const lvCy   = BUS_Y + 70
   const r      = 16
   const secY   = BUS_Y + 100
-  const nameShort = item.nama.length > 15 ? item.nama.slice(0, 14) + '…' : item.nama
+  const sName  = shortTrafo(item.nama)
+  const nameShort = sName.length > 15 ? sName.slice(0, 14) + '…' : sName
 
   // Panah di bawah secondary busbar
   const aPts = isRev
@@ -555,7 +562,10 @@ function GiTrafoSvg({ x, trafos, busBottom, width }: { x: number; trafos: FlowIt
             {!isRev
               ? <polygon points={`${tx},${ty+GTRF_R*3.5+16} ${tx-4},${ty+GTRF_R*3.5+8} ${tx+4},${ty+GTRF_R*3.5+8}`} fill={tcol} />
               : <polygon points={`${tx},${ty-4} ${tx-4},${ty+4} ${tx+4},${ty+4}`} fill={tcol} />}
-            <text x={tx} y={ty + GTRF_R * 3.5 + 28} textAnchor="middle" fontSize={7} fill={tcol} fontWeight="700">
+            <text x={tx} y={ty + GTRF_R * 3.5 + 27} textAnchor="middle" fontSize={5.8} fill="#475569" fontWeight="700">
+              {shortTrafo(t.nama)}
+            </text>
+            <text x={tx} y={ty + GTRF_R * 3.5 + 37} textAnchor="middle" fontSize={6.5} fill={tcol} fontWeight="700">
               {t.daya !== 0 ? `${fmtMw(t.daya)}` : '—'}
             </text>
           </g>
@@ -785,8 +795,8 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
               const ly = busY + toMid * 34
               return (
                 <g transform={`rotate(-90 ${tx} ${ly})`}>
-                  <text x={tx} y={ly - 4} textAnchor="middle" fontSize={6.2} fill="#475569" fontWeight="700">{shortBay(side.name)}</text>
-                  <text x={tx} y={ly + 5} textAnchor="middle" fontSize={6.2} fill={col} fontWeight="700">{side.arus.toFixed(0)} A</text>
+                  <text x={tx} y={ly - 5} textAnchor="middle" fontSize={6.2} fill="#475569" fontWeight="700">{shortBay(side.name)}</text>
+                  <text x={tx} y={ly + 11} textAnchor="middle" fontSize={6.2} fill={col} fontWeight="700">{side.arus.toFixed(0)} A</text>
                 </g>
               )
             }
