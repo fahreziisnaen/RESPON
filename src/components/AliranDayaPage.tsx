@@ -341,7 +341,7 @@ function SldGiDiagram({ gi }: { gi: GiFlow }) {
 
   // Warna busbar berdasarkan tegangan
   const busKv  = gi.busbar[0]?.kv ?? 0
-  const busCol = busKv >= 100 ? '#1e40af' : busKv >= 50 ? '#0369a1' : '#1e40af'
+  const busCol = busKv >= 100 ? '#1e40af' : busKv >= 50 ? '#eab308' : '#1e40af'
   const busLabel = gi.busbar.length > 0
     ? gi.busbar.map(b => `${b.nama} ${b.kv > 0 ? b.kv + ' kV' : ''}`).join(' | ')
     : '150 kV'
@@ -620,6 +620,8 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
   const [showExt, setShowExt] = useState(true)                          // tampilkan koneksi ke lokasi luar
   const [extConnModal, setExtConnModal] = useState<ExtConn | null>(null) // line luar yg disambungkan ke GI terdaftar
   const [extConnSel, setExtConnSel] = useState('')                       // pilihan GI tujuan di modal sambung
+  const [pairName, setPairName] = useState('')                          // rename nama line (modal pasangan)
+  const [extConnName, setExtConnName] = useState('')                    // rename nama line luar (modal sambung)
 
   useEffect(() => {
     let alive = true
@@ -766,8 +768,8 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
   }
 
   // Label nama bay di cabang dekat rel: prefix "Ke" bila mengirim (daya>0), "Dari" bila menerima.
-  // Teks ditulis vertikal & menjauhi rel + halo putih (seragam utk line lokasi & koneksi luar).
-  const branchLabel = (name: string, daya: number, tx: number, busY: number, midY: number) => {
+  // `displayName` sudah final (override rename atau shortBay). Vertikal, menjauhi rel, + halo putih.
+  const branchLabel = (displayName: string, daya: number, tx: number, busY: number, midY: number) => {
     const toMid = Math.sign(midY - busY) || -1
     const ly = busY + toMid * 14
     const dir = daya > 0 ? 'Ke' : 'Dari'
@@ -775,10 +777,12 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
     return (
       <g transform={`rotate(-90 ${tx} ${ly})`}>
         <text x={tx} y={ly + 11} textAnchor={anchor} fontSize={6.2} fontWeight="700"
-          stroke="#ffffff" strokeWidth={2.4} paintOrder="stroke" fill="#475569">{dir} {shortBay(name)}</text>
+          stroke="#ffffff" strokeWidth={2.4} paintOrder="stroke" fill="#475569">{dir} {displayName}</text>
       </g>
     )
   }
+  // Nama line custom bila ada (override rename), jika tidak pakai shortBay otomatis.
+  const lineName = (key: string, fallback: string) => layout['lnname:' + key]?.to || shortBay(fallback)
 
   // Buka modal benarkan-pasangan: isi pilihan awal dari override / auto.
   const openPairModal = (conn: GlobalConn) => {
@@ -788,7 +792,9 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
       const k = `${side.gi}|${side.name}`
       init[k] = Object.prototype.hasOwnProperty.call(pairs, k) ? pairs[k] : '__auto__'
     }
-    setPairSel(init); setPairModal(conn)
+    setPairSel(init)
+    setPairName(layout['lnname:' + conn.key]?.to || '')
+    setPairModal(conn)
   }
   const savePairs = () => {
     if (!pairModal) return
@@ -801,6 +807,9 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
         if (sel === undefined || sel === '__auto__') delete next[k]
         else next[k] = { ...(next[k] || {}), to: sel }
       }
+      const nk = 'lnname:' + pairModal.key                  // rename nama line (opsional)
+      if (pairName.trim()) next[nk] = { ...(next[nk] || {}), to: pairName.trim() }
+      else delete next[nk]
       persist(next)
       return next
     })
@@ -822,14 +831,18 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
   const openExtConnModal = (c: ExtConn) => {
     const cur = pairs[`${c.gi}|${c.bayName}`]
     setExtConnSel(cur && gis.some(g => g.gi === cur) ? cur : '')
+    setExtConnName(layout['lnname:' + c.gi + '|' + c.bayName]?.to || '')
     setExtConnModal(c)
   }
   const saveExtConn = () => {
     if (!extConnModal) return
     const c = extConnModal
     const k = 'pair:' + c.gi + '|' + c.bayName
+    const nk = 'lnname:' + c.gi + '|' + c.bayName
     setLayout(prev => {
       const next = { ...prev }
+      if (extConnName.trim()) next[nk] = { ...(next[nk] || {}), to: extConnName.trim() }  // rename nama line (opsional)
+      else delete next[nk]
       if (!extConnSel) { delete next[k]; persist(next); return next }   // kosong → tetap koneksi luar
       next[k] = { ...(next[k] || {}), to: extConnSel }                  // sambung ke GI terdaftar
       delete next['extln:' + c.gi + '|' + c.bayName]                    // offset line luar jadi dormant
@@ -930,7 +943,7 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
                   <rect x={cxm - mlw/2} y={midY - 8} width={mlw} height={15} rx={3} fill="white" stroke={col} strokeWidth={0.5} opacity={0.96} />
                   <text x={cxm} y={midY + 3.5} textAnchor="middle" fontSize={7} fontWeight="700" fill={col}>{midText}</text>
                 </>}
-                {sender && branchLabel(sender.name, sender.daya, senderTap, senderCy, midY)}
+                {sender && branchLabel(lineName(conn.key, sender.name), sender.daya, senderTap, senderCy, midY)}
                 {/* panah arah aliran (di atas semua, dekat rel tujuan) */}
                 <polygon points={pts} fill={col} />
               </g>
@@ -944,7 +957,7 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
             const x1 = cx - w/2, x2 = cx + w/2
             const st = overallStatus(gi)
             const busKv    = gi.busbar[0]?.kv ?? 0
-            const busColor = busKv >= 100 ? '#dc2626' : busKv >= 50 ? '#0369a1' : '#dc2626'
+            const busColor = busKv >= 100 ? '#dc2626' : busKv >= 50 ? '#eab308' : '#dc2626'
             const fullName = gi.gi.trim()
             const nameFs   = Math.max(7, Math.min(11, (w - 8) / (fullName.length * 0.56)))
 
@@ -984,7 +997,7 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
           {extList.map(g => {
             const node = g.pos
             const kv = voltOf(g.conns[0].bayName)
-            const busColor = +kv >= 100 ? '#dc2626' : +kv >= 50 ? '#0369a1' : '#dc2626'
+            const busColor = +kv >= 100 ? '#dc2626' : +kv >= 50 ? '#eab308' : '#dc2626'
             const nw = g.w
             const ex1 = node.cx - nw/2, ex2 = node.cx + nw/2
             const nameFs = Math.max(7, Math.min(11, (nw - 8) / (g.label.length * 0.56)))
@@ -1028,7 +1041,7 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
                       <rect x={mx - lw/2} y={midY - 7} width={lw} height={14} rx={3} fill="white" stroke={col} strokeWidth={0.4} opacity={0.95} />
                       <text x={mx} y={midY + 3} textAnchor="middle" fontSize={6.5} fontWeight="700" fill={col}>{label}</text>
                       {/* Nama line di sisi sumber — seragam dgn line lokasi (Ke/Dari) */}
-                      {branchLabel(c.bayName, c.daya, tap, src.cy, midY)}
+                      {branchLabel(lineName(c.gi + '|' + c.bayName, c.bayName), c.daya, tap, src.cy, midY)}
                       {/* area seret (mode edit): stub sumber/luar = geser kiri-kanan; mendatar = geser atas-bawah */}
                       {editing && <>
                         <line x1={tap} y1={src.cy} x2={tap} y2={midY} stroke="transparent" strokeWidth={22}
@@ -1098,6 +1111,12 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
               Tentukan GI tujuan tiap bay pada line ini. Pilih <b>Otomatis</b> untuk kembali ke deteksi otomatis,
               atau <b>Sembunyikan</b> bila line tidak seharusnya ada.
             </p>
+            <div className="rounded-xl border border-pln-border p-3 space-y-1.5">
+              <label className="text-xs font-semibold text-gray-700">Nama line (opsional)</label>
+              <input value={pairName} onChange={e => setPairName(e.target.value)}
+                placeholder="Kosongkan untuk otomatis…"
+                className="w-full rounded-lg border border-pln-border px-2 py-1.5 text-sm focus:border-pln-blue outline-none" />
+            </div>
             {[pairModal.sideA, pairModal.sideB].filter((s): s is SideRead => !!s).map(side => {
               const k = `${side.gi}|${side.name}`
               const current = side.gi === pairModal.giA ? pairModal.giB : pairModal.giA
@@ -1144,6 +1163,10 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
                 <option value="">— Tetap koneksi luar</option>
                 {gis.filter(g => g.gi !== extConnModal.gi).map(g => <option key={g.gi} value={g.gi}>{g.gi}</option>)}
               </select>
+              <label className="text-xs font-semibold text-gray-700 pt-1 block">Nama line (opsional)</label>
+              <input value={extConnName} onChange={e => setExtConnName(e.target.value)}
+                placeholder="Kosongkan untuk otomatis…"
+                className="w-full rounded-lg border border-pln-border px-2 py-1.5 text-sm focus:border-pln-blue outline-none" />
             </div>
             <div className="flex gap-2 pt-1">
               <button type="button" onClick={saveExtConn}
