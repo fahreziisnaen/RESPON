@@ -2,7 +2,7 @@ FROM node:20-alpine AS builder
 WORKDIR /build
 COPY package.json ./
 RUN npm install
-COPY server.mjs flyer-template.mjs ./
+COPY server.mjs flyer-template.mjs beban-flyer-template.mjs ./
 
 FROM node:20-alpine
 # Chromium + fonts untuk Puppeteer PDF generation
@@ -17,8 +17,9 @@ RUN apk add --no-cache \
     ffmpeg
 WORKDIR /app
 COPY --from=builder /build/node_modules     ./node_modules
-COPY --from=builder /build/server.mjs        ./
-COPY --from=builder /build/flyer-template.mjs ./
+COPY --from=builder /build/server.mjs              ./
+COPY --from=builder /build/flyer-template.mjs       ./
+COPY --from=builder /build/beban-flyer-template.mjs ./
 COPY assets ./assets
 ENV PORT=8080
 ENV UPLOADS_DIR=/app/uploads
