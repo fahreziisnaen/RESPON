@@ -571,7 +571,7 @@ function runFfmpeg(args) {
 }
 
 app.post('/api/sld/mp4', requireAnyAuth, h(async (req, res) => {
-  const { svg, frames = 18, scale = 2, maxWidth = 2600, duration = 6 } = req.body ?? {}
+  const { svg, frames = 18, scale = 2, maxWidth = 2600, duration = 6, save = false } = req.body ?? {}
   if (!svg || typeof svg !== 'string') return res.status(400).json({ error: 'svg wajib diisi' })
 
   const N = Math.min(40, Math.max(6, Math.round(frames)))       // frame per siklus animasi
@@ -630,6 +630,13 @@ app.post('/api/sld/mp4', requireAnyAuth, h(async (req, res) => {
       outPath,
     ])
     const buf = readFileSync(outPath)
+    if (save) {
+      // Simpan ke uploads & balikan URL (untuk dilampirkan ke WhatsApp via gateway).
+      const filename = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}_sld.mp4`
+      writeFileSync(join(UPLOADS_DIR, filename), buf)
+      res.json({ url: `/api/uploads/${filename}` })
+      return
+    }
     res.set({
       'Content-Type': 'video/mp4',
       'Content-Disposition': 'attachment; filename="sld-global.mp4"',

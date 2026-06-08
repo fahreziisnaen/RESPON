@@ -20,6 +20,8 @@ import { RekapDocument } from './report/RekapDocument'
 import { DailyDocument, DailyDetailDocument, type DailyItem } from './report/DailyDocument'
 import { DetailAllDocument, type DetailItem } from './report/DetailAllDocument'
 import { PekerjaanFlyerReport } from './report/PekerjaanFlyerReport'
+import { GlobalSldDiagram, type GiFlow } from './AliranDayaPage'
+import { authHeaders } from '../lib/gangguan-api'
 import { fmtDateLong } from './report/ui'
 
 interface ReportPageProps {
@@ -44,7 +46,7 @@ type Result =
   | { kind: 'rekap'; rekap: RekapData; narrative: string[]; recommendations: string[] }
   | { kind: 'detail-all'; items: DetailItem[] }
   | { kind: 'daily'; gi: string; tanggal: string; records: ReportBebanRecord[]; recommendations: string[] }
-  | { kind: 'daily-rekap'; tanggal: string; waktu?: string; rekap: RekapData; aliran: { masuk: number; keluar: number; trafo: number }; narrative: string[]; recommendations: string[] }
+  | { kind: 'daily-rekap'; tanggal: string; waktu?: string; rekap: RekapData; aliran: { masuk: number; keluar: number; trafo: number }; dateGis: GiFlow[]; narrative: string[]; recommendations: string[] }
   | { kind: 'daily-detail'; tanggal: string; items: DailyItem[] }
 
 function buildSingle(gi: string, records: ReportBebanRecord[], thr: ReportThresholds): SingleData {
@@ -52,18 +54,22 @@ function buildSingle(gi: string, records: ReportBebanRecord[], thr: ReportThresh
   return { computed, narrative: generateNarrative(computed), recommendations: generateRecommendations(computed) }
 }
 
+/** Record representatif per GI: cocok jam representatif, jika tidak ambil yang terakhir. */
+function pickRep(records: ReportBebanRecord[], waktuRep?: string): ReportBebanRecord | undefined {
+  if (!records.length) return undefined
+  if (waktuRep) { const m = records.find(r => (r.waktu || '').slice(0, 5) === waktuRep); if (m) return m }
+  return [...records].sort((a, b) => (a.waktu || '').localeCompare(b.waktu || ''))[records.length - 1]
+}
+
 /**
- * Total aliran daya snapshot lintas GI untuk flyer: per GI ambil 1 record representatif
- * (cocok jam representatif, jika tidak ambil terakhir), lalu jumlahkan.
+ * Total aliran daya snapshot lintas GI untuk flyer: per GI ambil 1 record representatif.
  * Konvensi MW penghantar: − = MASUK (dari transmisi), + = KELUAR (ke transmisi).
  * Trafo = total daya ke distribusi (magnitudo).
  */
 function computeAliranTotals(batch: { gi: string; records: ReportBebanRecord[] }[], waktuRep?: string) {
   let masuk = 0, keluar = 0, trafo = 0
   for (const { records } of batch) {
-    if (!records.length) continue
-    let rep = waktuRep ? records.find(r => (r.waktu || '').slice(0, 5) === waktuRep) : undefined
-    if (!rep) rep = [...records].sort((a, b) => (a.waktu || '').localeCompare(b.waktu || ''))[records.length - 1]
+    const rep = pickRep(records, waktuRep)
     if (!rep) continue
     for (const p of rep.penghantar) {
       const d = Number(p.daya) || 0
@@ -73,6 +79,23 @@ function computeAliranTotals(batch: { gi: string; records: ReportBebanRecord[] }
   }
   const r1 = (n: number) => Math.round(n * 10) / 10
   return { masuk: r1(masuk), keluar: r1(keluar), trafo: r1(trafo) }
+}
+
+/** ReportBebanRecord → GiFlow (untuk merender SLD pada tanggal report → MP4). */
+function giFlowFromReportRecord(gi: string, rec: ReportBebanRecord): GiFlow {
+  const kv = (b: { v1: number; v2: number; v3: number }) => {
+    const vals = [b.v1, b.v2, b.v3].filter(x => x > 0)
+    return vals.length ? Math.round((vals.reduce((a, c) => a + c, 0) / vals.length) * 10) / 10 : 0
+  }
+  const items = (arr: { nama: string; arus: number; daya: number; mvar: number; persen: number }[]) =>
+    arr.filter(i => i.nama?.trim()).map(i => ({ nama: i.nama, daya: i.daya, persen: i.persen, mvar: i.mvar, arus: i.arus }))
+  return {
+    id: rec.id, gi, tanggal: rec.tanggal, waktu: rec.waktu,
+    busbar: rec.busbar.filter(b => b.nama?.trim()).map(b => ({ nama: b.nama, kv: kv(b) })),
+    penghantar: items(rec.penghantar),
+    anotherBay: items(rec.anotherBay),
+    trafo: items(rec.trafo),
+  }
 }
 
 const inputCls = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors'
@@ -101,6 +124,11 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
   const [flyerUrl, setFlyerUrl] = useState<string | null>(null)
   const [flyerBusy, setFlyerBusy] = useState(false)
   const [flyerErr, setFlyerErr] = useState('')
+  const [attachPdf, setAttachPdf] = useState(true)
+  const [attachMp4, setAttachMp4] = useState(false)
+  const [rekapSending, setRekapSending] = useState(false)
+  const [rekapPhase, setRekapPhase] = useState<'pdf' | 'mp4' | 'flyer' | 'opening'>('flyer')
+  const sldHiddenRef = useRef<HTMLDivElement>(null)
 
   const docRef = useRef<HTMLDivElement>(null)
   const previewOuterRef = useRef<HTMLDivElement>(null)
@@ -115,7 +143,7 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
     })
     obs.observe(el)
     return () => obs.disconnect()
-  }, [])
+  }, [result])
 
   const periodeLabel = periode === 'weekly' ? 'Mingguan' : 'Bulanan'
 
@@ -210,7 +238,10 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
                 if (r.waktu) freq.set(r.waktu, (freq.get(r.waktu) ?? 0) + 1)
             const waktuRep = [...freq.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]?.slice(0, 5)
             const aliran = computeAliranTotals(batch, waktuRep)
-            setResult({ kind: 'daily-rekap', tanggal: tanggalHarian, waktu: waktuRep, rekap, aliran, narrative: generateRekapNarrative(rekap, scopeName), recommendations: generateRekapRecommendations(rekap) })
+            const dateGis = batch
+              .map(({ gi, records }) => { const rep = pickRep(records, waktuRep); return rep ? giFlowFromReportRecord(gi, rep) : null })
+              .filter((g): g is GiFlow => !!g)
+            setResult({ kind: 'daily-rekap', tanggal: tanggalHarian, waktu: waktuRep, rekap, aliran, dateGis, narrative: generateRekapNarrative(rekap, scopeName), recommendations: generateRekapRecommendations(rekap) })
           } else {
             setResult({ kind: 'daily-detail', tanggal: tanggalHarian, items: batch })
           }
@@ -339,11 +370,50 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
     }
   }
 
-  const handleSendFlyerWa = () => {
-    if (!flyerUrl || !onSendViaGateway || result?.kind !== 'daily-rekap') return
-    const caption = `*REKAP BEBAN — ${(ultgName || scopeName).toUpperCase()}*\n📅 ${fmtDateLong(result.tanggal)}${result.waktu ? ` · ${result.waktu} WIB` : ''}`
-    onSendViaGateway(caption, flyerUrl)
+  // Kirim flyer ke WA (gambar utama) + opsi lampiran PDF & MP4 SLD tanggal terkait.
+  const handleSendRekapWa = async () => {
+    if (!flyerUrl || !onSendViaGateway || result?.kind !== 'daily-rekap' || rekapSending) return
+    setRekapSending(true); setFlyerErr(''); setProgress(0)
+    try {
+      let pdfUrl: string | undefined
+      let mp4Url: string | undefined
+      const abs = (u: string) => (u.startsWith('http') ? u : `${window.location.origin}${u}`)
+
+      if (attachPdf && docRef.current) {
+        setRekapPhase('pdf')
+        const blob = await generateReportPdfBlob(docRef.current, setProgress)
+        const u = await uploadWithProgress(new File([blob], pdfFileName, { type: 'application/pdf' }), setProgress)
+        pdfUrl = abs(u)
+      }
+      if (attachMp4) {
+        setRekapPhase('mp4'); setProgress(0)
+        const svgEl = sldHiddenRef.current?.querySelector('svg')
+        if (!svgEl) throw new Error('SLD untuk tanggal ini belum siap. Coba lagi sebentar.')
+        const svgStr = new XMLSerializer().serializeToString(svgEl)
+        const res = await fetch('/api/sld/mp4', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeaders() },
+          body: JSON.stringify({ svg: svgStr, frames: 24, scale: 2, maxWidth: 2600, duration: 6, save: true }),
+        })
+        if (!res.ok) throw new Error('Gagal membuat MP4 SLD.')
+        const j = await res.json().catch(() => null) as { url?: string } | null
+        if (!j?.url) throw new Error('Server tidak mengembalikan MP4.')
+        mp4Url = abs(j.url)
+      }
+      setRekapPhase('opening'); setProgress(100)
+      const caption = `*REKAP BEBAN — ${(ultgName || scopeName).toUpperCase()}*\n📅 ${fmtDateLong(result.tanggal)}${result.waktu ? ` · ${result.waktu} WIB` : ''}`
+      onSendViaGateway(caption, flyerUrl, mp4Url, pdfUrl, attachPdf ? pdfFileName : undefined)
+    } catch (e) {
+      setFlyerErr(e instanceof Error ? e.message : 'Gagal menyiapkan kiriman WhatsApp')
+    } finally {
+      setRekapSending(false); setProgress(0)
+    }
   }
+
+  const rekapPhaseLabel = rekapPhase === 'pdf' ? 'Membuat & mengunggah PDF…'
+    : rekapPhase === 'mp4' ? 'Membuat & mengunggah MP4 SLD…'
+    : rekapPhase === 'flyer' ? 'Menyiapkan flyer…'
+    : 'Membuka daftar penerima…'
 
   const categoryToggle = (
     <div className="card-section">
@@ -524,10 +594,11 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
         </div>
       </div>
 
-      {/* Preview */}
-      <div ref={previewOuterRef} className={`bg-gray-100 rounded-2xl p-4${result ? '' : ' hidden'}`}>
-        {result && (
-        <>
+      {/* Hasil — 2 kolom: kiri Preview PDF, kanan aksi (flyer / WhatsApp) */}
+      {result && (
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:items-start">
+        {/* KIRI — Preview PDF */}
+        <div ref={previewOuterRef} className="bg-gray-100 rounded-2xl p-4">
           <p className="text-xs text-gray-400 mb-2">Preview</p>
           <div style={{ zoom: previewScale < 1 ? previewScale : undefined }}>
           <div ref={docRef}>
@@ -561,90 +632,135 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
             )}
           </div>
           </div>
-        </>
-        )}
-      </div>
-
-      {/* Flyer Rekap Beban — hanya untuk Harian · Rekap Semua GI */}
-      {result?.kind === 'daily-rekap' && (
-        <div className="card-section">
-          <div className="card-section-header">
-            <div className="section-dot bg-amber-50"><ImageIcon className="h-3.5 w-3.5 text-amber-600" /></div>
-            <span className="text-sm font-semibold text-gray-700">Flyer Rekap Beban</span>
-            <span className="ml-auto text-[11px] text-gray-400 hidden sm:inline">Gambar siap kirim ke WhatsApp</span>
-          </div>
-          <div className="card-section-body space-y-3">
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={handleGenerateFlyer} disabled={flyerBusy}
-                className="h-10 px-4 rounded-xl bg-pln-blue text-white text-sm font-semibold flex items-center gap-2 hover:bg-pln-blue-dark disabled:opacity-40">
-                {flyerBusy ? <><Loader2 className="h-4 w-4 animate-spin" /> Membuat Flyer…</> : <><ImageIcon className="h-4 w-4" /> {flyerUrl ? 'Buat Ulang Flyer' : 'Generate Flyer'}</>}
-              </button>
-              {flyerUrl && (
-                <button type="button" onClick={handleDownloadFlyer}
-                  className="h-10 px-4 rounded-xl bg-emerald-600 text-white text-sm font-semibold flex items-center gap-2 hover:bg-emerald-700">
-                  <Download className="h-4 w-4" /> Download PNG
-                </button>
-              )}
-              {flyerUrl && onSendViaGateway && (
-                <button type="button" onClick={handleSendFlyerWa}
-                  className="h-10 px-4 rounded-xl bg-green-600 text-white text-sm font-semibold flex items-center gap-2 hover:bg-green-700">
-                  <Send className="h-4 w-4" /> Kirim ke WA
-                </button>
-              )}
-            </div>
-            {flyerErr && <p className="text-xs text-red-500">{flyerErr}</p>}
-            {flyerUrl && (
-              <div className="rounded-xl overflow-hidden border border-pln-border bg-gray-50 inline-block max-w-[380px]">
-                <img src={flyerUrl} alt="Flyer Rekap Beban" className="w-full block" />
-              </div>
-            )}
-          </div>
         </div>
+
+        {/* KANAN — Aksi (Rekap: flyer + kirim · lainnya: WhatsApp PDF) */}
+        <div className="space-y-4">
+          {result.kind === 'daily-rekap' ? (
+            <>
+              {/* Flyer Rekap Beban */}
+              <div className="card-section">
+                <div className="card-section-header">
+                  <div className="section-dot bg-amber-50"><ImageIcon className="h-3.5 w-3.5 text-amber-600" /></div>
+                  <span className="text-sm font-semibold text-gray-700">Flyer Rekap Beban</span>
+                </div>
+                <div className="card-section-body space-y-3">
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={handleGenerateFlyer} disabled={flyerBusy}
+                      className="h-10 px-4 rounded-xl bg-pln-blue text-white text-sm font-semibold flex items-center gap-2 hover:bg-pln-blue-dark disabled:opacity-40">
+                      {flyerBusy ? <><Loader2 className="h-4 w-4 animate-spin" /> Membuat Flyer…</> : <><ImageIcon className="h-4 w-4" /> {flyerUrl ? 'Buat Ulang Flyer' : 'Generate Flyer'}</>}
+                    </button>
+                    {flyerUrl && (
+                      <button type="button" onClick={handleDownloadFlyer}
+                        className="h-10 px-4 rounded-xl bg-emerald-600 text-white text-sm font-semibold flex items-center gap-2 hover:bg-emerald-700">
+                        <Download className="h-4 w-4" /> Download PNG
+                      </button>
+                    )}
+                  </div>
+                  {flyerErr && <p className="text-xs text-red-500">{flyerErr}</p>}
+                  {flyerUrl && (
+                    <div className="rounded-xl overflow-hidden border border-pln-border bg-gray-50">
+                      <img src={flyerUrl} alt="Flyer Rekap Beban" className="w-full block" />
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Kirim ke WhatsApp — flyer + opsi lampiran PDF / MP4 SLD */}
+              {onSendViaGateway && (
+                <div className="card-section relative">
+                  <div className="card-section-header">
+                    <div className="section-dot bg-green-50"><Send className="h-3.5 w-3.5 text-green-600" /></div>
+                    <span className="text-sm font-semibold text-gray-700">Kirim ke WhatsApp</span>
+                  </div>
+                  <div className="card-section-body space-y-3">
+                    <p className="text-[11px] text-gray-500">Flyer dikirim sebagai <b>gambar utama</b>. Pilih lampiran tambahan:</p>
+                    <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                      <input type="checkbox" checked={attachPdf} onChange={e => setAttachPdf(e.target.checked)}
+                        className="h-4 w-4 rounded border-pln-border text-pln-blue" />
+                      Lampirkan PDF laporan
+                    </label>
+                    <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                      <input type="checkbox" checked={attachMp4} onChange={e => setAttachMp4(e.target.checked)}
+                        disabled={result.dateGis.length === 0}
+                        className="h-4 w-4 rounded border-pln-border text-pln-blue disabled:opacity-40" />
+                      <span>Lampirkan MP4 SLD <span className="text-gray-400">(animasi aliran daya tanggal ini)</span></span>
+                    </label>
+                    <button type="button" onClick={handleSendRekapWa}
+                      disabled={!flyerUrl || rekapSending || !(gatewayConfigured && gatewayOnline === true)}
+                      className="h-10 px-4 rounded-xl bg-green-600 text-white text-sm font-semibold flex items-center gap-2 hover:bg-green-700 disabled:opacity-40">
+                      {rekapSending ? <><Loader2 className="h-4 w-4 animate-spin" /> Menyiapkan…</> : <><Send className="h-4 w-4" /> Kirim ke WhatsApp</>}
+                    </button>
+                    {!flyerUrl && <p className="text-[11px] text-amber-600">Buat flyer dulu sebelum mengirim.</p>}
+                    {!gatewayConfigured ? <p className="text-[11px] text-gray-400">Konfigurasi Gateway WhatsApp dulu.</p>
+                      : gatewayOnline === false ? <p className="text-[11px] text-red-500">Gateway offline.</p>
+                      : gatewayOnline === null ? <p className="text-[11px] text-gray-400">Mengecek gateway…</p> : null}
+                  </div>
+                  {rekapSending && (
+                    <div className="absolute inset-0 z-20 rounded-2xl bg-white/95 backdrop-blur-sm flex flex-col items-center justify-center px-6 text-center">
+                      <Loader2 className="h-8 w-8 text-pln-blue animate-spin mb-3" />
+                      <p className="text-sm font-semibold text-gray-800">Menyiapkan kiriman WhatsApp</p>
+                      <p className="text-xs text-gray-500 mt-1">{rekapPhaseLabel}</p>
+                      {progress > 0 && (
+                        <div className="w-full max-w-xs mt-4">
+                          <div className="h-2.5 rounded-full bg-gray-200 overflow-hidden">
+                            <div className="h-full rounded-full bg-pln-blue transition-all duration-150" style={{ width: `${progress}%` }} />
+                          </div>
+                        </div>
+                      )}
+                      <p className="text-[11px] text-gray-400 mt-3">Mohon tunggu, jangan tutup atau pindah halaman…</p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          ) : (
+            onSendViaGateway && (
+              <div className="card-section relative">
+                <WhatsAppPreview
+                  message={waMessage}
+                  title="Kirim Laporan ke WhatsApp"
+                  gatewayOnline={gatewayOnline ?? null}
+                  gatewayConfigured={gatewayConfigured ?? false}
+                  onSendViaGateway={handleSendWa}
+                />
+                <div className="px-4 pb-4 -mt-2">
+                  <div className="flex items-center gap-2 text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+                    <span className="text-base">📄</span>
+                    <span className="flex-1 truncate">{pdfFileName} akan dilampirkan sebagai PDF.</span>
+                  </div>
+                </div>
+
+                {/* Overlay progress — blokir interaksi & tampilkan tahapan dengan jelas */}
+                {waPreparing && (
+                  <div className="absolute inset-0 z-20 rounded-2xl bg-white/95 backdrop-blur-sm flex flex-col items-center justify-center px-6 text-center">
+                    <Loader2 className="h-8 w-8 text-pln-blue animate-spin mb-3" />
+                    <p className="text-sm font-semibold text-gray-800">Menyiapkan laporan untuk WhatsApp</p>
+                    <p className="text-xs text-gray-500 mt-1">{waPhaseLabel}</p>
+                    <div className="w-full max-w-xs mt-4">
+                      <div className="flex items-center justify-between text-[11px] font-medium text-gray-500 mb-1">
+                        <span>{waPhase === 'pdf' ? 'Langkah 1/2 — PDF' : waPhase === 'upload' ? 'Langkah 2/2 — Unggah' : 'Selesai'}</span>
+                        <span className="tabular-nums">{progress}%</span>
+                      </div>
+                      <div className="h-2.5 rounded-full bg-gray-200 overflow-hidden">
+                        <div className="h-full rounded-full bg-pln-blue transition-all duration-150" style={{ width: `${progress}%` }} />
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-gray-400 mt-3">Mohon tunggu, jangan tutup atau pindah halaman…</p>
+                  </div>
+                )}
+              </div>
+            )
+          )}
+        </div>
+      </div>
       )}
 
-      {/* Kirim ke WhatsApp — PDF + teks Analisa Operasional */}
-      {result && onSendViaGateway && (
-        <div className="card-section relative">
-          <WhatsAppPreview
-            message={waMessage}
-            title="Kirim Laporan ke WhatsApp"
-            gatewayOnline={gatewayOnline ?? null}
-            gatewayConfigured={gatewayConfigured ?? false}
-            onSendViaGateway={handleSendWa}
-          />
-          <div className="px-4 pb-4 -mt-2">
-            <div className="flex items-center gap-2 text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
-              <span className="text-base">📄</span>
-              <span className="flex-1 truncate">{pdfFileName} akan dilampirkan sebagai PDF.</span>
-            </div>
-          </div>
-
-          {/* Overlay progress — blokir interaksi & tampilkan tahapan dengan jelas */}
-          {waPreparing && (
-            <div className="absolute inset-0 z-20 rounded-2xl bg-white/95 backdrop-blur-sm flex flex-col items-center justify-center px-6 text-center">
-              <Loader2 className="h-8 w-8 text-pln-blue animate-spin mb-3" />
-              <p className="text-sm font-semibold text-gray-800">Menyiapkan laporan untuk WhatsApp</p>
-              <p className="text-xs text-gray-500 mt-1">{waPhaseLabel}</p>
-
-              {/* Progress bar */}
-              <div className="w-full max-w-xs mt-4">
-                <div className="flex items-center justify-between text-[11px] font-medium text-gray-500 mb-1">
-                  <span>
-                    {waPhase === 'pdf' ? 'Langkah 1/2 — PDF' : waPhase === 'upload' ? 'Langkah 2/2 — Unggah' : 'Selesai'}
-                  </span>
-                  <span className="tabular-nums">{progress}%</span>
-                </div>
-                <div className="h-2.5 rounded-full bg-gray-200 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-pln-blue transition-all duration-150"
-                    style={{ width: `${progress}%` }}
-                  />
-                </div>
-              </div>
-
-              <p className="text-[11px] text-gray-400 mt-3">Mohon tunggu, jangan tutup atau pindah halaman…</p>
-            </div>
-          )}
+      {/* SLD tersembunyi — sumber render MP4 aliran daya pada tanggal report */}
+      {result?.kind === 'daily-rekap' && result.dateGis.length > 0 && (
+        <div ref={sldHiddenRef} aria-hidden className="pointer-events-none"
+          style={{ position: 'absolute', left: -99999, top: 0, width: 1100, opacity: 0 }}>
+          <GlobalSldDiagram gis={result.dateGis} />
         </div>
       )}
     </div>

@@ -28,7 +28,7 @@ interface FlowItem {
   arus: number   // A (arus beban)
 }
 interface BusItem { nama: string; kv: number }
-interface GiFlow {
+export interface GiFlow {
   id: number; gi: string; tanggal: string; waktu: string
   busbar: BusItem[]
   penghantar: FlowItem[]
@@ -609,7 +609,7 @@ const shortBay = (name: string) => name
   .trim() || name
 /** Nama GI ringkas: buang prefix "GI/GIS NNkV " → "Darmogrande". */
 const shortGi = (name: string) => name.replace(/^\s*GIS?\s*\d+\s*kV\s*/i, '').replace(/^\s*GIS?\s+/i, '').trim() || name
-function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
+export function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
   const svgRef = useRef<SVGSVGElement | null>(null)
   const dragRef = useRef<DragState | null>(null)
   const saveTimer = useRef<number | null>(null)
