@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { RefreshCw, Zap, Clock, ArrowRight, ArrowLeft, ArrowDown, ArrowUp, Minus, MapPin, LayoutList, GitBranch, Pencil, Check, Eye, EyeOff, X } from 'lucide-react'
+import { RefreshCw, Zap, Clock, ArrowRight, ArrowLeft, ArrowDown, ArrowUp, Minus, MapPin, LayoutList, GitBranch, Pencil, Check, Eye, EyeOff, X, Film, Loader2 } from 'lucide-react'
 import { authHeaders } from '../lib/gangguan-api'
 import { SearchableSelect } from './ui/SearchableSelect'
 
@@ -623,6 +623,7 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
   const [extConnSel, setExtConnSel] = useState('')                       // pilihan GI tujuan di modal sambung
   const [pairName, setPairName] = useState('')                          // rename nama line (modal pasangan)
   const [extConnName, setExtConnName] = useState('')                    // rename nama line luar (modal sambung)
+  const [gifBusy, setGifBusy] = useState(false)                         // sedang generate GIF animasi
 
   useEffect(() => {
     let alive = true
@@ -785,6 +786,32 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
   // Nama line custom bila ada (override rename), jika tidak pakai shortBay otomatis.
   const lineName = (key: string, fallback: string) => layout['lnname:' + key]?.to || shortBay(fallback)
 
+  // Generate GIF animasi (server menyusuri siklus animasi & encode loop).
+  const downloadGif = async () => {
+    const svgEl = svgRef.current
+    if (!svgEl || gifBusy) return
+    setGifBusy(true)
+    try {
+      const svgStr = new XMLSerializer().serializeToString(svgEl)
+      const res = await window.fetch('/api/sld/gif', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({ svg: svgStr, vbW: GCVS_W, vbH: GCVS_H, width: 900, frames: 18 }),
+      })
+      if (!res.ok) throw new Error('Server menolak permintaan')
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url; a.download = 'sld-global.gif'
+      document.body.appendChild(a); a.click(); a.remove()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      window.alert('Gagal membuat GIF: ' + ((e as Error)?.message || e))
+    } finally {
+      setGifBusy(false)
+    }
+  }
+
   // Buka modal benarkan-pasangan: isi pilihan awal dari override / auto.
   const openPairModal = (conn: GlobalConn) => {
     const init: Record<string, string> = {}
@@ -869,8 +896,15 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
         <span className="text-[10px] text-gray-400 ml-1 hidden sm:inline">
           {editing ? 'Mode edit: seret rel · ujung rel = panjangkan · cabang vertikal = geser kiri-kanan · garis mendatar = geser atas-bawah' : 'Klik Edit untuk mengatur tata letak'}
         </span>
+        {!editing && (
+          <button type="button" onClick={downloadGif} disabled={gifBusy}
+            className="ml-auto text-[11px] flex items-center gap-1 px-2 py-1 rounded-lg border bg-pln-blue/5 text-pln-blue border-pln-blue/30 hover:bg-pln-blue/10 transition-colors disabled:opacity-50"
+            title="Unduh SLD global sebagai GIF animasi (siap kirim ke WA)">
+            {gifBusy ? <><Loader2 className="h-3 w-3 animate-spin" /> Membuat GIF…</> : <><Film className="h-3 w-3" /> GIF</>}
+          </button>
+        )}
         <button type="button" onClick={() => setShowExt(v => !v)}
-          className={['ml-auto text-[11px] flex items-center gap-1 px-2 py-1 rounded-lg border transition-colors',
+          className={[!editing ? '' : 'ml-auto', 'text-[11px] flex items-center gap-1 px-2 py-1 rounded-lg border transition-colors',
             showExt ? 'bg-slate-100 text-slate-600 border-slate-300' : 'text-gray-400 border-pln-border hover:text-pln-blue hover:border-pln-blue'].join(' ')}
           title="Tampilkan/sembunyikan koneksi ke lokasi luar (GI tak terdaftar)">
           {showExt ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />} Koneksi luar

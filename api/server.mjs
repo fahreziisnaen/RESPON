@@ -7,6 +7,10 @@ import { dirname, join, extname } from 'path'
 import { fileURLToPath }  from 'url'
 import { mkdirSync, existsSync, unlink, readdirSync, statSync, writeFileSync, readFileSync } from 'fs'
 import { buildFlyerHtml } from './flyer-template.mjs'
+import gifenc from 'gifenc'
+import pkgPng from 'pngjs'
+const { GIFEncoder, quantize, applyPalette } = gifenc
+const { PNG } = pkgPng
 
 const __dirname   = dirname(fileURLToPath(import.meta.url))
 const UPLOADS_DIR = process.env.UPLOADS_DIR ?? join(__dirname, 'uploads')
@@ -549,6 +553,63 @@ app.post('/api/reports/pdf', requireAnyAuth, h(async (req, res) => {
       'Content-Length': pdf.length,
     })
     res.send(Buffer.from(pdf))
+  } finally {
+    await page.close()
+  }
+}))
+
+// ── SLD Global → GIF animasi (Puppeteer step SMIL + encode GIF) ─
+// Frontend kirim markup <svg> apa adanya; server menyusuri satu siklus
+// animasi dash (setCurrentTime) lalu screenshot tiap frame & encode GIF loop.
+app.post('/api/sld/gif', requireAnyAuth, h(async (req, res) => {
+  const { svg, vbW = 1100, vbH = 740, width = 900, frames = 18 } = req.body ?? {}
+  if (!svg || typeof svg !== 'string') return res.status(400).json({ error: 'svg wajib diisi' })
+
+  const W = Math.min(1200, Math.max(240, Math.round(width)))
+  const H = Math.max(1, Math.round(W * (vbH || 740) / (vbW || 1100)))
+  const N = Math.min(40, Math.max(6, Math.round(frames)))
+  const DUR = 0.9                       // detik — satu siklus animasi dash
+  const dt = DUR / N
+  const delay = Math.round(dt * 1000)   // ms per frame
+
+  const html = `<!doctype html><html><head><meta charset="utf-8"><style>
+    *{margin:0;padding:0;box-sizing:border-box} html,body{background:#fff}
+    svg{display:block;background:#fff}
+  </style></head><body>${svg}</body></html>`
+
+  const browser = await getPdfBrowser()
+  const page = await browser.newPage()
+  try {
+    await page.setViewport({ width: W, height: H, deviceScaleFactor: 1 })
+    await page.setContent(html, { waitUntil: 'load', timeout: 30000 })
+    await page.evaluate((w, h) => {
+      const s = document.querySelector('svg')
+      if (!s) return
+      s.setAttribute('width', String(w)); s.setAttribute('height', String(h))
+      s.pauseAnimations()
+    }, W, H)
+
+    const gif = GIFEncoder()
+    for (let i = 0; i < N; i++) {
+      await page.evaluate(t => { const s = document.querySelector('svg'); if (s) s.setCurrentTime(t) }, i * dt)
+      const shot = await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: W, height: H } })
+      const png = PNG.sync.read(Buffer.from(shot))
+      const rgba = new Uint8Array(png.data.buffer, png.data.byteOffset, png.data.length)
+      const palette = quantize(rgba, 256)
+      const index = applyPalette(rgba, palette)
+      gif.writeFrame(index, png.width, png.height, { palette, delay, repeat: i === 0 ? 0 : undefined })
+    }
+    gif.finish()
+    const bytes = Buffer.from(gif.bytes())
+    res.set({
+      'Content-Type': 'image/gif',
+      'Content-Disposition': 'attachment; filename="sld-global.gif"',
+      'Content-Length': bytes.length,
+    })
+    res.send(bytes)
+  } catch (e) {
+    console.error('[sld/gif] gagal:', e?.message || e)
+    res.status(500).json({ error: 'Gagal membuat GIF' })
   } finally {
     await page.close()
   }
