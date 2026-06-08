@@ -751,6 +751,35 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
 
   const stColors = { trip: '#dc2626', alarm: '#ea580c', waspada: '#d97706', normal: '#16a34a' }
 
+  // Geometri satu line internal (dipakai utk gambar path & overlay handle seret).
+  const lineGeom = (conn: GlobalConn) => {
+    const A = giPos[conn.giA]; const B = giPos[conn.giB]
+    if (!A || !B) return null
+    const adj = layout['ln:' + conn.key] || {}
+    const wA = busW[conn.giA] ?? GND_W, wB = busW[conn.giB] ?? GND_W
+    const tA = clamp((tapAt[`${conn.key}@${conn.giA}`] ?? A.cx) + (adj.ax ?? 0), A.cx - wA/2 + 6, A.cx + wA/2 - 6)
+    const tB = clamp((tapAt[`${conn.key}@${conn.giB}`] ?? B.cx) + (adj.bx ?? 0), B.cx - wB/2 + 6, B.cx + wB/2 - 6)
+    const sameRow = Math.abs(A.cy - B.cy) < 44
+    const baseMid = sameRow ? Math.min(A.cy, B.cy) - 36 : (A.cy + B.cy) / 2
+    const midY = baseMid + (adj.off ?? 0)
+    return { A, B, tA, tB, midY, adj }
+  }
+
+  // Label nama bay di cabang dekat rel: prefix "Ke" bila mengirim (daya>0), "Dari" bila menerima.
+  // Teks ditulis vertikal & menjauhi rel + halo putih (seragam utk line lokasi & koneksi luar).
+  const branchLabel = (name: string, daya: number, tx: number, busY: number, midY: number) => {
+    const toMid = Math.sign(midY - busY) || -1
+    const ly = busY + toMid * 14
+    const dir = daya > 0 ? 'Ke' : 'Dari'
+    const anchor = toMid > 0 ? 'end' : 'start'
+    return (
+      <g transform={`rotate(-90 ${tx} ${ly})`}>
+        <text x={tx} y={ly + 11} textAnchor={anchor} fontSize={6.2} fontWeight="700"
+          stroke="#ffffff" strokeWidth={2.4} paintOrder="stroke" fill="#475569">{dir} {shortBay(name)}</text>
+      </g>
+    )
+  }
+
   // Buka modal benarkan-pasangan: isi pilihan awal dari override / auto.
   const openPairModal = (conn: GlobalConn) => {
     const init: Record<string, string> = {}
@@ -852,22 +881,14 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
 
           {/* ── Koneksi per sirkit (line) TL Bay — mencabang dari rel ke rel ── */}
           {internal.map(conn => {
-            const A = giPos[conn.giA]; const B = giPos[conn.giB]
-            if (!A || !B) return null
+            const geo = lineGeom(conn)
+            if (!geo) return null
+            const { A, B, tA, tB, midY } = geo
             // Sisi PENGIRIM (source). Line 2-arah: cukup tampilkan data pengirim.
             const sideOf = (g: string): SideRead | null => conn.sideA?.gi === g ? conn.sideA : conn.sideB?.gi === g ? conn.sideB : null
             const sender = sideOf(conn.source) ?? conn.sideA ?? conn.sideB
             const persenShown = sender?.persen ?? conn.persen
             const col = connColor(persenShown)
-            const adj = layout['ln:' + conn.key] || {}
-            const wA = busW[conn.giA] ?? GND_W, wB = busW[conn.giB] ?? GND_W
-            // Tap auto + geseran user (kiri-kanan), dibatasi tetap di rel.
-            const tA = clamp((tapAt[`${conn.key}@${conn.giA}`] ?? A.cx) + (adj.ax ?? 0), A.cx - wA/2 + 6, A.cx + wA/2 - 6)
-            const tB = clamp((tapAt[`${conn.key}@${conn.giB}`] ?? B.cx) + (adj.bx ?? 0), B.cx - wB/2 + 6, B.cx + wB/2 - 6)
-
-            const sameRow = Math.abs(A.cy - B.cy) < 44
-            const baseMid = sameRow ? Math.min(A.cy, B.cy) - 36 : (A.cy + B.cy) / 2
-            const midY = baseMid + (adj.off ?? 0)
             const d = `M ${tA} ${A.cy} L ${tA} ${midY} L ${tB} ${midY} L ${tB} ${B.cy}`
 
             // Panah arah aliran: di stub menuju rel TUJUAN (sink), mendekat ke relnya
@@ -888,23 +909,10 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
             const mlw = midText.length * 4.2 + 12
             const cxm = (tA + tB) / 2
 
-            // Label ujung dekat tiap rel: nama bay (tanpa prefix "TL Bay … kV") + Arus,
-            // ditulis VERTIKAL sepanjang cabang (seperti SLD asli) agar tidak tumpang tindih.
-            // Nama bay diberi prefix arah: "Ke" bila daya keluar (kirim), "Dari" bila masuk.
-            // Teks digeser ke samping stub (perpendikular) supaya tidak menumpuk dengan line.
-            const endLabel = (side: SideRead | null, tx: number, busY: number) => {
-              if (!side) return null
-              const toMid = Math.sign(midY - busY) || -1
-              const ly = busY + toMid * 14                  // jangkar dgn jarak dari rel
-              const dir = side.daya > 0 ? 'Ke' : 'Dari'
-              const anchor = toMid > 0 ? 'end' : 'start'    // teks tumbuh MENJAUHI rel lokasi
-              return (
-                <g transform={`rotate(-90 ${tx} ${ly})`}>
-                  <text x={tx} y={ly + 11} textAnchor={anchor} fontSize={6.2} fontWeight="700"
-                    stroke="#ffffff" strokeWidth={2.4} paintOrder="stroke" fill="#475569">{dir} {shortBay(side.name)}</text>
-                </g>
-              )
-            }
+            // Nama line: tampilkan SATU label di sisi pengirim. 2-arah → selalu "Ke <partner>";
+            // 1-arah → "Ke" bila sisi pelapor mengirim, "Dari" bila menerima (ikut tanda daya).
+            const senderTap = sender ? (sender.gi === conn.giA ? tA : tB) : tA
+            const senderCy  = sender ? (sender.gi === conn.giA ? A.cy : B.cy) : A.cy
 
             return (
               <g key={conn.key} onDoubleClick={() => openPairModal(conn)} style={{ cursor: 'pointer' }}>
@@ -922,22 +930,9 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
                   <rect x={cxm - mlw/2} y={midY - 8} width={mlw} height={15} rx={3} fill="white" stroke={col} strokeWidth={0.5} opacity={0.96} />
                   <text x={cxm} y={midY + 3.5} textAnchor="middle" fontSize={7} fontWeight="700" fill={col}>{midText}</text>
                 </>}
-                {endLabel(conn.sideA, tA, A.cy)}
-                {endLabel(conn.sideB, tB, B.cy)}
+                {sender && branchLabel(sender.name, sender.daya, senderTap, senderCy, midY)}
                 {/* panah arah aliran (di atas semua, dekat rel tujuan) */}
                 <polygon points={pts} fill={col} />
-                {/* area seret (mode edit): stub kiri/kanan → geser tap kiri-kanan; mendatar → geser atas-bawah */}
-                {editing && <>
-                  <line x1={tA} y1={A.cy} x2={tA} y2={midY} stroke="transparent" strokeWidth={22}
-                    style={{ cursor: 'ew-resize' }}
-                    onPointerDown={e => beginDrag(e, { kind: 'tapA', id: 'ln:' + conn.key, v0: adj.ax ?? 0, v1: 0 })} />
-                  <line x1={tB} y1={B.cy} x2={tB} y2={midY} stroke="transparent" strokeWidth={22}
-                    style={{ cursor: 'ew-resize' }}
-                    onPointerDown={e => beginDrag(e, { kind: 'tapB', id: 'ln:' + conn.key, v0: adj.bx ?? 0, v1: 0 })} />
-                  <line x1={tA} y1={midY} x2={tB} y2={midY} stroke="transparent" strokeWidth={22}
-                    style={{ cursor: 'ns-resize' }}
-                    onPointerDown={e => beginDrag(e, { kind: 'line', id: 'ln:' + conn.key, v0: adj.off ?? 0, v1: 0 })} />
-                </>}
               </g>
             )
           })}
@@ -973,12 +968,14 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
                 </text>
                 {/* Trafo menggantung di bawah rel */}
                 <GiTrafoSvg x={cx} trafos={gi.trafo} busBottom={cy} width={w} />
-                {/* Handle panjangkan rel (mode edit) */}
-                {editing && (
-                  <rect x={x2 - 4} y={cy - 5} width={10} height={10} rx={2} fill="white" stroke={busColor} strokeWidth={1.5}
-                    style={{ cursor: 'ew-resize' }}
+                {/* Mode edit: pita seret (pindah) sepanjang rel + handle panjangkan di ujung (area tangkap besar) */}
+                {editing && <>
+                  <rect x={x1} y={cy - 8} width={w} height={16} fill="transparent" style={{ cursor: 'grab' }}
+                    onPointerDown={e => beginDrag(e, { kind: 'move', id: gi.gi, v0: cx, v1: cy })} />
+                  <rect x={x2 - 8} y={cy - 14} width={30} height={28} fill="transparent" style={{ cursor: 'ew-resize' }}
                     onPointerDown={e => beginDrag(e, { kind: 'resize', id: gi.gi, v0: w, v1: 0 })} />
-                )}
+                  <rect x={x2 - 5} y={cy - 6} width={12} height={12} rx={2} fill="white" stroke={busColor} strokeWidth={1.5} style={{ pointerEvents: 'none' }} />
+                </>}
               </g>
             )
           })}
@@ -1014,7 +1011,7 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
                   const aY = toNode ? node.cy : src.cy
                   const adir = Math.sign(aY - midY) || 1
                   const aPts = `${aX},${aY - adir*2} ${aX-4.5},${aY - adir*11} ${aX+4.5},${aY - adir*11}`
-                  const label = `${c.circuit ? `L${c.circuit} ` : ''}${c.daya > 0 ? '+' : ''}${c.daya.toFixed(0)}MW · ${c.arus.toFixed(0)}A`
+                  const label = `${c.daya > 0 ? '+' : ''}${c.daya.toFixed(0)}MW · ${c.arus.toFixed(0)}A · ${c.persen.toFixed(0)}%`
                   const lw = label.length * 4.2 + 8
                   const mx = (tap + eTap) / 2
                   return (
@@ -1030,6 +1027,8 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
                       <polygon points={aPts} fill={col} />
                       <rect x={mx - lw/2} y={midY - 7} width={lw} height={14} rx={3} fill="white" stroke={col} strokeWidth={0.4} opacity={0.95} />
                       <text x={mx} y={midY + 3} textAnchor="middle" fontSize={6.5} fontWeight="700" fill={col}>{label}</text>
+                      {/* Nama line di sisi sumber — seragam dgn line lokasi (Ke/Dari) */}
+                      {branchLabel(c.bayName, c.daya, tap, src.cy, midY)}
                       {/* area seret (mode edit): stub sumber/luar = geser kiri-kanan; mendatar = geser atas-bawah */}
                       {editing && <>
                         <line x1={tap} y1={src.cy} x2={tap} y2={midY} stroke="transparent" strokeWidth={22}
@@ -1051,13 +1050,36 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
                   style={{ cursor: editing ? 'grab' : 'pointer' }}>
                   <text x={node.cx} y={node.cy - 11} textAnchor="middle" fontSize={nameFs} fontWeight="800" fill="#475569">{g.label}</text>
                   <line x1={ex1} y1={node.cy} x2={ex2} y2={node.cy} stroke={busColor} strokeWidth={6} strokeLinecap="round" strokeDasharray="7 3" />
-                  {/* Handle panjangkan rel luar (mode edit) */}
-                  {editing && (
-                    <rect x={ex2 - 4} y={node.cy - 5} width={10} height={10} rx={2} fill="white" stroke={busColor} strokeWidth={1.5}
-                      style={{ cursor: 'ew-resize' }}
+                  {/* Mode edit: pita seret (pindah) + handle panjangkan ujung (area tangkap besar) */}
+                  {editing && <>
+                    <rect x={ex1} y={node.cy - 8} width={nw} height={16} fill="transparent" style={{ cursor: 'grab' }}
+                      onPointerDown={e => beginDrag(e, { kind: 'move', id: 'ext:' + g.destName, v0: node.cx, v1: node.cy })} />
+                    <rect x={ex2 - 8} y={node.cy - 14} width={30} height={28} fill="transparent" style={{ cursor: 'ew-resize' }}
                       onPointerDown={e => beginDrag(e, { kind: 'resize', id: 'ext:' + g.destName, v0: g.w, v1: 0 })} />
-                  )}
+                    <rect x={ex2 - 5} y={node.cy - 6} width={12} height={12} rx={2} fill="white" stroke={busColor} strokeWidth={1.5} style={{ pointerEvents: 'none' }} />
+                  </>}
                 </g>
+              </g>
+            )
+          })}
+
+          {/* ── Overlay handle seret line internal (paling atas agar tak tertutup rel/eksternal) ── */}
+          {editing && internal.map(conn => {
+            const geo = lineGeom(conn); if (!geo) return null
+            const { A, B, tA, tB, midY, adj } = geo
+            const gapA = Math.sign(midY - A.cy) * 10   // sisakan celah di rel agar rel tetap bisa diseret
+            const gapB = Math.sign(midY - B.cy) * 10
+            return (
+              <g key={'lh:' + conn.key}>
+                <line x1={tA} y1={A.cy + gapA} x2={tA} y2={midY} stroke="transparent" strokeWidth={24}
+                  style={{ cursor: 'ew-resize' }}
+                  onPointerDown={e => beginDrag(e, { kind: 'tapA', id: 'ln:' + conn.key, v0: adj.ax ?? 0, v1: 0 })} />
+                <line x1={tB} y1={B.cy + gapB} x2={tB} y2={midY} stroke="transparent" strokeWidth={24}
+                  style={{ cursor: 'ew-resize' }}
+                  onPointerDown={e => beginDrag(e, { kind: 'tapB', id: 'ln:' + conn.key, v0: adj.bx ?? 0, v1: 0 })} />
+                <line x1={tA} y1={midY} x2={tB} y2={midY} stroke="transparent" strokeWidth={24}
+                  style={{ cursor: 'ns-resize' }}
+                  onPointerDown={e => beginDrag(e, { kind: 'line', id: 'ln:' + conn.key, v0: adj.off ?? 0, v1: 0 })} />
               </g>
             )
           })}
