@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { format } from 'date-fns'
-import { AlertTriangle, Plus, Trash2, Save, CheckCircle2, Loader2, Upload, Image, LayoutGrid, CloudRain, Pencil, Video, UserCheck, RotateCcw } from 'lucide-react'
+import { AlertTriangle, Plus, Trash2, Save, CheckCircle2, Loader2, Upload, Image, LayoutGrid, CloudRain, Pencil, Video, UserCheck, RotateCcw, ChevronUp, ChevronDown } from 'lucide-react'
 import { readDraft, useFormDraft } from '../hooks/useFormDraft'
 import type { DataMaster, TemuanFormData, TemuanItem } from '../types'
 import { generateTemuan } from '../lib/templates'
@@ -73,6 +73,13 @@ export function TemuanPage({
   const removeItem = (id: string) => set({ tindakLanjut: form.tindakLanjut.filter(i => i.id !== id) })
   const updateItem = (id: string, patch: Partial<TemuanItem>) =>
     set({ tindakLanjut: form.tindakLanjut.map(i => i.id === id ? { ...i, ...patch } : i) })
+  const moveItem = (idx: number, dir: -1 | 1) => {
+    const j = idx + dir
+    if (j < 0 || j >= form.tindakLanjut.length) return
+    const next = [...form.tindakLanjut]
+    ;[next[idx], next[j]] = [next[j], next[idx]]
+    set({ tindakLanjut: next })
+  }
 
   const handleFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? [])
@@ -290,6 +297,16 @@ export function TemuanPage({
                   >
                     ✅
                   </button>
+                  <div className="flex flex-col flex-shrink-0">
+                    <button type="button" onClick={() => moveItem(idx, -1)} disabled={idx === 0} title="Naikkan"
+                      className="h-4 w-5 flex items-center justify-center text-gray-300 hover:text-pln-blue transition-colors disabled:opacity-30 disabled:hover:text-gray-300">
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button type="button" onClick={() => moveItem(idx, 1)} disabled={idx === form.tindakLanjut.length - 1} title="Turunkan"
+                      className="h-4 w-5 flex items-center justify-center text-gray-300 hover:text-pln-blue transition-colors disabled:opacity-30 disabled:hover:text-gray-300">
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                   {form.tindakLanjut.length > 1 && (
                     <button type="button" onClick={() => removeItem(item.id)} className="text-red-400 hover:text-red-600 flex-shrink-0">
                       <Trash2 className="h-3.5 w-3.5" />

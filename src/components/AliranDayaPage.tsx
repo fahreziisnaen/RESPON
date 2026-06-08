@@ -603,7 +603,10 @@ type DragState = { kind: 'move' | 'resize' | 'line' | 'tapA' | 'tapB'; id: strin
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 /** Buang prefix "TL Bay 150 kV " → sisakan "SUTT Waru 1". */
-const shortBay = (name: string) => name.replace(/^\s*TL\s*Bay\s*\d+\s*kV\s*/i, '').trim() || name
+const shortBay = (name: string) => name
+  .replace(/^\s*TL\s*Bay\s*\d+\s*kV\s*/i, '')
+  .replace(/^\s*(SUTT|SKTT|SUTM|SKTM|SKLT|SUTET|SUTTAS|SKLT)\s+/i, '')
+  .trim() || name
 /** Nama GI ringkas: buang prefix "GI/GIS NNkV " → "Darmogrande". */
 const shortGi = (name: string) => name.replace(/^\s*GIS?\s*\d+\s*kV\s*/i, '').replace(/^\s*GIS?\s+/i, '').trim() || name
 function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {

@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { format } from 'date-fns'
 import {
-  ClipboardList, Plus, Trash2, Upload, Image, Save, CheckCircle2, Loader2, LayoutGrid, Pencil, CloudRain, Users, RotateCcw,
+  ClipboardList, Plus, Trash2, Upload, Image, Save, CheckCircle2, Loader2, LayoutGrid, Pencil, CloudRain, Users, RotateCcw, ChevronUp, ChevronDown,
 } from 'lucide-react'
 import { readDraft, useFormDraft } from '../hooks/useFormDraft'
 import type {
@@ -91,6 +91,14 @@ export function LaporanPekerjaanPage({
 
   const updateItem = (id: string, patch: Partial<PekerjaanItem>) =>
     set({ items: form.items.map(i => i.id === id ? { ...i, ...patch } : i) })
+
+  const moveItem = (idx: number, dir: -1 | 1) => {
+    const j = idx + dir
+    if (j < 0 || j >= form.items.length) return
+    const next = [...form.items]
+    ;[next[idx], next[j]] = [next[j], next[idx]]
+    set({ items: next })
+  }
 
   const handleFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? [])
@@ -376,12 +384,25 @@ export function LaporanPekerjaanPage({
                 <div key={item.id} className="rounded-xl border border-pln-border bg-pln-surface p-3 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-gray-500">Langkah {idx + 1}</span>
-                    {form.items.length > 1 && (
-                      <button type="button" onClick={() => removeItem(item.id)}
-                        className="h-6 w-6 flex items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-500 transition-colors">
-                        <Trash2 className="h-3.5 w-3.5" />
+                    <div className="flex items-center gap-0.5">
+                      <button type="button" onClick={() => moveItem(idx, -1)} disabled={idx === 0}
+                        title="Naikkan"
+                        className="h-6 w-6 flex items-center justify-center rounded-lg text-gray-400 hover:bg-pln-blue/10 hover:text-pln-blue transition-colors disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-gray-400">
+                        <ChevronUp className="h-3.5 w-3.5" />
                       </button>
-                    )}
+                      <button type="button" onClick={() => moveItem(idx, 1)} disabled={idx === form.items.length - 1}
+                        title="Turunkan"
+                        className="h-6 w-6 flex items-center justify-center rounded-lg text-gray-400 hover:bg-pln-blue/10 hover:text-pln-blue transition-colors disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-gray-400">
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      </button>
+                      {form.items.length > 1 && (
+                        <button type="button" onClick={() => removeItem(item.id)}
+                          title="Hapus"
+                          className="h-6 w-6 flex items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-500 transition-colors">
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <input
                     value={item.pekerjaan}

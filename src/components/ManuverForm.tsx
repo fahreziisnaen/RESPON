@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { format } from 'date-fns'
-import { Zap, Users, Briefcase, FileText, Save, CheckCircle2, Plus, Loader2, Trash2, Pencil, Upload, Image, LayoutGrid, RotateCcw } from 'lucide-react'
+import { Zap, Users, Briefcase, FileText, Save, CheckCircle2, Plus, Loader2, Trash2, Pencil, Upload, Image, LayoutGrid, RotateCcw, ChevronUp, ChevronDown } from 'lucide-react'
 import { readDraft, useFormDraft } from '../hooks/useFormDraft'
 import type { DataMaster, ManuverFormData, ManuverJenis, ManualStep, ManuverAksi } from '../types'
 import { generateManuver } from '../lib/templates'
@@ -479,13 +479,42 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
                         }}
                         className="w-24 min-w-0 h-7 rounded-lg border border-pln-border bg-white px-2 text-xs focus:outline-none focus:ring-2 focus:ring-pln-blue/30 flex-shrink-0"
                       />
-                      <button
-                        type="button"
-                        onClick={() => set({ manualSteps: form.manualSteps.filter((_, i) => i !== idx) })}
-                        className="ml-auto h-7 w-7 flex items-center justify-center rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors flex-shrink-0"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="ml-auto flex items-center gap-0.5 flex-shrink-0">
+                        <button
+                          type="button"
+                          title="Naikkan"
+                          disabled={idx === 0}
+                          onClick={() => {
+                            const updated = [...form.manualSteps]
+                            ;[updated[idx - 1], updated[idx]] = [updated[idx], updated[idx - 1]]
+                            set({ manualSteps: updated })
+                          }}
+                          className="h-7 w-7 flex items-center justify-center rounded-lg text-gray-300 hover:text-pln-blue hover:bg-pln-blue/10 transition-colors disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-gray-300"
+                        >
+                          <ChevronUp className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Turunkan"
+                          disabled={idx === form.manualSteps.length - 1}
+                          onClick={() => {
+                            const updated = [...form.manualSteps]
+                            ;[updated[idx + 1], updated[idx]] = [updated[idx], updated[idx + 1]]
+                            set({ manualSteps: updated })
+                          }}
+                          className="h-7 w-7 flex items-center justify-center rounded-lg text-gray-300 hover:text-pln-blue hover:bg-pln-blue/10 transition-colors disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-gray-300"
+                        >
+                          <ChevronDown className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Hapus"
+                          onClick={() => set({ manualSteps: form.manualSteps.filter((_, i) => i !== idx) })}
+                          className="h-7 w-7 flex items-center justify-center rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
                     <input
                       value={step.namaAlat}
