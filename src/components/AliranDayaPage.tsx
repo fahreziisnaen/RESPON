@@ -967,14 +967,16 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
                 {g.conns.map((c, i) => {
                   const src = giPos[c.gi]; if (!src) return null
                   const sW = busW[c.gi]; const col = connColor(c.persen)
-                  // sebar tap di sepanjang rel luar (tidak menyatu di satu titik)
-                  const eTap = clamp(ex1 + 8 + (n === 1 ? (nw-16)/2 : (i/(n-1))*(nw-16)), ex1 + 6, ex2 - 6)
+                  const lnId = 'extln:' + c.gi + '|' + c.bayName
+                  const adj = layout[lnId] || {}
+                  // sebar tap di sepanjang rel luar (tidak menyatu di satu titik) + geseran user
+                  const eTap = clamp(ex1 + 8 + (n === 1 ? (nw-16)/2 : (i/(n-1))*(nw-16)) + (adj.bx ?? 0), ex1 + 6, ex2 - 6)
                   // Tap sisi sumber juga disebar — jangan menyatu di satu titik saat
                   // di-clamp ke tepi rel (kasus "2 line ujungnya jadi 1").
                   const sL = src.cx - sW/2 + 8, sR = src.cx + sW/2 - 8
                   const sSpread = Math.min(14, (sR - sL) / Math.max(n, 1))
-                  const tap = clamp(clamp(node.cx, sL, sR) + (i - (n-1)/2) * sSpread, sL, sR)
-                  const midY = (src.cy + node.cy) / 2 + (i - (n-1)/2) * 6
+                  const tap = clamp(clamp(node.cx, sL, sR) + (i - (n-1)/2) * sSpread + (adj.ax ?? 0), sL, sR)
+                  const midY = (src.cy + node.cy) / 2 + (i - (n-1)/2) * 6 + (adj.off ?? 0)
                   const d = `M ${tap} ${src.cy} L ${tap} ${midY} L ${eTap} ${midY} L ${eTap} ${node.cy}`
                   const toNode = c.daya > 0   // keluar dari GI → mengalir ke lokasi luar
                   // panah masuk ke sink (rel luar bila keluar, rel sumber bila masuk)
@@ -996,6 +998,18 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
                       <polygon points={aPts} fill={col} />
                       <rect x={mx - lw/2} y={midY - 7} width={lw} height={14} rx={3} fill="white" stroke={col} strokeWidth={0.4} opacity={0.95} />
                       <text x={mx} y={midY + 3} textAnchor="middle" fontSize={6.5} fontWeight="700" fill={col}>{label}</text>
+                      {/* area seret (mode edit): stub sumber/luar = geser kiri-kanan; mendatar = geser atas-bawah */}
+                      {editing && <>
+                        <line x1={tap} y1={src.cy} x2={tap} y2={midY} stroke="transparent" strokeWidth={22}
+                          style={{ cursor: 'ew-resize' }}
+                          onPointerDown={e => beginDrag(e, { kind: 'tapA', id: lnId, v0: adj.ax ?? 0, v1: 0 })} />
+                        <line x1={eTap} y1={node.cy} x2={eTap} y2={midY} stroke="transparent" strokeWidth={22}
+                          style={{ cursor: 'ew-resize' }}
+                          onPointerDown={e => beginDrag(e, { kind: 'tapB', id: lnId, v0: adj.bx ?? 0, v1: 0 })} />
+                        <line x1={tap} y1={midY} x2={eTap} y2={midY} stroke="transparent" strokeWidth={22}
+                          style={{ cursor: 'ns-resize' }}
+                          onPointerDown={e => beginDrag(e, { kind: 'line', id: lnId, v0: adj.off ?? 0, v1: 0 })} />
+                      </>}
                     </g>
                   )
                 })}
