@@ -135,7 +135,7 @@ Satu user admin_gi dapat ditugaskan ke lebih dari satu GI (dipisah koma di field
 │   ├── package.json
 │   └── Dockerfile                     # Multi-stage: Node 20 builder → Node 20 Alpine
 ├── public/
-│   ├── RESPON.jpg                     # Logo aplikasi
+│   ├── RESPON.png                     # Logo aplikasi
 │   ├── icons/                         # Icon PNG per modul dashboard (256×256)
 │   ├── favicon.svg
 │   └── manifest.json

@@ -304,7 +304,7 @@ export default function App() {
         <div className="flex items-center justify-between px-5 h-20 border-b border-white/10 flex-shrink-0">
           <div className="flex items-center gap-3">
             <div className="h-11 w-11 rounded-xl bg-white flex items-center justify-center flex-shrink-0 shadow-card p-0.5 overflow-hidden">
-              <img src="/RESPON.jpg" className="h-full w-full object-cover rounded-lg" alt="logo" />
+              <img src="/RESPON.png" className="h-full w-full object-cover rounded-lg" alt="logo" />
             </div>
             <div>
               <p className="text-white font-extrabold text-sm leading-none tracking-wide">RESPON</p>
@@ -412,7 +412,7 @@ export default function App() {
               </button>
               <div className="flex items-center gap-2.5 flex-1 min-w-0">
                 <div className="h-9 w-9 rounded-xl overflow-hidden flex-shrink-0 ring-1 ring-white/20 shadow-md">
-                  <img src="/RESPON.jpg" className="h-full w-full object-cover" alt="logo" />
+                  <img src="/RESPON.png" className="h-full w-full object-cover" alt="logo" />
                 </div>
                 <div className="min-w-0">
                   <p className="text-white font-extrabold text-sm leading-none tracking-widest">RESPON</p>

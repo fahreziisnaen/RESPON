@@ -64,7 +64,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
           {/* Logo mark */}
           <div className="flex items-center gap-3 mb-12">
             <div className="h-12 w-12 rounded-xl bg-white flex items-center justify-center flex-shrink-0 shadow-card overflow-hidden ring-2 ring-white/30 ring-offset-2 ring-offset-transparent">
-              <img src="/RESPON.jpg" className="h-full w-full object-cover" alt="logo" />
+              <img src="/RESPON.png" className="h-full w-full object-cover" alt="logo" />
             </div>
             <p className="text-white font-extrabold text-2xl leading-none tracking-widest">RESPON</p>
           </div>
@@ -107,7 +107,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
           {/* Mobile brand */}
           <div className="lg:hidden text-center mb-8">
             <div className="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-white mb-4 shadow-card-md overflow-hidden ring-2 ring-pln-blue/25 ring-offset-2 ring-offset-pln-surface">
-              <img src="/RESPON.jpg" className="h-full w-full object-cover" alt="logo" />
+              <img src="/RESPON.png" className="h-full w-full object-cover" alt="logo" />
             </div>
             <p className="text-pln-navy font-extrabold text-xl leading-none tracking-wide">RESPON</p>
             <p className="text-pln-blue font-bold text-xs leading-snug mt-1 tracking-wider uppercase">Rekap Evaluasi Sistem &amp; Pelaporan Operasional</p>

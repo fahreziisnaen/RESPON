@@ -15,7 +15,7 @@ interface Props {
 export function ReportCover({ periodeLabel, title, subtitle, scopeLine, from, to, note }: Props) {
   return (
     <div className="report-cover" style={{ textAlign: 'center', padding: '60px 40px' }}>
-      <img src="/RESPON.jpg" alt="RESPON" style={{ height: 90, width: 90, objectFit: 'cover', borderRadius: 18, display: 'inline-block' }} />
+      <img src="/RESPON.png" alt="RESPON" style={{ height: 90, width: 90, objectFit: 'cover', borderRadius: 18, display: 'inline-block' }} />
       <p style={{ fontSize: 13, color: '#6b7280', letterSpacing: 2, margin: '20px 0 0', textTransform: 'uppercase' }}>Laporan Operasional Gardu Induk</p>
       <h1 style={{ fontSize: 34, fontWeight: 800, margin: '10px 0 2px', color: '#0f172a' }}>{title ?? `Jurnal Beban ${periodeLabel}`}</h1>
       <h2 style={{ fontSize: 22, fontWeight: 700, color: '#2563eb', margin: '0 0 6px' }}>{subtitle}</h2>

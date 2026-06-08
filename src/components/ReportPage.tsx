@@ -1,7 +1,8 @@
 import { useState, useRef, useMemo, useEffect } from 'react'
 import { format, subDays, startOfMonth } from 'date-fns'
-import { FileBarChart, Download, Loader2, CalendarDays, Database, ClipboardList } from 'lucide-react'
+import { FileBarChart, Download, Loader2, CalendarDays, Database, ClipboardList, Image as ImageIcon, Send } from 'lucide-react'
 import type { ReportPeriode, ReportBebanRecord, ReportThresholds } from '../types'
+import { renderBebanFlyer, type BebanFlyerData } from '../lib/beban-flyer'
 import { SearchableSelect } from './ui/SearchableSelect'
 import { fetchReportBeban, fetchReportBebanBatch } from '../lib/report-api'
 import { computeReport, type ReportComputed } from '../lib/reports/compute'
@@ -43,12 +44,35 @@ type Result =
   | { kind: 'rekap'; rekap: RekapData; narrative: string[]; recommendations: string[] }
   | { kind: 'detail-all'; items: DetailItem[] }
   | { kind: 'daily'; gi: string; tanggal: string; records: ReportBebanRecord[]; recommendations: string[] }
-  | { kind: 'daily-rekap'; tanggal: string; waktu?: string; rekap: RekapData; narrative: string[]; recommendations: string[] }
+  | { kind: 'daily-rekap'; tanggal: string; waktu?: string; rekap: RekapData; aliran: { masuk: number; keluar: number; trafo: number }; narrative: string[]; recommendations: string[] }
   | { kind: 'daily-detail'; tanggal: string; items: DailyItem[] }
 
 function buildSingle(gi: string, records: ReportBebanRecord[], thr: ReportThresholds): SingleData {
   const computed = computeReport(records, gi, thr)
   return { computed, narrative: generateNarrative(computed), recommendations: generateRecommendations(computed) }
+}
+
+/**
+ * Total aliran daya snapshot lintas GI untuk flyer: per GI ambil 1 record representatif
+ * (cocok jam representatif, jika tidak ambil terakhir), lalu jumlahkan.
+ * Konvensi MW penghantar: − = MASUK (dari transmisi), + = KELUAR (ke transmisi).
+ * Trafo = total daya ke distribusi (magnitudo).
+ */
+function computeAliranTotals(batch: { gi: string; records: ReportBebanRecord[] }[], waktuRep?: string) {
+  let masuk = 0, keluar = 0, trafo = 0
+  for (const { records } of batch) {
+    if (!records.length) continue
+    let rep = waktuRep ? records.find(r => (r.waktu || '').slice(0, 5) === waktuRep) : undefined
+    if (!rep) rep = [...records].sort((a, b) => (a.waktu || '').localeCompare(b.waktu || ''))[records.length - 1]
+    if (!rep) continue
+    for (const p of rep.penghantar) {
+      const d = Number(p.daya) || 0
+      if (d < 0) masuk += -d; else keluar += d
+    }
+    for (const t of rep.trafo) trafo += Math.abs(Number(t.daya) || 0)
+  }
+  const r1 = (n: number) => Math.round(n * 10) / 10
+  return { masuk: r1(masuk), keluar: r1(keluar), trafo: r1(trafo) }
 }
 
 const inputCls = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors'
@@ -74,6 +98,9 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
   const [result, setResult] = useState<Result | null>(null)
   const [waPreparing, setWaPreparing] = useState(false)
   const [waPhase, setWaPhase] = useState<'pdf' | 'upload' | 'opening'>('pdf')
+  const [flyerUrl, setFlyerUrl] = useState<string | null>(null)
+  const [flyerBusy, setFlyerBusy] = useState(false)
+  const [flyerErr, setFlyerErr] = useState('')
 
   const docRef = useRef<HTMLDivElement>(null)
   const previewOuterRef = useRef<HTMLDivElement>(null)
@@ -145,7 +172,7 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
   }
 
   const handleGenerate = async () => {
-    setError(''); setResult(null); setLoading(true)
+    setError(''); setResult(null); setLoading(true); setFlyerUrl(null); setFlyerErr('')
     try {
       if (reportKind === 'harian') {
         const filterSesi = <T extends { sesi: 'pagi' | 'malam' | null }>(recs: T[]) =>
@@ -182,7 +209,8 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
               for (const r of records)
                 if (r.waktu) freq.set(r.waktu, (freq.get(r.waktu) ?? 0) + 1)
             const waktuRep = [...freq.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]?.slice(0, 5)
-            setResult({ kind: 'daily-rekap', tanggal: tanggalHarian, waktu: waktuRep, rekap, narrative: generateRekapNarrative(rekap, scopeName), recommendations: generateRekapRecommendations(rekap) })
+            const aliran = computeAliranTotals(batch, waktuRep)
+            setResult({ kind: 'daily-rekap', tanggal: tanggalHarian, waktu: waktuRep, rekap, aliran, narrative: generateRekapNarrative(rekap, scopeName), recommendations: generateRekapRecommendations(rekap) })
           } else {
             setResult({ kind: 'daily-detail', tanggal: tanggalHarian, items: batch })
           }
@@ -259,6 +287,63 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
     : waPhase === 'upload'
     ? 'Mengunggah PDF ke server…'
     : 'Membuka daftar penerima…'
+
+  // ── Flyer Rekap Beban (Harian · Rekap Semua GI) ──
+  const buildBebanFlyerData = (r: Extract<Result, { kind: 'daily-rekap' }>): BebanFlyerData => {
+    const rows = r.rekap.rows
+    const tp = r.rekap.topPenghantar[0]
+    const tt = r.rekap.topTrafo[0]
+    const suhuTop = rows.filter(x => x.suhu && x.suhu.value > 0).sort((a, b) => b.suhu!.value - a.suhu!.value)[0]
+    return {
+      subtitle: (ultgName || scopeName || '').toUpperCase(),
+      tanggalText: fmtDateLong(r.tanggal).toUpperCase(),
+      waktuText: r.waktu ? `${r.waktu} WIB` : '',
+      giCount: r.rekap.giCount,
+      dataCount: r.rekap.totalEntries,
+      aliran: r.aliran,
+      tertinggi: {
+        penghantar: tp ? { nama: tp.nama, gi: tp.gi, persen: tp.value, daya: tp.daya, warn: tp.status !== 'normal' } : undefined,
+        trafo: tt ? { nama: tt.nama, gi: tt.gi, persen: tt.value, daya: tt.daya, warn: tt.status !== 'normal' } : undefined,
+        suhu: suhuTop?.suhu ? { nama: suhuTop.suhu.nama, gi: suhuTop.gi, metric: suhuTop.suhu.metric, value: suhuTop.suhu.value } : undefined,
+      },
+      recommendations: r.recommendations,
+    }
+  }
+
+  const handleGenerateFlyer = async () => {
+    if (!result || result.kind !== 'daily-rekap' || flyerBusy) return
+    setFlyerBusy(true); setFlyerErr('')
+    try {
+      const url = await renderBebanFlyer(buildBebanFlyerData(result))
+      setFlyerUrl(`${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}`)
+    } catch (e) {
+      setFlyerErr(e instanceof Error ? e.message : 'Gagal membuat flyer')
+    } finally {
+      setFlyerBusy(false)
+    }
+  }
+
+  const handleDownloadFlyer = async () => {
+    if (!flyerUrl) return
+    try {
+      const resp = await fetch(flyerUrl)
+      const blob = await resp.blob()
+      const u = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = u
+      a.download = `Flyer_Rekap_Beban_${result?.kind === 'daily-rekap' ? result.tanggal : ''}.png`
+      document.body.appendChild(a); a.click(); a.remove()
+      URL.revokeObjectURL(u)
+    } catch {
+      setFlyerErr('Gagal mengunduh gambar')
+    }
+  }
+
+  const handleSendFlyerWa = () => {
+    if (!flyerUrl || !onSendViaGateway || result?.kind !== 'daily-rekap') return
+    const caption = `*REKAP BEBAN — ${(ultgName || scopeName).toUpperCase()}*\n📅 ${fmtDateLong(result.tanggal)}${result.waktu ? ` · ${result.waktu} WIB` : ''}`
+    onSendViaGateway(caption, flyerUrl)
+  }
 
   const categoryToggle = (
     <div className="card-section">
@@ -479,6 +564,43 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
         </>
         )}
       </div>
+
+      {/* Flyer Rekap Beban — hanya untuk Harian · Rekap Semua GI */}
+      {result?.kind === 'daily-rekap' && (
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-amber-50"><ImageIcon className="h-3.5 w-3.5 text-amber-600" /></div>
+            <span className="text-sm font-semibold text-gray-700">Flyer Rekap Beban</span>
+            <span className="ml-auto text-[11px] text-gray-400 hidden sm:inline">Gambar siap kirim ke WhatsApp</span>
+          </div>
+          <div className="card-section-body space-y-3">
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={handleGenerateFlyer} disabled={flyerBusy}
+                className="h-10 px-4 rounded-xl bg-pln-blue text-white text-sm font-semibold flex items-center gap-2 hover:bg-pln-blue-dark disabled:opacity-40">
+                {flyerBusy ? <><Loader2 className="h-4 w-4 animate-spin" /> Membuat Flyer…</> : <><ImageIcon className="h-4 w-4" /> {flyerUrl ? 'Buat Ulang Flyer' : 'Generate Flyer'}</>}
+              </button>
+              {flyerUrl && (
+                <button type="button" onClick={handleDownloadFlyer}
+                  className="h-10 px-4 rounded-xl bg-emerald-600 text-white text-sm font-semibold flex items-center gap-2 hover:bg-emerald-700">
+                  <Download className="h-4 w-4" /> Download PNG
+                </button>
+              )}
+              {flyerUrl && onSendViaGateway && (
+                <button type="button" onClick={handleSendFlyerWa}
+                  className="h-10 px-4 rounded-xl bg-green-600 text-white text-sm font-semibold flex items-center gap-2 hover:bg-green-700">
+                  <Send className="h-4 w-4" /> Kirim ke WA
+                </button>
+              )}
+            </div>
+            {flyerErr && <p className="text-xs text-red-500">{flyerErr}</p>}
+            {flyerUrl && (
+              <div className="rounded-xl overflow-hidden border border-pln-border bg-gray-50 inline-block max-w-[380px]">
+                <img src={flyerUrl} alt="Flyer Rekap Beban" className="w-full block" />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Kirim ke WhatsApp — PDF + teks Analisa Operasional */}
       {result && onSendViaGateway && (

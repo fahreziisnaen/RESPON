@@ -9,6 +9,7 @@ import { mkdirSync, existsSync, unlink, readdirSync, statSync, writeFileSync, re
 import { spawn } from 'child_process'
 import { tmpdir } from 'os'
 import { buildFlyerHtml } from './flyer-template.mjs'
+import { buildBebanFlyerHtml } from './beban-flyer-template.mjs'
 
 const __dirname   = dirname(fileURLToPath(import.meta.url))
 const UPLOADS_DIR = process.env.UPLOADS_DIR ?? join(__dirname, 'uploads')
@@ -669,6 +670,13 @@ const FLYER_ASSETS = {
   logo: fileDataUri('flyer-logo.png', 'image/png'),
   font: fileDataUri('Montserrat.ttf', 'font/ttf'),
 }
+// Aset flyer Rekap Beban (background + logo PLN + logo RESPON + font Montserrat).
+const BEBAN_ASSETS = {
+  bg:     fileDataUri('beban-bg.png', 'image/png'),
+  logo:   fileDataUri('flyer-logo.png', 'image/png'),
+  respon: fileDataUri('respon-logo.png', 'image/png'),
+  font:   fileDataUri('Montserrat.ttf', 'font/ttf'),
+}
 
 async function renderFlyerPng(p) {
   // Selaraskan foto (yang valid) dengan framing-nya (zoom/geser) per indeks.
@@ -719,6 +727,41 @@ async function persistFlyerUrl(recordId, url) {
     }
   }
 }
+
+// Render flyer Rekap Beban (Harian · Rekap Semua GI) — deterministik, 1024×1536.
+async function renderBebanFlyerPng(d) {
+  const html = buildBebanFlyerHtml(d, BEBAN_ASSETS)
+  const browser = await getPdfBrowser()
+  const page = await browser.newPage()
+  try {
+    await page.setViewport({ width: 1024, height: 1536, deviceScaleFactor: 2 })
+    await page.setContent(html, { waitUntil: 'load', timeout: 30000 })
+    await page.evaluate(async () => { if (document.fonts && document.fonts.ready) await document.fonts.ready })
+    await page.evaluate(() => { if (window.__run) window.__run() })
+    await page.evaluate(() => new Promise(r => setTimeout(r, 80)))
+    const el = await page.$('#canvas')
+    if (!el) throw new Error('Render gagal: elemen #canvas tidak ditemukan.')
+    const buf = await el.screenshot({ type: 'png' })
+    const filename = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}_beban.png`
+    writeFileSync(join(UPLOADS_DIR, filename), buf)
+    return `/api/uploads/${filename}`
+  } finally {
+    await page.close()
+  }
+}
+
+app.post('/api/flyer/beban/render', requireAnyAuth, h(async (req, res) => {
+  const d = req.body ?? {}
+  if (!d || typeof d !== 'object') return res.status(400).json({ error: 'data wajib diisi' })
+  let url
+  try {
+    url = await renderBebanFlyerPng(d)
+  } catch (e) {
+    console.error('[flyer/beban] gagal:', e?.message || e)
+    return res.status(500).json({ error: e?.message || 'Gagal membuat flyer.' })
+  }
+  res.json({ url })
+}))
 
 // Render flyer untuk sebuah record — sinkron, cepat & deterministik.
 app.post('/api/flyer/render', requireAnyAuth, h(async (req, res) => {
