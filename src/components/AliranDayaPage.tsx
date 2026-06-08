@@ -820,7 +820,11 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
           {internal.map(conn => {
             const A = giPos[conn.giA]; const B = giPos[conn.giB]
             if (!A || !B) return null
-            const col = connColor(conn.persen)
+            // Sisi PENGIRIM (source). Line 2-arah: cukup tampilkan data pengirim.
+            const sideOf = (g: string): SideRead | null => conn.sideA?.gi === g ? conn.sideA : conn.sideB?.gi === g ? conn.sideB : null
+            const sender = sideOf(conn.source) ?? conn.sideA ?? conn.sideB
+            const persenShown = sender?.persen ?? conn.persen
+            const col = connColor(persenShown)
             const adj = layout['ln:' + conn.key] || {}
             const wA = busW[conn.giA] ?? GND_W, wB = busW[conn.giB] ?? GND_W
             // Tap auto + geseran user (kiri-kanan), dibatasi tetap di rel.
@@ -842,16 +846,12 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
             const arrTip = sCy - vdir * 2, arrBase = sCy - vdir * 13
             const pts = `${sTap},${arrTip} ${sTap-5},${arrBase} ${sTap+5},${arrBase}`
 
-            // Label tengah: MW tiap sisi disusun ATAS-BAWAH sesuai posisi rel, TAPI
-            // tiap nilai diberi nama GI-nya — jadi jelas nilai itu milik GI mana
-            // (posisi atas/bawah TIDAK menentukan tanda + / −).
-            const upperIsA = A.cy <= B.cy
-            const sideUp = upperIsA ? conn.sideA : conn.sideB
-            const sideDn = upperIsA ? conn.sideB : conn.sideA
-            const mwLine = (s: SideRead | null) => s ? `${shortGi(s.gi)} ${s.daya > 0 ? '+' : ''}${s.daya.toFixed(0)}MW` : null
-            const mwLines = [mwLine(sideUp), mwLine(sideDn)].filter((x): x is string => !!x)
-            const twoMw = mwLines.length === 2
-            const mlw = Math.max(0, ...mwLines.map(s => s.length)) * 4.2 + 10
+            // Label tengah: data sisi PENGIRIM saja (MW · Ampere · Persentase) —
+            // line 2-arah tidak lagi menampilkan kedua sisi yang duplikatif.
+            const midText = sender
+              ? `${shortGi(sender.gi)} ${sender.daya > 0 ? '+' : ''}${sender.daya.toFixed(0)}MW · ${sender.arus.toFixed(0)}A · ${persenShown.toFixed(0)}%`
+              : ''
+            const mlw = midText.length * 4.2 + 12
             const cxm = (tA + tB) / 2
 
             // Label ujung dekat tiap rel: nama bay (tanpa prefix "TL Bay … kV") + Arus,
@@ -859,11 +859,10 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
             const endLabel = (side: SideRead | null, tx: number, busY: number) => {
               if (!side) return null
               const toMid = Math.sign(midY - busY) || -1
-              const ly = busY + toMid * 34
+              const ly = busY + toMid * 30
               return (
                 <g transform={`rotate(-90 ${tx} ${ly})`}>
-                  <text x={tx} y={ly - 5} textAnchor="middle" fontSize={6.2} fill="#475569" fontWeight="700">{shortBay(side.name)}</text>
-                  <text x={tx} y={ly + 11} textAnchor="middle" fontSize={6.2} fill={col} fontWeight="700">{side.arus.toFixed(0)} A</text>
+                  <text x={tx} y={ly + 3} textAnchor="middle" fontSize={6.2} fill="#475569" fontWeight="700">{shortBay(side.name)}</text>
                 </g>
               )
             }
@@ -880,12 +879,9 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
                 <path d={d} stroke="transparent" strokeWidth={16} fill="none" />
                 <rect x={tA-2.3} y={A.cy-2.3} width={4.6} height={4.6} fill={col} />
                 <rect x={tB-2.3} y={B.cy-2.3} width={4.6} height={4.6} fill={col} />
-                {mwLines.length > 0 && <>
-                  <rect x={cxm - mlw/2} y={midY - (twoMw ? 13 : 8)} width={mlw} height={twoMw ? 26 : 15} rx={3} fill="white" stroke={col} strokeWidth={0.5} opacity={0.96} />
-                  {twoMw ? <>
-                    <text x={cxm} y={midY - 1} textAnchor="middle" fontSize={7} fontWeight="700" fill={col}>{mwLines[0]}</text>
-                    <text x={cxm} y={midY + 10} textAnchor="middle" fontSize={7} fontWeight="700" fill={col}>{mwLines[1]}</text>
-                  </> : <text x={cxm} y={midY + 3.5} textAnchor="middle" fontSize={7} fontWeight="700" fill={col}>{mwLines[0]}</text>}
+                {midText && <>
+                  <rect x={cxm - mlw/2} y={midY - 8} width={mlw} height={15} rx={3} fill="white" stroke={col} strokeWidth={0.5} opacity={0.96} />
+                  <text x={cxm} y={midY + 3.5} textAnchor="middle" fontSize={7} fontWeight="700" fill={col}>{midText}</text>
                 </>}
                 {endLabel(conn.sideA, tA, A.cy)}
                 {endLabel(conn.sideB, tB, B.cy)}
@@ -948,30 +944,38 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
             )
           })}
 
-          {/* ── Koneksi ke lokasi LUAR (GI tak terdaftar) — node tepi bergaya beda ── */}
+          {/* ── Koneksi ke lokasi LUAR (GI tak terdaftar) — rel busbar seperti GI ── */}
           {extList.map(g => {
             const node = g.pos
-            const nw = Math.max(64, g.label.length * 5.6 + 16), nh = 20
+            const kv = voltOf(g.conns[0].bayName)
+            const busColor = +kv >= 100 ? '#dc2626' : +kv >= 50 ? '#0369a1' : '#dc2626'
+            const nw = Math.max(90, g.label.length * 6 + 20)
+            const ex1 = node.cx - nw/2, ex2 = node.cx + nw/2
+            const nameFs = Math.max(7, Math.min(11, (nw - 8) / (g.label.length * 0.56)))
+            const n = g.conns.length
             return (
               <g key={'ext:' + g.destName}>
                 {g.conns.map((c, i) => {
                   const src = giPos[c.gi]; if (!src) return null
                   const sW = busW[c.gi]; const col = connColor(c.persen)
-                  const off = (i - (g.conns.length - 1) / 2) * 8
-                  const tap = clamp(node.cx + off, src.cx - sW/2 + 8, src.cx + sW/2 - 8)
-                  const above = src.cy < node.cy
-                  const nodeY = node.cy + (above ? -nh/2 : nh/2)   // sisi node yang menghadap sumber
-                  const midY = (src.cy + nodeY) / 2 + off
-                  const d = `M ${tap} ${src.cy} L ${tap} ${midY} L ${node.cx} ${midY} L ${node.cx} ${nodeY}`
+                  // sebar tap di sepanjang rel luar (tidak menyatu di satu titik)
+                  const eTap = clamp(ex1 + 8 + (n === 1 ? (nw-16)/2 : (i/(n-1))*(nw-16)), ex1 + 6, ex2 - 6)
+                  // Tap sisi sumber juga disebar — jangan menyatu di satu titik saat
+                  // di-clamp ke tepi rel (kasus "2 line ujungnya jadi 1").
+                  const sL = src.cx - sW/2 + 8, sR = src.cx + sW/2 - 8
+                  const sSpread = Math.min(14, (sR - sL) / Math.max(n, 1))
+                  const tap = clamp(clamp(node.cx, sL, sR) + (i - (n-1)/2) * sSpread, sL, sR)
+                  const midY = (src.cy + node.cy) / 2 + (i - (n-1)/2) * 6
+                  const d = `M ${tap} ${src.cy} L ${tap} ${midY} L ${eTap} ${midY} L ${eTap} ${node.cy}`
                   const toNode = c.daya > 0   // keluar dari GI → mengalir ke lokasi luar
-                  // panah masuk ke sink (node bila keluar, rel sumber bila masuk)
-                  const aX = toNode ? node.cx : tap
-                  const aY = toNode ? nodeY : src.cy
+                  // panah masuk ke sink (rel luar bila keluar, rel sumber bila masuk)
+                  const aX = toNode ? eTap : tap
+                  const aY = toNode ? node.cy : src.cy
                   const adir = Math.sign(aY - midY) || 1
                   const aPts = `${aX},${aY - adir*2} ${aX-4.5},${aY - adir*11} ${aX+4.5},${aY - adir*11}`
                   const label = `${c.circuit ? `L${c.circuit} ` : ''}${c.daya > 0 ? '+' : ''}${c.daya.toFixed(0)}MW · ${c.arus.toFixed(0)}A`
                   const lw = label.length * 4.2 + 8
-                  const mx = (tap + node.cx) / 2
+                  const mx = (tap + eTap) / 2
                   return (
                     <g key={c.bayName}>
                       <path d={d} stroke={col} strokeWidth={1.6} fill="none" strokeLinejoin="round" strokeDasharray="5 3" />
@@ -979,19 +983,20 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
                         <animate attributeName="stroke-dashoffset" from="0" to={toNode ? '-12' : '12'} dur="0.9s" repeatCount="indefinite" />
                       </path>
                       <rect x={tap-2} y={src.cy-2} width={4} height={4} fill={col} />
+                      <rect x={eTap-2} y={node.cy-2} width={4} height={4} fill={col} />
                       <polygon points={aPts} fill={col} />
                       <rect x={mx - lw/2} y={midY - 7} width={lw} height={14} rx={3} fill="white" stroke={col} strokeWidth={0.4} opacity={0.95} />
                       <text x={mx} y={midY + 3} textAnchor="middle" fontSize={6.5} fontWeight="700" fill={col}>{label}</text>
                     </g>
                   )
                 })}
-                {/* Node luar (drag = pindah · double-klik nama = ganti nama) */}
+                {/* Rel busbar luar — garis putus2 (luar) + nama di atas (drag = pindah · double-klik = ganti nama) */}
                 <g onPointerDown={editing ? e => beginDrag(e, { kind: 'move', id: 'ext:' + g.destName, v0: node.cx, v1: node.cy }) : undefined}
                   onDoubleClick={() => renameExt(g.destName, g.label)}
                   style={{ cursor: editing ? 'grab' : 'pointer' }}>
-                  <rect x={node.cx - nw/2} y={node.cy - nh/2} width={nw} height={nh} rx={5}
-                    fill="#f1f5f9" stroke="#94a3b8" strokeWidth={1.2} strokeDasharray="4 3" />
-                  <text x={node.cx} y={node.cy + 3.5} textAnchor="middle" fontSize={8} fontWeight="700" fill="#475569">{g.label}</text>
+                  <text x={node.cx} y={node.cy - 11} textAnchor="middle" fontSize={nameFs} fontWeight="800" fill="#475569">{g.label}</text>
+                  {kv && <text x={ex1 + 2} y={node.cy - 4} fontSize={7.5} fill={busColor} fontWeight="700">{kv} kV</text>}
+                  <line x1={ex1} y1={node.cy} x2={ex2} y2={node.cy} stroke={busColor} strokeWidth={6} strokeLinecap="round" strokeDasharray="7 3" />
                 </g>
               </g>
             )
