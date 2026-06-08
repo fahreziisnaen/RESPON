@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { RefreshCw, Zap, Clock, ArrowRight, ArrowLeft, ArrowDown, ArrowUp, Minus, MapPin, LayoutList, GitBranch, Pencil, Check } from 'lucide-react'
+import { RefreshCw, Zap, Clock, ArrowRight, ArrowLeft, ArrowDown, ArrowUp, Minus, MapPin, LayoutList, GitBranch, Pencil, Check, Eye, EyeOff } from 'lucide-react'
 import { authHeaders } from '../lib/gangguan-api'
 import { SearchableSelect } from './ui/SearchableSelect'
 
@@ -489,29 +489,51 @@ function circuitNo(name: string): string {
  * pembacaan KEDUA sisi (nama bay, MW, MVAR, A). Arah aliran = sisi dgn tanda +
  * (keluar). Dicocokkan via nama GI + tegangan + nomor sirkit (line 1↔1, 2↔2).
  */
-function buildConnections(gis: GiFlow[], pairs: Record<string, string> = {}): { internal: GlobalConn[] } {
+interface ExtConn { gi: string; destName: string; circuit: string; daya: number; mvar: number; arus: number; persen: number; bayName: string }
+
+/** Nama tujuan luar dari nama bay: "TL Bay 150 kV SKTT Hanil Jaya 1" → "Hanil Jaya". */
+function deriveExtName(name: string): string {
+  return name
+    .replace(/^\s*TL\s*Bay\s*\d+\s*kV\s*/i, '')
+    .replace(/^\s*(SUTT|SKTT|SUTM|SKTM|SKLT|SUTET)\s+/i, '')
+    .replace(/\s*\d+\s*$/, '')
+    .trim() || name
+}
+
+function buildConnections(gis: GiFlow[], pairs: Record<string, string> = {}): { internal: GlobalConn[]; external: ExtConn[] } {
   const lines = new Map<string, { giA: string; giB: string; circuit: string; sideA: SideRead | null; sideB: SideRead | null }>()
   const valid = new Set(gis.map(g => g.gi))
+  const external: ExtConn[] = []
 
   for (const gi of gis) {
     for (const pht of gi.penghantar) {   // fokus TL Bay (penghantar), bukan kopel
       if (!pht.nama.trim() || pht.daya === 0) continue
       // Pasangan: override manual (double-klik) bila ada, jika tidak → auto-match.
       const ovKey = `${gi.gi}|${pht.nama.trim()}`
-      let lawan: string | null
+      let lawan: string | null = null, hidden = false
       if (Object.prototype.hasOwnProperty.call(pairs, ovKey)) {
-        lawan = pairs[ovKey] && valid.has(pairs[ovKey]) && pairs[ovKey] !== gi.gi ? pairs[ovKey] : null
+        const to = pairs[ovKey]
+        if (to === '') hidden = true
+        else if (valid.has(to) && to !== gi.gi) lawan = to
       } else {
         lawan = matchGiName(pht.nama, gis, gi.gi)
       }
-      if (!lawan) continue
-      const circuit = circuitNo(pht.nama)
-      const [giA, giB] = [gi.gi, lawan].sort()
-      const key = `${giA}↔${giB}#${circuit}`
-      const e = lines.get(key) ?? { giA, giB, circuit, sideA: null, sideB: null }
-      const r: SideRead = { gi: gi.gi, name: pht.nama.trim(), daya: pht.daya, mvar: pht.mvar, arus: pht.arus, persen: pht.persen }
-      if (gi.gi === giA) e.sideA = r; else e.sideB = r
-      lines.set(key, e)
+      if (lawan) {
+        const circuit = circuitNo(pht.nama)
+        const [giA, giB] = [gi.gi, lawan].sort()
+        const key = `${giA}↔${giB}#${circuit}`
+        const e = lines.get(key) ?? { giA, giB, circuit, sideA: null, sideB: null }
+        const r: SideRead = { gi: gi.gi, name: pht.nama.trim(), daya: pht.daya, mvar: pht.mvar, arus: pht.arus, persen: pht.persen }
+        if (gi.gi === giA) e.sideA = r; else e.sideB = r
+        lines.set(key, e)
+        continue
+      }
+      if (hidden) continue   // disembunyikan eksplisit → tidak ditampilkan sama sekali
+      // Tujuan di luar dataset → koneksi luar (ditampilkan sebagai node tepi).
+      external.push({
+        gi: gi.gi, destName: deriveExtName(pht.nama), circuit: circuitNo(pht.nama),
+        daya: pht.daya, mvar: pht.mvar, arus: pht.arus, persen: pht.persen, bayName: pht.nama.trim(),
+      })
     }
   }
 
@@ -529,7 +551,7 @@ function buildConnections(gis: GiFlow[], pairs: Record<string, string> = {}): { 
       persen: Math.max(e.sideA?.persen ?? 0, e.sideB?.persen ?? 0),
     })
   }
-  return { internal }
+  return { internal, external }
 }
 
 function connColor(persen: number): string {
@@ -592,6 +614,7 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
   const [editing, setEditing] = useState(false)
   const [pairModal, setPairModal] = useState<GlobalConn | null>(null)   // line yg sedang dibenarkan pasangannya
   const [pairSel, setPairSel] = useState<Record<string, string>>({})    // pilihan pasangan per sisi di modal
+  const [showExt, setShowExt] = useState(true)                          // tampilkan koneksi ke lokasi luar
 
   useEffect(() => {
     let alive = true
@@ -670,7 +693,33 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
   for (const [k, v] of Object.entries(layout)) {
     if (k.startsWith('pair:') && v && typeof v.to === 'string') pairs[k.slice(5)] = v.to
   }
-  const { internal } = buildConnections(gis, pairs)
+  const { internal, external } = buildConnections(gis, pairs)
+
+  // ── Kelompokkan koneksi luar per nama tujuan; posisi & nama bisa di-custom ──
+  const extGroups = new Map<string, ExtConn[]>()
+  if (showExt) for (const e of external) {
+    const arr = extGroups.get(e.destName) ?? []
+    arr.push(e); extGroups.set(e.destName, arr)
+  }
+  // Default posisi: sebar horizontal di sekitar GI sumber (hindari tumpuk antar-tujuan).
+  const extBySrc = new Map<string, string[]>()
+  for (const [destName, conns] of extGroups) {
+    const a = extBySrc.get(conns[0].gi) ?? []
+    a.push(destName); extBySrc.set(conns[0].gi, a)
+  }
+  const extList = [...extGroups.entries()].map(([destName, conns]) => {
+    const src = giPos[conns[0].gi] || { cx: 120, cy: 120 }
+    const sibs = extBySrc.get(conns[0].gi) ?? [destName]
+    const li = sibs.indexOf(destName)
+    const def = {
+      cx: clamp(src.cx + (li - (sibs.length - 1) / 2) * 125, 80, GCVS_W - 80),
+      cy: clamp(src.cy < GCVS_H / 2 ? src.cy + 150 : src.cy - 150, 30, GCVS_H - 30),
+    }
+    const lp = layout['ext:' + destName]
+    const pos = { cx: lp?.cx ?? def.cx, cy: lp?.cy ?? def.cy }
+    const label = layout['extname:' + destName]?.to || destName
+    return { destName, conns, pos, label }
+  })
 
   // ── Sebar titik tap di sepanjang rel (tidak menyatu di ujung) ──
   // Sisi kiri rel utk lawan di kiri, sisi kanan utk lawan di kanan; bagian tengah
@@ -722,6 +771,18 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
     })
     setPairModal(null)
   }
+  // Ganti nama tujuan luar (double-klik pada namanya).
+  const renameExt = (destName: string, current: string) => {
+    const nn = window.prompt('Nama lokasi luar:', current)
+    if (nn === null) return
+    setLayout(prev => {
+      const next = { ...prev }
+      const t = nn.trim()
+      if (!t || t === destName) delete next['extname:' + destName]
+      else next['extname:' + destName] = { ...(next['extname:' + destName] || {}), to: t }
+      persist(next); return next
+    })
+  }
 
   return (
     <div className="card overflow-hidden">
@@ -731,8 +792,14 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
         <span className="text-[10px] text-gray-400 ml-1 hidden sm:inline">
           {editing ? 'Mode edit: seret rel · ujung rel = panjangkan · cabang vertikal = geser kiri-kanan · garis mendatar = geser atas-bawah' : 'Klik Edit untuk mengatur tata letak'}
         </span>
-        <button type="button" onClick={() => setEditing(v => !v)}
+        <button type="button" onClick={() => setShowExt(v => !v)}
           className={['ml-auto text-[11px] flex items-center gap-1 px-2 py-1 rounded-lg border transition-colors',
+            showExt ? 'bg-slate-100 text-slate-600 border-slate-300' : 'text-gray-400 border-pln-border hover:text-pln-blue hover:border-pln-blue'].join(' ')}
+          title="Tampilkan/sembunyikan koneksi ke lokasi luar (GI tak terdaftar)">
+          {showExt ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />} Koneksi luar
+        </button>
+        <button type="button" onClick={() => setEditing(v => !v)}
+          className={['text-[11px] flex items-center gap-1 px-2 py-1 rounded-lg border transition-colors',
             editing ? 'bg-pln-blue text-white border-pln-blue' : 'text-gray-600 border-pln-border hover:text-pln-blue hover:border-pln-blue'].join(' ')}
           title={editing ? 'Selesai mengedit' : 'Edit tata letak SLD'}>
           {editing ? <><Check className="h-3 w-3" /> Selesai</> : <><Pencil className="h-3 w-3" /> Edit</>}
@@ -877,6 +944,55 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
                     style={{ cursor: 'ew-resize' }}
                     onPointerDown={e => beginDrag(e, { kind: 'resize', id: gi.gi, v0: w, v1: 0 })} />
                 )}
+              </g>
+            )
+          })}
+
+          {/* ── Koneksi ke lokasi LUAR (GI tak terdaftar) — node tepi bergaya beda ── */}
+          {extList.map(g => {
+            const node = g.pos
+            const nw = Math.max(64, g.label.length * 5.6 + 16), nh = 20
+            return (
+              <g key={'ext:' + g.destName}>
+                {g.conns.map((c, i) => {
+                  const src = giPos[c.gi]; if (!src) return null
+                  const sW = busW[c.gi]; const col = connColor(c.persen)
+                  const off = (i - (g.conns.length - 1) / 2) * 8
+                  const tap = clamp(node.cx + off, src.cx - sW/2 + 8, src.cx + sW/2 - 8)
+                  const above = src.cy < node.cy
+                  const nodeY = node.cy + (above ? -nh/2 : nh/2)   // sisi node yang menghadap sumber
+                  const midY = (src.cy + nodeY) / 2 + off
+                  const d = `M ${tap} ${src.cy} L ${tap} ${midY} L ${node.cx} ${midY} L ${node.cx} ${nodeY}`
+                  const toNode = c.daya > 0   // keluar dari GI → mengalir ke lokasi luar
+                  // panah masuk ke sink (node bila keluar, rel sumber bila masuk)
+                  const aX = toNode ? node.cx : tap
+                  const aY = toNode ? nodeY : src.cy
+                  const adir = Math.sign(aY - midY) || 1
+                  const aPts = `${aX},${aY - adir*2} ${aX-4.5},${aY - adir*11} ${aX+4.5},${aY - adir*11}`
+                  const label = `${c.circuit ? `L${c.circuit} ` : ''}${c.daya > 0 ? '+' : ''}${c.daya.toFixed(0)}MW · ${c.arus.toFixed(0)}A`
+                  const lw = label.length * 4.2 + 8
+                  const mx = (tap + node.cx) / 2
+                  return (
+                    <g key={c.bayName}>
+                      <path d={d} stroke={col} strokeWidth={1.6} fill="none" strokeLinejoin="round" strokeDasharray="5 3" />
+                      <path d={d} fill="none" stroke="#ffffff" strokeWidth={1.1} strokeDasharray="3 9" strokeLinecap="round" opacity={0.75} style={{ pointerEvents: 'none' }}>
+                        <animate attributeName="stroke-dashoffset" from="0" to={toNode ? '-12' : '12'} dur="0.9s" repeatCount="indefinite" />
+                      </path>
+                      <rect x={tap-2} y={src.cy-2} width={4} height={4} fill={col} />
+                      <polygon points={aPts} fill={col} />
+                      <rect x={mx - lw/2} y={midY - 7} width={lw} height={14} rx={3} fill="white" stroke={col} strokeWidth={0.4} opacity={0.95} />
+                      <text x={mx} y={midY + 3} textAnchor="middle" fontSize={6.5} fontWeight="700" fill={col}>{label}</text>
+                    </g>
+                  )
+                })}
+                {/* Node luar (drag = pindah · double-klik nama = ganti nama) */}
+                <g onPointerDown={editing ? e => beginDrag(e, { kind: 'move', id: 'ext:' + g.destName, v0: node.cx, v1: node.cy }) : undefined}
+                  onDoubleClick={() => renameExt(g.destName, g.label)}
+                  style={{ cursor: editing ? 'grab' : 'pointer' }}>
+                  <rect x={node.cx - nw/2} y={node.cy - nh/2} width={nw} height={nh} rx={5}
+                    fill="#f1f5f9" stroke="#94a3b8" strokeWidth={1.2} strokeDasharray="4 3" />
+                  <text x={node.cx} y={node.cy + 3.5} textAnchor="middle" fontSize={8} fontWeight="700" fill="#475569">{g.label}</text>
+                </g>
               </g>
             )
           })}
