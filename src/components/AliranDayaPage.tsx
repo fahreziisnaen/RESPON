@@ -862,11 +862,13 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
             const endLabel = (side: SideRead | null, tx: number, busY: number) => {
               if (!side) return null
               const toMid = Math.sign(midY - busY) || -1
-              const ly = busY + toMid * 30
+              const ly = busY + toMid * 14                  // jangkar dgn jarak dari rel
               const dir = side.daya > 0 ? 'Ke' : 'Dari'
+              const anchor = toMid > 0 ? 'end' : 'start'    // teks tumbuh MENJAUHI rel lokasi
               return (
                 <g transform={`rotate(-90 ${tx} ${ly})`}>
-                  <text x={tx} y={ly + 9} textAnchor="middle" fontSize={6.2} fill="#475569" fontWeight="700">{dir} {shortBay(side.name)}</text>
+                  <text x={tx} y={ly + 11} textAnchor={anchor} fontSize={6.2} fontWeight="700"
+                    stroke="#ffffff" strokeWidth={2.4} paintOrder="stroke" fill="#475569">{dir} {shortBay(side.name)}</text>
                 </g>
               )
             }
@@ -879,8 +881,8 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
                   strokeDasharray="4 10" strokeLinecap="round" opacity={0.8} style={{ pointerEvents: 'none' }}>
                   <animate attributeName="stroke-dashoffset" from="0" to={flowAtoB ? '-14' : '14'} dur="0.9s" repeatCount="indefinite" />
                 </path>
-                {/* area double-klik untuk benarkan pasangan (lebih mudah dikenai) */}
-                <path d={d} stroke="transparent" strokeWidth={16} fill="none" />
+                {/* area double-klik untuk benarkan pasangan (dimatikan saat edit agar tak menghalangi seret) */}
+                <path d={d} stroke="transparent" strokeWidth={16} fill="none" style={{ pointerEvents: editing ? 'none' : 'auto' }} />
                 <rect x={tA-2.3} y={A.cy-2.3} width={4.6} height={4.6} fill={col} />
                 <rect x={tB-2.3} y={B.cy-2.3} width={4.6} height={4.6} fill={col} />
                 {midText && <>
@@ -893,13 +895,13 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
                 <polygon points={pts} fill={col} />
                 {/* area seret (mode edit): stub kiri/kanan → geser tap kiri-kanan; mendatar → geser atas-bawah */}
                 {editing && <>
-                  <line x1={tA} y1={A.cy} x2={tA} y2={midY} stroke="transparent" strokeWidth={12}
+                  <line x1={tA} y1={A.cy} x2={tA} y2={midY} stroke="transparent" strokeWidth={22}
                     style={{ cursor: 'ew-resize' }}
                     onPointerDown={e => beginDrag(e, { kind: 'tapA', id: 'ln:' + conn.key, v0: adj.ax ?? 0, v1: 0 })} />
-                  <line x1={tB} y1={B.cy} x2={tB} y2={midY} stroke="transparent" strokeWidth={12}
+                  <line x1={tB} y1={B.cy} x2={tB} y2={midY} stroke="transparent" strokeWidth={22}
                     style={{ cursor: 'ew-resize' }}
                     onPointerDown={e => beginDrag(e, { kind: 'tapB', id: 'ln:' + conn.key, v0: adj.bx ?? 0, v1: 0 })} />
-                  <line x1={tA} y1={midY} x2={tB} y2={midY} stroke="transparent" strokeWidth={12}
+                  <line x1={tA} y1={midY} x2={tB} y2={midY} stroke="transparent" strokeWidth={22}
                     style={{ cursor: 'ns-resize' }}
                     onPointerDown={e => beginDrag(e, { kind: 'line', id: 'ln:' + conn.key, v0: adj.off ?? 0, v1: 0 })} />
                 </>}
