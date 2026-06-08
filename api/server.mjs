@@ -562,12 +562,12 @@ app.post('/api/reports/pdf', requireAnyAuth, h(async (req, res) => {
 // Frontend kirim markup <svg> apa adanya; server menyusuri satu siklus
 // animasi dash (setCurrentTime) lalu screenshot tiap frame & encode GIF loop.
 app.post('/api/sld/gif', requireAnyAuth, h(async (req, res) => {
-  const { svg, vbW = 1100, vbH = 740, width = 900, frames = 18 } = req.body ?? {}
+  const { svg, frames = 18, scale = 2, maxWidth = 2600 } = req.body ?? {}
   if (!svg || typeof svg !== 'string') return res.status(400).json({ error: 'svg wajib diisi' })
 
-  const W = Math.min(1200, Math.max(240, Math.round(width)))
-  const H = Math.max(1, Math.round(W * (vbH || 740) / (vbW || 1100)))
   const N = Math.min(40, Math.max(6, Math.round(frames)))
+  const SC = Math.min(4, Math.max(1, Number(scale) || 2))
+  const MAXW = Math.min(4000, Math.max(700, Math.round(maxWidth)))
   const DUR = 0.9                       // detik — satu siklus animasi dash
   const dt = DUR / N
   const delay = Math.round(dt * 1000)   // ms per frame
@@ -580,14 +580,28 @@ app.post('/api/sld/gif', requireAnyAuth, h(async (req, res) => {
   const browser = await getPdfBrowser()
   const page = await browser.newPage()
   try {
-    await page.setViewport({ width: W, height: H, deviceScaleFactor: 1 })
+    await page.setViewport({ width: 1200, height: 800, deviceScaleFactor: 1 })
     await page.setContent(html, { waitUntil: 'load', timeout: 30000 })
-    await page.evaluate((w, h) => {
+
+    // Pas-kan viewBox ke BOUNDING BOX asli seluruh konten → tidak ada yang terpotong,
+    // lalu perbesar (vektor) ke resolusi tinggi → teks/garis tetap tajam (tidak pecah).
+    const dims = await page.evaluate((sc, maxW) => {
       const s = document.querySelector('svg')
-      if (!s) return
-      s.setAttribute('width', String(w)); s.setAttribute('height', String(h))
+      if (!s) return null
+      const b = s.getBBox()
+      const pad = 20
+      const vbX = b.x - pad, vbY = b.y - pad, vbW = b.width + pad * 2, vbH = b.height + pad * 2
+      s.setAttribute('viewBox', `${vbX} ${vbY} ${vbW} ${vbH}`)
+      let outW = Math.max(700, Math.min(maxW, Math.round(vbW * sc)))
+      const outH = Math.round(outW * vbH / vbW)
+      s.setAttribute('width', String(outW))
+      s.setAttribute('height', String(outH))
       s.pauseAnimations()
-    }, W, H)
+      return { outW, outH }
+    }, SC, MAXW)
+    if (!dims) { res.status(400).json({ error: 'SVG tidak valid' }); return }
+    const { outW: W, outH: H } = dims
+    await page.setViewport({ width: W, height: H, deviceScaleFactor: 1 })
 
     const gif = GIFEncoder()
     for (let i = 0; i < N; i++) {

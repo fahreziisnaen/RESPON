@@ -796,7 +796,8 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
       const res = await window.fetch('/api/sld/gif', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders() },
-        body: JSON.stringify({ svg: svgStr, vbW: GCVS_W, vbH: GCVS_H, width: 900, frames: 18 }),
+        // scale=2 + maxWidth tinggi → resolusi tajam; server auto-fit ke bounding box (tak terpotong)
+        body: JSON.stringify({ svg: svgStr, frames: 18, scale: 2, maxWidth: 2600 }),
       })
       if (!res.ok) throw new Error('Server menolak permintaan')
       const blob = await res.blob()
