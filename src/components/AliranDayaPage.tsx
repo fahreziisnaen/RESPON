@@ -482,13 +482,21 @@ function circuitNo(name: string): string {
  * pembacaan KEDUA sisi (nama bay, MW, MVAR, A). Arah aliran = sisi dgn tanda +
  * (keluar). Dicocokkan via nama GI + tegangan + nomor sirkit (line 1↔1, 2↔2).
  */
-function buildConnections(gis: GiFlow[]): { internal: GlobalConn[] } {
+function buildConnections(gis: GiFlow[], pairs: Record<string, string> = {}): { internal: GlobalConn[] } {
   const lines = new Map<string, { giA: string; giB: string; circuit: string; sideA: SideRead | null; sideB: SideRead | null }>()
+  const valid = new Set(gis.map(g => g.gi))
 
   for (const gi of gis) {
     for (const pht of gi.penghantar) {   // fokus TL Bay (penghantar), bukan kopel
       if (!pht.nama.trim() || pht.daya === 0) continue
-      const lawan = matchGiName(pht.nama, gis, gi.gi)
+      // Pasangan: override manual (double-klik) bila ada, jika tidak → auto-match.
+      const ovKey = `${gi.gi}|${pht.nama.trim()}`
+      let lawan: string | null
+      if (Object.prototype.hasOwnProperty.call(pairs, ovKey)) {
+        lawan = pairs[ovKey] && valid.has(pairs[ovKey]) && pairs[ovKey] !== gi.gi ? pairs[ovKey] : null
+      } else {
+        lawan = matchGiName(pht.nama, gis, gi.gi)
+      }
       if (!lawan) continue
       const circuit = circuitNo(pht.nama)
       const [giA, giB] = [gi.gi, lawan].sort()
@@ -558,27 +566,22 @@ function GiTrafoSvg({ x, trafos, busBottom, width }: { x: number; trafos: FlowIt
 }
 
 type XY = { cx: number; cy: number }
-type LayoutVal = { cx?: number; cy?: number; w?: number; off?: number; ax?: number; bx?: number }
+type LayoutVal = { cx?: number; cy?: number; w?: number; off?: number; ax?: number; bx?: number; to?: string }
 type DragState = { kind: 'move' | 'resize' | 'line' | 'tapA' | 'tapB'; id: string; sx: number; sy: number; scale: number; v0: number; v1: number }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 /** Buang prefix "TL Bay 150 kV " → sisakan "SUTT Waru 1". */
 const shortBay = (name: string) => name.replace(/^\s*TL\s*Bay\s*\d+\s*kV\s*/i, '').trim() || name
-/** Format dua-sisi bertanda, mis. "−28.7 / +27.0 MVAR" */
-function bothSided(a: number | undefined, b: number | undefined, unit: string, dec: number): string {
-  const f = (v: number) => (v > 0 ? '+' : '') + v.toFixed(dec)
-  const parts: string[] = []
-  if (a !== undefined) parts.push(f(a))
-  if (b !== undefined) parts.push(f(b))
-  return parts.length ? `${parts.join(' / ')} ${unit}` : ''
-}
-
+/** Nama GI ringkas: buang prefix "GI/GIS NNkV " → "Darmogrande". */
+const shortGi = (name: string) => name.replace(/^\s*GIS?\s*\d+\s*kV\s*/i, '').replace(/^\s*GIS?\s+/i, '').trim() || name
 function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
   const svgRef = useRef<SVGSVGElement | null>(null)
   const dragRef = useRef<DragState | null>(null)
   const saveTimer = useRef<number | null>(null)
   const [layout, setLayout] = useState<Record<string, LayoutVal>>({})
   const [editing, setEditing] = useState(false)
+  const [pairModal, setPairModal] = useState<GlobalConn | null>(null)   // line yg sedang dibenarkan pasangannya
+  const [pairSel, setPairSel] = useState<Record<string, string>>({})    // pilihan pasangan per sisi di modal
 
   useEffect(() => {
     let alive = true
@@ -652,7 +655,12 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
     busW[gi.gi] = clamp(l?.w ?? defW, 120, 560)
   })
 
-  const { internal } = buildConnections(gis)
+  // Override pasangan manual (key `pair:<gi>|<bay>` → GI tujuan, '' = sembunyikan)
+  const pairs: Record<string, string> = {}
+  for (const [k, v] of Object.entries(layout)) {
+    if (k.startsWith('pair:') && v && typeof v.to === 'string') pairs[k.slice(5)] = v.to
+  }
+  const { internal } = buildConnections(gis, pairs)
 
   // ── Sebar titik tap di sepanjang rel (tidak menyatu di ujung) ──
   // Sisi kiri rel utk lawan di kiri, sisi kanan utk lawan di kanan; bagian tengah
@@ -677,6 +685,33 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
   })
 
   const stColors = { trip: '#dc2626', alarm: '#ea580c', waspada: '#d97706', normal: '#16a34a' }
+
+  // Buka modal benarkan-pasangan: isi pilihan awal dari override / auto.
+  const openPairModal = (conn: GlobalConn) => {
+    const init: Record<string, string> = {}
+    for (const side of [conn.sideA, conn.sideB]) {
+      if (!side) continue
+      const k = `${side.gi}|${side.name}`
+      init[k] = Object.prototype.hasOwnProperty.call(pairs, k) ? pairs[k] : '__auto__'
+    }
+    setPairSel(init); setPairModal(conn)
+  }
+  const savePairs = () => {
+    if (!pairModal) return
+    setLayout(prev => {
+      const next = { ...prev }
+      for (const side of [pairModal.sideA, pairModal.sideB]) {
+        if (!side) continue
+        const k = 'pair:' + side.gi + '|' + side.name
+        const sel = pairSel[`${side.gi}|${side.name}`]
+        if (sel === undefined || sel === '__auto__') delete next[k]
+        else next[k] = { ...(next[k] || {}), to: sel }
+      }
+      persist(next)
+      return next
+    })
+    setPairModal(null)
+  }
 
   return (
     <div className="card overflow-hidden">
@@ -727,9 +762,17 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
             const S = 6
             const pts = `${axp+dir*S},${midY} ${axp-dir*S},${midY-4.5} ${axp-dir*S},${midY+4.5}`
 
-            // Label tengah: MW dua-sisi (satu +, satu −)
-            const mwLabel = bothSided(conn.sideA?.daya, conn.sideB?.daya, 'MW', 0)
-            const mlw = mwLabel.length * 4.4 + 8
+            // Label tengah: MW tiap sisi disusun ATAS-BAWAH sesuai posisi rel, TAPI
+            // tiap nilai diberi nama GI-nya — jadi jelas nilai itu milik GI mana
+            // (posisi atas/bawah TIDAK menentukan tanda + / −).
+            const upperIsA = A.cy <= B.cy
+            const sideUp = upperIsA ? conn.sideA : conn.sideB
+            const sideDn = upperIsA ? conn.sideB : conn.sideA
+            const mwLine = (s: SideRead | null) => s ? `${shortGi(s.gi)} ${s.daya > 0 ? '+' : ''}${s.daya.toFixed(0)}MW` : null
+            const mwLines = [mwLine(sideUp), mwLine(sideDn)].filter((x): x is string => !!x)
+            const twoMw = mwLines.length === 2
+            const mlw = Math.max(0, ...mwLines.map(s => s.length)) * 4.2 + 10
+            const cxm = (tA + tB) / 2
 
             // Label ujung dekat tiap rel: nama bay (tanpa prefix "TL Bay … kV") + Arus,
             // ditulis VERTIKAL sepanjang cabang (seperti SLD asli) agar tidak tumpang tindih.
@@ -746,14 +789,19 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
             }
 
             return (
-              <g key={conn.key}>
+              <g key={conn.key} onDoubleClick={() => openPairModal(conn)} style={{ cursor: 'pointer' }}>
                 <path d={d} stroke={col} strokeWidth={conn.persen >= 80 ? 2.5 : 1.8} fill="none" strokeLinejoin="round" />
+                {/* area double-klik untuk benarkan pasangan (lebih mudah dikenai) */}
+                <path d={d} stroke="transparent" strokeWidth={16} fill="none" />
                 <rect x={tA-2.3} y={A.cy-2.3} width={4.6} height={4.6} fill={col} />
                 <rect x={tB-2.3} y={B.cy-2.3} width={4.6} height={4.6} fill={col} />
                 <polygon points={pts} fill={col} />
-                {mwLabel && <>
-                  <rect x={(tA+tB)/2 - mlw/2} y={midY - 8} width={mlw} height={15} rx={3} fill="white" stroke={col} strokeWidth={0.5} opacity={0.96} />
-                  <text x={(tA+tB)/2} y={midY + 3.5} textAnchor="middle" fontSize={7} fontWeight="700" fill={col}>{mwLabel}</text>
+                {mwLines.length > 0 && <>
+                  <rect x={cxm - mlw/2} y={midY - (twoMw ? 13 : 8)} width={mlw} height={twoMw ? 26 : 15} rx={3} fill="white" stroke={col} strokeWidth={0.5} opacity={0.96} />
+                  {twoMw ? <>
+                    <text x={cxm} y={midY - 1} textAnchor="middle" fontSize={7} fontWeight="700" fill={col}>{mwLines[0]}</text>
+                    <text x={cxm} y={midY + 10} textAnchor="middle" fontSize={7} fontWeight="700" fill={col}>{mwLines[1]}</text>
+                  </> : <text x={cxm} y={midY + 3.5} textAnchor="middle" fontSize={7} fontWeight="700" fill={col}>{mwLines[0]}</text>}
                 </>}
                 {endLabel(conn.sideA, tA, A.cy)}
                 {endLabel(conn.sideB, tB, B.cy)}
@@ -815,6 +863,44 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
           })}
         </svg>
       </div>
+
+      {/* Modal: benarkan pasangan line (double-klik) */}
+      {pairModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setPairModal(null)}>
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-5 space-y-3" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center gap-2">
+              <GitBranch className="h-4 w-4 text-pln-blue" />
+              <h3 className="text-sm font-bold text-gray-800">Benarkan Pasangan Line</h3>
+            </div>
+            <p className="text-[11px] text-gray-500 -mt-1">
+              Tentukan GI tujuan tiap bay pada line ini. Pilih <b>Otomatis</b> untuk kembali ke deteksi otomatis,
+              atau <b>Sembunyikan</b> bila line tidak seharusnya ada.
+            </p>
+            {[pairModal.sideA, pairModal.sideB].filter((s): s is SideRead => !!s).map(side => {
+              const k = `${side.gi}|${side.name}`
+              const current = side.gi === pairModal.giA ? pairModal.giB : pairModal.giA
+              return (
+                <div key={k} className="rounded-xl border border-pln-border p-3 space-y-1.5">
+                  <p className="text-xs font-semibold text-gray-700">{side.gi}</p>
+                  <p className="text-[11px] text-gray-500">Bay: <span className="font-medium text-gray-700">{shortBay(side.name)}</span> · saat ini → {shortGi(current)}</p>
+                  <select value={pairSel[k] ?? '__auto__'} onChange={e => setPairSel(s => ({ ...s, [k]: e.target.value }))}
+                    className="w-full rounded-lg border border-pln-border px-2 py-1.5 text-sm focus:border-pln-blue outline-none">
+                    <option value="__auto__">Otomatis (deteksi)</option>
+                    <option value="">— Sembunyikan (tidak terhubung)</option>
+                    {gis.filter(g => g.gi !== side.gi).map(g => <option key={g.gi} value={g.gi}>{g.gi}</option>)}
+                  </select>
+                </div>
+              )
+            })}
+            <div className="flex gap-2 pt-1">
+              <button type="button" onClick={savePairs}
+                className="flex-1 h-9 rounded-xl bg-pln-blue text-white text-sm font-semibold hover:bg-pln-blue-dark transition-colors">Simpan</button>
+              <button type="button" onClick={() => setPairModal(null)}
+                className="flex-1 h-9 rounded-xl border border-pln-border text-gray-600 text-sm font-semibold hover:bg-pln-surface transition-colors">Batal</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
