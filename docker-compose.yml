@@ -4,9 +4,11 @@ services:
     image: mysql:8.0
     container_name: respon-mysql
     restart: unless-stopped
+    command: --default-time-zone=+07:00
     ports:
       - "${MYSQL_HOST_PORT:-3307}:3306"
     environment:
+      TZ: Asia/Jakarta
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE:      ${MYSQL_DATABASE:-pln_db}
       MYSQL_USER:          ${MYSQL_USER:-pln_user}
@@ -27,6 +29,7 @@ services:
     container_name: respon-api
     restart: unless-stopped
     environment:
+      TZ:           Asia/Jakarta
       PORT:         8080
       MYSQL_HOST:   mysql
       MYSQL_PORT:   3306

@@ -755,12 +755,15 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
             const midY = baseMid + (adj.off ?? 0)
             const d = `M ${tA} ${A.cy} L ${tA} ${midY} L ${tB} ${midY} L ${tB} ${B.cy}`
 
-            // Arah panah: sumber → tujuan
-            const flowAtoB = conn.source === conn.giA
-            const axp = tA + (tB - tA) * 0.66
-            const dir = (flowAtoB ? Math.sign(tB - tA) : Math.sign(tA - tB)) || 1
-            const S = 6
-            const pts = `${axp+dir*S},${midY} ${axp-dir*S},${midY-4.5} ${axp-dir*S},${midY+4.5}`
+            // Panah arah aliran: di stub menuju rel TUJUAN (sink), mendekat ke relnya
+            // → jelas "alirannya ke mana" & tidak tertutup label MW di tengah.
+            const sinkIsA = conn.sink === conn.giA
+            const flowAtoB = conn.source === conn.giA   // path digambar A→B; arah aliran utk animasi
+            const sTap = sinkIsA ? tA : tB
+            const sCy  = sinkIsA ? A.cy : B.cy
+            const vdir = Math.sign(sCy - midY) || 1     // arah masuk ke rel sink
+            const arrTip = sCy - vdir * 2, arrBase = sCy - vdir * 13
+            const pts = `${sTap},${arrTip} ${sTap-5},${arrBase} ${sTap+5},${arrBase}`
 
             // Label tengah: MW tiap sisi disusun ATAS-BAWAH sesuai posisi rel, TAPI
             // tiap nilai diberi nama GI-nya — jadi jelas nilai itu milik GI mana
@@ -791,11 +794,15 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
             return (
               <g key={conn.key} onDoubleClick={() => openPairModal(conn)} style={{ cursor: 'pointer' }}>
                 <path d={d} stroke={col} strokeWidth={conn.persen >= 80 ? 2.5 : 1.8} fill="none" strokeLinejoin="round" />
+                {/* animasi aliran: dash putih berjalan searah aliran (source → sink) */}
+                <path d={d} fill="none" stroke="#ffffff" strokeWidth={conn.persen >= 80 ? 1.6 : 1.2}
+                  strokeDasharray="4 10" strokeLinecap="round" opacity={0.8} style={{ pointerEvents: 'none' }}>
+                  <animate attributeName="stroke-dashoffset" from="0" to={flowAtoB ? '-14' : '14'} dur="0.9s" repeatCount="indefinite" />
+                </path>
                 {/* area double-klik untuk benarkan pasangan (lebih mudah dikenai) */}
                 <path d={d} stroke="transparent" strokeWidth={16} fill="none" />
                 <rect x={tA-2.3} y={A.cy-2.3} width={4.6} height={4.6} fill={col} />
                 <rect x={tB-2.3} y={B.cy-2.3} width={4.6} height={4.6} fill={col} />
-                <polygon points={pts} fill={col} />
                 {mwLines.length > 0 && <>
                   <rect x={cxm - mlw/2} y={midY - (twoMw ? 13 : 8)} width={mlw} height={twoMw ? 26 : 15} rx={3} fill="white" stroke={col} strokeWidth={0.5} opacity={0.96} />
                   {twoMw ? <>
@@ -805,6 +812,8 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
                 </>}
                 {endLabel(conn.sideA, tA, A.cy)}
                 {endLabel(conn.sideB, tB, B.cy)}
+                {/* panah arah aliran (di atas semua, dekat rel tujuan) */}
+                <polygon points={pts} fill={col} />
                 {/* area seret (mode edit): stub kiri/kanan → geser tap kiri-kanan; mendatar → geser atas-bawah */}
                 {editing && <>
                   <line x1={tA} y1={A.cy} x2={tA} y2={midY} stroke="transparent" strokeWidth={12}

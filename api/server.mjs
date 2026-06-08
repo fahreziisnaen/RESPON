@@ -28,6 +28,14 @@ const pool = mysql.createPool({
   dateStrings:        true,
 })
 
+// Pastikan NOW()/CURRENT_TIMESTAMP (mis. created_at) memakai WIB (+07:00),
+// bukan UTC bawaan kontainer MySQL. Diset tiap koneksi fisik pool dibuat.
+pool.on('connection', conn => {
+  conn.query("SET time_zone = '+07:00'", err => {
+    if (err) console.error('Gagal set time_zone koneksi:', err.message)
+  })
+})
+
 // ── Helpers ───────────────────────────────────────────────────
 const sha256 = text => createHash('sha256').update(text).digest('hex')
 
