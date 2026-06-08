@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { RefreshCw, Zap, Clock, ArrowRight, ArrowLeft, ArrowDown, ArrowUp, Minus, MapPin, LayoutList, GitBranch, Pencil, Check, Eye, EyeOff } from 'lucide-react'
+import { RefreshCw, Zap, Clock, ArrowRight, ArrowLeft, ArrowDown, ArrowUp, Minus, MapPin, LayoutList, GitBranch, Pencil, Check, Eye, EyeOff, X } from 'lucide-react'
 import { authHeaders } from '../lib/gangguan-api'
 import { SearchableSelect } from './ui/SearchableSelect'
 
@@ -615,6 +615,7 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
   const saveTimer = useRef<number | null>(null)
   const [layout, setLayout] = useState<Record<string, LayoutVal>>({})
   const [editing, setEditing] = useState(false)
+  const editSnapshot = useRef<Record<string, LayoutVal>>({})            // tata letak sebelum edit (utk Batal)
   const [pairModal, setPairModal] = useState<GlobalConn | null>(null)   // line yg sedang dibenarkan pasangannya
   const [pairSel, setPairSel] = useState<Record<string, string>>({})    // pilihan pasangan per sisi di modal
   const [showExt, setShowExt] = useState(true)                          // tampilkan koneksi ke lokasi luar
@@ -874,14 +875,26 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
           title="Tampilkan/sembunyikan koneksi ke lokasi luar (GI tak terdaftar)">
           {showExt ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />} Koneksi luar
         </button>
-        <button type="button" onClick={() => setEditing(v => !v)}
+        <button type="button"
+          onClick={() => {
+            if (!editing) { editSnapshot.current = JSON.parse(JSON.stringify(layout)); setEditing(true) }
+            else setEditing(false)   // Selesai → simpan (perubahan sudah ter-persist tiap seret)
+          }}
           className={['text-[11px] flex items-center gap-1 px-2 py-1 rounded-lg border transition-colors',
             editing ? 'bg-pln-blue text-white border-pln-blue' : 'text-gray-600 border-pln-border hover:text-pln-blue hover:border-pln-blue'].join(' ')}
-          title={editing ? 'Selesai mengedit' : 'Edit tata letak SLD'}>
+          title={editing ? 'Selesai mengedit (simpan)' : 'Edit tata letak SLD'}>
           {editing ? <><Check className="h-3 w-3" /> Selesai</> : <><Pencil className="h-3 w-3" /> Edit</>}
         </button>
         {editing && (
-          <button type="button" onClick={() => { setLayout({}); persist({}) }}
+          <button type="button"
+            onClick={() => { const snap = editSnapshot.current; setLayout(snap); persist(snap); setEditing(false) }}
+            className="text-[11px] text-gray-500 hover:text-pln-blue flex items-center gap-1" title="Batalkan perubahan (kembali ke sebelum edit)">
+            <X className="h-3 w-3" /> Batal
+          </button>
+        )}
+        {editing && (
+          <button type="button"
+            onClick={() => { if (window.confirm('Kembalikan semua tata letak SLD ke default? Semua pengaturan posisi, nama line, dan pasangan manual akan dihapus.')) { setLayout({}); persist({}) } }}
             className="text-[11px] text-gray-500 hover:text-red-600 flex items-center gap-1" title="Kembalikan tata letak default">
             <RefreshCw className="h-3 w-3" /> Reset
           </button>
