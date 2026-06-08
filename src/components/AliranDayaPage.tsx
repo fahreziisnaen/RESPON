@@ -796,7 +796,7 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
       const res = await window.fetch('/api/sld/mp4', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders() },
-        body: JSON.stringify({ svg: svgStr, frames: 18, scale: 2, maxWidth: 2600, duration: 6 }),
+        body: JSON.stringify({ svg: svgStr, frames: 24, scale: 2, maxWidth: 2600, duration: 6 }),
       })
       if (!res.ok) throw new Error('Server menolak permintaan')
       const blob = await res.blob()
@@ -977,10 +977,11 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
             return (
               <g key={conn.key} onDoubleClick={() => openPairModal(conn)} style={{ cursor: 'pointer' }}>
                 <path d={d} stroke={col} strokeWidth={conn.persen >= 80 ? 2.5 : 1.8} fill="none" strokeLinejoin="round" />
-                {/* animasi aliran: dash putih berjalan searah aliran (source → sink) */}
-                <path d={d} fill="none" stroke="#ffffff" strokeWidth={conn.persen >= 80 ? 1.6 : 1.2}
-                  strokeDasharray="4 10" strokeLinecap="round" opacity={0.8} style={{ pointerEvents: 'none' }}>
-                  <animate attributeName="stroke-dashoffset" from="0" to={flowAtoB ? '-14' : '14'} dur="0.9s" repeatCount="indefinite" />
+                {/* animasi aliran: dash putih TEBAL berjalan searah aliran (source → sink),
+                    cepat (2× periode) & opacity penuh agar pergerakan jelas terlihat. */}
+                <path d={d} fill="none" stroke="#ffffff" strokeWidth={conn.persen >= 80 ? 2 : 1.5}
+                  strokeDasharray="8 12" strokeLinecap="round" opacity={1} style={{ pointerEvents: 'none' }}>
+                  <animate attributeName="stroke-dashoffset" from="0" to={flowAtoB ? '-40' : '40'} dur="0.9s" repeatCount="indefinite" />
                 </path>
                 {/* area double-klik untuk benarkan pasangan (dimatikan saat edit agar tak menghalangi seret) */}
                 <path d={d} stroke="transparent" strokeWidth={16} fill="none" style={{ pointerEvents: editing ? 'none' : 'auto' }} />
@@ -1079,8 +1080,8 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
                       <path d={d} stroke={col} strokeWidth={1.6} fill="none" strokeLinejoin="round" strokeDasharray="5 3" />
                       {/* area double-klik untuk sambung ke GI (dimatikan saat edit agar tak menghalangi seret) */}
                       <path d={d} stroke="transparent" strokeWidth={16} fill="none" style={{ pointerEvents: editing ? 'none' : 'auto' }} />
-                      <path d={d} fill="none" stroke="#ffffff" strokeWidth={1.1} strokeDasharray="3 9" strokeLinecap="round" opacity={0.75} style={{ pointerEvents: 'none' }}>
-                        <animate attributeName="stroke-dashoffset" from="0" to={toNode ? '-12' : '12'} dur="0.9s" repeatCount="indefinite" />
+                      <path d={d} fill="none" stroke="#ffffff" strokeWidth={1.6} strokeDasharray="8 12" strokeLinecap="round" opacity={1} style={{ pointerEvents: 'none' }}>
+                        <animate attributeName="stroke-dashoffset" from="0" to={toNode ? '-40' : '40'} dur="0.9s" repeatCount="indefinite" />
                       </path>
                       <rect x={tap-2} y={src.cy-2} width={4} height={4} fill={col} />
                       <rect x={eTap-2} y={node.cy-2} width={4} height={4} fill={col} />
