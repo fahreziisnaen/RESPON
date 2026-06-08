@@ -34,11 +34,6 @@ import type {
 
 type PageType = 'dashboard' | 'deklarasi' | 'laporan' | 'manuver' | 'riwayat' | 'akun' | 'jurnal_gangguan' | 'laporan_beban' | 'laporan_pekerjaan' | 'temuan' | 'report' | 'user_management' | 'data_master' | 'manuver_template' | 'trending' | 'aliran_daya'
 
-/** Ikon menu Aliran Daya (PNG kustom) — meniru antarmuka ikon lucide (terima className). */
-function AliranDayaIcon({ className }: { className?: string }) {
-  return <img src="/icons/aliran_daya.png?v=2" alt="" className={className} style={{ objectFit: 'contain' }} />
-}
-
 const PAGE_META: Record<PageType, { title: string; subtitle: string; icon: React.ElementType; color: string }> = {
   dashboard: { title: 'Dashboard', subtitle: 'Selamat datang di RESPON', icon: LayoutGrid, color: 'text-pln-blue' },
   deklarasi: { title: 'Deklarasi Gangguan ULTG', subtitle: 'Buat laporan deklarasi gangguan baru', icon: AlertTriangle, color: 'text-red-500' },
@@ -53,7 +48,7 @@ const PAGE_META: Record<PageType, { title: string; subtitle: string; icon: React
   data_master: { title: 'Data Master', subtitle: 'Kelola pilihan dropdown seluruh form', icon: Database, color: 'text-pln-blue' },
   manuver_template: { title: 'Template Manuver', subtitle: 'Kelola template langkah manuver GI', icon: Zap, color: 'text-amber-500' },
   trending: { title: 'Trending', subtitle: 'Tren aktivitas & beban gardu induk', icon: TrendingUp, color: 'text-emerald-600' },
-  aliran_daya: { title: 'Aliran Daya GI', subtitle: 'Visualisasi arah aliran daya berdasarkan jurnal beban terakhir', icon: AliranDayaIcon, color: 'text-sky-600' },
+  aliran_daya: { title: 'Aliran Daya GI', subtitle: 'Visualisasi arah aliran daya berdasarkan jurnal beban terakhir', icon: Zap, color: 'text-sky-600' },
   temuan: { title: 'Temuan Anomali / Alarm GI', subtitle: 'Laporan temuan anomali dan tindak lanjut', icon: AlertTriangle, color: 'text-red-500' },
   report: { title: 'Generate Laporan', subtitle: 'Laporan beban GI (PDF) & flyer progress pekerjaan (gambar)', icon: FileText, color: 'text-emerald-600' },
 }
@@ -68,7 +63,7 @@ const NAV_ITEMS: { id: PageType; label: string; icon: React.ElementType }[] = [
   { id: 'laporan_beban', label: 'Jurnal Beban GI', icon: Database },
   { id: 'temuan', label: 'Temuan Anomali / Alarm GI', icon: AlertTriangle },
   { id: 'riwayat', label: 'Riwayat Report ULTG & GI', icon: Database },
-  { id: 'aliran_daya', label: 'Aliran Daya', icon: AliranDayaIcon },
+  { id: 'aliran_daya', label: 'Aliran Daya', icon: Zap },
   { id: 'trending', label: 'Trending', icon: TrendingUp },
   { id: 'report', label: 'Generate Laporan', icon: FileText },
 ]
@@ -332,7 +327,7 @@ export default function App() {
             { id: 'jurnal_gangguan' as PageType, label: 'Jurnal Gangguan GI', icon: History },
             { id: 'laporan_pekerjaan' as PageType, label: 'Laporan Progress Pekerjaan ULTG & GI', icon: FileText },
             { id: 'temuan' as PageType, label: 'Temuan Anomali / Alarm GI', icon: AlertTriangle },
-            { id: 'aliran_daya' as PageType, label: 'Aliran Daya', icon: AliranDayaIcon },
+            { id: 'aliran_daya' as PageType, label: 'Aliran Daya', icon: Zap },
             { id: 'riwayat' as PageType, label: 'Riwayat GI', icon: Database },
             { id: 'trending' as PageType, label: 'Trending', icon: TrendingUp },
             { id: 'report' as PageType, label: 'Generate Laporan', icon: FileText },
