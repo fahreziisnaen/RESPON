@@ -618,6 +618,8 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
   const [pairModal, setPairModal] = useState<GlobalConn | null>(null)   // line yg sedang dibenarkan pasangannya
   const [pairSel, setPairSel] = useState<Record<string, string>>({})    // pilihan pasangan per sisi di modal
   const [showExt, setShowExt] = useState(true)                          // tampilkan koneksi ke lokasi luar
+  const [extConnModal, setExtConnModal] = useState<ExtConn | null>(null) // line luar yg disambungkan ke GI terdaftar
+  const [extConnSel, setExtConnSel] = useState('')                       // pilihan GI tujuan di modal sambung
 
   useEffect(() => {
     let alive = true
@@ -786,6 +788,34 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
       else next['extname:' + destName] = { ...(next['extname:' + destName] || {}), to: t }
       persist(next); return next
     })
+  }
+  // Sambungkan line luar ke GI terdaftar (double-klik line luar) — tulis override pair.
+  const openExtConnModal = (c: ExtConn) => {
+    const cur = pairs[`${c.gi}|${c.bayName}`]
+    setExtConnSel(cur && gis.some(g => g.gi === cur) ? cur : '')
+    setExtConnModal(c)
+  }
+  const saveExtConn = () => {
+    if (!extConnModal) return
+    const c = extConnModal
+    const k = 'pair:' + c.gi + '|' + c.bayName
+    setLayout(prev => {
+      const next = { ...prev }
+      if (!extConnSel) { delete next[k]; persist(next); return next }   // kosong → tetap koneksi luar
+      next[k] = { ...(next[k] || {}), to: extConnSel }                  // sambung ke GI terdaftar
+      delete next['extln:' + c.gi + '|' + c.bayName]                    // offset line luar jadi dormant
+      // bila tak ada lagi line luar dgn nama tujuan yg sama → buang posisi & nama custom-nya
+      const newPairs: Record<string, string> = {}
+      for (const [kk, vv] of Object.entries(next)) {
+        if (kk.startsWith('pair:') && vv && typeof vv.to === 'string') newPairs[kk.slice(5)] = vv.to
+      }
+      if (!buildConnections(gis, newPairs).external.some(e => e.destName === c.destName)) {
+        delete next['ext:' + c.destName]
+        delete next['extname:' + c.destName]
+      }
+      persist(next); return next
+    })
+    setExtConnModal(null)
   }
 
   return (
@@ -988,8 +1018,10 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
                   const lw = label.length * 4.2 + 8
                   const mx = (tap + eTap) / 2
                   return (
-                    <g key={c.bayName}>
+                    <g key={c.bayName} onDoubleClick={() => openExtConnModal(c)} style={{ cursor: 'pointer' }}>
                       <path d={d} stroke={col} strokeWidth={1.6} fill="none" strokeLinejoin="round" strokeDasharray="5 3" />
+                      {/* area double-klik untuk sambung ke GI (dimatikan saat edit agar tak menghalangi seret) */}
+                      <path d={d} stroke="transparent" strokeWidth={16} fill="none" style={{ pointerEvents: editing ? 'none' : 'auto' }} />
                       <path d={d} fill="none" stroke="#ffffff" strokeWidth={1.1} strokeDasharray="3 9" strokeLinecap="round" opacity={0.75} style={{ pointerEvents: 'none' }}>
                         <animate attributeName="stroke-dashoffset" from="0" to={toNode ? '-12' : '12'} dur="0.9s" repeatCount="indefinite" />
                       </path>
@@ -1064,6 +1096,37 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
               <button type="button" onClick={savePairs}
                 className="flex-1 h-9 rounded-xl bg-pln-blue text-white text-sm font-semibold hover:bg-pln-blue-dark transition-colors">Simpan</button>
               <button type="button" onClick={() => setPairModal(null)}
+                className="flex-1 h-9 rounded-xl border border-pln-border text-gray-600 text-sm font-semibold hover:bg-pln-surface transition-colors">Batal</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: sambungkan line luar ke GI terdaftar (double-klik line luar) */}
+      {extConnModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setExtConnModal(null)}>
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-5 space-y-3" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center gap-2">
+              <GitBranch className="h-4 w-4 text-pln-blue" />
+              <h3 className="text-sm font-bold text-gray-800">Sambungkan ke GI</h3>
+            </div>
+            <p className="text-[11px] text-gray-500 -mt-1">
+              Line ini dianggap menuju lokasi luar. Pilih GI terdaftar untuk menyambungkannya,
+              atau biarkan <b>kosong</b> agar tetap sebagai koneksi luar.
+            </p>
+            <div className="rounded-xl border border-pln-border p-3 space-y-1.5">
+              <p className="text-xs font-semibold text-gray-700">{extConnModal.gi}</p>
+              <p className="text-[11px] text-gray-500">Bay: <span className="font-medium text-gray-700">{shortBay(extConnModal.bayName)}</span> · saat ini → {extConnModal.destName} (luar)</p>
+              <select value={extConnSel} onChange={e => setExtConnSel(e.target.value)}
+                className="w-full rounded-lg border border-pln-border px-2 py-1.5 text-sm focus:border-pln-blue outline-none">
+                <option value="">— Tetap koneksi luar</option>
+                {gis.filter(g => g.gi !== extConnModal.gi).map(g => <option key={g.gi} value={g.gi}>{g.gi}</option>)}
+              </select>
+            </div>
+            <div className="flex gap-2 pt-1">
+              <button type="button" onClick={saveExtConn}
+                className="flex-1 h-9 rounded-xl bg-pln-blue text-white text-sm font-semibold hover:bg-pln-blue-dark transition-colors">Simpan</button>
+              <button type="button" onClick={() => setExtConnModal(null)}
                 className="flex-1 h-9 rounded-xl border border-pln-border text-gray-600 text-sm font-semibold hover:bg-pln-surface transition-colors">Batal</button>
             </div>
           </div>
