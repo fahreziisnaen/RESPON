@@ -718,7 +718,8 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
     const lp = layout['ext:' + destName]
     const pos = { cx: lp?.cx ?? def.cx, cy: lp?.cy ?? def.cy }
     const label = layout['extname:' + destName]?.to || destName
-    return { destName, conns, pos, label }
+    const w = clamp(lp?.w ?? Math.max(90, label.length * 6 + 20), 80, 560)
+    return { destName, conns, pos, label, w }
   })
 
   // ── Sebar titik tap di sepanjang rel (tidak menyatu di ujung) ──
@@ -849,20 +850,23 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
             // Label tengah: data sisi PENGIRIM saja (MW · Ampere · Persentase) —
             // line 2-arah tidak lagi menampilkan kedua sisi yang duplikatif.
             const midText = sender
-              ? `${shortGi(sender.gi)} ${sender.daya > 0 ? '+' : ''}${sender.daya.toFixed(0)}MW · ${sender.arus.toFixed(0)}A · ${persenShown.toFixed(0)}%`
+              ? `${sender.daya > 0 ? '+' : ''}${sender.daya.toFixed(0)}MW · ${sender.arus.toFixed(0)}A · ${persenShown.toFixed(0)}%`
               : ''
             const mlw = midText.length * 4.2 + 12
             const cxm = (tA + tB) / 2
 
             // Label ujung dekat tiap rel: nama bay (tanpa prefix "TL Bay … kV") + Arus,
             // ditulis VERTIKAL sepanjang cabang (seperti SLD asli) agar tidak tumpang tindih.
+            // Nama bay diberi prefix arah: "Ke" bila daya keluar (kirim), "Dari" bila masuk.
+            // Teks digeser ke samping stub (perpendikular) supaya tidak menumpuk dengan line.
             const endLabel = (side: SideRead | null, tx: number, busY: number) => {
               if (!side) return null
               const toMid = Math.sign(midY - busY) || -1
               const ly = busY + toMid * 30
+              const dir = side.daya > 0 ? 'Ke' : 'Dari'
               return (
                 <g transform={`rotate(-90 ${tx} ${ly})`}>
-                  <text x={tx} y={ly + 3} textAnchor="middle" fontSize={6.2} fill="#475569" fontWeight="700">{shortBay(side.name)}</text>
+                  <text x={tx} y={ly + 9} textAnchor="middle" fontSize={6.2} fill="#475569" fontWeight="700">{dir} {shortBay(side.name)}</text>
                 </g>
               )
             }
@@ -949,7 +953,7 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
             const node = g.pos
             const kv = voltOf(g.conns[0].bayName)
             const busColor = +kv >= 100 ? '#dc2626' : +kv >= 50 ? '#0369a1' : '#dc2626'
-            const nw = Math.max(90, g.label.length * 6 + 20)
+            const nw = g.w
             const ex1 = node.cx - nw/2, ex2 = node.cx + nw/2
             const nameFs = Math.max(7, Math.min(11, (nw - 8) / (g.label.length * 0.56)))
             const n = g.conns.length
@@ -995,8 +999,13 @@ function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
                   onDoubleClick={() => renameExt(g.destName, g.label)}
                   style={{ cursor: editing ? 'grab' : 'pointer' }}>
                   <text x={node.cx} y={node.cy - 11} textAnchor="middle" fontSize={nameFs} fontWeight="800" fill="#475569">{g.label}</text>
-                  {kv && <text x={ex1 + 2} y={node.cy - 4} fontSize={7.5} fill={busColor} fontWeight="700">{kv} kV</text>}
                   <line x1={ex1} y1={node.cy} x2={ex2} y2={node.cy} stroke={busColor} strokeWidth={6} strokeLinecap="round" strokeDasharray="7 3" />
+                  {/* Handle panjangkan rel luar (mode edit) */}
+                  {editing && (
+                    <rect x={ex2 - 4} y={node.cy - 5} width={10} height={10} rx={2} fill="white" stroke={busColor} strokeWidth={1.5}
+                      style={{ cursor: 'ew-resize' }}
+                      onPointerDown={e => beginDrag(e, { kind: 'resize', id: 'ext:' + g.destName, v0: g.w, v1: 0 })} />
+                  )}
                 </g>
               </g>
             )
