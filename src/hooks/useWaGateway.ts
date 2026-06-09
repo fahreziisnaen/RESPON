@@ -51,35 +51,31 @@ export function useWaGateway(
         onUpdate([...outcomes])
 
         const dest = outcomes[i].recipient.destination
-        let result
-        if (documentUrl) {
-          // Dokumen (PDF laporan) — caption = teks analisa
-          result = await sendDocumentMessage(config, dest, documentUrl, message, fileName ?? 'Laporan.pdf')
-        } else if (imageUrl && videoUrl) {
-          // Keduanya dikirim. Teks (caption) hanya nempel di salah satu sesuai pilihan.
-          let first, second
-          if (captionOn === 'video') {
-            first  = await sendVideoMessage(config, dest, videoUrl, message)
-            if (first.success) {
-              await new Promise(r => setTimeout(r, 600))
-              second = await sendImageMessage(config, dest, imageUrl, '')
-            } else second = first
-          } else {
-            first  = await sendImageMessage(config, dest, imageUrl, message)
-            if (first.success) {
-              await new Promise(r => setTimeout(r, 600))
-              second = await sendVideoMessage(config, dest, videoUrl, '')
-            } else second = first
-          }
-          result = first.success && second.success
-            ? { success: true }
-            : { success: false, error: !first.success ? first.error : second.error }
-        } else if (videoUrl) {
-          result = await sendVideoMessage(config, dest, videoUrl, message)
-        } else if (imageUrl) {
-          result = await sendImageMessage(config, dest, imageUrl, message)
-        } else {
+        // Kirim SEMUA media yang ada — flyer (gambar) UTAMA dulu, lalu video (MP4 SLD), lalu dokumen (PDF).
+        // Teks (caption) ditempel di SATU media saja (primary); sisanya dikirim tanpa caption.
+        let result: { success: boolean; error?: string }
+        const order: Array<'image' | 'video' | 'document'> = []
+        if (imageUrl) order.push('image')
+        if (videoUrl) order.push('video')
+        if (documentUrl) order.push('document')
+
+        if (order.length === 0) {
           result = await sendMessage(config, dest, message)
+        } else {
+          const primary = captionOn === 'video' && videoUrl ? 'video' : order[0]
+          let ok = true
+          let err: string | undefined
+          for (let s = 0; s < order.length; s++) {
+            if (s > 0) await new Promise(r => setTimeout(r, 600))
+            const kind = order[s]
+            const cap = kind === primary ? message : ''
+            let r: { success: boolean; error?: string }
+            if (kind === 'image') r = await sendImageMessage(config, dest, imageUrl!, cap)
+            else if (kind === 'video') r = await sendVideoMessage(config, dest, videoUrl!, cap)
+            else r = await sendDocumentMessage(config, dest, documentUrl!, cap, fileName ?? 'Laporan.pdf')
+            if (!r.success) { ok = false; err = r.error; break }
+          }
+          result = ok ? { success: true } : { success: false, error: err }
         }
 
         outcomes[i] = { ...outcomes[i], result, status: result.success ? 'done' : 'error' }
