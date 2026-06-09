@@ -338,6 +338,8 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
         suhu: suhuTop?.suhu ? { nama: suhuTop.suhu.nama, gi: suhuTop.gi, metric: suhuTop.suhu.metric, value: suhuTop.suhu.value } : undefined,
       },
       recommendations: r.recommendations,
+      lampiran: [attachPdf ? 'Detail di PDF Terlampir' : '', attachMp4 ? 'Data SLD Terlampir' : '']
+        .filter(Boolean).join('  ·  '),
     }
   }
 
@@ -401,8 +403,8 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
         mp4Url = abs(j.url)
       }
       setRekapPhase('opening'); setProgress(100)
-      const caption = `*REKAP BEBAN — ${(ultgName || scopeName).toUpperCase()}*\n📅 ${fmtDateLong(result.tanggal)}${result.waktu ? ` · ${result.waktu} WIB` : ''}`
-      onSendViaGateway(caption, flyerUrl, mp4Url, pdfUrl, attachPdf ? pdfFileName : undefined)
+      // Tanpa teks/caption — flyer sudah memuat semua info.
+      onSendViaGateway('', flyerUrl, mp4Url, pdfUrl, attachPdf ? pdfFileName : undefined)
     } catch (e) {
       setFlyerErr(e instanceof Error ? e.message : 'Gagal menyiapkan kiriman WhatsApp')
     } finally {
@@ -645,6 +647,21 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
                   <span className="text-sm font-semibold text-gray-700">Flyer Rekap Beban</span>
                 </div>
                 <div className="card-section-body space-y-3">
+                  {/* Lampiran — juga tampil di footer flyer & dikirim ke WA */}
+                  <div className="space-y-2">
+                    <p className="text-[11px] text-gray-500">Lampiran (muncul di footer flyer & dikirim ke WhatsApp):</p>
+                    <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                      <input type="checkbox" checked={attachPdf} onChange={e => setAttachPdf(e.target.checked)}
+                        className="h-4 w-4 rounded border-pln-border text-pln-blue" />
+                      Lampirkan PDF laporan <span className="text-gray-400">— "Detail di PDF Terlampir"</span>
+                    </label>
+                    <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                      <input type="checkbox" checked={attachMp4} onChange={e => setAttachMp4(e.target.checked)}
+                        disabled={result.dateGis.length === 0}
+                        className="h-4 w-4 rounded border-pln-border text-pln-blue disabled:opacity-40" />
+                      <span>Lampirkan MP4 SLD <span className="text-gray-400">— "Data SLD Terlampir"</span></span>
+                    </label>
+                  </div>
                   <div className="flex flex-wrap gap-2">
                     <button type="button" onClick={handleGenerateFlyer} disabled={flyerBusy}
                       className="h-10 px-4 rounded-xl bg-pln-blue text-white text-sm font-semibold flex items-center gap-2 hover:bg-pln-blue-dark disabled:opacity-40">
@@ -674,18 +691,13 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
                     <span className="text-sm font-semibold text-gray-700">Kirim ke WhatsApp</span>
                   </div>
                   <div className="card-section-body space-y-3">
-                    <p className="text-[11px] text-gray-500">Flyer dikirim sebagai <b>gambar utama</b>. Pilih lampiran tambahan:</p>
-                    <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
-                      <input type="checkbox" checked={attachPdf} onChange={e => setAttachPdf(e.target.checked)}
-                        className="h-4 w-4 rounded border-pln-border text-pln-blue" />
-                      Lampirkan PDF laporan
-                    </label>
-                    <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
-                      <input type="checkbox" checked={attachMp4} onChange={e => setAttachMp4(e.target.checked)}
-                        disabled={result.dateGis.length === 0}
-                        className="h-4 w-4 rounded border-pln-border text-pln-blue disabled:opacity-40" />
-                      <span>Lampirkan MP4 SLD <span className="text-gray-400">(animasi aliran daya tanggal ini)</span></span>
-                    </label>
+                    <p className="text-[11px] text-gray-500">
+                      Flyer dikirim sebagai <b>gambar utama</b>
+                      {(attachPdf || attachMp4)
+                        ? <> + lampiran: {[attachPdf ? 'PDF laporan' : '', attachMp4 ? 'MP4 SLD' : ''].filter(Boolean).join(' & ')}.</>
+                        : <> (tanpa lampiran tambahan).</>}
+                      {' '}Atur lampiran di kartu Flyer di atas.
+                    </p>
                     <button type="button" onClick={handleSendRekapWa}
                       disabled={!flyerUrl || rekapSending || !(gatewayConfigured && gatewayOnline === true)}
                       className="h-10 px-4 rounded-xl bg-green-600 text-white text-sm font-semibold flex items-center gap-2 hover:bg-green-700 disabled:opacity-40">

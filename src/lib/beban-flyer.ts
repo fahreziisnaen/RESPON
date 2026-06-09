@@ -15,6 +15,7 @@ export interface BebanFlyerData {
     suhu?: { nama: string; gi: string; metric: string; value: number }
   }
   recommendations: string[]
+  lampiran?: string                      // catatan footer: "Detail di PDF Terlampir" / "Data SLD Terlampir"
 }
 
 /**
