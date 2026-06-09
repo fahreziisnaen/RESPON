@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
-import { X, Upload, Loader2, CheckCircle2, Image, GripVertical, ZoomIn, ZoomOut } from 'lucide-react'
+import { X, Upload, Loader2, CheckCircle2, Image, GripVertical, Crop } from 'lucide-react'
+import type { PhotoFrame } from '../types'
 import { Modal } from './ui/Modal'
 import { Button } from './ui/Button'
-import { buildPhotoGrid } from '../lib/photo-grid'
+import { PhotoFramer, DEFAULT_FRAME } from './ui/PhotoFramer'
+import { buildPhotoGrid, gridCellAspect } from '../lib/photo-grid'
 import { uploadWithProgress } from '../lib/upload'
 
 interface PhotoGridModalProps {
@@ -22,10 +24,8 @@ export const PhotoGridModal: React.FC<PhotoGridModalProps> = ({
   const [uploading, setUploading] = useState(false)
   const [uploadState, setUploadState] = useState<{ index: number; total: number; percent: number } | null>(null)
   const [confirming, setConfirming] = useState(false)
-  const [zoom, setZoom] = useState(1)   // zoom preview grid (1 = pas lebar)
-  const scrollRef = useRef<HTMLDivElement>(null)                       // kontainer preview (di-pan)
-  const panRef = useRef<{ x: number; y: number; sl: number; st: number } | null>(null)
-  const [panning, setPanning] = useState(false)
+  const [frames, setFrames] = useState<Record<string, PhotoFrame>>({})   // framing per foto
+  const [editUrl, setEditUrl] = useState<string | null>(null)            // foto yg sedang diatur
 
   // Drag state (mouse)
   const dragFromRef = useRef<number | null>(null)
@@ -47,11 +47,12 @@ export const PhotoGridModal: React.FC<PhotoGridModalProps> = ({
       setConfirming(false)
       setDragOverIdx(null)
       setDraggingIdx(null)
-      setZoom(1)
+      setFrames({})
+      setEditUrl(null)
     }
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Rebuild canvas preview whenever photos list changes
+  // Rebuild canvas preview saat daftar foto / framing berubah (debounce agar tak spam saat menggeser)
   useEffect(() => {
     if (!open) return
     if (photos.length === 0) {
@@ -59,20 +60,23 @@ export const PhotoGridModal: React.FC<PhotoGridModalProps> = ({
       return
     }
     let cancelled = false
-    setBuildingPreview(true)
     const absoluteUrls = photos.map(u =>
       u.startsWith('http') ? u : `${window.location.origin}${u}`,
     )
-    buildPhotoGrid(absoluteUrls)
-      .then(blob => {
-        if (cancelled) return
-        const url = URL.createObjectURL(blob)
-        setGridBlobUrl(prev => { if (prev) URL.revokeObjectURL(prev); return url })
-      })
-      .catch(() => {})
-      .finally(() => { if (!cancelled) setBuildingPreview(false) })
-    return () => { cancelled = true }
-  }, [photos, open])
+    const framesArr = photos.map(u => frames[u])
+    setBuildingPreview(true)
+    const t = setTimeout(() => {
+      buildPhotoGrid(absoluteUrls, framesArr)
+        .then(blob => {
+          if (cancelled) return
+          const url = URL.createObjectURL(blob)
+          setGridBlobUrl(prev => { if (prev) URL.revokeObjectURL(prev); return url })
+        })
+        .catch(() => {})
+        .finally(() => { if (!cancelled) setBuildingPreview(false) })
+    }, 250)
+    return () => { cancelled = true; clearTimeout(t) }
+  }, [photos, open, frames])
 
   // Revoke blob URL on unmount
   useEffect(() => {
@@ -196,26 +200,7 @@ export const PhotoGridModal: React.FC<PhotoGridModalProps> = ({
 
   const removePhoto = (url: string) => {
     setPhotos(prev => prev.filter(u => u !== url))
-  }
-
-  // ── Geser (pan) preview grid yang sudah di-zoom ──
-  const onPanDown = (e: React.PointerEvent) => {
-    const el = scrollRef.current
-    if (zoom <= 1 || !el) return
-    panRef.current = { x: e.clientX, y: e.clientY, sl: el.scrollLeft, st: el.scrollTop }
-    setPanning(true)
-    try { el.setPointerCapture(e.pointerId) } catch { /* ignore */ }
-  }
-  const onPanMove = (e: React.PointerEvent) => {
-    const p = panRef.current, el = scrollRef.current
-    if (!p || !el) return
-    el.scrollLeft = p.sl - (e.clientX - p.x)
-    el.scrollTop = p.st - (e.clientY - p.y)
-  }
-  const onPanUp = (e: React.PointerEvent) => {
-    panRef.current = null
-    setPanning(false)
-    try { scrollRef.current?.releasePointerCapture(e.pointerId) } catch { /* ignore */ }
+    if (editUrl === url) setEditUrl(null)
   }
 
   const handleConfirm = async () => {
@@ -225,7 +210,7 @@ export const PhotoGridModal: React.FC<PhotoGridModalProps> = ({
       const absoluteUrls = photos.map(u =>
         u.startsWith('http') ? u : `${window.location.origin}${u}`,
       )
-      const blob = await buildPhotoGrid(absoluteUrls)
+      const blob = await buildPhotoGrid(absoluteUrls, photos.map(u => frames[u]))
       const url = await uploadWithProgress(
         new File([blob], 'grid.jpg', { type: 'image/jpeg' }),
         () => {},
@@ -241,52 +226,20 @@ export const PhotoGridModal: React.FC<PhotoGridModalProps> = ({
     <Modal open={open} onClose={confirming ? undefined as never : onClose} title="Atur Grid Foto" size="md">
       <div className="space-y-4">
 
-        {/* Grid canvas preview — bisa di-zoom agar foto terlihat jelas */}
+        {/* Grid canvas preview */}
         <div
-          className="relative rounded-xl border border-pln-border overflow-hidden bg-gray-50"
+          className="rounded-xl border border-pln-border overflow-hidden bg-gray-50 flex items-center justify-center"
           style={{ minHeight: 160 }}
         >
           {buildingPreview ? (
-            <div className="flex flex-col items-center justify-center gap-2 py-10 text-gray-400">
+            <div className="flex flex-col items-center gap-2 py-10 text-gray-400">
               <Loader2 className="h-6 w-6 animate-spin" />
               <span className="text-xs">Membuat preview grid...</span>
             </div>
           ) : gridBlobUrl ? (
-            <>
-              {/* Kontrol zoom */}
-              <div className="absolute top-2 right-2 z-10 flex items-center gap-0.5 bg-white/95 rounded-lg border border-pln-border shadow-sm p-0.5">
-                <button type="button" onClick={() => setZoom(z => Math.max(1, Math.round((z - 0.25) * 100) / 100))}
-                  disabled={zoom <= 1} title="Perkecil"
-                  className="h-7 w-7 flex items-center justify-center rounded-md text-gray-500 hover:bg-pln-surface hover:text-pln-blue transition-colors disabled:opacity-30">
-                  <ZoomOut className="h-4 w-4" />
-                </button>
-                <span className="text-[10px] font-semibold tabular-nums text-gray-500 w-9 text-center select-none">{Math.round(zoom * 100)}%</span>
-                <button type="button" onClick={() => setZoom(z => Math.min(4, Math.round((z + 0.25) * 100) / 100))}
-                  disabled={zoom >= 4} title="Perbesar"
-                  className="h-7 w-7 flex items-center justify-center rounded-md text-gray-500 hover:bg-pln-surface hover:text-pln-blue transition-colors disabled:opacity-30">
-                  <ZoomIn className="h-4 w-4" />
-                </button>
-                {zoom !== 1 && (
-                  <button type="button" onClick={() => setZoom(1)} title="Reset zoom"
-                    className="h-7 px-2 flex items-center justify-center rounded-md text-[10px] font-semibold text-gray-500 hover:bg-pln-surface hover:text-pln-blue transition-colors">
-                    Reset
-                  </button>
-                )}
-              </div>
-              <div ref={scrollRef} className="overflow-auto"
-                style={{ maxHeight: 460, cursor: zoom > 1 ? (panning ? 'grabbing' : 'grab') : 'default', touchAction: zoom > 1 ? 'none' : 'auto' }}
-                onPointerDown={onPanDown} onPointerMove={onPanMove} onPointerUp={onPanUp} onPointerCancel={onPanUp}>
-                <img src={gridBlobUrl} alt="Preview grid foto" className="block" draggable={false}
-                  style={{ width: `${zoom * 100}%`, maxWidth: 'none', userSelect: 'none', pointerEvents: 'none' }} />
-              </div>
-              {zoom > 1 && (
-                <div className="absolute bottom-2 left-2 z-10 text-[10px] bg-white/90 text-gray-500 rounded-md border border-pln-border px-2 py-0.5 select-none">
-                  Seret untuk menggeser
-                </div>
-              )}
-            </>
+            <img src={gridBlobUrl} alt="Preview grid foto" className="w-full block" />
           ) : (
-            <div className="flex flex-col items-center justify-center gap-2 py-10 text-gray-300">
+            <div className="flex flex-col items-center gap-2 py-10 text-gray-300">
               <Image className="h-8 w-8" />
               <span className="text-xs">Belum ada foto</span>
             </div>
@@ -298,7 +251,7 @@ export const PhotoGridModal: React.FC<PhotoGridModalProps> = ({
           <div>
             <p className="text-[10px] text-gray-400 mb-1.5 flex items-center gap-1">
               <GripVertical className="h-3 w-3" />
-              Tekan &amp; tahan lalu geser foto untuk mengubah urutan
+              Seret foto untuk urutan · ketuk <Crop className="h-3 w-3 inline" /> untuk atur posisi &amp; zoom tiap foto
             </p>
             <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
               {photos.map((url, idx) => {
@@ -329,6 +282,20 @@ export const PhotoGridModal: React.FC<PhotoGridModalProps> = ({
                       draggable={false}
                     />
 
+                    {/* Crop/atur posisi — toggle cropper untuk foto ini */}
+                    <button
+                      type="button"
+                      onClick={e => { e.stopPropagation(); setEditUrl(u => u === url ? null : url) }}
+                      onTouchStart={e => e.stopPropagation()}
+                      className={[
+                        'absolute top-0.5 left-0.5 h-5 w-5 flex items-center justify-center rounded-full transition-opacity z-10',
+                        editUrl === url ? 'bg-pln-blue text-white' : 'bg-black/50 text-white opacity-100 sm:opacity-0 sm:group-hover:opacity-100',
+                      ].join(' ')}
+                      title="Atur posisi & zoom foto"
+                    >
+                      <Crop className="h-2.5 w-2.5" />
+                    </button>
+
                     {/* Remove button — always visible on mobile, hover-only on desktop */}
                     <button
                       type="button"
@@ -354,6 +321,24 @@ export const PhotoGridModal: React.FC<PhotoGridModalProps> = ({
                 )
               })}
             </div>
+
+            {/* Cropper per-foto — atur posisi & zoom agar objek pas di grid */}
+            {editUrl && photos.includes(editUrl) && (
+              <div className="rounded-xl border border-pln-blue/40 bg-blue-50/40 p-3 mt-2 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-gray-700">Atur Foto {photos.indexOf(editUrl) + 1}</span>
+                  <button type="button" onClick={() => setEditUrl(null)} className="text-gray-400 hover:text-pln-blue" title="Tutup">
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <PhotoFramer
+                  url={editUrl}
+                  aspect={gridCellAspect(photos.length, photos.indexOf(editUrl))}
+                  frame={frames[editUrl] || DEFAULT_FRAME}
+                  onChange={f => setFrames(prev => ({ ...prev, [editUrl]: f }))}
+                />
+              </div>
+            )}
           </div>
         )}
 

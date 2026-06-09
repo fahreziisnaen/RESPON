@@ -1,3 +1,5 @@
+import type { PhotoFrame } from '../types'
+
 const GRID_WIDTH = 1080
 const GAP = 8
 
@@ -69,27 +71,40 @@ function layout(n: number, W: number): { cells: Cell[]; H: number } {
   }
 }
 
-function drawCover(
+/** Aspect ratio (w/h) sel grid ke-i untuk n foto — dipakai cropper per-foto. */
+export function gridCellAspect(n: number, i: number): number {
+  const cnt = Math.max(1, Math.min(5, n))
+  const { cells } = layout(cnt, GRID_WIDTH)
+  const c = cells[Math.min(i, cells.length - 1)]
+  return c ? c.w / c.h : 16 / 9
+}
+
+// Gambar foto ke sel dengan framing {s,x,y} (cover + zoom + geser %).
+// Math IDENTIK dgn PhotoFramer agar preview cropper = hasil grid.
+function drawFramed(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement,
   cell: Cell,
+  frame?: PhotoFrame,
 ) {
-  const { x, y, w, h } = cell
-  const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight)
-  const sw = w / scale
-  const sh = h / scale
-  const sx = (img.naturalWidth  - sw) / 2
-  const sy = (img.naturalHeight - sh) / 2
+  const { x: cx, y: cy, w, h } = cell
+  const iw = img.naturalWidth, ih = img.naturalHeight
+  const base = Math.max(w / iw, h / ih)
+  const k = base * (frame?.s ?? 1)
+  const dispW = iw * k, dispH = ih * k
+  const px = frame?.x ?? 0, py = frame?.y ?? 0
+  const imgLeft = cx + w / 2 + (px / 100) * w - dispW / 2
+  const imgTop  = cy + h / 2 + (py / 100) * h - dispH / 2
   ctx.save()
   ctx.beginPath()
-  ctx.rect(x, y, w, h)
+  ctx.rect(cx, cy, w, h)
   ctx.clip()
-  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h)
+  ctx.drawImage(img, imgLeft, imgTop, dispW, dispH)
   ctx.restore()
 }
 
-/** Combine up to 5 images into one grid JPEG blob */
-export async function buildPhotoGrid(urls: string[]): Promise<Blob> {
+/** Combine up to 5 images into one grid JPEG blob. `frames` = framing per foto (opsional). */
+export async function buildPhotoGrid(urls: string[], frames?: (PhotoFrame | undefined)[]): Promise<Blob> {
   if (!urls.length) throw new Error('No images')
   const images = await Promise.all(urls.map(loadImg))
   const { cells, H } = layout(images.length, GRID_WIDTH)
@@ -101,7 +116,7 @@ export async function buildPhotoGrid(urls: string[]): Promise<Blob> {
   ctx.fillStyle = '#1a1a1a'
   ctx.fillRect(0, 0, GRID_WIDTH, H)
 
-  images.forEach((img, i) => drawCover(ctx, img, cells[i]))
+  images.forEach((img, i) => drawFramed(ctx, img, cells[i], frames?.[i]))
 
   return new Promise((resolve, reject) =>
     canvas.toBlob(
