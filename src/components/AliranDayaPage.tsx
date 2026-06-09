@@ -67,6 +67,19 @@ function parseRecord(r: RawRecord): GiFlow {
   }
 }
 
+/**
+ * Ambil data aliran daya per-GI (1 record terbaru per GI). Opsional `tanggal`
+ * (YYYY-MM-DD) → record terbaru per GI PADA tanggal itu. Dipakai halaman Aliran
+ * Daya & render SLD di generate report agar sumber datanya identik.
+ */
+export async function fetchGlobalGis(tanggal?: string): Promise<GiFlow[]> {
+  const url = '/api/beban/latest' + (tanggal ? `?tanggal=${encodeURIComponent(tanggal)}` : '')
+  const res = await window.fetch(url, { headers: authHeaders() })
+  if (!res.ok) return []
+  const raw: RawRecord[] = await res.json()
+  return raw.map(parseRecord)
+}
+
 function statusColor(persen: number) {
   if (persen >= 100) return { bg: 'bg-red-50', border: 'border-red-200', text: 'text-red-700', badge: 'bg-red-100 text-red-700' }
   if (persen >= 80)  return { bg: 'bg-orange-50', border: 'border-orange-200', text: 'text-orange-700', badge: 'bg-orange-100 text-orange-700' }
@@ -1240,22 +1253,19 @@ export function AliranDayaPage({ lockedGis }: AliranDayaPageProps) {
   const [loading, setLoading] = useState(true)
   const [lastFetch, setLastFetch] = useState<Date | null>(null)
   const [filterGi, setFilterGi] = useState('')
+  const [filterDate, setFilterDate] = useState('')   // '' = data terbaru
   const [view, setView] = useState<'flow' | 'sld'>('flow')
   const [sldMode, setSldMode] = useState<'pergi' | 'global'>('pergi')
 
   const fetch = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await window.fetch('/api/beban/latest', { headers: authHeaders() })
-      if (res.ok) {
-        const raw: RawRecord[] = await res.json()
-        setRecords(raw.map(parseRecord))
-        setLastFetch(new Date())
-      }
+      setRecords(await fetchGlobalGis(filterDate || undefined))
+      setLastFetch(new Date())
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [filterDate])
 
   useEffect(() => { fetch() }, [fetch])
 
@@ -1294,6 +1304,18 @@ export function AliranDayaPage({ lockedGis }: AliranDayaPageProps) {
             options={[{ value: '', label: 'Semua GI' }, ...giOptions.map(g => ({ value: g, label: g }))]}
             placeholder="Filter GI..."
           />
+        </div>
+        {/* Filter tanggal — kosong = data terbaru */}
+        <div className="flex items-center gap-1">
+          <input type="date" value={filterDate} max={new Date().toISOString().slice(0, 10)}
+            onChange={e => setFilterDate(e.target.value)}
+            title="Filter tanggal (kosong = data terbaru)"
+            className="h-9 rounded-xl border border-pln-border px-2 text-sm bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-pln-blue/30" />
+          {filterDate && (
+            <button type="button" onClick={() => setFilterDate('')}
+              className="h-9 px-2.5 rounded-xl border border-pln-border bg-white text-xs font-semibold text-gray-500 hover:text-pln-blue hover:border-pln-blue transition-colors"
+              title="Kembali ke data terbaru">Terbaru</button>
+          )}
         </div>
         <button
           type="button"

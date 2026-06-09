@@ -1280,7 +1280,14 @@ app.get('/api/beban/latest', requireAnyAuth, h(async (req, res) => {
     ? session.gi.split(',').map(s => s.trim()).filter(Boolean)
     : null
 
-  const filterClause = giFilter ? `AND lokasi IN (${giFilter.map(() => '?').join(',')})` : ''
+  // Opsional: ?tanggal=YYYY-MM-DD → record terbaru (MAX id) per GI PADA tanggal itu.
+  // Tanpa tanggal → record terbaru keseluruhan per GI (perilaku lama).
+  const tanggal = req.query.tanggal ? String(req.query.tanggal).slice(0, 10) : null
+
+  const conds = ["type = 'laporan_beban'"]
+  const params = []
+  if (giFilter) { conds.push(`lokasi IN (${giFilter.map(() => '?').join(',')})`); params.push(...giFilter) }
+  if (tanggal) { conds.push('tanggal = ?'); params.push(tanggal) }
 
   const [rows] = await pool.execute(
     `SELECT g.id, g.lokasi, g.tanggal, g.waktu, g.data_json
@@ -1288,11 +1295,11 @@ app.get('/api/beban/latest', requireAnyAuth, h(async (req, res) => {
      INNER JOIN (
        SELECT lokasi, MAX(id) AS max_id
        FROM gangguan
-       WHERE type = 'laporan_beban' ${filterClause}
+       WHERE ${conds.join(' AND ')}
        GROUP BY lokasi
      ) latest ON g.id = latest.max_id
      ORDER BY g.lokasi`,
-    giFilter ?? [],
+    params,
   )
 
   res.json(rows.map(r => ({

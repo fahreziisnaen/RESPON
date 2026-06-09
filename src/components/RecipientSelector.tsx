@@ -331,9 +331,9 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
             </div>
           )}
 
-          {/* Caption carrier — hanya muncul jika ADA foto DAN video.
+          {/* Caption carrier — hanya muncul jika ADA foto DAN video DAN ada teks.
               Keduanya tetap dikirim; ini memilih mana yang digabung dengan teks. */}
-          {imageUrl && videoUrl && (
+          {imageUrl && videoUrl && message.trim() && (
             <div className="mb-3 p-3 bg-pln-surface rounded-xl border border-pln-border">
               <p className="text-xs font-semibold text-gray-700 mb-0.5">Laporan ini ada Foto & Video 📎</p>
               <p className="text-[11px] text-gray-500 mb-2.5">

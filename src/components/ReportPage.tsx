@@ -21,7 +21,7 @@ import { RekapDocument } from './report/RekapDocument'
 import { DailyDocument, DailyDetailDocument, type DailyItem } from './report/DailyDocument'
 import { DetailAllDocument, type DetailItem } from './report/DetailAllDocument'
 import { PekerjaanFlyerReport } from './report/PekerjaanFlyerReport'
-import { GlobalSldDiagram, type GiFlow } from './AliranDayaPage'
+import { GlobalSldDiagram, fetchGlobalGis, type GiFlow } from './AliranDayaPage'
 import { authHeaders } from '../lib/gangguan-api'
 import { fmtDateLong } from './report/ui'
 
@@ -47,7 +47,7 @@ type Result =
   | { kind: 'rekap'; rekap: RekapData; narrative: string[]; recommendations: string[] }
   | { kind: 'detail-all'; items: DetailItem[] }
   | { kind: 'daily'; gi: string; tanggal: string; records: ReportBebanRecord[]; recommendations: string[] }
-  | { kind: 'daily-rekap'; tanggal: string; waktu?: string; rekap: RekapData; aliran: { masuk: number; keluar: number; trafo: number }; dateGis: GiFlow[]; narrative: string[]; recommendations: string[] }
+  | { kind: 'daily-rekap'; tanggal: string; waktu?: string; rekap: RekapData; aliran: { masuk: number; keluar: number; trafo: number }; narrative: string[]; recommendations: string[] }
   | { kind: 'daily-detail'; tanggal: string; items: DailyItem[] }
 
 function buildSingle(gi: string, records: ReportBebanRecord[], thr: ReportThresholds): SingleData {
@@ -82,23 +82,6 @@ function computeAliranTotals(batch: { gi: string; records: ReportBebanRecord[] }
   return { masuk: r1(masuk), keluar: r1(keluar), trafo: r1(trafo) }
 }
 
-/** ReportBebanRecord → GiFlow (untuk merender SLD pada tanggal report → MP4). */
-function giFlowFromReportRecord(gi: string, rec: ReportBebanRecord): GiFlow {
-  const kv = (b: { v1: number; v2: number; v3: number }) => {
-    const vals = [b.v1, b.v2, b.v3].filter(x => x > 0)
-    return vals.length ? Math.round((vals.reduce((a, c) => a + c, 0) / vals.length) * 10) / 10 : 0
-  }
-  const items = (arr: { nama: string; arus: number; daya: number; mvar: number; persen: number }[]) =>
-    arr.filter(i => i.nama?.trim()).map(i => ({ nama: i.nama, daya: i.daya, persen: i.persen, mvar: i.mvar, arus: i.arus }))
-  return {
-    id: rec.id, gi, tanggal: rec.tanggal, waktu: rec.waktu,
-    busbar: rec.busbar.filter(b => b.nama?.trim()).map(b => ({ nama: b.nama, kv: kv(b) })),
-    penghantar: items(rec.penghantar),
-    anotherBay: items(rec.anotherBay),
-    trafo: items(rec.trafo),
-  }
-}
-
 const inputCls = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors'
 
 export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptName, ultgName, thresholds, gatewayOnline, gatewayConfigured, onSendViaGateway }: ReportPageProps) {
@@ -130,6 +113,16 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
   const [rekapSending, setRekapSending] = useState(false)
   const [rekapPhase, setRekapPhase] = useState<'pdf' | 'mp4' | 'flyer' | 'opening'>('flyer')
   const sldHiddenRef = useRef<HTMLDivElement>(null)
+  const [reportSldGis, setReportSldGis] = useState<GiFlow[]>([])   // SLD utk tanggal report (sumber MP4)
+
+  // Ambil data SLD untuk tanggal report — endpoint yang SAMA dgn halaman Aliran Daya
+  // (filter tanggal), agar grafik MP4 identik dengan tampilan Aliran Daya tanggal itu.
+  useEffect(() => {
+    if (result?.kind !== 'daily-rekap') { setReportSldGis([]); return }
+    let alive = true
+    fetchGlobalGis(result.tanggal).then(gis => { if (alive) setReportSldGis(gis) }).catch(() => { if (alive) setReportSldGis([]) })
+    return () => { alive = false }
+  }, [result])
 
   const docRef = useRef<HTMLDivElement>(null)
   const previewOuterRef = useRef<HTMLDivElement>(null)
@@ -240,10 +233,7 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
                 if (r.waktu) freq.set(r.waktu, (freq.get(r.waktu) ?? 0) + 1)
             const waktuRep = [...freq.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]?.slice(0, 5)
             const aliran = computeAliranTotals(batch, waktuRep)
-            const dateGis = batch
-              .map(({ gi, records }) => { const rep = pickRep(records, waktuRep); return rep ? giFlowFromReportRecord(gi, rep) : null })
-              .filter((g): g is GiFlow => !!g)
-            setResult({ kind: 'daily-rekap', tanggal: tanggalHarian, waktu: waktuRep, rekap, aliran, dateGis, narrative: generateRekapNarrative(rekap, scopeName), recommendations: generateRekapRecommendations(rekap) })
+            setResult({ kind: 'daily-rekap', tanggal: tanggalHarian, waktu: waktuRep, rekap, aliran, narrative: generateRekapNarrative(rekap, scopeName), recommendations: generateRekapRecommendations(rekap) })
           } else {
             setResult({ kind: 'daily-detail', tanggal: tanggalHarian, items: batch })
           }
@@ -676,9 +666,9 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
                   </label>
                   <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
                     <input type="checkbox" checked={attachMp4} onChange={e => setAttachMp4(e.target.checked)}
-                      disabled={result.dateGis.length === 0}
+                      disabled={reportSldGis.length === 0}
                       className="h-4 w-4 rounded border-pln-border text-pln-blue disabled:opacity-40" />
-                    <span>Lampirkan MP4 SLD <span className="text-gray-400">— "Data SLD Terlampir"</span></span>
+                    <span>Lampirkan MP4 SLD <span className="text-gray-400">{reportSldGis.length === 0 ? '— (SLD tanggal ini tidak tersedia)' : '— "Data SLD Terlampir"'}</span></span>
                   </label>
                 </div>
 
@@ -787,10 +777,10 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
       )}
 
       {/* SLD tersembunyi — sumber render MP4 aliran daya pada tanggal report */}
-      {result?.kind === 'daily-rekap' && result.dateGis.length > 0 && (
+      {result?.kind === 'daily-rekap' && reportSldGis.length > 0 && (
         <div ref={sldHiddenRef} aria-hidden className="pointer-events-none"
           style={{ position: 'absolute', left: -99999, top: 0, width: 1100, opacity: 0 }}>
-          <GlobalSldDiagram gis={result.dateGis} />
+          <GlobalSldDiagram gis={reportSldGis} />
         </div>
       )}
     </div>
