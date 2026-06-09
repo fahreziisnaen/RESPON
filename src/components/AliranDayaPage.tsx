@@ -935,7 +935,7 @@ export function GlobalSldDiagram({ gis }: { gis: GiFlow[] }) {
         )}
       </div>
       <div className="overflow-auto bg-white">
-        <svg ref={svgRef} viewBox={`0 0 ${GCVS_W} ${GCVS_H}`} width={GCVS_W} height={GCVS_H}
+        <svg ref={svgRef} data-sld="global" viewBox={`0 0 ${GCVS_W} ${GCVS_H}`} width={GCVS_W} height={GCVS_H}
           onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
           style={{ minWidth: GCVS_W, display: 'block', touchAction: editing ? 'none' : 'auto' }}>
 

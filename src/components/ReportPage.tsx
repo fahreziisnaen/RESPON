@@ -1,6 +1,6 @@
 import { useState, useRef, useMemo, useEffect } from 'react'
 import { format, subDays, startOfMonth } from 'date-fns'
-import { FileBarChart, Download, Loader2, CalendarDays, Database, ClipboardList, Send, Sparkles, RefreshCw, WifiOff } from 'lucide-react'
+import { FileBarChart, Download, Loader2, CalendarDays, Database, ClipboardList, Send, Sparkles, RefreshCw, WifiOff, Minimize2, Maximize2 } from 'lucide-react'
 import type { ReportPeriode, ReportBebanRecord, ReportThresholds } from '../types'
 import { renderBebanFlyer, type BebanFlyerData } from '../lib/beban-flyer'
 import { Button } from './ui/Button'
@@ -134,6 +134,7 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
   const docRef = useRef<HTMLDivElement>(null)
   const previewOuterRef = useRef<HTMLDivElement>(null)
   const [previewScale, setPreviewScale] = useState(1)
+  const [previewOpen, setPreviewOpen] = useState(true)   // preview PDF bisa di-minimize
 
   useEffect(() => {
     const el = previewOuterRef.current
@@ -392,7 +393,8 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
       }
       if (attachMp4) {
         setRekapPhase('mp4'); setProgress(0)
-        const svgEl = sldHiddenRef.current?.querySelector('svg')
+        // Ambil SVG diagram SLD utama (bukan ikon lucide di header) via penanda data-sld.
+        const svgEl = sldHiddenRef.current?.querySelector('svg[data-sld="global"]')
         if (!svgEl) throw new Error('SLD untuk tanggal ini belum siap. Coba lagi sebentar.')
         const svgStr = new XMLSerializer().serializeToString(svgEl)
         const res = await fetch('/api/sld/mp4', {
@@ -608,9 +610,16 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
       {/* Hasil — 2 kolom: kiri Preview PDF, kanan aksi (flyer / WhatsApp) */}
       {result && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:items-start">
-        {/* KIRI — Preview PDF */}
+        {/* KIRI — Preview PDF (bisa di-minimize; dokumen tetap di DOM agar PDF/WA tetap jalan) */}
         <div ref={previewOuterRef} className="bg-gray-100 rounded-2xl p-4">
-          <p className="text-xs text-gray-400 mb-2">Preview</p>
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-xs text-gray-400">Preview PDF</p>
+            <button type="button" onClick={() => setPreviewOpen(o => !o)}
+              className="flex items-center gap-1 text-[11px] font-medium text-gray-500 hover:text-pln-blue transition-colors">
+              {previewOpen ? <><Minimize2 className="h-3.5 w-3.5" /> Minimize</> : <><Maximize2 className="h-3.5 w-3.5" /> Tampilkan</>}
+            </button>
+          </div>
+          <div style={{ maxHeight: previewOpen ? undefined : 0, overflow: 'hidden' }}>
           <div style={{ zoom: previewScale < 1 ? previewScale : undefined }}>
           <div ref={docRef}>
             {result.kind === 'daily' && (
@@ -643,6 +652,8 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
             )}
           </div>
           </div>
+          </div>
+          {!previewOpen && <p className="text-[11px] text-gray-400 italic">Preview diminimize — dokumen tetap dipakai untuk PDF & WhatsApp.</p>}
         </div>
 
         {/* KANAN — Aksi (Rekap: flyer + kirim · lainnya: WhatsApp PDF) */}
