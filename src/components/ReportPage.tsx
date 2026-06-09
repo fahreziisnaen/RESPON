@@ -1,8 +1,9 @@
 import { useState, useRef, useMemo, useEffect } from 'react'
 import { format, subDays, startOfMonth } from 'date-fns'
-import { FileBarChart, Download, Loader2, CalendarDays, Database, ClipboardList, Image as ImageIcon, Send } from 'lucide-react'
+import { FileBarChart, Download, Loader2, CalendarDays, Database, ClipboardList, Send, Sparkles, RefreshCw, WifiOff } from 'lucide-react'
 import type { ReportPeriode, ReportBebanRecord, ReportThresholds } from '../types'
 import { renderBebanFlyer, type BebanFlyerData } from '../lib/beban-flyer'
+import { Button } from './ui/Button'
 import { SearchableSelect } from './ui/SearchableSelect'
 import { fetchReportBeban, fetchReportBebanBatch } from '../lib/report-api'
 import { computeReport, type ReportComputed } from '../lib/reports/compute'
@@ -338,8 +339,10 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
         suhu: suhuTop?.suhu ? { nama: suhuTop.suhu.nama, gi: suhuTop.gi, metric: suhuTop.suhu.metric, value: suhuTop.suhu.value } : undefined,
       },
       recommendations: r.recommendations,
-      lampiran: [attachPdf ? 'Detail di PDF Terlampir' : '', attachMp4 ? 'Data SLD Terlampir' : '']
-        .filter(Boolean).join('  ·  '),
+      lampiran: attachPdf && attachMp4 ? 'Detail PDF & Data SLD Terlampir'
+        : attachPdf ? 'Detail di PDF Terlampir'
+        : attachMp4 ? 'Data SLD Terlampir'
+        : '',
     }
   }
 
@@ -416,6 +419,12 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
     : rekapPhase === 'mp4' ? 'Membuat & mengunggah MP4 SLD…'
     : rekapPhase === 'flyer' ? 'Menyiapkan flyer…'
     : 'Membuka daftar penerima…'
+
+  const gwReady = (gatewayConfigured ?? false) && gatewayOnline === true
+  const gwLabel = !gatewayConfigured ? 'Konfigurasi Gateway dulu'
+    : gatewayOnline === false ? 'Gateway offline'
+    : gatewayOnline === null ? 'Mengecek gateway…'
+    : 'Kirim ke WhatsApp'
 
   const categoryToggle = (
     <div className="card-section">
@@ -639,93 +648,91 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
         {/* KANAN — Aksi (Rekap: flyer + kirim · lainnya: WhatsApp PDF) */}
         <div className="space-y-4">
           {result.kind === 'daily-rekap' ? (
-            <>
-              {/* Flyer Rekap Beban */}
-              <div className="card-section">
-                <div className="card-section-header">
-                  <div className="section-dot bg-amber-50"><ImageIcon className="h-3.5 w-3.5 text-amber-600" /></div>
-                  <span className="text-sm font-semibold text-gray-700">Flyer Rekap Beban</span>
+            <div className="card-section relative lg:sticky lg:top-6 lg:self-start">
+              <div className="card-section-header">
+                <div className="section-dot bg-violet-50"><Sparkles className="h-3.5 w-3.5 text-violet-600" /></div>
+                <span className="text-sm font-semibold text-gray-700">Flyer Rekap Beban</span>
+                <span className="ml-auto text-[10px] text-gray-400">Render HTML · presisi</span>
+              </div>
+              <div className="card-section-body space-y-3">
+                {/* Lampiran — muncul di footer flyer & dikirim ke WhatsApp */}
+                <div className="rounded-xl border border-pln-border bg-pln-surface/50 p-3 space-y-2">
+                  <p className="text-[11px] text-gray-500">Lampiran (muncul di footer flyer & dikirim ke WhatsApp):</p>
+                  <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                    <input type="checkbox" checked={attachPdf} onChange={e => setAttachPdf(e.target.checked)}
+                      className="h-4 w-4 rounded border-pln-border text-pln-blue" />
+                    Lampirkan PDF laporan <span className="text-gray-400">— "Detail di PDF Terlampir"</span>
+                  </label>
+                  <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                    <input type="checkbox" checked={attachMp4} onChange={e => setAttachMp4(e.target.checked)}
+                      disabled={result.dateGis.length === 0}
+                      className="h-4 w-4 rounded border-pln-border text-pln-blue disabled:opacity-40" />
+                    <span>Lampirkan MP4 SLD <span className="text-gray-400">— "Data SLD Terlampir"</span></span>
+                  </label>
                 </div>
-                <div className="card-section-body space-y-3">
-                  {/* Lampiran — juga tampil di footer flyer & dikirim ke WA */}
-                  <div className="space-y-2">
-                    <p className="text-[11px] text-gray-500">Lampiran (muncul di footer flyer & dikirim ke WhatsApp):</p>
-                    <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
-                      <input type="checkbox" checked={attachPdf} onChange={e => setAttachPdf(e.target.checked)}
-                        className="h-4 w-4 rounded border-pln-border text-pln-blue" />
-                      Lampirkan PDF laporan <span className="text-gray-400">— "Detail di PDF Terlampir"</span>
-                    </label>
-                    <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
-                      <input type="checkbox" checked={attachMp4} onChange={e => setAttachMp4(e.target.checked)}
-                        disabled={result.dateGis.length === 0}
-                        className="h-4 w-4 rounded border-pln-border text-pln-blue disabled:opacity-40" />
-                      <span>Lampirkan MP4 SLD <span className="text-gray-400">— "Data SLD Terlampir"</span></span>
-                    </label>
+
+                {/* Preview flyer */}
+                {flyerBusy ? (
+                  <div className="rounded-xl border border-dashed border-pln-border bg-pln-surface/50 py-12 text-center text-sm text-gray-400">
+                    <Loader2 className="h-8 w-8 mx-auto mb-2 text-pln-blue animate-spin" />
+                    Merender flyer…
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={handleGenerateFlyer} disabled={flyerBusy}
-                      className="h-10 px-4 rounded-xl bg-pln-blue text-white text-sm font-semibold flex items-center gap-2 hover:bg-pln-blue-dark disabled:opacity-40">
-                      {flyerBusy ? <><Loader2 className="h-4 w-4 animate-spin" /> Membuat Flyer…</> : <><ImageIcon className="h-4 w-4" /> {flyerUrl ? 'Buat Ulang Flyer' : 'Generate Flyer'}</>}
-                    </button>
-                    {flyerUrl && (
-                      <button type="button" onClick={handleDownloadFlyer}
-                        className="h-10 px-4 rounded-xl bg-emerald-600 text-white text-sm font-semibold flex items-center gap-2 hover:bg-emerald-700">
-                        <Download className="h-4 w-4" /> Download PNG
-                      </button>
+                ) : flyerUrl ? (
+                  <div className="rounded-xl overflow-hidden border border-pln-border shadow-sm">
+                    <img src={flyerUrl} alt="Flyer Rekap Beban" className="w-full block" />
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-dashed border-pln-border bg-pln-surface/50 py-12 text-center text-sm text-gray-400">
+                    <Sparkles className="h-9 w-9 mx-auto mb-2 text-gray-300" />
+                    Belum ada flyer. Klik tombol di bawah untuk generate.
+                  </div>
+                )}
+
+                {flyerErr && <p className="text-xs text-red-500 text-center">{flyerErr}</p>}
+
+                <Button
+                  variant="outline" size="md" fullWidth disabled={flyerBusy}
+                  icon={flyerBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : flyerUrl ? <RefreshCw className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
+                  onClick={handleGenerateFlyer}>
+                  {flyerBusy ? 'Merender…' : flyerUrl ? 'Generate Ulang' : 'Generate Flyer'}
+                </Button>
+
+                {flyerUrl && (
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="md" className="flex-1" disabled={rekapSending}
+                      icon={<Download className="h-4 w-4" />} onClick={handleDownloadFlyer}>
+                      Unduh PNG
+                    </Button>
+                    {onSendViaGateway && (
+                      <Button variant={gwReady ? 'secondary' : 'ghost'} size="md"
+                        className={`flex-1 ${!gwReady ? 'border border-dashed border-pln-border text-gray-400' : ''}`}
+                        disabled={rekapSending}
+                        icon={rekapSending ? <Loader2 className="h-4 w-4 animate-spin" /> : gwReady ? <Send className="h-4 w-4" /> : <WifiOff className="h-4 w-4" />}
+                        onClick={handleSendRekapWa}>
+                        {rekapSending ? 'Menyiapkan…' : gwLabel}
+                      </Button>
                     )}
                   </div>
-                  {flyerErr && <p className="text-xs text-red-500">{flyerErr}</p>}
-                  {flyerUrl && (
-                    <div className="rounded-xl overflow-hidden border border-pln-border bg-gray-50">
-                      <img src={flyerUrl} alt="Flyer Rekap Beban" className="w-full block" />
-                    </div>
-                  )}
-                </div>
+                )}
               </div>
 
-              {/* Kirim ke WhatsApp — flyer + opsi lampiran PDF / MP4 SLD */}
-              {onSendViaGateway && (
-                <div className="card-section relative">
-                  <div className="card-section-header">
-                    <div className="section-dot bg-green-50"><Send className="h-3.5 w-3.5 text-green-600" /></div>
-                    <span className="text-sm font-semibold text-gray-700">Kirim ke WhatsApp</span>
-                  </div>
-                  <div className="card-section-body space-y-3">
-                    <p className="text-[11px] text-gray-500">
-                      Flyer dikirim sebagai <b>gambar utama</b>
-                      {(attachPdf || attachMp4)
-                        ? <> + lampiran: {[attachPdf ? 'PDF laporan' : '', attachMp4 ? 'MP4 SLD' : ''].filter(Boolean).join(' & ')}.</>
-                        : <> (tanpa lampiran tambahan).</>}
-                      {' '}Atur lampiran di kartu Flyer di atas.
-                    </p>
-                    <button type="button" onClick={handleSendRekapWa}
-                      disabled={!flyerUrl || rekapSending || !(gatewayConfigured && gatewayOnline === true)}
-                      className="h-10 px-4 rounded-xl bg-green-600 text-white text-sm font-semibold flex items-center gap-2 hover:bg-green-700 disabled:opacity-40">
-                      {rekapSending ? <><Loader2 className="h-4 w-4 animate-spin" /> Menyiapkan…</> : <><Send className="h-4 w-4" /> Kirim ke WhatsApp</>}
-                    </button>
-                    {!flyerUrl && <p className="text-[11px] text-amber-600">Buat flyer dulu sebelum mengirim.</p>}
-                    {!gatewayConfigured ? <p className="text-[11px] text-gray-400">Konfigurasi Gateway WhatsApp dulu.</p>
-                      : gatewayOnline === false ? <p className="text-[11px] text-red-500">Gateway offline.</p>
-                      : gatewayOnline === null ? <p className="text-[11px] text-gray-400">Mengecek gateway…</p> : null}
-                  </div>
-                  {rekapSending && (
-                    <div className="absolute inset-0 z-20 rounded-2xl bg-white/95 backdrop-blur-sm flex flex-col items-center justify-center px-6 text-center">
-                      <Loader2 className="h-8 w-8 text-pln-blue animate-spin mb-3" />
-                      <p className="text-sm font-semibold text-gray-800">Menyiapkan kiriman WhatsApp</p>
-                      <p className="text-xs text-gray-500 mt-1">{rekapPhaseLabel}</p>
-                      {progress > 0 && (
-                        <div className="w-full max-w-xs mt-4">
-                          <div className="h-2.5 rounded-full bg-gray-200 overflow-hidden">
-                            <div className="h-full rounded-full bg-pln-blue transition-all duration-150" style={{ width: `${progress}%` }} />
-                          </div>
-                        </div>
-                      )}
-                      <p className="text-[11px] text-gray-400 mt-3">Mohon tunggu, jangan tutup atau pindah halaman…</p>
+              {/* Overlay progress saat menyiapkan kiriman WhatsApp */}
+              {rekapSending && (
+                <div className="absolute inset-0 z-20 rounded-2xl bg-white/95 backdrop-blur-sm flex flex-col items-center justify-center px-6 text-center">
+                  <Loader2 className="h-8 w-8 text-pln-blue animate-spin mb-3" />
+                  <p className="text-sm font-semibold text-gray-800">Menyiapkan kiriman WhatsApp</p>
+                  <p className="text-xs text-gray-500 mt-1">{rekapPhaseLabel}</p>
+                  {progress > 0 && (
+                    <div className="w-full max-w-xs mt-4">
+                      <div className="h-2.5 rounded-full bg-gray-200 overflow-hidden">
+                        <div className="h-full rounded-full bg-pln-blue transition-all duration-150" style={{ width: `${progress}%` }} />
+                      </div>
                     </div>
                   )}
+                  <p className="text-[11px] text-gray-400 mt-3">Mohon tunggu, jangan tutup atau pindah halaman…</p>
                 </div>
               )}
-            </>
+            </div>
           ) : (
             onSendViaGateway && (
               <div className="card-section relative">

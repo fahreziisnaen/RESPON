@@ -371,7 +371,7 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
             <Button
               variant="success"
               size="md"
-              disabled={!selected.size || !message.trim()}
+              disabled={!selected.size || (!message.trim() && !imageUrl && !videoUrl && !documentUrl)}
               icon={<Send className="h-4 w-4" />}
               onClick={handleSend}
             >
