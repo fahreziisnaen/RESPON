@@ -106,8 +106,33 @@ export function generateDailyRingkasan(rec: ReportBebanRecord, gi: string, t = D
   return out
 }
 
+const STATUS_EMOJI: Record<StatusLevel, string> = { normal: '✅', waspada: '⚠️', alarm: '🔴', trip: '🛑' }
+
+/** Emoji jam o'clock sesuai jam (mis. 19:00 → 🕖). */
+function clockEmoji(jam: string): string {
+  const h = (parseInt(jam.split(':')[0]) || 0) % 12
+  return ['🕛', '🕐', '🕑', '🕒', '🕓', '🕔', '🕕', '🕖', '🕗', '🕘', '🕙', '🕚'][h]
+}
+
+/** Emoji cuaca dari teks cuaca. */
+function cuacaEmoji(c: string): string {
+  const x = c.toLowerCase()
+  if (x.includes('petir')) return '⛈️'
+  if (x.includes('gerimis')) return '🌦️'
+  if (x.includes('hujan')) return '🌧️'
+  if (x.includes('mendung')) return '☁️'
+  if (x.includes('berawan')) return '⛅'
+  if (x.includes('cerah')) return '☀️'
+  return '🌤️'
+}
+
+/** Emoji kondisi instalasi/sekitar. */
+function instEmoji(i: string): string {
+  return /aman|normal|baik/i.test(i) ? '🟢' : '🟠'
+}
+
 /**
- * Generate teks WhatsApp terstruktur untuk laporan harian.
+ * Generate teks WhatsApp terstruktur (dipercantik dengan emoji) untuk laporan harian.
  * Satu pesan per hari — jika ada 2 sesi, semua jam ditampilkan di header,
  * data sections menampilkan nilai tertinggi/terburuk lintas semua sesi.
  */
@@ -118,56 +143,66 @@ export function generateDailyWaMessage(
   t: ReportThresholds,
   ultgName?: string,
   recommendations?: string[],
+  uptName?: string,
 ): string {
   const parts: string[] = []
   const nominalKv = extractNominalKv(gi)
+  const statuses: StatusLevel[] = []
 
-  // ── Header ──
-  parts.push(`*JURNAL BEBAN ${gi.toUpperCase()}*`)
-  parts.push(`📅 ${fmtDateLong(tanggal)}`)
+  // ── Header (tanpa bold; header datar + bullet) ──
+  parts.push(`📊 JURNAL BEBAN ${gi.toUpperCase().replace(/KV/g, 'kV')}`)
+  parts.push('')
   const jam = records.map(r => fmtJam(r.waktu)).filter(Boolean)
-  if (jam.length) parts.push(`🕒 ${jam.join(', ')} WIB`)
+  const jamStr = jam.length ? `${clockEmoji(jam[0])} ${jam.join(', ')} WIB` : ''
+  parts.push(`📅 ${fmtDateLong(tanggal)}${jamStr ? ` | ${jamStr}` : ''}`)
   parts.push('')
 
-  // ── A. Beban Puncak ──
-  parts.push('*A. Beban Puncak*')
+  // ── Label sesi beban puncak (adaptif: 1 sesi → spesifik, 2 sesi → gabungan) ──
+  const sesiList = [...new Set(records.map(r => r.sesi))].filter((s): s is 'pagi' | 'malam' => s === 'pagi' || s === 'malam')
+  const hasPagi = sesiList.includes('pagi'), hasMalam = sesiList.includes('malam')
+  let sesiLine = '⚡ BEBAN PUNCAK'
+  if (hasPagi && hasMalam) sesiLine = '🌗 BEBAN PUNCAK PAGI & MALAM'
+  else if (hasMalam) sesiLine = '🌙 BEBAN PUNCAK MALAM'
+  else if (hasPagi) sesiLine = '🌅 BEBAN PUNCAK PAGI'
+  parts.push(sesiLine)
   parts.push('')
 
-  // 1. Tegangan Busbar — rentang lintas semua sesi
+  // Tegangan Busbar — rentang lintas semua sesi
   const allKv: number[] = []
   for (const rec of records) for (const b of rec.busbar) for (const v of [b.v1, b.v2, b.v3]) if (v > 0) allKv.push(v)
   if (allKv.length) {
     const lo = Math.min(...allKv), hi = Math.max(...allKv)
     const worst = worstStatus(allKv.map(v => classifyTegangan(v, nominalKv, t)))
+    statuses.push(worst)
     const kondisi = worst === 'normal' ? 'Normal' : statusLabel(worst, 'tegangan')
-    parts.push('*1. Tegangan Busbar*')
-    parts.push(`- Kondisi : *${kondisi}* (${fmtId(lo)}–${fmtId(hi)} kV)`)
+    parts.push('⚡ Tegangan Busbar')
+    parts.push(` ${kondisi} (${fmtId(lo)}–${fmtId(hi)} kV) ${STATUS_EMOJI[worst]}`)
     parts.push('')
   }
 
-  // 2. Beban Penghantar — tertinggi lintas semua sesi
+  // Beban Penghantar Tertinggi — lintas semua sesi
   const allPeng = records.flatMap(r => r.penghantar.filter(p => !isKapasitor(p.nama) && (p.persen > 0 || p.daya > 0)))
     .sort((a, b) => b.persen - a.persen)[0]
   if (allPeng) {
-    parts.push('*2. Beban Penghantar*')
-    parts.push(`- Tertinggi : *${allPeng.nama}*`)
-    parts.push(`- Besaran : *${fmtId(allPeng.daya)} MW*`)
-    parts.push(`- Beban : *${fmtId(allPeng.persen)}%*`)
+    statuses.push(classifyPenghantarItem(allPeng.nama, allPeng.persen, t))
+    parts.push('🔌 Beban Penghantar Tertinggi')
+    parts.push(`* ${allPeng.nama}`)
+    parts.push(`* ${fmtId(allPeng.daya)} MW (${fmtId(allPeng.persen)}%)`)
     parts.push('')
   }
 
-  // 3. Beban Trafo — tertinggi lintas semua sesi
+  // Beban Trafo Tertinggi — lintas semua sesi
   const allTrafo = records.flatMap(r => r.trafo.filter(p => p.persen > 0 || p.daya > 0))
     .sort((a, b) => b.persen - a.persen)[0]
   if (allTrafo) {
-    parts.push('*3. Beban Trafo*')
-    parts.push(`- Tertinggi : *${allTrafo.nama}*`)
-    parts.push(`- Besaran : *${fmtId(allTrafo.daya)} MW*`)
-    parts.push(`- Beban : *${fmtId(allTrafo.persen)}%*`)
+    statuses.push(classifyPenghantar(allTrafo.persen, t))
+    parts.push('🔄 Beban Trafo Tertinggi')
+    parts.push(`* ${allTrafo.nama}`)
+    parts.push(`* ${fmtId(allTrafo.daya)} MW (${fmtId(allTrafo.persen)}%)`)
     parts.push('')
   }
 
-  // 4. Kondisi Suhu — tertinggi lintas semua sesi
+  // Kondisi Suhu — tertinggi lintas semua sesi
   let hottest: { nama: string; metric: string; value: number; status: StatusLevel } | null = null
   for (const rec of records) {
     for (const s of rec.suhuTrafo) {
@@ -182,46 +217,52 @@ export function generateDailyWaMessage(
     }
   }
   if (hottest) {
+    statuses.push(hottest.status)
     const kondisi = hottest.status === 'normal' ? 'Normal' : statusLabel(hottest.status, 'suhu')
-    parts.push('*4. Kondisi Suhu*')
-    parts.push(`- Tertinggi : *${hottest.nama}*, ${hottest.metric} *${fmtId(hottest.value)}°C*`)
-    parts.push(`- Kondisi : *${kondisi}*`)
+    parts.push('🌡️ Kondisi Suhu')
+    parts.push(`* ${hottest.nama}`)
+    parts.push(`* ${hottest.metric} ${fmtId(hottest.value)}°C`)
+    parts.push(`* ${kondisi} ${STATUS_EMOJI[hottest.status]}`)
     parts.push('')
   }
 
-  // 5. Kondisi Sekitar GI — ambil dari sesi terakhir
+  // Kondisi GI — ambil dari sesi terakhir
   const last = records[records.length - 1]
   const inst  = last.instalasi?.trim()
   const cuaca = last.cuaca?.trim()
   const piket = last.piketGi?.trim()
   if (inst || cuaca || piket) {
-    parts.push('*5. Kondisi Sekitar GI*')
-    if (inst)  parts.push(`- Instalasi : ${inst}`)
-    if (cuaca) parts.push(`- Cuaca : ${cuaca}`)
-    if (piket) parts.push(`- Piket : ${piket}`)
+    parts.push('🏢 Kondisi GI')
+    if (inst)  parts.push(`* Instalasi : ${instEmoji(inst)} ${inst}`)
+    if (cuaca) parts.push(`* Cuaca : ${cuacaEmoji(cuaca)} ${cuaca}`)
+    if (piket) parts.push(`* Piket : 👷 ${piket}`)
     parts.push('')
   }
 
-  // ── B. Pekerjaan — gabungkan + deduplikasi lintas sesi ──
+  // Pekerjaan — gabungkan + deduplikasi lintas sesi
   const pekHariIni = [...new Set(records.flatMap(r => r.pekHariIni ?? []).filter(Boolean))]
   const pekBesok   = [...new Set(records.flatMap(r => r.pekBesok   ?? []).filter(Boolean))]
-  parts.push('*B. Pekerjaan*')
-  if (pekHariIni.length) parts.push(`- Hari Ini : ${pekHariIni.join('; ')}`)
-  parts.push(`- Rencana Besok : ${pekBesok.length ? pekBesok.join('; ') : 'Tidak Ada'}`)
+  parts.push('🛠️ Pekerjaan')
+  parts.push(`* Hari ini : ${pekHariIni.length ? pekHariIni.join('; ') : 'Nihil'}`)
+  parts.push(`* Rencana besok : ${pekBesok.length ? pekBesok.join('; ') : 'Nihil'}`)
   parts.push('')
 
-  // ── C. Rekomendasi ──
+  // Rekomendasi — pecah jadi kalimat (1 bullet per kalimat); emoji status di kalimat pertama.
   if (recommendations && recommendations.length) {
-    parts.push('*C. Rekomendasi*')
-    for (const rec of recommendations) parts.push(`- ${rec}`)
+    const em = STATUS_EMOJI[statuses.length ? worstStatus(statuses) : 'normal']
+    parts.push('📋 Rekomendasi')
+    const sentences = recommendations
+      .flatMap(r => r.split(/\.\s+/).map((s, idx, arr) => (idx < arr.length - 1 ? s + '.' : s)))
+      .map(s => s.trim()).filter(Boolean)
+    sentences.forEach((s, i) => parts.push(`* ${s}${i === 0 ? ` ${em}` : ''}`))
     parts.push('')
   }
 
-  parts.push('📎 _Detail tabel lengkap ada pada PDF terlampir._')
+  parts.push('📎 Detail tabel lengkap tersedia pada PDF terlampir.')
   parts.push('')
-  parts.push('_Terimakasih_')
-  if (ultgName) parts.push(`_${ultgName}_`)
-  parts.push(`_${gi}_`)
+  const org = [uptName?.trim(), ultgName?.trim()].filter(Boolean).join(' - ')
+  if (org) parts.push(`⚡ ${org}`)
+  parts.push(`🏭 ${gi}`)
 
   return parts.join('\n')
 }

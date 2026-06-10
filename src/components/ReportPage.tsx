@@ -156,7 +156,7 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
   const waMessage = useMemo(() => {
     if (!result) return ''
     if (result.kind === 'daily') {
-      return generateDailyWaMessage(result.gi, result.tanggal, result.records, thr, ultgName, result.recommendations)
+      return generateDailyWaMessage(result.gi, result.tanggal, result.records, thr, ultgName, result.recommendations, uptName)
     }
     if (result.kind === 'daily-rekap') {
       return generateRekapDailyWaMessage(result.rekap, result.tanggal, result.recommendations, scopeName, ultgName, result.waktu)
