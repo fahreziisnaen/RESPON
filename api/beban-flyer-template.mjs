@@ -64,7 +64,7 @@ export function buildBebanFlyerHtml(d, assets = {}) {
   const penCard = pen ? `
           <div class="hcard blue">
             <div class="hc-head">
-              <div class="hc-ic"><svg viewBox="0 0 54 64" fill="none" stroke="#1f5fd0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M27 4v56"/><path d="M14 60l13-44 13 44"/><path d="M18 46h18M21 34h12M23 24h8"/><path d="M14 60l8-8M40 60l-8-8M27 38l-9 8M27 38l9 8"/><path d="M6 16h12M36 16h12" stroke-width="2.4"/><path d="M9 16v5M15 16v5M39 16v5M45 16v5"/></svg></div>
+              <div class="hc-ic"><svg viewBox="0 0 54 64" fill="none" stroke="#138a96" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M27 4v56"/><path d="M14 60l13-44 13 44"/><path d="M18 46h18M21 34h12M23 24h8"/><path d="M14 60l8-8M40 60l-8-8M27 38l-9 8M27 38l9 8"/><path d="M6 16h12M36 16h12" stroke-width="2.4"/><path d="M9 16v5M15 16v5M39 16v5M45 16v5"/></svg></div>
               <div class="hc-name">PENGHANTAR</div>
             </div>
             <div class="hc-desc">${descLines(pen.nama, pen.gi)}</div>
@@ -115,8 +115,8 @@ export function buildBebanFlyerHtml(d, assets = {}) {
 <style>
   ${fontFace}
   :root{
-    --navy:#0a2547;--blue:#1f5fd0;--blue-deep:#173f9e;
-    --blue-banner1:#1d52b8;--blue-banner2:#143d96;
+    --navy:#0a4a52;--blue:#138a96;--blue-deep:#0c6f7c;
+    --blue-banner1:#14909d;--blue-banner2:#0b6571;
     --yellow:#ffce00;--green:#1ba84f;--green-text:#1ba84f;
     --amber:#f5a623;--amber-text:#f39d12;--red:#e22a2f;
     --ink:#1f2d3d;--muted:#3c4a5a;
@@ -129,20 +129,26 @@ export function buildBebanFlyerHtml(d, assets = {}) {
     overflow:hidden;
   }
   .content{padding:40px 56px 0;display:flex;flex-direction:column;transform-origin:top center;}
-  .logo{height:50px;align-self:flex-start;}
-  .title-wrap{margin-top:18px;}
-  .t-rekap{font-family:${montStack};font-weight:900;font-size:84px;line-height:.92;letter-spacing:-1px;color:var(--navy);}
-  .t-ultg{font-family:${montStack};font-weight:800;font-size:48px;line-height:1;letter-spacing:-.5px;color:var(--blue);margin-top:4px;}
-  .infobar{margin-top:20px;align-self:flex-start;display:flex;align-items:stretch;gap:0;background:#fff;border:1.5px solid #e3e9f2;border-radius:18px;padding:15px 30px;box-shadow:0 10px 30px rgba(20,50,120,.06);}
-  .info-cell{display:flex;align-items:center;gap:16px;padding:0 34px;}
-  .info-cell:first-child{padding-left:6px;}
-  .info-divider{width:1.5px;background:#dde4ef;margin:4px 0;}
-  .info-ic{width:54px;height:54px;border-radius:13px;background:var(--blue-deep);display:flex;align-items:center;justify-content:center;flex:none;}
-  .info-ic svg{width:30px;height:30px;}
-  .info-big{font-family:${montStack};font-weight:800;font-size:27px;color:var(--navy);line-height:1.05;}
-  .info-sub{font-weight:600;font-size:18px;color:#5a6678;margin-top:2px;}
-  .section{width:100%;}
-  .section.status{margin-top:18px;}
+  .logo-row{display:flex;align-items:center;justify-content:space-between;width:100%;}
+  .logo-danantara{height:48px;display:block;}
+  .logo{height:50px;display:block;}
+  .header-row{display:block;margin-top:14px;}
+  .head-left{width:470px;}
+  .head-map{position:absolute;top:104px;right:44px;width:440px;display:flex;align-items:flex-start;justify-content:center;z-index:0;}
+  .head-map img{width:100%;height:auto;display:block;}
+  .title-wrap{margin-top:6px;}
+  .t-rekap{font-family:${montStack};font-weight:900;font-size:60px;line-height:.92;letter-spacing:-1px;color:var(--navy);}
+  .t-ultg{font-family:${montStack};font-weight:800;font-size:33px;line-height:1;letter-spacing:-.5px;color:var(--blue);margin-top:4px;}
+  .infobar{margin-top:18px;align-self:flex-start;display:flex;align-items:stretch;gap:0;background:#fff;border:1.5px solid #e3e9f2;border-radius:18px;padding:13px 22px;box-shadow:0 10px 30px rgba(12,80,90,.07);}
+  .info-cell{display:flex;align-items:center;gap:13px;padding:0 22px;}
+  .info-cell:first-child{padding-left:4px;}
+  .info-divider{width:1.5px;background:#dde6e7;margin:4px 0;}
+  .info-ic{width:48px;height:48px;border-radius:12px;background:var(--blue-deep);display:flex;align-items:center;justify-content:center;flex:none;}
+  .info-ic svg{width:27px;height:27px;}
+  .info-big{font-family:${montStack};font-weight:800;font-size:24px;color:var(--navy);line-height:1.05;}
+  .info-sub{font-weight:600;font-size:16px;color:#5a6678;margin-top:2px;}
+  .section{width:100%;position:relative;z-index:2;}
+  .section.status{margin-top:46px;}
   .section.high{margin-top:14px;}
   .section.rec{margin-top:24px;}
   .sec-head{display:flex;align-items:center;position:relative;z-index:3;}
@@ -150,7 +156,7 @@ export function buildBebanFlyerHtml(d, assets = {}) {
   .sec-badge{width:38px;height:38px;border-radius:9px;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;flex:none;}
   .sec-badge svg{width:22px;height:22px;}
   .sec-title{font-family:${montStack};font-weight:800;font-size:27px;color:#fff;letter-spacing:.3px;}
-  .sec-line{flex:1;height:2px;background:#c4d2e8;margin-left:4px;position:relative;}
+  .sec-line{flex:1;height:2px;background:#bcdde0;margin-left:4px;position:relative;}
   .sec-line::before{content:"";position:absolute;left:14px;top:-3px;width:14px;height:8px;border-radius:4px;background:var(--blue-banner1);}
   .sec-dot{width:11px;height:11px;border-radius:50%;border:3px solid var(--blue);background:#fff;margin-left:-1px;flex:none;}
   .panel{background:rgba(247,249,253,.82);border:1.5px solid #e7edf6;border-radius:22px;margin-top:-20px;padding:38px 26px 24px;}
@@ -158,7 +164,7 @@ export function buildBebanFlyerHtml(d, assets = {}) {
   .fcol{border-radius:18px;padding:30px 26px 30px;display:flex;flex-direction:column;align-items:center;text-align:center;border:1.5px solid;}
   .fcol.in{background:#eef6ee;border-color:#cfe6d3;}
   .fcol.out{background:#fdf1f1;border-color:#f3d4d4;}
-  .fcol.trafo{background:#f0f5fe;border-color:#d2e0f6;}
+  .fcol.trafo{background:#eaf6f7;border-color:#cce8eb;}
   .fcol-ic{width:66px;height:66px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:16px;}
   .fcol.in .fcol-ic{background:#1ba84f;}
   .fcol.out .fcol-ic{background:#e22a2f;}
@@ -170,10 +176,13 @@ export function buildBebanFlyerHtml(d, assets = {}) {
   .fcol.trafo .fcol-name{color:var(--blue);}
   .fcol-val{font-family:${montStack};font-weight:900;font-size:46px;line-height:1;color:var(--navy);}
   .fcol-unit{font-family:${montStack};font-weight:700;font-size:23px;color:var(--navy);margin-left:4px;}
+  .fcol.in .fcol-val,.fcol.in .fcol-unit{color:var(--green-text);}
+  .fcol.out .fcol-val,.fcol.out .fcol-unit{color:var(--red);}
+  .fcol.trafo .fcol-val,.fcol.trafo .fcol-unit{color:var(--blue);}
   .fcol-sub{font-weight:600;font-size:18px;color:#5a6678;margin-top:12px;}
   .high-cards{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;}
   .hcard{border-radius:16px;padding:24px 22px 26px;}
-  .hcard.blue{background:#f1f6fe;}
+  .hcard.blue{background:#eaf6f7;}
   .hcard.red{background:#fdf2f2;}
   .hcard.amber{background:#fef8ee;}
   .hc-head{display:flex;align-items:center;gap:14px;margin-bottom:14px;}
@@ -201,7 +210,7 @@ export function buildBebanFlyerHtml(d, assets = {}) {
   .rec-txt{font-size:18px;color:#3a4757;font-weight:500;line-height:1.4;padding-top:2px;}
   .rec-txt b{font-weight:800;color:var(--navy);}
   .rec-sep{border:none;border-top:1.5px dashed #cfd8e6;margin:11px 0;}
-  .footer{position:absolute;bottom:30px;left:0;width:1024px;padding:0 50px 0 40px;display:flex;align-items:center;justify-content:space-between;height:62px;}
+  .footer{position:absolute;bottom:22px;left:0;width:1024px;padding:0 50px 0 18px;display:flex;align-items:center;justify-content:space-between;height:62px;}
   .foot-left{display:flex;align-items:center;gap:12px;}
   .respon-logo{width:54px;height:54px;border-radius:12px;flex:none;display:block;box-shadow:0 3px 10px rgba(0,0,0,.22);}
   .foot-left span{font-family:${montStack};font-weight:600;font-size:21px;color:#fff;}
@@ -214,29 +223,37 @@ export function buildBebanFlyerHtml(d, assets = {}) {
   <div id="canvas">
     <div class="content">
 
-    <img class="logo" src="${assets.logo || ''}" alt="PLN">
-
-    <div class="title-wrap">
-      <div class="t-rekap">REKAP BEBAN</div>
-      <div class="t-ultg">${esc(d.subtitle || '')}</div>
+    <div class="logo-row">
+      ${assets.danantara ? `<img class="logo-danantara" src="${assets.danantara}" alt="Danantara Indonesia">` : '<span></span>'}
+      <img class="logo" src="${assets.logo || ''}" alt="PLN">
     </div>
 
-    <div class="infobar">
-      <div class="info-cell">
-        <div class="info-ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><line x1="3" y1="9.5" x2="21" y2="9.5"/><line x1="8" y1="2.5" x2="8" y2="6"/><line x1="16" y1="2.5" x2="16" y2="6"/><circle cx="8" cy="14" r="1.1" fill="#fff" stroke="none"/><circle cx="12" cy="14" r="1.1" fill="#fff" stroke="none"/><circle cx="16" cy="14" r="1.1" fill="#fff" stroke="none"/><circle cx="8" cy="17.6" r="1.1" fill="#fff" stroke="none"/><circle cx="12" cy="17.6" r="1.1" fill="#fff" stroke="none"/></svg></div>
-        <div>
-          <div class="info-big">${esc(d.tanggalText || '')}</div>
-          <div class="info-sub">${esc(d.waktuText || '')}</div>
+    <div class="header-row">
+      <div class="head-left">
+        <div class="title-wrap">
+          <div class="t-rekap">REKAP BEBAN</div>
+          <div class="t-ultg">${esc(d.subtitle || '')}</div>
+        </div>
+
+        <div class="infobar">
+          <div class="info-cell">
+            <div class="info-ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><line x1="3" y1="9.5" x2="21" y2="9.5"/><line x1="8" y1="2.5" x2="8" y2="6"/><line x1="16" y1="2.5" x2="16" y2="6"/><circle cx="8" cy="14" r="1.1" fill="#fff" stroke="none"/><circle cx="12" cy="14" r="1.1" fill="#fff" stroke="none"/><circle cx="16" cy="14" r="1.1" fill="#fff" stroke="none"/><circle cx="8" cy="17.6" r="1.1" fill="#fff" stroke="none"/><circle cx="12" cy="17.6" r="1.1" fill="#fff" stroke="none"/></svg></div>
+            <div>
+              <div class="info-big">${esc(d.tanggalText || '')}</div>
+              <div class="info-sub">${esc(d.waktuText || '')}</div>
+            </div>
+          </div>
+          <div class="info-divider"></div>
+          <div class="info-cell">
+            <div class="info-ic"><svg viewBox="0 0 24 24"><rect x="3" y="13" width="4" height="7" rx="1" fill="#fff"/><rect x="10" y="8" width="4" height="12" rx="1" fill="#fff"/><rect x="17" y="4" width="4" height="16" rx="1" fill="#fff"/></svg></div>
+            <div>
+              <div class="info-big">${esc(String(d.giCount ?? 0))} GI</div>
+              <div class="info-sub">${esc(String(d.dataCount ?? 0))} DATA</div>
+            </div>
+          </div>
         </div>
       </div>
-      <div class="info-divider"></div>
-      <div class="info-cell">
-        <div class="info-ic"><svg viewBox="0 0 24 24"><rect x="3" y="13" width="4" height="7" rx="1" fill="#fff"/><rect x="10" y="8" width="4" height="12" rx="1" fill="#fff"/><rect x="17" y="4" width="4" height="16" rx="1" fill="#fff"/></svg></div>
-        <div>
-          <div class="info-big">${esc(String(d.giCount ?? 0))} GI</div>
-          <div class="info-sub">${esc(String(d.dataCount ?? 0))} DATA</div>
-        </div>
-      </div>
+      ${assets.peta ? `<div class="head-map"><img src="${assets.peta}" alt="Peta ULTG"></div>` : ''}
     </div>
 
     <!-- ALIRAN DAYA -->
@@ -314,7 +331,7 @@ export function buildBebanFlyerHtml(d, assets = {}) {
       </div>
       <div class="foot-right">
         ${d.lampiran ? `<span class="foot-note">${esc(d.lampiran)}</span><span class="foot-vbar"></span>` : ''}
-        <svg width="118" height="56" viewBox="0 0 118 56" fill="none" stroke="#1f5fd0" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+        <svg width="118" height="56" viewBox="0 0 118 56" fill="none" stroke="#138a96" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
           <path d="M14 54V10M9 54l5-30 5 30M11 44h6M10 36h8M12 26h4"/>
           <path d="M14 10l-4 3M14 10l4 3"/>
           <path d="M55 54V6M48 54l7-44 7 44M51 46h8M50 38h10M52 28h6M53 18h4"/>
