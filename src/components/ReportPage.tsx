@@ -1,7 +1,7 @@
 import { useState, useRef, useMemo, useEffect } from 'react'
 import { format, subDays, startOfMonth } from 'date-fns'
 import { FileBarChart, Download, Loader2, CalendarDays, Database, ClipboardList, Send, Sparkles, RefreshCw, WifiOff, Minimize2, Maximize2 } from 'lucide-react'
-import type { ReportPeriode, ReportBebanRecord, ReportThresholds } from '../types'
+import type { ReportPeriode, ReportBebanRecord, ReportThresholds, GiNode } from '../types'
 import { renderBebanFlyer, type BebanFlyerData } from '../lib/beban-flyer'
 import { Button } from './ui/Button'
 import { SearchableSelect } from './ui/SearchableSelect'
@@ -31,6 +31,7 @@ interface ReportPageProps {
   scopeName?: string   // nama ULTG/UPT untuk rekap (default "Semua GI")
   uptName?: string     // nama UPT (untuk cover rekap/detail)
   ultgName?: string    // nama ULTG (untuk cover rekap/detail)
+  giMeta?: GiNode[]    // hierarki GI → {upt, ultg} untuk turunkan UPT/ULTG dari GI yang dilaporkan
   thresholds?: ReportThresholds
   gatewayOnline?: boolean | null
   gatewayConfigured?: boolean
@@ -84,7 +85,7 @@ function computeAliranTotals(batch: { gi: string; records: ReportBebanRecord[] }
 
 const inputCls = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors'
 
-export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptName, ultgName, thresholds, gatewayOnline, gatewayConfigured, onSendViaGateway }: ReportPageProps) {
+export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptName, ultgName, giMeta, thresholds, gatewayOnline, gatewayConfigured, onSendViaGateway }: ReportPageProps) {
   const thr = thresholds ?? DEFAULT_THRESHOLDS
   const today = format(new Date(), 'yyyy-MM-dd')
   const multiAllowed = giOptions.length > 1
@@ -317,8 +318,21 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
     const tp = r.rekap.topPenghantar[0]
     const tt = r.rekap.topTrafo[0]
     const suhuTop = rows.filter(x => x.suhu && x.suhu.value > 0).sort((a, b) => b.suhu!.value - a.suhu!.value)[0]
+    // Turunkan UPT/ULTG dari GI yang benar-benar masuk rekap (berlaku utk admin juga).
+    const giNames = new Set(rows.map(x => x.gi))
+    const nodes = (giMeta ?? []).filter(g => giNames.has(g.nama))
+    const upts  = [...new Set(nodes.map(g => g.upt).filter(Boolean))]
+    const ultgs = [...new Set(nodes.map(g => g.ultg).filter(Boolean))]
+    const withPrefix = (name: string, kind: 'UPT' | 'ULTG') =>
+      new RegExp('^' + kind + '\\b', 'i').test(name.trim()) ? name.trim() : `${kind} ${name.trim()}`
+    const uptText  = upts.map(u => withPrefix(u, 'UPT')).join(' · ')
+    const ultgText = ultgs.length === 1 ? withPrefix(ultgs[0], 'ULTG') : ''
+    // Baris utama: ULTG bila tunggal; jika lintas-ULTG (mis. superadmin "Semua GI") pakai UPT.
+    const mainLine = ultgText || uptText || ultgName || scopeName || ''
+    const uptLine  = ultgText && uptText && uptText.toUpperCase() !== mainLine.toUpperCase() ? uptText : ''
     return {
-      subtitle: (ultgName || scopeName || '').toUpperCase(),
+      subtitle: mainLine.toUpperCase(),
+      upt: uptLine.toUpperCase() || undefined,
       tanggalText: fmtDateLong(r.tanggal).toUpperCase(),
       waktuText: r.waktu ? `${r.waktu} WIB` : '',
       giCount: r.rekap.giCount,

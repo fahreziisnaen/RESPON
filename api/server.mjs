@@ -673,9 +673,10 @@ function fileDataUri(name, mime) {
   catch { return '' }
 }
 const FLYER_ASSETS = {
-  bg:   fileDataUri('flyer-bg.png', 'image/png'),
-  logo: fileDataUri('flyer-logo.png', 'image/png'),
-  font: fileDataUri('Montserrat.ttf', 'font/ttf'),
+  bg:        fileDataUri('flyer-bg.png', 'image/png'),
+  logo:      fileDataUri('flyer-logo.png', 'image/png'),
+  danantara: fileDataUri('danantara-logo.png', 'image/png'),
+  font:      fileDataUri('Montserrat.ttf', 'font/ttf'),
 }
 // Aset flyer Rekap Beban (background + logo PLN + logo RESPON + font Montserrat).
 const BEBAN_ASSETS = {

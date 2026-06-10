@@ -139,6 +139,7 @@ export function buildBebanFlyerHtml(d, assets = {}) {
   .title-wrap{margin-top:6px;}
   .t-rekap{font-family:${montStack};font-weight:900;font-size:60px;line-height:.92;letter-spacing:-1px;color:var(--navy);}
   .t-ultg{font-family:${montStack};font-weight:800;font-size:33px;line-height:1;letter-spacing:-.5px;color:var(--blue);margin-top:4px;}
+  .t-upt{font-family:${montStack};font-weight:700;font-size:19px;line-height:1;letter-spacing:.3px;color:var(--blue-deep);margin-top:6px;}
   .infobar{margin-top:18px;align-self:flex-start;display:flex;align-items:stretch;gap:0;background:#fff;border:1.5px solid #e3e9f2;border-radius:18px;padding:13px 22px;box-shadow:0 10px 30px rgba(12,80,90,.07);}
   .info-cell{display:flex;align-items:center;gap:13px;padding:0 22px;}
   .info-cell:first-child{padding-left:4px;}
@@ -233,6 +234,7 @@ export function buildBebanFlyerHtml(d, assets = {}) {
         <div class="title-wrap">
           <div class="t-rekap">REKAP BEBAN</div>
           <div class="t-ultg">${esc(d.subtitle || '')}</div>
+          ${d.upt ? `<div class="t-upt">${esc(d.upt)}</div>` : ''}
         </div>
 
         <div class="infobar">

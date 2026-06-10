@@ -34,12 +34,20 @@ export function buildFlyerHtml(p, photos = [], assets = {}, frames = []) {
     : 0
   const done = total >= 100
 
-  // Unit box (kanan atas): UPT + ULTG (maks 2 baris), dari uptUltg.
+  // Badge unit (header tengah): baris 1 = UPT (kecil), baris 2 = ULTG (besar).
   const unitLines = String(p.uptUltg || '')
     .split(/\s+[-–/|·•]\s+|\n/).map(s => s.trim()).filter(Boolean)
     .slice(0, 2).map(s => s.toUpperCase())
-  const unitHtml = (unitLines.length ? unitLines : ['-'])
-    .map(l => `<b class="fitline" data-max="27" data-min="15" data-maxw="288">${esc(l)}</b>`).join('')
+  let uptLine = unitLines.find(l => /^UPT\b/.test(l)) || ''
+  let ultgLine = unitLines.find(l => /^ULTG\b/.test(l)) || ''
+  if (!uptLine && !ultgLine) {
+    if (unitLines.length >= 2) { uptLine = unitLines[0]; ultgLine = unitLines[1] }
+    else { ultgLine = unitLines[0] || '-' }
+  } else {
+    const leftover = unitLines.filter(l => l !== uptLine && l !== ultgLine)
+    if (!ultgLine) ultgLine = leftover.shift() || ''
+    if (!uptLine) uptLine = leftover.shift() || ''
+  }
 
   // Band kuning: BID. {bidang} bila ada, jika tidak → lokasi (GI).
   const bandText = p.bidangLaporan ? `BID. ${String(p.bidangLaporan).toUpperCase()}` : (p.lokasi || '-')
@@ -89,6 +97,7 @@ export function buildFlyerHtml(p, photos = [], assets = {}, frames = []) {
 
   const bg = assets.bg || ''
   const logo = assets.logo || ''
+  const danantara = assets.danantara || ''
   const font = assets.font || ''
 
   return `<!DOCTYPE html>
@@ -100,7 +109,7 @@ export function buildFlyerHtml(p, photos = [], assets = {}, frames = []) {
   :root{
     --head:'Montserrat','Arial Black',Arial,sans-serif;
     --sans:'Montserrat','Helvetica Neue',Helvetica,Arial,sans-serif;
-    --navy:#0d3f72; --navy-d:#0a3360; --blue:#1c72bf;
+    --navy:#14809c; --navy-d:#0f6a82; --blue:#2399ba;
     --yellow:#f6c321; --green:#23a94b; --card:#eaf3fb; --ink:#1d3247;
   }
   *{box-sizing:border-box;margin:0;padding:0;}
@@ -115,26 +124,34 @@ export function buildFlyerHtml(p, photos = [], assets = {}, frames = []) {
   .navy{color:var(--navy);}
 
   /* ===== HEADER ===== */
-  .corp{position:absolute;top:0;right:10px;width:300px;height:120px;z-index:6;}
-  .corp .ct{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;padding:0 4px;z-index:2;}
-  .corp .ct b{color:#fff;font-family:var(--sans);font-weight:800;font-size:27px;line-height:1.12;white-space:nowrap;letter-spacing:.3px;text-align:center;}
+  .corp{position:absolute;top:34px;left:50%;transform:translateX(-50%);
+    background:var(--navy);border-radius:13px;padding:9px 22px 9px 13px;z-index:6;
+    display:flex;align-items:center;gap:12px;box-shadow:0 5px 14px rgba(10,70,88,.20);}
+  .corp .pin{width:38px;height:38px;flex:none;border-radius:10px;
+    background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;}
+  .corp .pin svg{width:22px;height:22px;color:#fff;}
+  .corp .ct{display:flex;flex-direction:column;align-items:flex-start;gap:2px;line-height:1;}
+  .corp .ct .u{color:#bfe6ef;font-family:var(--sans);font-weight:700;font-size:13px;letter-spacing:2.6px;white-space:nowrap;}
+  .corp .ct b{color:#fff;font-family:var(--head);font-weight:800;font-size:23px;line-height:1;white-space:nowrap;letter-spacing:.2px;}
 
-  .logo{position:absolute;top:24px;left:34px;z-index:5;}
-  .logo img{display:block;height:52px;width:auto;}
+  .logo{position:absolute;top:30px;right:36px;z-index:5;}
+  .logo img{display:block;height:56px;width:auto;}
+  .logo-dn{position:absolute;top:40px;left:36px;z-index:5;}
+  .logo-dn img{display:block;height:46px;width:auto;}
 
-  .t-pre{position:absolute;top:96px;left:58px;font-family:var(--head);font-weight:800;font-size:38px;color:var(--navy);letter-spacing:-.3px;white-space:nowrap;z-index:5;}
-  .t-main{position:absolute;top:122px;left:54px;font-family:var(--head);font-weight:900;font-size:84px;color:var(--navy);letter-spacing:-1.5px;line-height:1;white-space:nowrap;z-index:5;}
+  .t-pre{position:absolute;top:152px;left:56px;font-family:var(--head);font-weight:800;font-size:30px;color:var(--navy);letter-spacing:.3px;white-space:nowrap;z-index:5;}
+  .t-main{position:absolute;top:186px;left:56px;font-family:var(--head);font-weight:900;font-size:48px;color:var(--navy);letter-spacing:2.6px;line-height:1;white-space:nowrap;z-index:5;}
 
   .band-y{
-    position:absolute;top:214px;left:56px;height:50px;background:var(--yellow);z-index:5;
+    position:absolute;top:250px;left:56px;height:50px;background:var(--yellow);z-index:5;
     display:flex;align-items:center;padding:0 30px;border-radius:6px;
     clip-path:polygon(0 0,100% 0,calc(100% - 18px) 100%,0 100%);
   }
   .band-y span{font-family:var(--head);font-weight:800;font-size:33px;color:var(--navy);letter-spacing:-.3px;white-space:nowrap;}
 
-  .hdiv{position:absolute;left:700px;top:152px;width:2px;height:112px;background:rgba(13,63,114,.22);z-index:5;}
+  .hdiv{position:absolute;left:700px;top:198px;width:2px;height:108px;background:rgba(20,128,156,.28);z-index:5;}
 
-  .dt{position:absolute;right:14px;top:158px;display:flex;flex-direction:column;gap:18px;align-items:flex-start;z-index:5;}
+  .dt{position:absolute;right:18px;top:202px;display:flex;flex-direction:column;gap:16px;align-items:flex-start;z-index:5;}
   .dt .row{display:flex;align-items:center;gap:13px;}
   .dt .ico{width:42px;height:42px;flex:none;color:var(--navy);}
   .dt .ico svg{width:100%;height:100%;}
@@ -147,9 +164,9 @@ export function buildFlyerHtml(p, photos = [], assets = {}, frames = []) {
   .ps-clip{position:absolute;inset:4px;overflow:hidden;border-radius:8px;}
   .photo-frame .ps{position:absolute;left:50%;top:50%;max-width:none;transform:translate(-50%,-50%);display:block;user-select:none;}
   .photo-frame .ps-empty{position:absolute;inset:4px;border-radius:8px;background:#dbe7f3;}
-  #pL{left:8px;top:280px;width:448px;height:670px;z-index:1;}
-  #pR{left:466px;top:280px;width:550px;height:670px;z-index:1;}
-  #pBig{left:8px;top:280px;width:1008px;height:670px;z-index:1;}
+  #pL{left:8px;top:326px;width:448px;height:624px;z-index:1;}
+  #pR{left:466px;top:326px;width:550px;height:624px;z-index:1;}
+  #pBig{left:8px;top:326px;width:1008px;height:624px;z-index:1;}
 
   /* ===== LEFT INFO CARD ===== */
   .card-left{
@@ -179,14 +196,14 @@ export function buildFlyerHtml(p, photos = [], assets = {}, frames = []) {
     display:flex;flex-direction:column;
   }
   .pr-head{background:var(--navy);display:flex;align-items:center;gap:18px;padding:0 28px;height:74px;flex:none;}
-  .pr-head .gc{width:48px;height:48px;border-radius:50%;background:#1d558e;display:flex;align-items:center;justify-content:center;flex:none;}
+  .pr-head .gc{width:48px;height:48px;border-radius:50%;background:#2a9cbb;display:flex;align-items:center;justify-content:center;flex:none;}
   .pr-head .gc svg{width:30px;height:30px;color:#fff;}
   .pr-head h3{font-family:var(--head);font-weight:800;font-size:36px;color:#fff;letter-spacing:.4px;white-space:nowrap;}
   .pr-list{flex:1;display:flex;flex-direction:column;padding:0 28px;}
   .pstep{display:flex;align-items:center;gap:20px;flex:1;border-bottom:1.5px solid #d3e3f1;}
   .pstep:last-child{border-bottom:none;}
   .pnum{flex:none;border-radius:50%;background:var(--navy);display:flex;align-items:center;justify-content:center;font-family:var(--head);font-weight:800;color:#fff;}
-  .ptxt{flex:1;min-width:0;font-family:var(--sans);font-weight:700;color:#16314c;line-height:1.16;}
+  .ptxt{flex:1;min-width:0;font-family:var(--sans);font-weight:700;color:#13556a;line-height:1.16;}
   .pchk{flex:none;}
   .ppct{flex:none;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#cfe0f0;color:var(--navy);font-family:var(--head);font-weight:800;}
 
@@ -212,12 +229,20 @@ export function buildFlyerHtml(p, photos = [], assets = {}, frames = []) {
   <div id="canvas">
 
     <!-- HEADER -->
-    <div class="corp"><div class="ct">${unitHtml}</div></div>
+    <div class="logo-dn"><img src="${danantara}" alt="Danantara Indonesia"></div>
+
+    <div class="corp">
+      <span class="pin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.6 7-11a7 7 0 0 0-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg></span>
+      <div class="ct">
+        ${uptLine ? `<span class="u fitline" data-max="13" data-min="9" data-maxw="360">${esc(uptLine)}</span>` : ''}
+        <b class="fitline" data-max="23" data-min="14" data-maxw="360">${esc(ultgLine || '-')}</b>
+      </div>
+    </div>
 
     <div class="logo"><img src="${logo}" alt="PLN"></div>
 
-    <div class="t-pre fitline" data-max="38" data-min="22" data-maxw="600">LAPORAN PROGRESS</div>
-    <div class="t-main fitline" data-max="84" data-min="46" data-maxw="640">PEKERJAAN</div>
+    <div class="t-pre fitline" data-max="30" data-min="20" data-maxw="600">LAPORAN PROGRESS</div>
+    <div class="t-main fitline" data-max="48" data-min="34" data-maxw="600">PEKERJAAN</div>
 
     <div class="band-y"><span class="fitline" data-max="33" data-min="20" data-maxw="560">${esc(bandText)}</span></div>
 

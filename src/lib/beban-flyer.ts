@@ -3,7 +3,8 @@ import { authHeaders } from './gangguan-api'
 const abs = (url: string) => (url.startsWith('http') ? url : `${window.location.origin}${url}`)
 
 export interface BebanFlyerData {
-  subtitle: string                       // mis. "ULTG SURABAYA SELATAN"
+  subtitle: string                       // baris utama header (ULTG, atau UPT bila lintas ULTG)
+  upt?: string                           // baris UPT di header (mis. "UPT SURABAYA")
   tanggalText: string                    // "6 JUNI 2026"
   waktuText: string                      // "19:00 WIB"
   giCount: number
