@@ -149,8 +149,8 @@ export function generateDailyWaMessage(
   const nominalKv = extractNominalKv(gi)
   const statuses: StatusLevel[] = []
 
-  // ── Header (tanpa bold; header datar + bullet) ──
-  parts.push(`📊 JURNAL BEBAN ${gi.toUpperCase().replace(/KV/g, 'kV')}`)
+  // ── Header (judul & label section di-bold; bullet tetap datar) ──
+  parts.push(`📊 *JURNAL BEBAN ${gi.toUpperCase().replace(/KV/g, 'kV')}*`)
   parts.push('')
   const jam = records.map(r => fmtJam(r.waktu)).filter(Boolean)
   const jamStr = jam.length ? `${clockEmoji(jam[0])} ${jam.join(', ')} WIB` : ''
@@ -160,10 +160,10 @@ export function generateDailyWaMessage(
   // ── Label sesi beban puncak (adaptif: 1 sesi → spesifik, 2 sesi → gabungan) ──
   const sesiList = [...new Set(records.map(r => r.sesi))].filter((s): s is 'pagi' | 'malam' => s === 'pagi' || s === 'malam')
   const hasPagi = sesiList.includes('pagi'), hasMalam = sesiList.includes('malam')
-  let sesiLine = '⚡ BEBAN PUNCAK'
-  if (hasPagi && hasMalam) sesiLine = '🌗 BEBAN PUNCAK PAGI & MALAM'
-  else if (hasMalam) sesiLine = '🌙 BEBAN PUNCAK MALAM'
-  else if (hasPagi) sesiLine = '🌅 BEBAN PUNCAK PAGI'
+  let sesiLine = '⚡ *BEBAN PUNCAK*'
+  if (hasPagi && hasMalam) sesiLine = '🌗 *BEBAN PUNCAK PAGI & MALAM*'
+  else if (hasMalam) sesiLine = '🌙 *BEBAN PUNCAK MALAM*'
+  else if (hasPagi) sesiLine = '🌅 *BEBAN PUNCAK PAGI*'
   parts.push(sesiLine)
   parts.push('')
 
@@ -175,7 +175,7 @@ export function generateDailyWaMessage(
     const worst = worstStatus(allKv.map(v => classifyTegangan(v, nominalKv, t)))
     statuses.push(worst)
     const kondisi = worst === 'normal' ? 'Normal' : statusLabel(worst, 'tegangan')
-    parts.push('⚡ Tegangan Busbar')
+    parts.push('⚡ *Tegangan Busbar*')
     parts.push(` ${kondisi} (${fmtId(lo)}–${fmtId(hi)} kV) ${STATUS_EMOJI[worst]}`)
     parts.push('')
   }
@@ -185,7 +185,7 @@ export function generateDailyWaMessage(
     .sort((a, b) => b.persen - a.persen)[0]
   if (allPeng) {
     statuses.push(classifyPenghantarItem(allPeng.nama, allPeng.persen, t))
-    parts.push('🔌 Beban Penghantar Tertinggi')
+    parts.push('🔌 *Beban Penghantar Tertinggi*')
     parts.push(`* ${allPeng.nama}`)
     parts.push(`* ${fmtId(allPeng.daya)} MW (${fmtId(allPeng.persen)}%)`)
     parts.push('')
@@ -196,7 +196,7 @@ export function generateDailyWaMessage(
     .sort((a, b) => b.persen - a.persen)[0]
   if (allTrafo) {
     statuses.push(classifyPenghantar(allTrafo.persen, t))
-    parts.push('🔄 Beban Trafo Tertinggi')
+    parts.push('🔄 *Beban Trafo Tertinggi*')
     parts.push(`* ${allTrafo.nama}`)
     parts.push(`* ${fmtId(allTrafo.daya)} MW (${fmtId(allTrafo.persen)}%)`)
     parts.push('')
@@ -219,7 +219,7 @@ export function generateDailyWaMessage(
   if (hottest) {
     statuses.push(hottest.status)
     const kondisi = hottest.status === 'normal' ? 'Normal' : statusLabel(hottest.status, 'suhu')
-    parts.push('🌡️ Kondisi Suhu')
+    parts.push('🌡️ *Kondisi Suhu*')
     parts.push(`* ${hottest.nama}`)
     parts.push(`* ${hottest.metric} ${fmtId(hottest.value)}°C`)
     parts.push(`* ${kondisi} ${STATUS_EMOJI[hottest.status]}`)
@@ -232,7 +232,7 @@ export function generateDailyWaMessage(
   const cuaca = last.cuaca?.trim()
   const piket = last.piketGi?.trim()
   if (inst || cuaca || piket) {
-    parts.push('🏢 Kondisi GI')
+    parts.push('🏢 *Kondisi GI*')
     if (inst)  parts.push(`* Instalasi : ${instEmoji(inst)} ${inst}`)
     if (cuaca) parts.push(`* Cuaca : ${cuacaEmoji(cuaca)} ${cuaca}`)
     if (piket) parts.push(`* Piket : 👷 ${piket}`)
@@ -242,7 +242,7 @@ export function generateDailyWaMessage(
   // Pekerjaan — gabungkan + deduplikasi lintas sesi
   const pekHariIni = [...new Set(records.flatMap(r => r.pekHariIni ?? []).filter(Boolean))]
   const pekBesok   = [...new Set(records.flatMap(r => r.pekBesok   ?? []).filter(Boolean))]
-  parts.push('🛠️ Pekerjaan')
+  parts.push('🛠️ *Pekerjaan*')
   parts.push(`* Hari ini : ${pekHariIni.length ? pekHariIni.join('; ') : 'Nihil'}`)
   parts.push(`* Rencana besok : ${pekBesok.length ? pekBesok.join('; ') : 'Nihil'}`)
   parts.push('')
@@ -250,7 +250,7 @@ export function generateDailyWaMessage(
   // Rekomendasi — pecah jadi kalimat (1 bullet per kalimat); emoji status di kalimat pertama.
   if (recommendations && recommendations.length) {
     const em = STATUS_EMOJI[statuses.length ? worstStatus(statuses) : 'normal']
-    parts.push('📋 Rekomendasi')
+    parts.push('📋 *Rekomendasi*')
     const sentences = recommendations
       .flatMap(r => r.split(/\.\s+/).map((s, idx, arr) => (idx < arr.length - 1 ? s + '.' : s)))
       .map(s => s.trim()).filter(Boolean)
