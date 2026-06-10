@@ -96,7 +96,7 @@ export function buildBebanFlyerHtml(d, assets = {}) {
             <div class="hc-desc">${descLines(suh.nama, suh.gi)}</div>
             <hr class="hc-rule">
             <div class="hc-foot">
-              <div class="hc-val"><span class="lbl">${esc(suh.metric)}</span><span class="big">${esc(String(Math.round(suh.value)))}°C</span></div>
+              <div class="hc-val"><span class="big">${esc(String(Math.round(suh.value)))}°C</span><span class="lbl">${esc(suh.metric)}</span></div>
             </div>
           </div>` : ''
 
@@ -200,7 +200,7 @@ export function buildBebanFlyerHtml(d, assets = {}) {
   .blue .hc-val{color:var(--blue);}
   .red .hc-val{color:var(--red);}
   .amber .hc-val .big{color:var(--amber-text);}
-  .amber .hc-val .lbl{font-size:18px;font-weight:700;color:var(--amber-text);display:block;margin-bottom:4px;}
+  .amber .hc-val .lbl{font-size:18px;font-weight:700;color:var(--amber-text);display:block;margin-top:4px;}
   .warn{width:42px;height:42px;flex:none;}
   .rec-panel{background:rgba(247,249,253,.85);border:1.5px solid #e7edf6;border-radius:22px;margin-top:-20px;padding:30px 36px 22px;}
   .rec-item{display:flex;align-items:flex-start;gap:20px;}
