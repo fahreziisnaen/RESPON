@@ -41,7 +41,7 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
   const [photoOrder, setPhotoOrder] = useState<string[]>([])   // urutan foto → menentukan slot di flyer
   const [frames, setFrames] = useState<Record<string, PhotoFrame>>({})   // framing (zoom/geser) per URL foto
   const [editIdx, setEditIdx] = useState<number | null>(null)   // foto yang sedang diatur framing-nya
-  const [hideThumbs, setHideThumbs] = useState(false)   // sembunyikan foto pojok kanan-bawah
+  const [hideThumbs, setHideThumbs] = useState(true)   // sembunyikan foto pojok kanan-bawah (default: foto 3 & 4 disembunyikan)
   const [ddOpen, setDdOpen] = useState(false)   // dropdown pemilihan laporan
   const [query, setQuery] = useState('')        // teks pencarian dropdown
   const [genStage, setGenStage] = useState(0)   // tahapan proses generate (indikator)
@@ -69,7 +69,7 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
     const d = rec.data as LaporanPekerjaanFormData
     setForm(d)
     setPhotoOrder(Array.isArray(d.photoUrls) ? d.photoUrls : [])
-    setFrames({}); setEditIdx(null); setHideThumbs(!!d.hideThumbs)
+    setFrames({}); setEditIdx(null); setHideThumbs(d.hideThumbs ?? true)
     // Flyer tersimpan dari render sebelumnya → tampilkan (tahan refresh)
     if (d.aiFlyerUrl) setAiUrl(d.aiFlyerUrl)
   }, [])
