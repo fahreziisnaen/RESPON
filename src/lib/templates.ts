@@ -153,10 +153,10 @@ const renderIndikasiLaporan = (sec: IndikasiSectionData, _isPenghantar: boolean)
     }).join(' / ')
   }
   const pmtStr = fmtCounter(sec.counterPmt)
-  const laStr  = fmtCounter(sec.counterLa)
+  const laStr = fmtCounter(sec.counterLa)
   if (pmtStr) parts.push(`Counter PMT : ${pmtStr}`)
-  if (laStr)  parts.push(`Counter LA : ${laStr}`)
-  if (sec.fl)         parts.push(`FL : ${sec.fl} km`)
+  if (laStr) parts.push(`Counter LA : ${laStr}`)
+  if (sec.fl) parts.push(`FL : ${sec.fl} km`)
 
   return parts.join('\n\n')
 }
@@ -178,8 +178,8 @@ export const generateLaporan = (data: LaporanFormData): string => {
       .map(s => renderIndikasiLaporan(s, isPenghantar))
       .join('\n\n')
 
-    const penyebab   = sec.penyebab   || '-'
-    const dampak     = sec.dampak     || '-'
+    const penyebab = sec.penyebab || '-'
+    const dampak = sec.dampak || '-'
     const tindakLanjut = sec.tindakLanjut || sec.tindakan || '-'
     const penormalan = sec.penormalan || '-'
 
@@ -237,7 +237,7 @@ export const generateManuver = (
     : template.steps
 
   const aksiLabel = isPenormalan ? 'Masuk' : 'Lepas'
-  const emoji     = isPenormalan ? '🔴'    : '🟢'
+  const emoji = isPenormalan ? '🔴' : '🟢'
 
   const stepsText = effectiveSteps.map((step, i) => {
     const waktu = stepWaktu[i]?.trim() || '--:--'
@@ -248,10 +248,10 @@ export const generateManuver = (
   const activeManual = (data.manualSteps ?? []).filter(s => s.namaAlat.trim())
   const manualText = activeManual.length
     ? '\n\n*📝 Langkah Tambahan:*\n' + activeManual.map(s => {
-        const emo = s.aksi === 'Masuk' ? '🔴' : '🟢'
-        const wkt = s.waktu?.trim() || '--:--'
-        return `${emo} ${wkt}  ${s.namaAlat} ${s.aksi}`
-      }).join('\n')
+      const emo = s.aksi === 'Masuk' ? '🔴' : '🟢'
+      const wkt = s.waktu?.trim() || '--:--'
+      return `${emo} ${wkt}  ${s.namaAlat} ${s.aksi}`
+    }).join('\n')
     : ''
 
   const namaTemplate = [template.nama, data.nomorUrut].filter(Boolean).join(' ')
@@ -285,12 +285,26 @@ export const generatePerpanjanganWaktu = (d: ManuverFormData): string => {
   const langkah = (d.langkahKerja ?? []).filter(l => l.langkah.trim())
   const langkahText = langkah.length
     ? langkah.map(l => {
-        const p = l.persentase?.trim()
-        const suffix = p === '100' ? ' ✅' : p ? ` 🔄 *${p}%*` : ''
-        return `• ${l.langkah.trim()}${suffix}`
-      }).join('\n')
+      const p = l.persentase?.trim()
+      const suffix = p === '100' ? ' ✅' : p ? ` 🔄 *${p}%*` : ''
+      return `• ${l.langkah.trim()}${suffix}`
+    }).join('\n')
     : '• —'
-  const waktu = d.waktuPerpanjangan?.trim() || '—'
+  // Frasa waktu: bila perpanjangan melewati hari (tanggal > tanggal surat), sertakan tanggalnya.
+  // Mendukung datetime-local ("YYYY-MM-DDTHH:MM") maupun format jam lama ("HH:MM").
+  const waktuFrasa = (() => {
+    const v = d.waktuPerpanjangan?.trim() || ''
+    if (!v) return 'pukul — WIB'
+    if (v.includes('T')) {
+      const [datePart, timePart] = v.split('T')
+      const jam = (timePart || '').slice(0, 5)
+      if (datePart && d.tanggal && datePart > d.tanggal) {
+        return `tanggal ${formatIndonesianDate(datePart)} pukul ${jam} WIB`
+      }
+      return `pukul ${jam} WIB`
+    }
+    return `pukul ${v} WIB`
+  })()
   const ttd = (d.ttd ?? []).map(s => s.trim()).filter(Boolean)
   const cc = (d.cc ?? []).map(s => s.trim()).filter(Boolean)
   const ttdText = ttd.length ? ttd.map(s => `• ${s}`).join('\n') : '• —'
@@ -302,18 +316,17 @@ Yth.
 Dispatcher UP2B Jawa Timur
 MUP2B Jawa Timur
 
-*📌 Perihal :* Permohonan Perpanjangan Waktu Padam ${judul}
+*📌 Perihal :* Permohonan Perpanjangan Waktu Padam *${judul}*
 
 📅 ${dateStr}
 
-Sehubungan dengan pelaksanaan pekerjaan pada ${judul} dengan progres pekerjaan sebagai berikut:
+Sehubungan dengan pelaksanaan pekerjaan pada *${judul}* sebagai berikut:
 
-📊 *Progres Pekerjaan :*
 ${langkahText}
 
-Dengan mempertimbangkan progres pekerjaan yang masih berlangsung, kami memohon perpanjangan waktu padam hingga ⏰ pukul *${waktu} WIB* agar seluruh pekerjaan dapat diselesaikan dengan aman dan sesuai standar.
+Dengan mempertimbangkan progres pekerjaan yang masih berlangsung, kami memohon perpanjangan waktu padam hingga ⏰ *${waktuFrasa}* agar seluruh pekerjaan dapat diselesaikan dengan aman dan sesuai standar.
 
-🙏 Kami mohon maaf atas keterlambatan penyelesaian pekerjaan ini. Demikian yang dapat kami sampaikan, atas perhatian dan kerja samanya kami ucapkan terima kasih.
+Kami mohon maaf atas keterlambatan penyelesaian pekerjaan ini. Demikian yang dapat kami sampaikan, atas perhatian dan kerja samanya kami ucapkan terima kasih. 🙏
 
 Hormat kami,
 
@@ -338,10 +351,10 @@ function counterLine(label: string, f: CounterFasa): string {
   const indicator = diff > 0
     ? `🔺 +${diff}`
     : diff < 0
-    ? `🔽 ${diff}`
-    : '➖ tetap'
+      ? `🔽 ${diff}`
+      : '➖ tetap'
   const before = f.sebelum || '—'
-  const after  = f.sesudah || '—'
+  const after = f.sesudah || '—'
   return `   ${label} : ${before} → ${after}  ${indicator}`
 }
 
@@ -358,11 +371,11 @@ export function generateJurnalGangguan(d: JurnalGangguanFormData): string {
   const relayRaw = d.relayProteksi.trim()
   const relayBlock = relayRaw
     ? relayRaw.split('\n').map(l => {
-        const t = l.trim()
-        if (!t) return ''
-        // lines starting with a digit = numbered relay, lines with '-' = sub-item
-        return /^\d/.test(t) ? `   ${t}` : t
-      }).join('\n')
+      const t = l.trim()
+      if (!t) return ''
+      // lines starting with a digit = numbered relay, lines with '-' = sub-item
+      return /^\d/.test(t) ? `   ${t}` : t
+    }).join('\n')
     : '   —'
 
   const faultBlock = d.faultLocatorKm.trim()
@@ -433,7 +446,7 @@ export function generateLaporanPekerjaan(d: LaporanPekerjaanFormData): string {
   let header: string
   if (d.uptUltg) {
     const [uptPart = '', ultgPart = ''] = d.uptUltg.split(' - ')
-    const uptLine  = `*${uptPart.trim().toUpperCase()}*`
+    const uptLine = `*${uptPart.trim().toUpperCase()}*`
     const ultgLine = `*${ultgPart.trim().toUpperCase()}*`
     // admin_ultg: show bidang; admin_gi: show GI lokasi
     const thirdLine = d.bidangLaporan
@@ -564,8 +577,8 @@ export function generateTemuan(d: TemuanFormData): string {
 
   const dateStr = d.tanggal
     ? (/^\d{4}-\d{2}-\d{2}$/.test(d.tanggal)
-        ? format(new Date(d.tanggal + 'T00:00:00'), 'EEEE, d MMMM yyyy', { locale: idLocale })
-        : d.tanggal)
+      ? format(new Date(d.tanggal + 'T00:00:00'), 'EEEE, d MMMM yyyy', { locale: idLocale })
+      : d.tanggal)
     : '—'
 
   const validItems = d.tindakLanjut.filter(i => i.text.trim())

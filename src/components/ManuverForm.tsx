@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { format } from 'date-fns'
-import { Zap, Users, Briefcase, FileText, Save, CheckCircle2, Plus, Loader2, Trash2, Pencil, Upload, Image, LayoutGrid, RotateCcw, ChevronUp, ChevronDown, Clock, PenLine, Copy } from 'lucide-react'
+import { Zap, Users, Briefcase, FileText, Save, CheckCircle2, Plus, Loader2, Trash2, Pencil, Upload, Image, LayoutGrid, RotateCcw, ChevronUp, ChevronDown, PenLine, Copy } from 'lucide-react'
 import { readDraft, useFormDraft } from '../hooks/useFormDraft'
 import type { DataMaster, ManuverFormData, ManuverJenis, ManualStep, ManuverAksi, LangkahKerjaItem, GangguanRecord } from '../types'
 import { generateManuver, generatePerpanjanganWaktu } from '../lib/templates'
@@ -415,16 +415,13 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
                     />
                   </div>
                   <div>
-                    <label className="field-label">Waktu Perpanjangan (s/d pukul)</label>
-                    <div className="relative">
-                      <Clock className="h-4 w-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        value={form.waktuPerpanjangan ?? ''}
-                        onChange={e => set({ waktuPerpanjangan: e.target.value })}
-                        placeholder="mis. 18.00"
-                        className="field-input !pl-9"
-                      />
-                    </div>
+                    <label className="field-label">Waktu Perpanjangan (s/d tanggal & pukul WIB)</label>
+                    <input
+                      type="datetime-local"
+                      value={form.waktuPerpanjangan ?? ''}
+                      onChange={e => set({ waktuPerpanjangan: e.target.value })}
+                      className="field-input"
+                    />
                   </div>
                 </div>
               </div>
