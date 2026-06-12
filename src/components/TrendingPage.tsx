@@ -549,7 +549,7 @@ export function TrendingPage({ dataMaster, lockedGis }: TrendingPageProps) {
           <div className="flex items-center gap-5 px-1">
             <div className="flex items-center gap-1.5 text-xs text-gray-500">
               <svg width="24" height="4"><line x1="0" y1="2" x2="24" y2="2" stroke="#6B7280" strokeWidth="2"/></svg>
-              Pagi (07.00)
+              Pagi (10.00)
             </div>
             <div className="flex items-center gap-1.5 text-xs text-gray-500">
               <svg width="24" height="4"><line x1="0" y1="2" x2="24" y2="2" stroke="#6B7280" strokeWidth="2" strokeDasharray="4 2"/></svg>
