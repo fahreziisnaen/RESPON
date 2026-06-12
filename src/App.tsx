@@ -221,6 +221,7 @@ export default function App() {
       laporan_pekerjaan: 'laporan_pekerjaan',
       laporan_beban: 'laporan_beban',
       manuver: 'manuver',
+      temuan: 'temuan',
     }
     const page = pageMap[type]
     if (page) { setCurrentPage(page); window.scrollTo({ top: 0 }) }
