@@ -754,7 +754,7 @@ export default function App() {
                 editingId={editingRecord?.type === 'laporan_beban' ? editingRecord.id : undefined}
                 editingData={editingRecord?.type === 'laporan_beban' ? editingRecord.data as JurnalBebanFormData : undefined}
                 onEditComplete={handleEditComplete}
-                onGenerateFlyer={handleGenerateFlyer}
+                onGenerateFlyer={isAdminGi ? undefined : handleGenerateFlyer}
               />
             )}
 
