@@ -1672,14 +1672,22 @@ app.post('/api/wa-sent', requireAnyAuth, h(async (req, res) => {
 }))
 
 // Daftar riwayat kirim (terbaru dulu). Default 3 hari terakhir, maks 300.
+// Scope: superadmin lihat semua; selain itu hanya pesan yang dikirim oleh dirinya (sent_by = username).
 app.get('/api/wa-sent', requireAnyAuth, h(async (req, res) => {
   const days = Math.min(14, Math.max(1, parseInt(req.query.days) || 3))
+  const session = req.authSession
+  const conditions = ['created_at >= (NOW() - INTERVAL ? DAY)']
+  const params = [days]
+  if (session.role !== 'superadmin') {
+    conditions.push('sent_by = ?')
+    params.push(session.username ?? '')
+  }
   const [rows] = await pool.execute(
     `SELECT id, created_at, job_ids, destination, recipient, preview, media, lokasi, sent_by, revoked, revoked_at
        FROM wa_sent_log
-      WHERE created_at >= (NOW() - INTERVAL ? DAY)
+      WHERE ${conditions.join(' AND ')}
       ORDER BY id DESC LIMIT 300`,
-    [days],
+    params,
   )
   res.json(rows.map(r => ({ ...r, job_ids: (() => { try { return JSON.parse(r.job_ids) } catch { return [] } })() })))
 }))
@@ -1688,8 +1696,13 @@ app.get('/api/wa-sent', requireAnyAuth, h(async (req, res) => {
 app.post('/api/wa-sent/:id/revoke', requireAnyAuth, h(async (req, res) => {
   const { url, apiKey } = req.body ?? {}
   if (!url) return res.status(400).json({ ok: false, error: 'Konfigurasi gateway (url) wajib diisi' })
-  const [[row]] = await pool.execute('SELECT id, job_ids, revoked FROM wa_sent_log WHERE id = ?', [req.params.id])
+  const session = req.authSession
+  const [[row]] = await pool.execute('SELECT id, job_ids, revoked, sent_by FROM wa_sent_log WHERE id = ?', [req.params.id])
   if (!row) return res.status(404).json({ ok: false, error: 'Riwayat tidak ditemukan' })
+  // Hanya superadmin atau pengirim asli yang boleh menarik pesan.
+  if (session.role !== 'superadmin' && row.sent_by !== (session.username ?? '')) {
+    return res.status(403).json({ ok: false, error: 'Forbidden: bukan pesan kiriman Anda' })
+  }
 
   let jobIds = []
   try { jobIds = JSON.parse(row.job_ids) } catch { jobIds = [] }

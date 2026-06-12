@@ -126,13 +126,18 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
     const giCore = (d.gi || '').replace(/\bGIS?\b/gi, '').replace(/\d+\s*kV/gi, '').trim()
     const ultgCore = (node?.ultg ?? '').replace(/^ULTG\s*/i, '').trim()
     const uptCore = (node?.upt ?? '').replace(/^UPT\s*/i, '').trim()
+    const pekerjaanText = (d.pekerjaan || '').trim()   // prefill Judul Pekerjaan #1 dari Pekerjaan Pembebasan
     setForm(prev => ({
       ...prev,
       gi: d.gi || prev.gi,
       judulPekerjaan: judul,
       ttd: [giCore ? `TL Jargi ${giCore}` : '', ultgCore ? `MULTG ${ultgCore}` : ''].filter(Boolean),
       cc: uptCore ? [`MUPT ${uptCore}`] : [],
-      langkahKerja: (prev.langkahKerja && prev.langkahKerja.length) ? prev.langkahKerja : [makeLangkah()],
+      langkahKerja: (() => {
+        const existing = prev.langkahKerja ?? []
+        const first = existing[0] ?? makeLangkah()
+        return [{ ...first, langkah: pekerjaanText }, ...existing.slice(1)]
+      })(),
     }))
   }
 
@@ -141,6 +146,14 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
   const removeLangkah = (lid: string) => set({ langkahKerja: (form.langkahKerja ?? []).filter(l => l.id !== lid) })
   const updateLangkah = (lid: string, patch: Partial<LangkahKerjaItem>) =>
     set({ langkahKerja: (form.langkahKerja ?? []).map(l => l.id === lid ? { ...l, ...patch } : l) })
+  const moveLangkah = (idx: number, dir: -1 | 1) => {
+    const list = form.langkahKerja ?? []
+    const j = idx + dir
+    if (j < 0 || j >= list.length) return
+    const next = [...list]
+    ;[next[idx], next[j]] = [next[j], next[idx]]
+    set({ langkahKerja: next })
+  }
 
   // CRUD baris TTD / CC (array string)
   const addLine = (key: 'ttd' | 'cc') => set({ [key]: [...(form[key] ?? []), ''] } as Partial<ManuverFormData>)
@@ -393,7 +406,7 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="field-label">Judul Pekerjaan</label>
+                    <label className="field-label">ASET</label>
                     <input
                       value={form.judulPekerjaan ?? ''}
                       onChange={e => set({ judulPekerjaan: e.target.value })}
@@ -417,11 +430,11 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
               </div>
             </div>
 
-            {/* Langkah Kerja + persentase */}
+            {/* Progress Pekerjaan + persentase */}
             <div className="card-section">
               <div className="card-section-header">
                 <div className="section-dot bg-orange-50"><FileText className="h-3.5 w-3.5 text-orange-500" /></div>
-                <span className="text-sm font-semibold text-gray-700">Langkah Kerja</span>
+                <span className="text-sm font-semibold text-gray-700">Progress Pekerjaan</span>
                 <button type="button" onClick={addLangkah}
                   className="ml-auto flex items-center gap-1 h-7 px-3 rounded-lg bg-orange-50 border border-orange-200 text-orange-600 text-xs font-semibold hover:bg-orange-100 transition-colors">
                   <Plus className="h-3.5 w-3.5" /> Tambah
@@ -429,7 +442,7 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
               </div>
               <div className="card-section-body">
                 {(form.langkahKerja ?? []).length === 0 ? (
-                  <p className="text-xs text-gray-400 text-center py-2">Belum ada langkah. Klik <span className="font-semibold">+ Tambah</span>.</p>
+                  <p className="text-xs text-gray-400 text-center py-2">Belum ada progress pekerjaan. Klik <span className="font-semibold">+ Tambah</span>.</p>
                 ) : (
                   <div className="space-y-2">
                     {(form.langkahKerja ?? []).map((l, idx) => (
@@ -444,15 +457,28 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
                             className="w-16 h-8 rounded-lg border border-pln-border bg-white px-2 text-sm text-center focus:outline-none focus:ring-2 focus:ring-pln-blue/30 flex-shrink-0"
                           />
                           <span className="text-xs text-gray-400 flex-shrink-0">%</span>
-                          <button type="button" onClick={() => removeLangkah(l.id)}
-                            className="ml-auto h-7 w-7 flex items-center justify-center rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors flex-shrink-0">
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                          <div className="ml-auto flex items-center gap-0.5 flex-shrink-0">
+                            <button type="button" onClick={() => moveLangkah(idx, -1)} disabled={idx === 0}
+                              title="Naikkan"
+                              className="h-7 w-7 flex items-center justify-center rounded-lg text-gray-400 hover:bg-pln-blue/10 hover:text-pln-blue transition-colors disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-gray-400">
+                              <ChevronUp className="h-3.5 w-3.5" />
+                            </button>
+                            <button type="button" onClick={() => moveLangkah(idx, 1)} disabled={idx === (form.langkahKerja ?? []).length - 1}
+                              title="Turunkan"
+                              className="h-7 w-7 flex items-center justify-center rounded-lg text-gray-400 hover:bg-pln-blue/10 hover:text-pln-blue transition-colors disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-gray-400">
+                              <ChevronDown className="h-3.5 w-3.5" />
+                            </button>
+                            <button type="button" onClick={() => removeLangkah(l.id)}
+                              title="Hapus"
+                              className="h-7 w-7 flex items-center justify-center rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors">
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </div>
                         <input
                           value={l.langkah}
                           onChange={e => updateLangkah(l.id, { langkah: e.target.value })}
-                          placeholder={`Langkah kerja ${idx + 1}...`}
+                          placeholder={`Progress pekerjaan ${idx + 1}...`}
                           className="w-full h-8 rounded-lg border border-pln-border bg-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30"
                         />
                       </div>

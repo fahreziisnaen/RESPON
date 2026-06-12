@@ -284,33 +284,40 @@ export const generatePerpanjanganWaktu = (d: ManuverFormData): string => {
   const dateStr = d.tanggal ? formatIndonesianDate(d.tanggal) : '—'
   const langkah = (d.langkahKerja ?? []).filter(l => l.langkah.trim())
   const langkahText = langkah.length
-    ? langkah.map(l => `- ${l.langkah.trim()}${l.persentase?.trim() ? ` (${l.persentase.trim()}%)` : ''}`).join('\n')
-    : '- —'
+    ? langkah.map(l => {
+        const p = l.persentase?.trim()
+        const suffix = p === '100' ? ' ✅' : p ? ` 🔄 *${p}%*` : ''
+        return `• ${l.langkah.trim()}${suffix}`
+      }).join('\n')
+    : '• —'
   const waktu = d.waktuPerpanjangan?.trim() || '—'
   const ttd = (d.ttd ?? []).map(s => s.trim()).filter(Boolean)
   const cc = (d.cc ?? []).map(s => s.trim()).filter(Boolean)
-  const ttdText = ttd.length ? ttd.map(s => `- ${s}`).join('\n') : '- —'
-  const ccBlock = cc.length ? `\n\nCC :\n${cc.map(s => `- ${s}`).join('\n')}` : ''
+  const ttdText = ttd.length ? ttd.map(s => `• ${s}`).join('\n') : '• —'
+  const ccBlock = cc.length ? `\n\n📨 *CC :*\n${cc.map(s => `• ${s}`).join('\n')}` : ''
 
-  return `Yth.
+  return `📩 *Permohonan Perpanjangan Waktu Padam*
+
+Yth.
 Dispatcher UP2B Jawa Timur
 MUP2B Jawa Timur
 
-Perihal: Permohonan Perpanjangan Waktu Padam ${judul}
+*📌 Perihal :* Permohonan Perpanjangan Waktu Padam ${judul}
 
-${dateStr}
+📅 ${dateStr}
 
 Sehubungan dengan pelaksanaan pekerjaan pada ${judul} dengan progres pekerjaan sebagai berikut:
 
+📊 *Progres Pekerjaan :*
 ${langkahText}
 
-Dengan mempertimbangkan progres pekerjaan yang masih berlangsung, kami memohon perpanjangan waktu padam hingga pukul ${waktu} WIB agar seluruh pekerjaan dapat diselesaikan dengan aman dan sesuai standar.
+Dengan mempertimbangkan progres pekerjaan yang masih berlangsung, kami memohon perpanjangan waktu padam hingga ⏰ pukul *${waktu} WIB* agar seluruh pekerjaan dapat diselesaikan dengan aman dan sesuai standar.
 
-Kami mohon maaf atas keterlambatan penyelesaian pekerjaan ini. Demikian yang dapat kami sampaikan, atas perhatian dan kerja samanya kami ucapkan terima kasih.
+🙏 Kami mohon maaf atas keterlambatan penyelesaian pekerjaan ini. Demikian yang dapat kami sampaikan, atas perhatian dan kerja samanya kami ucapkan terima kasih.
 
 Hormat kami,
 
-TTD :
+✍️ *TTD :*
 ${ttdText}${ccBlock}`
 }
 
