@@ -727,6 +727,7 @@ export default function App() {
                       : undefined
                 }
                 allowedLokasi={isAdminGi ? giList : undefined}
+                gatewayConfig={config}
               />
             )}
 

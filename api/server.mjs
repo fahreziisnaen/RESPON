@@ -128,6 +128,23 @@ async function initDB() {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     `)
 
+    // Riwayat kirim WhatsApp — utk fitur tarik/hapus pesan (job_ids → gateway revoke).
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS wa_sent_log (
+        id          INT AUTO_INCREMENT PRIMARY KEY,
+        created_at  DATETIME DEFAULT NOW(),
+        job_ids     TEXT NOT NULL,
+        destination VARCHAR(255) NOT NULL DEFAULT '',
+        recipient   VARCHAR(255) NOT NULL DEFAULT '',
+        preview     TEXT,
+        media       VARCHAR(64)  NOT NULL DEFAULT 'text',
+        lokasi      VARCHAR(255) NOT NULL DEFAULT '',
+        sent_by     VARCHAR(100) NOT NULL DEFAULT '',
+        revoked     TINYINT      NOT NULL DEFAULT 0,
+        revoked_at  DATETIME NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `)
+
     // ── Column migrations (MySQL 8.0 compatible) ──────────────
     // MySQL 8.0 tidak mendukung "ADD COLUMN IF NOT EXISTS" (itu sintaks MariaDB),
     // jadi kita cek information_schema dulu sebelum ALTER.
@@ -468,7 +485,7 @@ async function authenticate(req, res) {
   if (!token) { res.status(401).json({ error: 'Unauthorized' }); return null }
 
   const [[session]] = await pool.execute(
-    `SELECT s.user_id, s.role, u.gi, u.ultg
+    `SELECT s.user_id, s.role, u.username, u.gi, u.ultg
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token = ? AND s.expires_at > ?`,
     [token, Date.now()],
@@ -1628,6 +1645,75 @@ app.post('/api/proxy/send-document', requireAnyAuth, h(async (req, res) => {
     const msg = err instanceof Error ? err.message : String(err)
     res.json({ success: false, error: msg.includes('timed out') ? 'Timeout — gateway tidak merespons' : msg })
   }
+}))
+
+// ── Riwayat Kirim WhatsApp + Tarik (revoke) ───────────────────
+
+// Catat satu kiriman (1 penerima, bisa berisi beberapa jobId utk multi-media).
+app.post('/api/wa-sent', requireAnyAuth, h(async (req, res) => {
+  const b = req.body ?? {}
+  const jobIds = (Array.isArray(b.jobIds) ? b.jobIds : []).map(String).filter(Boolean)
+  if (!jobIds.length) return res.status(400).json({ error: 'jobIds wajib diisi' })
+  const sentBy = req.authSession?.username ?? ''
+  const [r] = await pool.execute(
+    `INSERT INTO wa_sent_log (job_ids, destination, recipient, preview, media, lokasi, sent_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [
+      JSON.stringify(jobIds),
+      String(b.destination ?? '').slice(0, 255),
+      String(b.recipient ?? '').slice(0, 255),
+      String(b.preview ?? '').slice(0, 2000),
+      String(b.media ?? 'text').slice(0, 64),
+      String(b.lokasi ?? '').slice(0, 255),
+      String(sentBy).slice(0, 100),
+    ],
+  )
+  res.json({ ok: true, id: r.insertId })
+}))
+
+// Daftar riwayat kirim (terbaru dulu). Default 3 hari terakhir, maks 300.
+app.get('/api/wa-sent', requireAnyAuth, h(async (req, res) => {
+  const days = Math.min(14, Math.max(1, parseInt(req.query.days) || 3))
+  const [rows] = await pool.execute(
+    `SELECT id, created_at, job_ids, destination, recipient, preview, media, lokasi, sent_by, revoked, revoked_at
+       FROM wa_sent_log
+      WHERE created_at >= (NOW() - INTERVAL ? DAY)
+      ORDER BY id DESC LIMIT 300`,
+    [days],
+  )
+  res.json(rows.map(r => ({ ...r, job_ids: (() => { try { return JSON.parse(r.job_ids) } catch { return [] } })() })))
+}))
+
+// Tarik/hapus pesan: revoke semua jobId baris ini lewat gateway, lalu tandai revoked.
+app.post('/api/wa-sent/:id/revoke', requireAnyAuth, h(async (req, res) => {
+  const { url, apiKey } = req.body ?? {}
+  if (!url) return res.status(400).json({ ok: false, error: 'Konfigurasi gateway (url) wajib diisi' })
+  const [[row]] = await pool.execute('SELECT id, job_ids, revoked FROM wa_sent_log WHERE id = ?', [req.params.id])
+  if (!row) return res.status(404).json({ ok: false, error: 'Riwayat tidak ditemukan' })
+
+  let jobIds = []
+  try { jobIds = JSON.parse(row.job_ids) } catch { jobIds = [] }
+  const base = gatewayBase(url)
+  const headers = { 'Content-Type': 'application/json', ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) }
+
+  const results = []
+  for (const jobId of jobIds) {
+    try {
+      const r = await fetch(`${base}/revoke-message`, {
+        method: 'POST', headers, body: JSON.stringify({ jobId }), signal: AbortSignal.timeout(15000),
+      })
+      const j = await r.json().catch(() => ({}))
+      results.push({ jobId, ok: r.ok && j.success !== false, error: j.error })
+    } catch (err) {
+      results.push({ jobId, ok: false, error: err instanceof Error ? err.message : String(err) })
+    }
+  }
+
+  const anyOk = results.some(r => r.ok)
+  if (anyOk) {
+    await pool.execute('UPDATE wa_sent_log SET revoked = 1, revoked_at = NOW() WHERE id = ?', [row.id])
+  }
+  res.json({ ok: anyOk, results, error: anyOk ? undefined : (results[0]?.error ?? 'Gagal menarik pesan') })
 }))
 
 // ── Global Error Handler ──────────────────────────────────────

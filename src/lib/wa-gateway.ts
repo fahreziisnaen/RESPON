@@ -144,6 +144,61 @@ export async function sendDocumentMessage(
   }
 }
 
+// ─── Riwayat kirim + Tarik (revoke) ──────────────────────────
+
+export interface WaSentLog {
+  id: number
+  created_at: string
+  job_ids: string[]
+  destination: string
+  recipient: string
+  preview: string
+  media: string
+  lokasi: string
+  sent_by: string
+  revoked: number
+  revoked_at: string | null
+}
+
+/** Catat satu kiriman ke riwayat (fire-and-forget). */
+export async function logWaSent(payload: {
+  jobIds: string[]; destination: string; recipient: string; preview: string; media: string; lokasi?: string
+}): Promise<void> {
+  try {
+    await fetch('/api/wa-sent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeader() },
+      body: JSON.stringify(payload),
+    })
+  } catch { /* abaikan — logging tidak boleh menggagalkan kirim */ }
+}
+
+/** Ambil riwayat kirim WhatsApp (terbaru dulu). */
+export async function listWaSent(days = 3): Promise<WaSentLog[]> {
+  try {
+    const res = await fetch(`/api/wa-sent?days=${days}`, { headers: authHeader() })
+    if (!res.ok) return []
+    return await res.json() as WaSentLog[]
+  } catch { return [] }
+}
+
+/** Tarik/hapus pesan (revoke semua jobId baris ini lewat gateway). */
+export async function revokeWaSent(id: number, cfg: GatewayConfig): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch(`/api/wa-sent/${id}/revoke`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeader() },
+      body: JSON.stringify({ url: cfg.url, apiKey: cfg.apiKey, from: cfg.from }),
+      signal: AbortSignal.timeout(30000),
+    })
+    const json = await res.json().catch(() => ({})) as { ok?: boolean; error?: string }
+    if (!res.ok || !json.ok) return { ok: false, error: json.error ?? `HTTP ${res.status}` }
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+  }
+}
+
 /** Send image (with caption) then text — proxied through /api/proxy/send-image */
 export async function sendImageMessage(
   cfg: GatewayConfig,

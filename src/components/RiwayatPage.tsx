@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import {
   Eye, Pencil, Trash2, RefreshCw, X, Copy, Check, AlertTriangle, Clock,
-  FileText, Zap, History, ClipboardList, Database, CopyPlus,
+  FileText, Zap, History, ClipboardList, Database, CopyPlus, MessageSquare,
 } from 'lucide-react'
 import { listGangguan, getGangguan, deleteGangguan } from '../lib/gangguan-api'
 import { SearchableSelect } from './ui/SearchableSelect'
 import { generateDeklarasi, generateLaporan, generateJurnalGangguan, generateLaporanPekerjaan, generateJurnalBeban, generateTemuan } from '../lib/templates'
+import { WaSentHistoryPage } from './WaSentHistoryPage'
 import type {
-  GangguanRecord, HistoryType, DeklarasiFormData, LaporanFormData, JurnalGangguanFormData, LaporanPekerjaanFormData, JurnalBebanFormData, TemuanFormData,
+  GangguanRecord, HistoryType, DeklarasiFormData, LaporanFormData, JurnalGangguanFormData, LaporanPekerjaanFormData, JurnalBebanFormData, TemuanFormData, GatewayConfig,
 } from '../types'
 
 interface RiwayatPageProps {
@@ -15,6 +16,7 @@ interface RiwayatPageProps {
   onEditRecord: (id: number, type: HistoryType, data: unknown) => void
   allowedTypes?: HistoryType[]
   allowedLokasi?: string[]
+  gatewayConfig?: GatewayConfig
 }
 
 // ── Type meta ─────────────────────────────────────────────
@@ -184,7 +186,8 @@ function ActionBtn({ children, title, onClick, disabled, className }: {
 
 // ── Main Component ────────────────────────────────────────
 
-export const RiwayatPage: React.FC<RiwayatPageProps> = ({ onEditDeklarasi, onEditRecord, allowedTypes, allowedLokasi }) => {
+export const RiwayatPage: React.FC<RiwayatPageProps> = ({ onEditDeklarasi, onEditRecord, allowedTypes, allowedLokasi, gatewayConfig }) => {
+  const [section, setSection] = useState<'catatan' | 'wa'>('catatan')
   const [list, setList] = useState<GangguanRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [filterType, setFilterType] = useState<HistoryType | 'all'>('all')
@@ -282,6 +285,20 @@ export const RiwayatPage: React.FC<RiwayatPageProps> = ({ onEditDeklarasi, onEdi
   return (
     <>
       <div className="space-y-4">
+
+        {/* Section toggle: Catatan tersimpan vs Riwayat Kirim WA */}
+        <div className="flex rounded-xl border border-pln-border overflow-hidden text-sm font-semibold w-full max-w-md">
+          {([['catatan', 'Catatan Tersimpan', Database], ['wa', 'Riwayat Kirim WA', MessageSquare]] as [typeof section, string, React.ElementType][]).map(([s, label, Icon]) => (
+            <button key={s} type="button" onClick={() => setSection(s)}
+              className={`flex-1 py-2 flex items-center justify-center gap-1.5 transition-colors ${section === s ? 'bg-pln-blue text-white' : 'bg-white text-gray-500 hover:bg-pln-surface'}`}>
+              <Icon className="h-3.5 w-3.5" /> {label}
+            </button>
+          ))}
+        </div>
+
+        {section === 'wa' ? (
+          <WaSentHistoryPage config={gatewayConfig ?? { url: '', apiKey: '', from: '' }} />
+        ) : (<>
 
         {/* Filter bar */}
         <div className="card p-3 space-y-3">
@@ -438,6 +455,7 @@ export const RiwayatPage: React.FC<RiwayatPageProps> = ({ onEditDeklarasi, onEdi
             </div>
           )
         })}
+        </>)}
       </div>
 
       {viewRecord && (
