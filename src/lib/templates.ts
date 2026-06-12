@@ -299,7 +299,7 @@ export const generatePerpanjanganWaktu = (d: ManuverFormData): string => {
       const [datePart, timePart] = v.split('T')
       const jam = (timePart || '').slice(0, 5)
       if (datePart && d.tanggal && datePart > d.tanggal) {
-        return `tanggal ${formatIndonesianDate(datePart)} pukul ${jam} WIB`
+        return `${formatIndonesianDate(datePart)} pukul ${jam} WIB`
       }
       return `pukul ${jam} WIB`
     }
