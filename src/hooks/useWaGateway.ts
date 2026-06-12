@@ -55,6 +55,7 @@ export function useWaGateway(
         // Teks (caption) ditempel di SATU media saja (primary); sisanya dikirim tanpa caption.
         let result: { success: boolean; error?: string }
         const jobIds: string[] = []   // utk fitur tarik/hapus pesan
+        const parts: { jobId: string; kind: string }[] = []   // rincian per item (agar bisa ditarik satu-satu)
         const order: Array<'image' | 'video' | 'document'> = []
         if (imageUrl) order.push('image')
         if (videoUrl) order.push('video')
@@ -62,7 +63,7 @@ export function useWaGateway(
 
         if (order.length === 0) {
           const r = await sendMessage(config, dest, message)
-          if (r.jobId) jobIds.push(String(r.jobId))
+          if (r.jobId) { jobIds.push(String(r.jobId)); parts.push({ jobId: String(r.jobId), kind: 'pesan' }) }
           result = r.success ? { success: true } : { success: false, error: r.error }
         } else {
           const primary = captionOn === 'video' && videoUrl ? 'video' : order[0]
@@ -76,7 +77,7 @@ export function useWaGateway(
             if (kind === 'image') r = await sendImageMessage(config, dest, imageUrl!, cap)
             else if (kind === 'video') r = await sendVideoMessage(config, dest, videoUrl!, cap)
             else r = await sendDocumentMessage(config, dest, documentUrl!, cap, fileName ?? 'Laporan.pdf')
-            if (r.jobId) jobIds.push(String(r.jobId))
+            if (r.jobId) { jobIds.push(String(r.jobId)); parts.push({ jobId: String(r.jobId), kind }) }
             if (!r.success) { ok = false; err = r.error; break }
           }
           result = ok ? { success: true } : { success: false, error: err }
@@ -87,6 +88,7 @@ export function useWaGateway(
           const rec = outcomes[i].recipient
           void logWaSent({
             jobIds,
+            parts,
             destination: dest,
             recipient: rec.name || dest,
             preview: message || (order.length ? `[${order.join('+')}]` : ''),

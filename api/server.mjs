@@ -170,6 +170,10 @@ async function initDB() {
     await addColumnIfMissing('users', 'created_at', 'DATETIME DEFAULT NOW()')
     await addColumnIfMissing('sessions', 'role',    "VARCHAR(20) NOT NULL DEFAULT 'admin_ultg'")
 
+    // wa_sent_log: rincian per item kiriman (flyer/pesan/pdf/mp4) agar bisa ditarik satu-satu.
+    // JSON: [{ jobId, kind, revoked }]. Baris lama tanpa parts → ditarik sebagai satu kesatuan.
+    await addColumnIfMissing('wa_sent_log', 'parts', 'TEXT')
+
     // ── Data Master per-UPT: kolom scope `upt` (kosong = Global Default) ──
     await addColumnIfMissing('master_data', 'upt', "VARCHAR(191) NOT NULL DEFAULT ''")
     // Ganti unique key (category,value) → (upt,category,value) agar value sama boleh ada di UPT berbeda
@@ -1655,9 +1659,15 @@ app.post('/api/wa-sent', requireAnyAuth, h(async (req, res) => {
   const jobIds = (Array.isArray(b.jobIds) ? b.jobIds : []).map(String).filter(Boolean)
   if (!jobIds.length) return res.status(400).json({ error: 'jobIds wajib diisi' })
   const sentBy = req.authSession?.username ?? ''
+  // Rincian per item agar bisa ditarik satu-satu. Pakai b.parts bila ada; jika tidak, turunkan dari jobIds.
+  const rawParts = Array.isArray(b.parts) ? b.parts : []
+  const parts = (rawParts.length
+    ? rawParts.map(p => ({ jobId: String(p.jobId ?? '').trim(), kind: String(p.kind ?? 'pesan').slice(0, 24) }))
+    : jobIds.map(j => ({ jobId: String(j), kind: 'pesan' }))
+  ).filter(p => p.jobId).map(p => ({ ...p, revoked: 0 }))
   const [r] = await pool.execute(
-    `INSERT INTO wa_sent_log (job_ids, destination, recipient, preview, media, lokasi, sent_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO wa_sent_log (job_ids, destination, recipient, preview, media, lokasi, sent_by, parts)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       JSON.stringify(jobIds),
       String(b.destination ?? '').slice(0, 255),
@@ -1666,30 +1676,55 @@ app.post('/api/wa-sent', requireAnyAuth, h(async (req, res) => {
       String(b.media ?? 'text').slice(0, 64),
       String(b.lokasi ?? '').slice(0, 255),
       String(sentBy).slice(0, 100),
+      JSON.stringify(parts),
     ],
   )
   res.json({ ok: true, id: r.insertId })
 }))
 
+// Username yang riwayat kirimnya boleh dilihat/ditarik seorang user:
+//  - admin_ultg: dirinya + semua akun yang menangani GI di bawah ULTG-nya (subordinateGis).
+//  - lainnya (admin_gi, dst): hanya dirinya.
+// superadmin di-handle terpisah (tanpa filter).
+async function allowedWaSenders(session) {
+  const own = session.username ?? ''
+  if (session.role !== 'admin_ultg') return [own]
+  const subGis = (session.subordinateGis || '').split(',').map(s => s.trim()).filter(Boolean)
+  if (!subGis.length) return [own].filter(Boolean)
+  const [users] = await pool.execute("SELECT username, gi FROM users WHERE gi IS NOT NULL AND gi <> ''")
+  const set = new Set([own])
+  for (const u of users) {
+    const ugis = String(u.gi).split(',').map(s => s.trim()).filter(Boolean)
+    if (ugis.some(g => subGis.includes(g))) set.add(u.username)
+  }
+  return [...set].filter(Boolean)
+}
+
 // Daftar riwayat kirim (terbaru dulu). Default 3 hari terakhir, maks 300.
-// Scope: superadmin lihat semua; selain itu hanya pesan yang dikirim oleh dirinya (sent_by = username).
+// Scope: superadmin lihat semua; admin_ultg lihat kiriman semua GI di bawahnya; lainnya hanya miliknya.
 app.get('/api/wa-sent', requireAnyAuth, h(async (req, res) => {
   const days = Math.min(14, Math.max(1, parseInt(req.query.days) || 3))
   const session = req.authSession
   const conditions = ['created_at >= (NOW() - INTERVAL ? DAY)']
   const params = [days]
   if (session.role !== 'superadmin') {
-    conditions.push('sent_by = ?')
-    params.push(session.username ?? '')
+    const senders = await allowedWaSenders(session)
+    // Selalu ada minimal 1 (username sendiri); fallback aman bila kosong → tak ada hasil.
+    conditions.push(senders.length ? `sent_by IN (${senders.map(() => '?').join(',')})` : '1=0')
+    params.push(...senders)
   }
   const [rows] = await pool.execute(
-    `SELECT id, created_at, job_ids, destination, recipient, preview, media, lokasi, sent_by, revoked, revoked_at
+    `SELECT id, created_at, job_ids, destination, recipient, preview, media, lokasi, sent_by, revoked, revoked_at, parts
        FROM wa_sent_log
       WHERE ${conditions.join(' AND ')}
       ORDER BY id DESC LIMIT 300`,
     params,
   )
-  res.json(rows.map(r => ({ ...r, job_ids: (() => { try { return JSON.parse(r.job_ids) } catch { return [] } })() })))
+  res.json(rows.map(r => ({
+    ...r,
+    job_ids: (() => { try { return JSON.parse(r.job_ids) } catch { return [] } })(),
+    parts: (() => { try { return r.parts ? JSON.parse(r.parts) : [] } catch { return [] } })(),
+  })))
 }))
 
 // Tarik/hapus pesan: revoke semua jobId baris ini lewat gateway, lalu tandai revoked.
@@ -1697,36 +1732,58 @@ app.post('/api/wa-sent/:id/revoke', requireAnyAuth, h(async (req, res) => {
   const { url, apiKey } = req.body ?? {}
   if (!url) return res.status(400).json({ ok: false, error: 'Konfigurasi gateway (url) wajib diisi' })
   const session = req.authSession
-  const [[row]] = await pool.execute('SELECT id, job_ids, revoked, sent_by FROM wa_sent_log WHERE id = ?', [req.params.id])
+  const [[row]] = await pool.execute('SELECT id, job_ids, revoked, sent_by, parts FROM wa_sent_log WHERE id = ?', [req.params.id])
   if (!row) return res.status(404).json({ ok: false, error: 'Riwayat tidak ditemukan' })
-  // Hanya superadmin atau pengirim asli yang boleh menarik pesan.
-  if (session.role !== 'superadmin' && row.sent_by !== (session.username ?? '')) {
-    return res.status(403).json({ ok: false, error: 'Forbidden: bukan pesan kiriman Anda' })
+  // Superadmin bebas; admin_ultg boleh menarik kiriman GI di bawahnya; lainnya hanya kiriman sendiri.
+  if (session.role !== 'superadmin') {
+    const senders = await allowedWaSenders(session)
+    if (!senders.includes(row.sent_by)) {
+      return res.status(403).json({ ok: false, error: 'Forbidden: bukan pesan kiriman Anda / GI naungan Anda' })
+    }
   }
 
   let jobIds = []
   try { jobIds = JSON.parse(row.job_ids) } catch { jobIds = [] }
+  // Normalisasi parts; baris lama tanpa parts diturunkan dari jobIds agar tetap bisa dilacak per item.
+  let parts = []
+  try { parts = row.parts ? JSON.parse(row.parts) : [] } catch { parts = [] }
+  if (!parts.length) parts = jobIds.map(j => ({ jobId: String(j), kind: 'pesan', revoked: 0 }))
+
+  // jobId opsional → tarik hanya item itu; tanpa jobId → tarik semua item yang belum ditarik.
+  const targetJobId = req.body?.jobId ? String(req.body.jobId) : null
+  if (targetJobId && !parts.some(p => String(p.jobId) === targetJobId)) {
+    return res.status(404).json({ ok: false, error: 'Item kiriman tidak ditemukan' })
+  }
+  const toRevoke = parts.filter(p => !p.revoked && (!targetJobId || String(p.jobId) === targetJobId))
+  if (!toRevoke.length) return res.status(400).json({ ok: false, error: 'Tidak ada item yang bisa ditarik' })
+
   const base = gatewayBase(url)
   const headers = { 'Content-Type': 'application/json', ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) }
 
   const results = []
-  for (const jobId of jobIds) {
+  for (const p of toRevoke) {
     try {
       const r = await fetch(`${base}/revoke-message`, {
-        method: 'POST', headers, body: JSON.stringify({ jobId }), signal: AbortSignal.timeout(15000),
+        method: 'POST', headers, body: JSON.stringify({ jobId: p.jobId }), signal: AbortSignal.timeout(15000),
       })
       const j = await r.json().catch(() => ({}))
-      results.push({ jobId, ok: r.ok && j.success !== false, error: j.error })
+      const ok = r.ok && j.success !== false
+      if (ok) p.revoked = 1
+      results.push({ jobId: p.jobId, ok, error: j.error })
     } catch (err) {
-      results.push({ jobId, ok: false, error: err instanceof Error ? err.message : String(err) })
+      results.push({ jobId: p.jobId, ok: false, error: err instanceof Error ? err.message : String(err) })
     }
   }
 
   const anyOk = results.some(r => r.ok)
+  const allRevoked = parts.every(p => p.revoked)
   if (anyOk) {
-    await pool.execute('UPDATE wa_sent_log SET revoked = 1, revoked_at = NOW() WHERE id = ?', [row.id])
+    await pool.execute(
+      `UPDATE wa_sent_log SET parts = ?, revoked = ?, revoked_at = CASE WHEN ? = 1 THEN NOW() ELSE revoked_at END WHERE id = ?`,
+      [JSON.stringify(parts), allRevoked ? 1 : 0, allRevoked ? 1 : 0, row.id],
+    )
   }
-  res.json({ ok: anyOk, results, error: anyOk ? undefined : (results[0]?.error ?? 'Gagal menarik pesan') })
+  res.json({ ok: anyOk, results, parts, revoked: allRevoked ? 1 : 0, error: anyOk ? undefined : (results[0]?.error ?? 'Gagal menarik pesan') })
 }))
 
 // ── Global Error Handler ──────────────────────────────────────

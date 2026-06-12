@@ -163,6 +163,11 @@ export function LaporanBebanPage({
   const [waPhase, setWaPhase] = useState<'pdf' | 'upload' | 'opening'>('pdf')
   const [waProgress, setWaProgress] = useState(0)
   const [waError, setWaError] = useState('')
+  const waAbortRef = useRef<AbortController | null>(null)
+  const cancelWaSend = () => {
+    waAbortRef.current?.abort()
+    setWaPreparing(false); setWaProgress(0)
+  }
   const handleSendWa = async () => {
     setWaError('')
     if (saveStatus !== 'saved') {
@@ -171,19 +176,25 @@ export function LaporanBebanPage({
       if (!ok) return
     }
     if (!docRef.current) { onSendViaGateway(preview); return }
+    const controller = new AbortController()
+    waAbortRef.current = controller
     setWaPreparing(true); setWaProgress(0); setWaPhase('pdf')
     try {
       const blob = await generateReportPdfBlob(docRef.current, setWaProgress)
+      if (controller.signal.aborted) return
       setWaPhase('upload'); setWaProgress(0)
       const fileName = `Jurnal_Beban_${(form.lokasi || 'GI').replace(/\s+/g, '_')}_${form.tanggal}.pdf`
       const file = new File([blob], fileName, { type: 'application/pdf' })
-      const url = await uploadWithProgress(file, setWaProgress)
+      const url = await uploadWithProgress(file, setWaProgress, controller.signal)
+      if (controller.signal.aborted) return
       const absoluteUrl = url.startsWith('http') ? url : `${window.location.origin}${url}`
       setWaPhase('opening'); setWaProgress(100)
       onSendViaGateway(preview, undefined, undefined, absoluteUrl, fileName)
     } catch (e) {
+      if (controller.signal.aborted || (e instanceof DOMException && e.name === 'AbortError')) return  // dibatalkan — bukan error
       setWaError(e instanceof Error ? e.message : 'Gagal menyiapkan PDF untuk WhatsApp')
     } finally {
+      if (waAbortRef.current === controller) waAbortRef.current = null
       setWaPreparing(false); setWaProgress(0)
     }
   }
@@ -957,21 +968,36 @@ export function LaporanBebanPage({
             gatewayConfigured={gatewayConfigured}
             onSendViaGateway={handleSendWa}
           />
-          {waPreparing && (
-            <div className="px-4 pb-4 -mt-1">
-              <div className="flex items-center justify-between text-xs text-gray-500 mb-1">
-                <span className="flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" /> {waPhase === 'pdf' ? 'Membuat PDF…' : waPhase === 'upload' ? 'Mengunggah PDF…' : 'Membuka daftar penerima…'}</span>
-                <span className="font-medium tabular-nums">{waProgress}%</span>
-              </div>
-              <div className="h-2 rounded-full bg-gray-100 overflow-hidden">
-                <div className="h-full rounded-full bg-pln-blue transition-all duration-100" style={{ width: `${waProgress}%` }} />
-              </div>
-            </div>
-          )}
           {waError && <p className="px-4 pb-4 text-xs text-red-500">{waError}</p>}
         </div>
       </div>
 
+      {/* Overlay pemblokir saat menyiapkan kiriman WhatsApp — cegah salah pencet, sediakan tombol Batal */}
+      {waPreparing && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center px-6">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm px-6 py-7 text-center">
+            <Loader2 className="h-9 w-9 text-pln-blue animate-spin mx-auto mb-3" />
+            <p className="text-sm font-semibold text-gray-800">Menyiapkan kiriman WhatsApp</p>
+            <p className="text-xs text-gray-500 mt-1">
+              {waPhase === 'pdf' ? 'Membuat PDF…' : waPhase === 'upload' ? 'Mengunggah PDF…' : 'Membuka daftar penerima…'}
+            </p>
+            <div className="mt-4">
+              <div className="flex items-center justify-between text-[11px] text-gray-400 mb-1">
+                <span>Progress</span>
+                <span className="font-medium tabular-nums">{waProgress}%</span>
+              </div>
+              <div className="h-2.5 rounded-full bg-gray-200 overflow-hidden">
+                <div className="h-full rounded-full bg-pln-blue transition-all duration-150" style={{ width: `${waProgress}%` }} />
+              </div>
+            </div>
+            <button type="button" onClick={cancelWaSend}
+              className="mt-5 w-full h-10 rounded-xl border border-pln-border text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-colors">
+              Batal
+            </button>
+            <p className="text-[11px] text-gray-400 mt-3">Mohon tunggu, jangan tutup halaman…</p>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

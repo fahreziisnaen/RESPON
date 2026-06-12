@@ -146,6 +146,12 @@ export async function sendDocumentMessage(
 
 // ─── Riwayat kirim + Tarik (revoke) ──────────────────────────
 
+export interface WaSentPart {
+  jobId: string
+  kind: string        // 'image' | 'video' | 'document' | 'pesan'
+  revoked: number
+}
+
 export interface WaSentLog {
   id: number
   created_at: string
@@ -158,11 +164,13 @@ export interface WaSentLog {
   sent_by: string
   revoked: number
   revoked_at: string | null
+  parts: WaSentPart[]
 }
 
 /** Catat satu kiriman ke riwayat (fire-and-forget). */
 export async function logWaSent(payload: {
-  jobIds: string[]; destination: string; recipient: string; preview: string; media: string; lokasi?: string
+  jobIds: string[]; parts?: { jobId: string; kind: string }[]
+  destination: string; recipient: string; preview: string; media: string; lokasi?: string
 }): Promise<void> {
   try {
     await fetch('/api/wa-sent', {
@@ -182,18 +190,20 @@ export async function listWaSent(days = 3): Promise<WaSentLog[]> {
   } catch { return [] }
 }
 
-/** Tarik/hapus pesan (revoke semua jobId baris ini lewat gateway). */
-export async function revokeWaSent(id: number, cfg: GatewayConfig): Promise<{ ok: boolean; error?: string }> {
+/** Tarik/hapus pesan. Tanpa jobId → semua item baris ini; dengan jobId → hanya item itu. */
+export async function revokeWaSent(
+  id: number, cfg: GatewayConfig, jobId?: string,
+): Promise<{ ok: boolean; error?: string; parts?: WaSentPart[]; revoked?: number }> {
   try {
     const res = await fetch(`/api/wa-sent/${id}/revoke`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeader() },
-      body: JSON.stringify({ url: cfg.url, apiKey: cfg.apiKey, from: cfg.from }),
+      body: JSON.stringify({ url: cfg.url, apiKey: cfg.apiKey, from: cfg.from, ...(jobId ? { jobId } : {}) }),
       signal: AbortSignal.timeout(30000),
     })
-    const json = await res.json().catch(() => ({})) as { ok?: boolean; error?: string }
+    const json = await res.json().catch(() => ({})) as { ok?: boolean; error?: string; parts?: WaSentPart[]; revoked?: number }
     if (!res.ok || !json.ok) return { ok: false, error: json.error ?? `HTTP ${res.status}` }
-    return { ok: true }
+    return { ok: true, parts: json.parts, revoked: json.revoked }
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
   }
