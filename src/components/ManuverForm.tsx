@@ -1,10 +1,10 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { format } from 'date-fns'
-import { Zap, Users, Briefcase, FileText, Save, CheckCircle2, Plus, Loader2, Trash2, Pencil, Upload, Image, LayoutGrid, RotateCcw, ChevronUp, ChevronDown } from 'lucide-react'
+import { Zap, Users, Briefcase, FileText, Save, CheckCircle2, Plus, Loader2, Trash2, Pencil, Upload, Image, LayoutGrid, RotateCcw, ChevronUp, ChevronDown, Clock, PenLine, Copy } from 'lucide-react'
 import { readDraft, useFormDraft } from '../hooks/useFormDraft'
-import type { DataMaster, ManuverFormData, ManuverJenis, ManualStep, ManuverAksi } from '../types'
-import { generateManuver } from '../lib/templates'
-import { saveRecord, updateRecord, isConflict, resolveConflict } from '../lib/gangguan-api'
+import type { DataMaster, ManuverFormData, ManuverJenis, ManualStep, ManuverAksi, LangkahKerjaItem, GangguanRecord } from '../types'
+import { generateManuver, generatePerpanjanganWaktu } from '../lib/templates'
+import { saveRecord, updateRecord, isConflict, resolveConflict, listGangguan, getGangguan } from '../lib/gangguan-api'
 import { uploadWithProgress } from '../lib/upload'
 import { WhatsAppPreview } from './WhatsAppPreview'
 import { PhotoGridModal } from './PhotoGridModal'
@@ -33,6 +33,15 @@ const makeManualStep = (): ManualStep => ({
   waktu: '',
 })
 
+const makeLangkah = (): LangkahKerjaItem => ({ id: crypto.randomUUID(), langkah: '', persentase: '' })
+
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+const formatTanggalShort = (s: string) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || '')
+  if (!m) return s || '—'
+  return `${Number(m[3])} ${MONTHS_SHORT[Number(m[2]) - 1] ?? ''} ${m[1]}`
+}
+
 const DEFAULT_FORM: ManuverFormData = {
   jenis: 'pembebasan',
   gi: '',
@@ -48,6 +57,11 @@ const DEFAULT_FORM: ManuverFormData = {
   manualSteps: [],
   photoUrls: [],
   photoGridUrl: '',
+  judulPekerjaan: '',
+  waktuPerpanjangan: '',
+  langkahKerja: [],
+  ttd: [],
+  cc: [],
 }
 
 export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSendViaGateway, lockedGis, editingId, editingData, onEditComplete }: ManuverFormProps) {
@@ -85,6 +99,53 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const set = (patch: Partial<ManuverFormData>) => setForm(prev => ({ ...prev, ...patch }))
+
+  // ── Perpanjangan Waktu: muat daftar Pembebasan tersimpan untuk prefill ──
+  const [pembebasanList, setPembebasanList] = useState<GangguanRecord[]>([])
+  const [sourceId, setSourceId] = useState('')
+  useEffect(() => {
+    if (form.jenis !== 'perpanjangan_waktu') return
+    let alive = true
+    listGangguan('manuver').then(recs => {
+      if (!alive) return
+      setPembebasanList(recs.filter(r => r.jenis_gangguan === 'Pembebasan' && (!lockedGis?.length || lockedGis.includes(r.lokasi))))
+    }).catch(() => { /* abaikan */ })
+    return () => { alive = false }
+  }, [form.jenis, lockedGis])
+
+  // Pilih Pembebasan → prefill judul (nama template #nomor), GI, dan TTD/CC dari hierarki.
+  const selectSourcePembebasan = async (id: string) => {
+    setSourceId(id)
+    if (!id) return
+    const rec = await getGangguan(Number(id))
+    if (!rec?.data) return
+    const d = rec.data as ManuverFormData
+    const tmpl = (dataMaster.manuverTemplates ?? []).find(t => t.id === d.templateId)
+    const judul = [tmpl?.nama, d.nomorUrut ? `#${d.nomorUrut}` : ''].filter(Boolean).join(' ').trim() || (d.pekerjaan || '')
+    const node = (dataMaster.hierarki?.gi ?? []).find(g => g.nama === d.gi)
+    const giCore = (d.gi || '').replace(/\bGIS?\b/gi, '').replace(/\d+\s*kV/gi, '').trim()
+    const ultgCore = (node?.ultg ?? '').replace(/^ULTG\s*/i, '').trim()
+    const uptCore = (node?.upt ?? '').replace(/^UPT\s*/i, '').trim()
+    setForm(prev => ({
+      ...prev,
+      gi: d.gi || prev.gi,
+      judulPekerjaan: judul,
+      ttd: [giCore ? `TL Jargi ${giCore}` : '', ultgCore ? `MULTG ${ultgCore}` : ''].filter(Boolean),
+      cc: uptCore ? [`MUPT ${uptCore}`] : [],
+      langkahKerja: (prev.langkahKerja && prev.langkahKerja.length) ? prev.langkahKerja : [makeLangkah()],
+    }))
+  }
+
+  // CRUD Langkah Kerja (langkah + persentase)
+  const addLangkah = () => set({ langkahKerja: [...(form.langkahKerja ?? []), makeLangkah()] })
+  const removeLangkah = (lid: string) => set({ langkahKerja: (form.langkahKerja ?? []).filter(l => l.id !== lid) })
+  const updateLangkah = (lid: string, patch: Partial<LangkahKerjaItem>) =>
+    set({ langkahKerja: (form.langkahKerja ?? []).map(l => l.id === lid ? { ...l, ...patch } : l) })
+
+  // CRUD baris TTD / CC (array string)
+  const addLine = (key: 'ttd' | 'cc') => set({ [key]: [...(form[key] ?? []), ''] } as Partial<ManuverFormData>)
+  const updateLine = (key: 'ttd' | 'cc', i: number, v: string) => set({ [key]: (form[key] ?? []).map((s, idx) => idx === i ? v : s) } as Partial<ManuverFormData>)
+  const removeLine = (key: 'ttd' | 'cc', i: number) => set({ [key]: (form[key] ?? []).filter((_, idx) => idx !== i) } as Partial<ManuverFormData>)
 
   const handleFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? [])
@@ -165,6 +226,7 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
   }, [selectedTemplate, form.jenis, stepPmsVariant])
 
   const preview = useMemo(() => {
+    if (form.jenis === 'perpanjangan_waktu') return generatePerpanjanganWaktu(form)
     if (!selectedTemplate) return ''
     return generateManuver(form, selectedTemplate, stepWaktu, stepNameOverrides)
   }, [form, selectedTemplate, stepWaktu, stepNameOverrides])
@@ -180,12 +242,15 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
       tanggal: f.tanggal,
       waktu: '',
       lokasi: f.gi,
-      summary: f.jenis === 'penormalan' ? 'Penormalan' : 'Pembebasan',
+      summary: f.jenis === 'penormalan' ? 'Penormalan'
+        : f.jenis === 'perpanjangan_waktu' ? 'Perpanjangan Waktu'
+        : 'Pembebasan',
     },
   })
 
   const doSave = useCallback(async (): Promise<boolean> => {
-    if (!selectedTemplate || !preview) return false
+    const needsTemplate = form.jenis !== 'perpanjangan_waktu'
+    if ((needsTemplate && !selectedTemplate) || !preview) return false
     if (saveInProgress.current) return false
     saveInProgress.current = true
     try {
@@ -260,6 +325,7 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
               >
                 <option value="pembebasan">Pembebasan Tegangan</option>
                 <option value="penormalan">Penormalan Tegangan</option>
+                <option value="perpanjangan_waktu">Perpanjangan Waktu</option>
               </select>
             </div>
 
@@ -285,19 +351,158 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
               </div>
             </div>
 
-            <div>
-              <label className="field-label">Pekerjaan</label>
-              <textarea
-                value={form.pekerjaan}
-                onChange={e => set({ pekerjaan: e.target.value })}
-                rows={2}
-                placeholder="Deskripsi pekerjaan yang akan dilakukan..."
-                className="field-textarea"
-              />
-            </div>
+            {form.jenis !== 'perpanjangan_waktu' && (
+              <div>
+                <label className="field-label">Pekerjaan</label>
+                <textarea
+                  value={form.pekerjaan}
+                  onChange={e => set({ pekerjaan: e.target.value })}
+                  rows={2}
+                  placeholder="Deskripsi pekerjaan yang akan dilakukan..."
+                  className="field-textarea"
+                />
+              </div>
+            )}
           </div>
         </div>
 
+        {/* ════════ PERPANJANGAN WAKTU ════════ */}
+        {form.jenis === 'perpanjangan_waktu' && (
+          <>
+            {/* Sumber Pembebasan + Judul + Waktu */}
+            <div className="card-section">
+              <div className="card-section-header">
+                <div className="section-dot bg-purple-50"><Copy className="h-3.5 w-3.5 text-purple-600" /></div>
+                <span className="text-sm font-semibold text-gray-700">Sumber Pembebasan</span>
+              </div>
+              <div className="card-section-body">
+                <div>
+                  <label className="field-label">Pilih Pembebasan (prefill judul & GI)</label>
+                  {pembebasanList.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-pln-border bg-pln-surface px-4 py-3 text-xs text-gray-400 text-center">
+                      Belum ada Jurnal Manuver Pembebasan tersimpan.
+                    </div>
+                  ) : (
+                    <SearchableSelect
+                      value={sourceId}
+                      onChange={selectSourcePembebasan}
+                      options={pembebasanList.map(r => ({ value: String(r.id), label: `${r.lokasi || 'GI ?'} · ${formatTanggalShort(r.tanggal)}` }))}
+                      placeholder="Pilih pembebasan yang sudah dibuat..."
+                    />
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="field-label">Judul Pekerjaan</label>
+                    <input
+                      value={form.judulPekerjaan ?? ''}
+                      onChange={e => set({ judulPekerjaan: e.target.value })}
+                      placeholder="mis. Bay Trafo #1"
+                      className="field-input"
+                    />
+                  </div>
+                  <div>
+                    <label className="field-label">Waktu Perpanjangan (s/d pukul)</label>
+                    <div className="relative">
+                      <Clock className="h-4 w-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        value={form.waktuPerpanjangan ?? ''}
+                        onChange={e => set({ waktuPerpanjangan: e.target.value })}
+                        placeholder="mis. 18.00"
+                        className="field-input !pl-9"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Langkah Kerja + persentase */}
+            <div className="card-section">
+              <div className="card-section-header">
+                <div className="section-dot bg-orange-50"><FileText className="h-3.5 w-3.5 text-orange-500" /></div>
+                <span className="text-sm font-semibold text-gray-700">Langkah Kerja</span>
+                <button type="button" onClick={addLangkah}
+                  className="ml-auto flex items-center gap-1 h-7 px-3 rounded-lg bg-orange-50 border border-orange-200 text-orange-600 text-xs font-semibold hover:bg-orange-100 transition-colors">
+                  <Plus className="h-3.5 w-3.5" /> Tambah
+                </button>
+              </div>
+              <div className="card-section-body">
+                {(form.langkahKerja ?? []).length === 0 ? (
+                  <p className="text-xs text-gray-400 text-center py-2">Belum ada langkah. Klik <span className="font-semibold">+ Tambah</span>.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {(form.langkahKerja ?? []).map((l, idx) => (
+                      <div key={l.id} className="rounded-xl border border-pln-border bg-pln-surface px-2.5 py-2 space-y-1.5">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-gray-400 flex-shrink-0">#{idx + 1}</span>
+                          <input
+                            value={l.persentase}
+                            onChange={e => updateLangkah(l.id, { persentase: e.target.value.replace(/[^\d]/g, '') })}
+                            inputMode="numeric"
+                            placeholder="%"
+                            className="w-16 h-8 rounded-lg border border-pln-border bg-white px-2 text-sm text-center focus:outline-none focus:ring-2 focus:ring-pln-blue/30 flex-shrink-0"
+                          />
+                          <span className="text-xs text-gray-400 flex-shrink-0">%</span>
+                          <button type="button" onClick={() => removeLangkah(l.id)}
+                            className="ml-auto h-7 w-7 flex items-center justify-center rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors flex-shrink-0">
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                        <input
+                          value={l.langkah}
+                          onChange={e => updateLangkah(l.id, { langkah: e.target.value })}
+                          placeholder={`Langkah kerja ${idx + 1}...`}
+                          className="w-full h-8 rounded-lg border border-pln-border bg-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* TTD & CC */}
+            {(['ttd', 'cc'] as const).map(key => (
+              <div className="card-section" key={key}>
+                <div className="card-section-header">
+                  <div className="section-dot bg-blue-50"><PenLine className="h-3.5 w-3.5 text-pln-blue" /></div>
+                  <span className="text-sm font-semibold text-gray-700">{key === 'ttd' ? 'TTD' : 'CC (Tembusan)'}</span>
+                  <button type="button" onClick={() => addLine(key)}
+                    className="ml-auto flex items-center gap-1 h-7 px-3 rounded-lg bg-blue-50 border border-blue-200 text-pln-blue text-xs font-semibold hover:bg-blue-100 transition-colors">
+                    <Plus className="h-3.5 w-3.5" /> Tambah
+                  </button>
+                </div>
+                <div className="card-section-body">
+                  {(form[key] ?? []).length === 0 ? (
+                    <p className="text-xs text-gray-400 text-center py-2">Belum ada baris. Klik <span className="font-semibold">+ Tambah</span>.</p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {(form[key] ?? []).map((line, i) => (
+                        <div key={i} className="flex items-center gap-2">
+                          <span className="text-xs text-gray-300 flex-shrink-0">-</span>
+                          <input
+                            value={line}
+                            onChange={e => updateLine(key, i, e.target.value)}
+                            placeholder={key === 'ttd' ? 'mis. TL Jargi Rungkut' : 'mis. MUPT Surabaya'}
+                            className="field-input flex-1"
+                          />
+                          <button type="button" onClick={() => removeLine(key, i)}
+                            className="h-9 w-9 flex items-center justify-center rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors flex-shrink-0">
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </>
+        )}
+
+        {/* ════════ PEMBEBASAN / PENORMALAN ════════ */}
+        {form.jenis !== 'perpanjangan_waktu' && (<>
         {/* Personil */}
         <div className="card-section">
           <div className="card-section-header">
@@ -612,6 +817,8 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
             </div>
           </div>
         </div>
+
+        </>)}
 
         {/* Save button */}
         <div className="flex flex-col gap-1.5">

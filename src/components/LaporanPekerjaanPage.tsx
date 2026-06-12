@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { format } from 'date-fns'
 import {
-  ClipboardList, Plus, Trash2, Upload, Image, Save, CheckCircle2, Loader2, LayoutGrid, Pencil, CloudRain, Users, RotateCcw, ChevronUp, ChevronDown,
+  ClipboardList, Plus, Trash2, Upload, Image, Save, CheckCircle2, Loader2, LayoutGrid, Pencil, CloudRain, Users, RotateCcw, ChevronUp, ChevronDown, Sparkles,
 } from 'lucide-react'
 import { readDraft, useFormDraft } from '../hooks/useFormDraft'
 import type {
@@ -25,6 +25,8 @@ interface LaporanPekerjaanPageProps {
   editingId?: number
   editingData?: LaporanPekerjaanFormData
   onEditComplete?: () => void
+  /** Setelah tersimpan → redirect ke Generate Laporan dengan record terpilih otomatis. */
+  onGenerateFlyer?: (preset: { category: 'pekerjaan'; pekerjaanId: number }) => void
 }
 
 function makeItem(): PekerjaanItem {
@@ -53,6 +55,7 @@ export function LaporanPekerjaanPage({
   editingId,
   editingData,
   onEditComplete,
+  onGenerateFlyer,
 }: LaporanPekerjaanPageProps) {
   const singleGi = lockedGis?.length === 1 ? lockedGis[0] : undefined
   const DRAFT_KEY = `draft_laporan_pekerjaan_${singleGi ?? 'all'}`
@@ -154,10 +157,11 @@ export function LaporanPekerjaanPage({
     },
   })
 
-  const doSave = useCallback(async (): Promise<boolean> => {
+  // doSave → kembalikan id record efektif (number) bila berhasil, null bila gagal.
+  const doSave = useCallback(async (): Promise<number | null> => {
     const canSave = showBidang ? (!!form.uptUltg && !!form.bidangLaporan) : (!!form.uptUltg && !!form.lokasi)
-    if (!canSave) return false
-    if (saveInProgress.current) return false
+    if (!canSave) return null
+    if (saveInProgress.current) return null
     saveInProgress.current = true
     try {
       const params = buildParams(form)
@@ -165,12 +169,12 @@ export function LaporanPekerjaanPage({
       if (isConflict(result)) {
         setSaveStatus('idle')
         const resolved = await resolveConflict(result, params)
-        if (resolved) { setSavedId(resolved.existingId); setSaveStatus('saved'); clearDraft(); if (editingId) onEditComplete?.(); return true }
-        return false
+        if (resolved) { setSavedId(resolved.existingId); setSaveStatus('saved'); clearDraft(); if (editingId) onEditComplete?.(); return resolved.existingId }
+        return null
       }
       setSaveStatus(result ? 'saved' : 'error')
       if (result) { clearDraft(); if (!currentId) setSavedId(result.id); if (editingId) onEditComplete?.() }
-      return !!result
+      return result ? (currentId ?? result.id) : null
     } finally {
       saveInProgress.current = false
     }
@@ -184,8 +188,8 @@ export function LaporanPekerjaanPage({
   const handleSendViaGateway = useCallback(async (message: string, imageUrl?: string) => {
     if (saveStatus !== 'saved') {
       setSaveStatus('saving')
-      const ok = await doSave()
-      if (!ok) return
+      const id = await doSave()
+      if (!id) return
     }
     onSendViaGateway(message, imageUrl)
   }, [saveStatus, doSave, onSendViaGateway])
@@ -645,6 +649,13 @@ export function LaporanPekerjaanPage({
           )}
           {saveStatus === 'saved' && (
             <p className="text-xs text-green-600 text-center">Data berhasil disimpan ke riwayat.</p>
+          )}
+          {saveStatus === 'saved' && currentId && onGenerateFlyer && (
+            <button type="button"
+              onClick={() => onGenerateFlyer({ category: 'pekerjaan', pekerjaanId: currentId })}
+              className="w-full h-11 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 bg-violet-600 text-white hover:bg-violet-700 transition-colors">
+              <Sparkles className="h-4 w-4" /> Buat Flyer Pekerjaan →
+            </button>
           )}
         </div>
       </div>

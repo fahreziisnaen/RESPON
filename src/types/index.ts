@@ -146,7 +146,14 @@ export interface LaporanFormData {
 export type TabType = 'deklarasi' | 'laporan' | 'riwayat' | 'manuver'
 
 export type ManuverAksi = 'Masuk' | 'Lepas'
-export type ManuverJenis = 'pembebasan' | 'penormalan'
+export type ManuverJenis = 'pembebasan' | 'penormalan' | 'perpanjangan_waktu'
+
+/** Item langkah kerja + persentase (dipakai surat Perpanjangan Waktu). */
+export interface LangkahKerjaItem {
+  id: string
+  langkah: string
+  persentase: string
+}
 
 export interface ManuverStep {
   id: string
@@ -190,6 +197,12 @@ export interface ManuverFormData {
   manualSteps: ManualStep[]
   photoUrls: string[]
   photoGridUrl: string
+  // ── Perpanjangan Waktu (opsional; hanya saat jenis === 'perpanjangan_waktu') ──
+  judulPekerjaan?: string        // mis. "Bay Trafo #1" (prefill: nama template + #nomor)
+  waktuPerpanjangan?: string     // mis. "18.00"
+  langkahKerja?: LangkahKerjaItem[]
+  ttd?: string[]
+  cc?: string[]
 }
 
 // ─── Jurnal Gangguan ─────────────────────────────────────────

@@ -275,6 +275,45 @@ ${stepsText}${manualText}
 ${data.penutup || '—'}`
 }
 
+/**
+ * Surat Permohonan Perpanjangan Waktu Padam — format surat resmi ke Dispatcher UP2B.
+ * Judul = "{judulPekerjaan} {gi}", langkah kerja + persentase, waktu perpanjangan, TTD, CC.
+ */
+export const generatePerpanjanganWaktu = (d: ManuverFormData): string => {
+  const judul = [d.judulPekerjaan?.trim(), d.gi?.trim()].filter(Boolean).join(' ') || '—'
+  const dateStr = d.tanggal ? formatIndonesianDate(d.tanggal) : '—'
+  const langkah = (d.langkahKerja ?? []).filter(l => l.langkah.trim())
+  const langkahText = langkah.length
+    ? langkah.map(l => `- ${l.langkah.trim()}${l.persentase?.trim() ? ` (${l.persentase.trim()}%)` : ''}`).join('\n')
+    : '- —'
+  const waktu = d.waktuPerpanjangan?.trim() || '—'
+  const ttd = (d.ttd ?? []).map(s => s.trim()).filter(Boolean)
+  const cc = (d.cc ?? []).map(s => s.trim()).filter(Boolean)
+  const ttdText = ttd.length ? ttd.map(s => `- ${s}`).join('\n') : '- —'
+  const ccBlock = cc.length ? `\n\nCC :\n${cc.map(s => `- ${s}`).join('\n')}` : ''
+
+  return `Yth.
+Dispatcher UP2B Jawa Timur
+MUP2B Jawa Timur
+
+Perihal: Permohonan Perpanjangan Waktu Padam ${judul}
+
+${dateStr}
+
+Sehubungan dengan pelaksanaan pekerjaan pada ${judul} dengan progres pekerjaan sebagai berikut:
+
+${langkahText}
+
+Dengan mempertimbangkan progres pekerjaan yang masih berlangsung, kami memohon perpanjangan waktu padam hingga pukul ${waktu} WIB agar seluruh pekerjaan dapat diselesaikan dengan aman dan sesuai standar.
+
+Kami mohon maaf atas keterlambatan penyelesaian pekerjaan ini. Demikian yang dapat kami sampaikan, atas perhatian dan kerja samanya kami ucapkan terima kasih.
+
+Hormat kami,
+
+TTD :
+${ttdText}${ccBlock}`
+}
+
 // ─── Jurnal Gangguan ─────────────────────────────────────────
 
 function formatTanggalJurnal(dateStr: string): string {

@@ -24,12 +24,14 @@ interface Props {
   gatewayOnline?: boolean | null
   gatewayConfigured?: boolean
   onSendViaGateway?: (message: string, imageUrl?: string) => void
+  /** Pilih otomatis record ini saat mount (redirect dari Laporan Progress). */
+  preselectId?: number
 }
 
 const fmtShort = (s: string) => { try { return format(parseISO(s), 'd MMM yyyy', { locale: idLocale }) } catch { return s } }
 const fmtLong = (s: string) => { try { return format(parseISO(s), 'd MMMM yyyy', { locale: idLocale }) } catch { return s } }
 
-export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigured, onSendViaGateway }: Props) {
+export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigured, onSendViaGateway, preselectId }: Props) {
   const [records, setRecords] = useState<GangguanRecord[]>([])
   const [loadingList, setLoadingList] = useState(true)
   const [selectedId, setSelectedId] = useState<number | null>(null)
@@ -73,6 +75,9 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
     // Flyer tersimpan dari render sebelumnya → tampilkan (tahan refresh)
     if (d.aiFlyerUrl) setAiUrl(d.aiFlyerUrl)
   }, [])
+
+  // Redirect dari Laporan Progress → pilih otomatis record yang baru dibuat.
+  useEffect(() => { if (preselectId) selectRecord(preselectId) }, [preselectId, selectRecord])
 
   // Label slot foto sesuai jumlah (layout flyer adaptif).
   const slotLabel = (i: number, n: number): string => {

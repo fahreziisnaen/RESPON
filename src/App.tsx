@@ -105,6 +105,9 @@ export default function App() {
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editingData, setEditingData] = useState<DeklarasiFormData | null>(null)
   const [editingRecord, setEditingRecord] = useState<{ id: number; type: HistoryType; data: unknown } | null>(null)
+  // Preset Generate Laporan: dipakai saat redirect dari Jurnal Beban / Laporan Progress
+  // (preselect kategori + record/tanggal). Sekali pakai → dikonsumsi ReportPage saat mount.
+  const [reportPreset, setReportPreset] = useState<{ token: number; category: 'beban' | 'pekerjaan'; pekerjaanId?: number; tanggal?: string } | null>(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [clockStr, setClockStr] = useState('')
@@ -172,6 +175,12 @@ export default function App() {
       window.history.pushState({ page }, '')
     }
   }, [])
+
+  // Redirect dari Jurnal Beban / Laporan Progress → Generate Laporan dengan preselect.
+  const handleGenerateFlyer = useCallback((preset: { category: 'beban' | 'pekerjaan'; pekerjaanId?: number; tanggal?: string }) => {
+    setReportPreset({ token: Date.now(), ...preset })
+    navigate('report')
+  }, [navigate])
 
   // Handle Android hardware back button via popstate
   useEffect(() => {
@@ -743,6 +752,7 @@ export default function App() {
                 editingId={editingRecord?.type === 'laporan_beban' ? editingRecord.id : undefined}
                 editingData={editingRecord?.type === 'laporan_beban' ? editingRecord.data as JurnalBebanFormData : undefined}
                 onEditComplete={handleEditComplete}
+                onGenerateFlyer={handleGenerateFlyer}
               />
             )}
 
@@ -757,6 +767,7 @@ export default function App() {
                 editingId={editingRecord?.type === 'laporan_pekerjaan' ? editingRecord.id : undefined}
                 editingData={editingRecord?.type === 'laporan_pekerjaan' ? editingRecord.data as LaporanPekerjaanFormData : undefined}
                 onEditComplete={handleEditComplete}
+                onGenerateFlyer={handleGenerateFlyer}
               />
             )}
 
@@ -780,7 +791,9 @@ export default function App() {
                 giMeta={dataMaster.hierarki?.gi ?? []}
                 thresholds={mergeThresholds(dataMaster.reportThresholds)}
                 gatewayOnline={gatewayOnline} gatewayConfigured={isConfigured}
-                onSendViaGateway={openRecipientSelector} />
+                onSendViaGateway={openRecipientSelector}
+                preset={reportPreset}
+                onPresetApplied={() => setReportPreset(null)} />
             )}
 
             {currentPage === 'user_management' && (

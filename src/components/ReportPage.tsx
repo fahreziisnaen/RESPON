@@ -9,6 +9,7 @@ import { fetchReportBeban, fetchReportBebanBatch } from '../lib/report-api'
 import { computeReport, type ReportComputed } from '../lib/reports/compute'
 import { DEFAULT_THRESHOLDS } from '../lib/reports/thresholds'
 import { computeRekap, generateRekapNarrative, generateRekapRecommendations, generateRekapDailyWaMessage, type RekapData } from '../lib/reports/rekap'
+import { computeAliranTotals, buildBebanFlyerData as buildBebanFlyerDataShared } from '../lib/reports/beban-flyer-data'
 import { generateNarrative } from '../lib/reports/narrative'
 import { generateRecommendations } from '../lib/reports/recommendation'
 import { generateReportPdf, generateReportPdfBlob } from '../lib/reports/pdf'
@@ -36,6 +37,9 @@ interface ReportPageProps {
   gatewayOnline?: boolean | null
   gatewayConfigured?: boolean
   onSendViaGateway?: (message: string, imageUrl?: string, videoUrl?: string, documentUrl?: string, fileName?: string) => void
+  // Preselect dari redirect Jurnal Beban / Laporan Progress (sekali pakai).
+  preset?: { token: number; category: 'beban' | 'pekerjaan'; pekerjaanId?: number; tanggal?: string } | null
+  onPresetApplied?: () => void
 }
 
 type ReportMode = 'per-gi' | 'rekap' | 'detail-all'
@@ -56,47 +60,25 @@ function buildSingle(gi: string, records: ReportBebanRecord[], thr: ReportThresh
   return { computed, narrative: generateNarrative(computed), recommendations: generateRecommendations(computed) }
 }
 
-/** Record representatif per GI: cocok jam representatif, jika tidak ambil yang terakhir. */
-function pickRep(records: ReportBebanRecord[], waktuRep?: string): ReportBebanRecord | undefined {
-  if (!records.length) return undefined
-  if (waktuRep) { const m = records.find(r => (r.waktu || '').slice(0, 5) === waktuRep); if (m) return m }
-  return [...records].sort((a, b) => (a.waktu || '').localeCompare(b.waktu || ''))[records.length - 1]
-}
+// computeAliranTotals + pickRep dipindah ke ../lib/reports/beban-flyer-data (dipakai bersama Jurnal Beban GI).
 
-/**
- * Total aliran daya snapshot lintas GI untuk flyer: per GI ambil 1 record representatif.
- * Konvensi MW penghantar: − = MASUK (dari transmisi), + = KELUAR (ke transmisi).
- * Trafo = total daya ke distribusi (magnitudo).
- */
-function computeAliranTotals(batch: { gi: string; records: ReportBebanRecord[] }[], waktuRep?: string) {
-  let masuk = 0, keluar = 0, trafo = 0
-  for (const { records } of batch) {
-    const rep = pickRep(records, waktuRep)
-    if (!rep) continue
-    for (const p of rep.penghantar) {
-      const d = Number(p.daya) || 0
-      if (d < 0) masuk += -d; else keluar += d
-    }
-    for (const t of rep.trafo) trafo += Math.abs(Number(t.daya) || 0)
-  }
-  const r1 = (n: number) => Math.round(n * 10) / 10
-  return { masuk: r1(masuk), keluar: r1(keluar), trafo: r1(trafo) }
-}
+const inputCls ='h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors'
 
-const inputCls = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors'
-
-export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptName, ultgName, giMeta, thresholds, gatewayOnline, gatewayConfigured, onSendViaGateway }: ReportPageProps) {
+export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptName, ultgName, giMeta, thresholds, gatewayOnline, gatewayConfigured, onSendViaGateway, preset, onPresetApplied }: ReportPageProps) {
   const thr = thresholds ?? DEFAULT_THRESHOLDS
   const today = format(new Date(), 'yyyy-MM-dd')
   const multiAllowed = giOptions.length > 1
-  const [category, setCategory] = useState<'beban' | 'pekerjaan'>('beban')
+  const [category, setCategory] = useState<'beban' | 'pekerjaan'>(preset?.category ?? 'beban')
   const [reportKind, setReportKind] = useState<ReportKind>('harian')
-  const [mode, setMode] = useState<ReportMode>('per-gi')
+  // Preset beban → mode 'rekap' (jalur flyer beban; berlaku utk 1 GI maupun banyak GI).
+  const [mode, setMode] = useState<ReportMode>(preset?.category === 'beban' && preset?.tanggal ? 'rekap' : 'per-gi')
   const [gi, setGi] = useState(lockedGi ?? giOptions[0] ?? '')
   const [periode, setPeriode] = useState<ReportPeriode>('weekly')
   const [from, setFrom] = useState(format(subDays(new Date(), 6), 'yyyy-MM-dd'))
   const [to, setTo] = useState(today)
-  const [tanggalHarian, setTanggalHarian] = useState(today)
+  const [tanggalHarian, setTanggalHarian] = useState(preset?.category === 'beban' && preset?.tanggal ? preset.tanggal : today)
+  // Konsumsi preset sekali (initial state sudah membacanya) lalu bersihkan di App.
+  useEffect(() => { if (preset) onPresetApplied?.() }, [])  // eslint-disable-line react-hooks/exhaustive-deps
   const [sesiFilter, setSesiFilter] = useState<'semua' | 'pagi' | 'malam'>('semua')
 
   const [loading, setLoading] = useState(false)
@@ -314,41 +296,19 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
 
   // ── Flyer Rekap Beban (Harian · Rekap Semua GI) ──
   const buildBebanFlyerData = (r: Extract<Result, { kind: 'daily-rekap' }>): BebanFlyerData => {
-    const rows = r.rekap.rows
-    const tp = r.rekap.topPenghantar[0]
-    const tt = r.rekap.topTrafo[0]
-    const suhuTop = rows.filter(x => x.suhu && x.suhu.value > 0).sort((a, b) => b.suhu!.value - a.suhu!.value)[0]
-    // Turunkan UPT/ULTG dari GI yang benar-benar masuk rekap (berlaku utk admin juga).
-    const giNames = new Set(rows.map(x => x.gi))
-    const nodes = (giMeta ?? []).filter(g => giNames.has(g.nama))
-    const upts  = [...new Set(nodes.map(g => g.upt).filter(Boolean))]
-    const ultgs = [...new Set(nodes.map(g => g.ultg).filter(Boolean))]
-    const withPrefix = (name: string, kind: 'UPT' | 'ULTG') =>
-      new RegExp('^' + kind + '\\b', 'i').test(name.trim()) ? name.trim() : `${kind} ${name.trim()}`
-    const uptText  = upts.map(u => withPrefix(u, 'UPT')).join(' · ')
-    const ultgText = ultgs.length === 1 ? withPrefix(ultgs[0], 'ULTG') : ''
-    // Baris utama: ULTG bila tunggal; jika lintas-ULTG (mis. superadmin "Semua GI") pakai UPT.
-    const mainLine = ultgText || uptText || ultgName || scopeName || ''
-    const uptLine  = ultgText && uptText && uptText.toUpperCase() !== mainLine.toUpperCase() ? uptText : ''
-    return {
-      subtitle: mainLine.toUpperCase(),
-      upt: uptLine.toUpperCase() || undefined,
-      tanggalText: fmtDateLong(r.tanggal).toUpperCase(),
-      waktuText: r.waktu ? `${r.waktu} WIB` : '',
-      giCount: r.rekap.giCount,
-      dataCount: r.rekap.totalEntries,
+    return buildBebanFlyerDataShared({
+      rekap: r.rekap,
       aliran: r.aliran,
-      tertinggi: {
-        penghantar: tp ? { nama: tp.nama, gi: tp.gi, persen: tp.value, daya: tp.daya, warn: tp.status !== 'normal' } : undefined,
-        trafo: tt ? { nama: tt.nama, gi: tt.gi, persen: tt.value, daya: tt.daya, warn: tt.status !== 'normal' } : undefined,
-        suhu: suhuTop?.suhu ? { nama: suhuTop.suhu.nama, gi: suhuTop.gi, metric: suhuTop.suhu.metric, value: suhuTop.suhu.value } : undefined,
-      },
+      tanggal: r.tanggal,
+      waktu: r.waktu,
       recommendations: r.recommendations,
+      giMeta,
+      fallbackSubtitle: ultgName || scopeName,
       lampiran: attachPdf && attachMp4 ? 'Detail PDF & Data SLD Terlampir'
         : attachPdf ? 'Detail di PDF Terlampir'
         : attachMp4 ? 'Data SLD Terlampir'
         : '',
-    }
+    })
   }
 
   const handleGenerateFlyer = async () => {
@@ -457,6 +417,7 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
           gatewayOnline={gatewayOnline}
           gatewayConfigured={gatewayConfigured}
           onSendViaGateway={onSendViaGateway}
+          preselectId={preset?.category === 'pekerjaan' ? preset.pekerjaanId : undefined}
         />
       </div>
     )

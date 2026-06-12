@@ -2,27 +2,36 @@ import { useState, useMemo, useEffect, useRef } from 'react'
 import { format } from 'date-fns'
 import {
   Plus, Trash2, Save, CheckCircle2, Loader2, RefreshCw,
-  MapPin, Zap, Activity, Gauge, Thermometer, CloudRain, UserCheck, ClipboardList, Pencil, RotateCcw,
+  MapPin, Zap, Activity, Gauge, Thermometer, CloudRain, UserCheck, ClipboardList, Pencil, RotateCcw, Sparkles, Minimize2, Maximize2, FileText,
 } from 'lucide-react'
 import { readDraft, useFormDraft } from '../hooks/useFormDraft'
 import type {
   DataMaster, JurnalBebanFormData,
   BusbarItem, PengantarItem, TrafoBebanItem, SuhuTrafoItem,
 } from '../types'
-import { generateJurnalBeban } from '../lib/templates'
 import { saveRecord, updateRecord, isConflict, resolveConflict } from '../lib/gangguan-api'
+import { jurnalBebanToReportRecord } from '../lib/reports/form-to-record'
+import { generateDailyWaMessage } from '../lib/reports/daily'
+import { computeReport } from '../lib/reports/compute'
+import { generateRecommendations } from '../lib/reports/recommendation'
+import { mergeThresholds } from '../lib/reports/thresholds'
+import { generateReportPdfBlob } from '../lib/reports/pdf'
+import { uploadWithProgress } from '../lib/upload'
 import { WhatsAppPreview } from './WhatsAppPreview'
+import { DailyDocument } from './report/DailyDocument'
 import { SearchableSelect } from './ui/SearchableSelect'
 
 interface LaporanBebanPageProps {
   dataMaster: DataMaster
   gatewayOnline: boolean | null
   gatewayConfigured: boolean
-  onSendViaGateway: (message: string) => void
+  onSendViaGateway: (message: string, imageUrl?: string, videoUrl?: string, documentUrl?: string, fileName?: string) => void
   lockedGis?: string[]
   editingId?: number
   editingData?: JurnalBebanFormData
   onEditComplete?: () => void
+  /** Setelah tersimpan → redirect ke Generate Laporan (flyer beban) untuk tanggal ini. */
+  onGenerateFlyer?: (preset: { category: 'beban'; tanggal: string }) => void
 }
 
 
@@ -92,6 +101,7 @@ export function LaporanBebanPage({
   editingId,
   editingData,
   onEditComplete,
+  onGenerateFlyer,
 }: LaporanBebanPageProps) {
   const singleGi = lockedGis?.length === 1 ? lockedGis[0] : undefined
   const DRAFT_KEY = `draft_jurnal_beban_${singleGi ?? 'all'}`
@@ -121,7 +131,62 @@ export function LaporanBebanPage({
 
   const set = (patch: Partial<JurnalBebanFormData>) => setForm(prev => ({ ...prev, ...patch }))
 
-  const preview = useMemo(() => generateJurnalBeban(form), [form])
+  // ── Format laporan harian (sama dgn Generate Laporan › Beban GI) ──
+  const thr = useMemo(() => mergeThresholds(dataMaster.reportThresholds), [dataMaster.reportThresholds])
+  const records = useMemo(() => [jurnalBebanToReportRecord(form)], [form])
+  const giNode = useMemo(() => dataMaster.hierarki?.gi?.find(g => g.nama === form.lokasi), [dataMaster.hierarki, form.lokasi])
+  const recommendations = useMemo(() => {
+    try { return generateRecommendations(computeReport(records, form.lokasi, thr)) } catch { return [] }
+  }, [records, form.lokasi, thr])
+  const preview = useMemo(
+    () => generateDailyWaMessage(form.lokasi, form.tanggal, records, thr, giNode?.ultg, recommendations, giNode?.upt),
+    [form.lokasi, form.tanggal, records, thr, giNode, recommendations],
+  )
+
+  // Preview PDF (DailyDocument) — auto-minimize; dokumen tetap di DOM utk render PDF & kirim.
+  const docRef = useRef<HTMLDivElement>(null)
+  const previewOuterRef = useRef<HTMLDivElement>(null)
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const [previewScale, setPreviewScale] = useState(1)
+  useEffect(() => {
+    const el = previewOuterRef.current
+    if (!el) return
+    const obs = new ResizeObserver(([entry]) => {
+      setPreviewScale(Math.min(1, (entry.contentRect.width - 32) / 794))
+    })
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [])
+
+  // Kirim WhatsApp = teks laporan harian + PDF (DailyDocument) terlampir.
+  const [waPreparing, setWaPreparing] = useState(false)
+  const [waPhase, setWaPhase] = useState<'pdf' | 'upload' | 'opening'>('pdf')
+  const [waProgress, setWaProgress] = useState(0)
+  const [waError, setWaError] = useState('')
+  const handleSendWa = async () => {
+    setWaError('')
+    if (saveStatus !== 'saved') {
+      setSaveStatus('saving')
+      const ok = await doSave()
+      if (!ok) return
+    }
+    if (!docRef.current) { onSendViaGateway(preview); return }
+    setWaPreparing(true); setWaProgress(0); setWaPhase('pdf')
+    try {
+      const blob = await generateReportPdfBlob(docRef.current, setWaProgress)
+      setWaPhase('upload'); setWaProgress(0)
+      const fileName = `Jurnal_Beban_${(form.lokasi || 'GI').replace(/\s+/g, '_')}_${form.tanggal}.pdf`
+      const file = new File([blob], fileName, { type: 'application/pdf' })
+      const url = await uploadWithProgress(file, setWaProgress)
+      const absoluteUrl = url.startsWith('http') ? url : `${window.location.origin}${url}`
+      setWaPhase('opening'); setWaProgress(100)
+      onSendViaGateway(preview, undefined, undefined, absoluteUrl, fileName)
+    } catch (e) {
+      setWaError(e instanceof Error ? e.message : 'Gagal menyiapkan PDF untuk WhatsApp')
+    } finally {
+      setWaPreparing(false); setWaProgress(0)
+    }
+  }
 
   // ── Busbar ───────────────────────────────────────────────────
   const addBusbar = () => set({ busbar: [...form.busbar, makeBusbar()] })
@@ -280,14 +345,6 @@ export function LaporanBebanPage({
     if (ok && !editingId) setTimeout(() => setSaveStatus('idle'), 3000)
   }
 
-  const handleSendViaGateway = async (message: string) => {
-    if (saveStatus !== 'saved') {
-      setSaveStatus('saving')
-      const ok = await doSave()
-      if (!ok) return
-    }
-    onSendViaGateway(message)
-  }
 
   // ── Reset ────────────────────────────────────────────────────
   const handleReset = () => {
@@ -859,19 +916,59 @@ export function LaporanBebanPage({
           {saveStatus === 'saved' && (
             <p className="text-xs text-green-600 text-center">Data berhasil disimpan ke riwayat.</p>
           )}
+          {saveStatus === 'saved' && onGenerateFlyer && (
+            <button type="button"
+              onClick={() => onGenerateFlyer({ category: 'beban', tanggal: form.tanggal })}
+              className="w-full h-11 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 bg-violet-600 text-white hover:bg-violet-700 transition-colors">
+              <Sparkles className="h-4 w-4" /> Buat Flyer Beban →
+            </button>
+          )}
         </div>
       </div>
 
       {/* ── Right: Preview ──────────────────────────────────── */}
-      <div className="xl:sticky xl:top-6 xl:self-start">
+      <div className="xl:sticky xl:top-6 xl:self-start space-y-4">
+
+        {/* Preview PDF (otomatis diminimize — ikut dikirim ke WhatsApp) */}
+        <div ref={previewOuterRef} className="bg-gray-100 rounded-2xl p-4">
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-xs text-gray-400 flex items-center gap-1.5"><FileText className="h-3.5 w-3.5" /> Preview PDF (ikut dikirim)</p>
+            <button type="button" onClick={() => setPreviewOpen(o => !o)}
+              className="flex items-center gap-1 text-[11px] font-medium text-gray-500 hover:text-pln-blue transition-colors">
+              {previewOpen ? <><Minimize2 className="h-3.5 w-3.5" /> Minimize</> : <><Maximize2 className="h-3.5 w-3.5" /> Tampilkan</>}
+            </button>
+          </div>
+          <div style={{ maxHeight: previewOpen ? undefined : 0, overflow: 'hidden' }}>
+            <div style={{ zoom: previewScale < 1 ? previewScale : undefined }}>
+              <div ref={docRef}>
+                <DailyDocument gi={form.lokasi} tanggal={form.tanggal} records={records} thresholds={thr} />
+              </div>
+            </div>
+          </div>
+          {!previewOpen && <p className="text-[11px] text-gray-400 italic">Preview diminimize — dokumen tetap dipakai untuk PDF & WhatsApp.</p>}
+        </div>
+
+        {/* Preview & kirim WhatsApp (format laporan harian) */}
         <div className="card-section">
           <WhatsAppPreview
             message={preview}
             title="Preview Jurnal Beban"
             gatewayOnline={gatewayOnline}
             gatewayConfigured={gatewayConfigured}
-            onSendViaGateway={() => handleSendViaGateway(preview)}
+            onSendViaGateway={handleSendWa}
           />
+          {waPreparing && (
+            <div className="px-4 pb-4 -mt-1">
+              <div className="flex items-center justify-between text-xs text-gray-500 mb-1">
+                <span className="flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" /> {waPhase === 'pdf' ? 'Membuat PDF…' : waPhase === 'upload' ? 'Mengunggah PDF…' : 'Membuka daftar penerima…'}</span>
+                <span className="font-medium tabular-nums">{waProgress}%</span>
+              </div>
+              <div className="h-2 rounded-full bg-gray-100 overflow-hidden">
+                <div className="h-full rounded-full bg-pln-blue transition-all duration-100" style={{ width: `${waProgress}%` }} />
+              </div>
+            </div>
+          )}
+          {waError && <p className="px-4 pb-4 text-xs text-red-500">{waError}</p>}
         </div>
       </div>
 
