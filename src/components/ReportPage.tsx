@@ -33,6 +33,7 @@ interface ReportPageProps {
   uptName?: string     // nama UPT (untuk cover rekap/detail)
   ultgName?: string    // nama ULTG (untuk cover rekap/detail)
   giMeta?: GiNode[]    // hierarki GI → {upt, ultg} untuk turunkan UPT/ULTG dari GI yang dilaporkan
+  isAdminGi?: boolean  // admin GI: sembunyikan mode "Rekap Semua GI" (flyer beban = artefak ULTG)
   thresholds?: ReportThresholds
   gatewayOnline?: boolean | null
   gatewayConfigured?: boolean
@@ -64,14 +65,18 @@ function buildSingle(gi: string, records: ReportBebanRecord[], thr: ReportThresh
 
 const inputCls ='h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors'
 
-export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptName, ultgName, giMeta, thresholds, gatewayOnline, gatewayConfigured, onSendViaGateway, preset, onPresetApplied }: ReportPageProps) {
+export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptName, ultgName, giMeta, isAdminGi, thresholds, gatewayOnline, gatewayConfigured, onSendViaGateway, preset, onPresetApplied }: ReportPageProps) {
   const thr = thresholds ?? DEFAULT_THRESHOLDS
   const today = format(new Date(), 'yyyy-MM-dd')
   const multiAllowed = giOptions.length > 1
+  // Mode "Rekap Semua GI" (jalur flyer beban) hanya untuk ULTG/superadmin — disembunyikan untuk admin GI.
+  const modeOptions: [ReportMode, string][] = isAdminGi
+    ? [['per-gi', 'Per GI'], ['detail-all', 'Detail Semua GI']]
+    : [['per-gi', 'Per GI'], ['rekap', 'Rekap Semua GI'], ['detail-all', 'Detail Semua GI']]
   const [category, setCategory] = useState<'beban' | 'pekerjaan'>(preset?.category ?? 'beban')
   const [reportKind, setReportKind] = useState<ReportKind>('harian')
-  // Preset beban → mode 'rekap' (jalur flyer beban; berlaku utk 1 GI maupun banyak GI).
-  const [mode, setMode] = useState<ReportMode>(preset?.category === 'beban' && preset?.tanggal ? 'rekap' : 'per-gi')
+  // Preset beban → mode 'rekap' (jalur flyer beban; berlaku utk 1 GI maupun banyak GI). admin GI tidak boleh rekap.
+  const [mode, setMode] = useState<ReportMode>(!isAdminGi && preset?.category === 'beban' && preset?.tanggal ? 'rekap' : 'per-gi')
   const [gi, setGi] = useState(lockedGi ?? giOptions[0] ?? '')
   const [periode, setPeriode] = useState<ReportPeriode>('weekly')
   const [from, setFrom] = useState(format(subDays(new Date(), 6), 'yyyy-MM-dd'))
@@ -452,8 +457,8 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
               {multiAllowed && (
                 <div className="mb-3">
                   <label className="field-label">Cakupan Laporan</label>
-                  <div className="grid grid-cols-3 rounded-xl border border-pln-border overflow-hidden text-[11px] sm:text-xs font-semibold">
-                    {([['per-gi', 'Per GI'], ['rekap', 'Rekap Semua GI'], ['detail-all', 'Detail Semua GI']] as [ReportMode, string][]).map(([m, label]) => (
+                  <div className={`grid ${modeOptions.length === 2 ? 'grid-cols-2' : 'grid-cols-3'} rounded-xl border border-pln-border overflow-hidden text-[11px] sm:text-xs font-semibold`}>
+                    {modeOptions.map(([m, label]) => (
                       <button key={m} type="button" onClick={() => { setMode(m); setResult(null) }}
                         className={`py-2 px-1 text-center leading-tight transition-colors ${mode === m ? 'bg-pln-blue text-white' : 'bg-white text-gray-500 hover:bg-pln-surface'}`}>
                         {label}
@@ -492,8 +497,8 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
               {multiAllowed && (
                 <div className="mb-3">
                   <label className="field-label">Cakupan Laporan</label>
-                  <div className="grid grid-cols-3 rounded-xl border border-pln-border overflow-hidden text-[11px] sm:text-xs font-semibold">
-                    {([['per-gi', 'Per GI'], ['rekap', 'Rekap Semua GI'], ['detail-all', 'Detail Semua GI']] as [ReportMode, string][]).map(([m, label]) => (
+                  <div className={`grid ${modeOptions.length === 2 ? 'grid-cols-2' : 'grid-cols-3'} rounded-xl border border-pln-border overflow-hidden text-[11px] sm:text-xs font-semibold`}>
+                    {modeOptions.map(([m, label]) => (
                       <button key={m} type="button" onClick={() => { setMode(m); setResult(null) }}
                         className={`py-2 px-1 text-center leading-tight transition-colors ${mode === m ? 'bg-pln-blue text-white' : 'bg-white text-gray-500 hover:bg-pln-surface'}`}>
                         {label}

@@ -791,6 +791,7 @@ export default function App() {
                 scopeName={isAdmin ? 'Semua GI' : (ultgList && ultgList.length ? ultgList.join(' · ') : 'GI Saya')}
                 uptName={reportUptName} ultgName={reportUltgName}
                 giMeta={dataMaster.hierarki?.gi ?? []}
+                isAdminGi={isAdminGi}
                 thresholds={mergeThresholds(dataMaster.reportThresholds)}
                 gatewayOnline={gatewayOnline} gatewayConfigured={isConfigured}
                 onSendViaGateway={openRecipientSelector}
