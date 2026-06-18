@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { format } from 'date-fns'
 import {
-  ClipboardList, Plus, Trash2, Upload, Image, Save, CheckCircle2, Loader2, LayoutGrid, Pencil, CloudRain, Users, RotateCcw, ChevronUp, ChevronDown, Sparkles,
+  ClipboardList, Plus, Trash2, Upload, Image, Save, CheckCircle2, Loader2, LayoutGrid, Pencil, CloudRain, Users, RotateCcw, ChevronUp, ChevronDown, Sparkles, Maximize2, X, Video,
 } from 'lucide-react'
 import { readDraft, useFormDraft } from '../hooks/useFormDraft'
 import type {
@@ -19,7 +19,7 @@ interface LaporanPekerjaanPageProps {
   dataMaster: DataMaster
   gatewayOnline: boolean | null
   gatewayConfigured: boolean
-  onSendViaGateway: (message: string, imageUrl?: string) => void
+  onSendViaGateway: (message: string, imageUrl?: string, videoUrl?: string) => void
   lockedGis?: string[]
   showBidang?: boolean
   editingId?: number
@@ -63,7 +63,7 @@ export function LaporanPekerjaanPage({
     tipe: 'harian', uptUltg: '', bidangLaporan: '', timestamp: nowTimestamp(),
     lokasi: lockedGis?.[0] ?? '', namaPekerjaan: '', nomorWP: '', waktuLaporan: '',
     pPekerjaan: '', pK3: '', piketGi: '', items: [makeItem()], cuaca: '',
-    photoUrls: [], photoGridUrl: '', keterangan: '',
+    photoUrls: [], photoGridUrl: '', videoUrl: '', keterangan: '',
   }
   const [form, setForm] = useState<LaporanPekerjaanFormData>(() =>
     editingData ?? readDraft<LaporanPekerjaanFormData>(DRAFT_KEY) ?? defaultForm
@@ -82,6 +82,12 @@ export function LaporanPekerjaanPage({
   const [uploadProgress, setUploadProgress] = useState<{ index: number; total: number; percent: number } | null>(null)
   const [gridModalOpen, setGridModalOpen] = useState(false)
   const [modalInitialPhotos, setModalInitialPhotos] = useState<string[]>([])
+  const [ketModalOpen, setKetModalOpen] = useState(false)   // modal khusus isi Keterangan (teks panjang)
+  const [videoUploading, setVideoUploading] = useState(false)
+  const [videoProgress, setVideoProgress] = useState(0)
+  const [videoErr, setVideoErr] = useState('')
+  const videoInputRef = useRef<HTMLInputElement>(null)
+  const videoAbortRef = useRef<AbortController | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const set = (patch: Partial<LaporanPekerjaanFormData>) =>
@@ -142,6 +148,37 @@ export function LaporanPekerjaanPage({
     setGridModalOpen(false)
   }
 
+  const handleVideoChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (videoInputRef.current) videoInputRef.current.value = ''
+    const MAX_VIDEO_MB = 10
+    if (file.size > MAX_VIDEO_MB * 1024 * 1024) {
+      setVideoErr(`Video maksimal ${MAX_VIDEO_MB} MB (file ini ${(file.size / 1024 / 1024).toFixed(1)} MB). Perpendek durasi atau kompres dulu.`)
+      return
+    }
+    setVideoErr('')
+    const controller = new AbortController()
+    videoAbortRef.current = controller
+    setVideoUploading(true)
+    setVideoProgress(0)
+    try {
+      const url = await uploadWithProgress(file, pct => setVideoProgress(pct), controller.signal)
+      set({ videoUrl: url })
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        // dibatalkan user — tidak perlu show error
+      }
+    }
+    videoAbortRef.current = null
+    setVideoUploading(false)
+    setVideoProgress(0)
+  }, [])
+
+  const handleCancelVideo = useCallback(() => {
+    videoAbortRef.current?.abort()
+  }, [])
+
   const preview = useMemo(() => generateLaporanPekerjaan(form), [form])
   const gridUrl = form.photoGridUrl || undefined
 
@@ -185,13 +222,13 @@ export function LaporanPekerjaanPage({
     await doSave()
   }, [doSave])
 
-  const handleSendViaGateway = useCallback(async (message: string, imageUrl?: string) => {
+  const handleSendViaGateway = useCallback(async (message: string, imageUrl?: string, videoUrl?: string) => {
     if (saveStatus !== 'saved') {
       setSaveStatus('saving')
       const id = await doSave()
       if (!id) return
     }
-    onSendViaGateway(message, imageUrl)
+    onSendViaGateway(message, imageUrl, videoUrl)
   }, [saveStatus, doSave, onSendViaGateway])
 
   const inputCls = 'h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors'
@@ -603,6 +640,59 @@ export function LaporanPekerjaanPage({
           </div>
         </div>
 
+        {/* Video */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-rose-50">
+              <Video className="h-3.5 w-3.5 text-rose-500" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Video</span>
+            <span className="ml-auto text-[10px] text-gray-400">opsional · maks 10 MB · mp4, webm, mov</span>
+          </div>
+          <div className="card-section-body">
+            {videoErr && <p className="text-xs text-red-500 mb-2">{videoErr}</p>}
+            {form.videoUrl ? (
+              <div className="rounded-xl overflow-hidden border border-pln-border mb-2">
+                <video src={form.videoUrl} controls className="w-full max-h-48 bg-black block" />
+                <div className="flex items-center justify-between px-3 py-1.5">
+                  <p className="text-[10px] text-gray-400">Video siap dikirim ke WA</p>
+                  <button type="button" onClick={() => set({ videoUrl: '' })}
+                    className="text-[10px] text-red-500 font-semibold hover:underline">
+                    Hapus Video
+                  </button>
+                </div>
+              </div>
+            ) : null}
+            {videoUploading && (
+              <div className="space-y-1.5 mb-2">
+                <div className="flex items-center justify-between text-xs text-gray-500">
+                  <span className="flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" /> Mengunggah video...</span>
+                  <div className="flex items-center gap-3">
+                    <span className="font-medium tabular-nums">{videoProgress}%</span>
+                    <button type="button" onClick={handleCancelVideo}
+                      className="text-red-500 font-semibold hover:underline">
+                      Batalkan
+                    </button>
+                  </div>
+                </div>
+                <div className="h-2 rounded-full bg-gray-100 overflow-hidden">
+                  <div className="h-full rounded-full bg-rose-500 transition-all duration-100" style={{ width: `${videoProgress}%` }} />
+                </div>
+              </div>
+            )}
+            {!form.videoUrl && (
+              <>
+                <input ref={videoInputRef} type="file" accept="video/mp4,video/webm,video/quicktime" className="hidden" onChange={handleVideoChange} />
+                <button type="button" onClick={() => videoInputRef.current?.click()} disabled={videoUploading}
+                  className="w-full h-10 rounded-xl border border-dashed border-pln-border text-xs text-gray-400 hover:border-rose-400 hover:text-rose-500 transition-colors flex items-center justify-center gap-2 disabled:opacity-40">
+                  <Upload className="h-3.5 w-3.5" />
+                  {videoUploading ? 'Mengunggah...' : 'Upload Video'}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
         {/* Keterangan */}
         <div className="card-section">
           <div className="card-section-header">
@@ -611,17 +701,55 @@ export function LaporanPekerjaanPage({
             </div>
             <span className="text-sm font-semibold text-gray-700">Keterangan</span>
             <span className="ml-auto text-[10px] text-gray-400">opsional</span>
+            <button type="button" onClick={() => setKetModalOpen(true)}
+              className="ml-2 inline-flex items-center gap-1 text-[11px] font-medium text-gray-500 hover:text-pln-blue transition-colors">
+              <Maximize2 className="h-3.5 w-3.5" /> Perbesar
+            </button>
           </div>
           <div className="card-section-body">
-            <textarea
-              rows={2}
-              value={form.keterangan}
-              onChange={e => set({ keterangan: e.target.value })}
-              placeholder="Catatan tambahan..."
-              className="rounded-xl border border-pln-border px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors resize-none"
-            />
+            {/* Klik untuk membuka modal khusus — agar teks panjang mudah ditulis & dibaca penuh */}
+            <button type="button" onClick={() => setKetModalOpen(true)}
+              className="w-full text-left rounded-xl border border-pln-border px-3 py-2 text-sm bg-white hover:border-pln-blue/50 transition-colors min-h-[3.5rem] flex">
+              {form.keterangan
+                ? <span className="whitespace-pre-wrap break-words line-clamp-3 text-gray-700">{form.keterangan}</span>
+                : <span className="text-gray-400">Catatan tambahan… (klik untuk menulis)</span>}
+            </button>
           </div>
         </div>
+
+        {/* Modal khusus Keterangan — textarea besar agar teks panjang terlihat penuh */}
+        {ketModalOpen && (
+          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl flex flex-col max-h-[85vh]">
+              <div className="flex items-center justify-between px-5 py-3 border-b border-pln-border">
+                <div className="flex items-center gap-2">
+                  <ClipboardList className="h-4 w-4 text-gray-400" />
+                  <span className="text-sm font-semibold text-gray-700">Keterangan</span>
+                </div>
+                <button type="button" onClick={() => setKetModalOpen(false)}
+                  className="h-8 w-8 flex items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 transition-colors">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="p-4 flex-1 overflow-auto">
+                <textarea
+                  autoFocus
+                  value={form.keterangan}
+                  onChange={e => set({ keterangan: e.target.value })}
+                  placeholder="Tulis catatan tambahan…"
+                  className="w-full min-h-[45vh] rounded-xl border border-pln-border px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue resize-none leading-relaxed"
+                />
+              </div>
+              <div className="flex items-center justify-between px-5 py-3 border-t border-pln-border">
+                <span className="text-[11px] text-gray-400">{form.keterangan.length} karakter</span>
+                <button type="button" onClick={() => setKetModalOpen(false)}
+                  className="h-9 px-5 rounded-xl bg-pln-blue text-white text-sm font-semibold hover:bg-pln-blue-dark transition-colors">
+                  Selesai
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Save */}
         <div className="flex flex-col gap-1.5">
@@ -669,7 +797,7 @@ export function LaporanPekerjaanPage({
             title="Preview Laporan Pekerjaan"
             gatewayOnline={gatewayOnline}
             gatewayConfigured={gatewayConfigured}
-            onSendViaGateway={() => handleSendViaGateway(preview, gridUrl)}
+            onSendViaGateway={() => handleSendViaGateway(preview, gridUrl, form.videoUrl || undefined)}
           />
         </div>
       </div>

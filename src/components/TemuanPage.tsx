@@ -63,6 +63,7 @@ export function TemuanPage({
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [videoUploading, setVideoUploading] = useState(false)
   const [videoProgress, setVideoProgress] = useState(0)
+  const [videoErr, setVideoErr] = useState('')
   const videoInputRef = useRef<HTMLInputElement>(null)
   const videoAbortRef = useRef<AbortController | null>(null)
 
@@ -115,6 +116,12 @@ export function TemuanPage({
     const file = e.target.files?.[0]
     if (!file) return
     if (videoInputRef.current) videoInputRef.current.value = ''
+    const MAX_VIDEO_MB = 10
+    if (file.size > MAX_VIDEO_MB * 1024 * 1024) {
+      setVideoErr(`Video maksimal ${MAX_VIDEO_MB} MB (file ini ${(file.size / 1024 / 1024).toFixed(1)} MB). Perpendek durasi atau kompres dulu.`)
+      return
+    }
+    setVideoErr('')
     const controller = new AbortController()
     videoAbortRef.current = controller
     setVideoUploading(true)
@@ -438,9 +445,10 @@ export function TemuanPage({
               <Video className="h-3.5 w-3.5 text-rose-500" />
             </div>
             <span className="text-sm font-semibold text-gray-700">Video</span>
-            <span className="ml-auto text-[10px] text-gray-400">mp4, webm, mov</span>
+            <span className="ml-auto text-[10px] text-gray-400">maks 10 MB · mp4, webm, mov</span>
           </div>
           <div className="card-section-body">
+            {videoErr && <p className="text-xs text-red-500 mb-2">{videoErr}</p>}
             {form.videoUrl ? (
               <div className="rounded-xl overflow-hidden border border-pln-border mb-2">
                 <video src={form.videoUrl} controls className="w-full max-h-48 bg-black block" />

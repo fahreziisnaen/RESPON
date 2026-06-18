@@ -273,6 +273,7 @@ export interface LaporanPekerjaanFormData {
   cuaca: string
   photoUrls: string[]
   photoGridUrl: string
+  videoUrl?: string     // video opsional (ikut dikirim ke WA), seperti di Laporan Anomali
   keterangan: string
   aiFlyerUrl?: string   // URL flyer hasil render (disimpan agar persist)
   photoFrames?: PhotoFrame[]   // framing (zoom/geser) per foto, sejajar photoUrls saat render
