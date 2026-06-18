@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { format } from 'date-fns'
-import { AlertTriangle, Plus, Trash2, Save, CheckCircle2, Loader2, Upload, Image, LayoutGrid, CloudRain, Pencil, Video, UserCheck, RotateCcw, ChevronUp, ChevronDown } from 'lucide-react'
+import { AlertTriangle, Plus, Trash2, Save, CheckCircle2, Loader2, Upload, Image, LayoutGrid, CloudRain, Pencil, Video, Camera, UserCheck, RotateCcw, ChevronUp, ChevronDown } from 'lucide-react'
 import { readDraft, useFormDraft } from '../hooks/useFormDraft'
 import type { DataMaster, TemuanFormData, TemuanItem } from '../types'
 import { generateTemuan } from '../lib/templates'
@@ -61,10 +61,12 @@ export function TemuanPage({
   const [gridModalOpen, setGridModalOpen] = useState(false)
   const [modalInitialPhotos, setModalInitialPhotos] = useState<string[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const camInputRef = useRef<HTMLInputElement>(null)   // input kamera foto (capture)
   const [videoUploading, setVideoUploading] = useState(false)
   const [videoProgress, setVideoProgress] = useState(0)
   const [videoErr, setVideoErr] = useState('')
   const videoInputRef = useRef<HTMLInputElement>(null)
+  const videoCamRef = useRef<HTMLInputElement>(null)   // input kamera (capture) — rekam langsung
   const videoAbortRef = useRef<AbortController | null>(null)
 
   const set = (patch: Partial<TemuanFormData>) => setForm(prev => ({ ...prev, ...patch }))
@@ -421,10 +423,16 @@ export function TemuanPage({
               {form.photoUrls.length < MAX_PHOTOS && (
                 <>
                   <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFileChange} />
+                  <input ref={camInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handleFileChange} />
                   <button type="button" onClick={() => fileInputRef.current?.click()} disabled={uploading}
                     className="flex-1 h-10 rounded-xl border border-dashed border-pln-border text-xs text-gray-400 hover:border-pln-blue hover:text-pln-blue transition-colors flex items-center justify-center gap-2 disabled:opacity-40">
                     <Upload className="h-3.5 w-3.5" />
                     {uploading ? 'Mengunggah...' : `Upload Foto (${form.photoUrls.length}/${MAX_PHOTOS})`}
+                  </button>
+                  <button type="button" onClick={() => camInputRef.current?.click()} disabled={uploading}
+                    title="Ambil foto dari kamera"
+                    className="h-10 px-3 rounded-xl border border-dashed border-pln-border text-xs text-gray-400 hover:border-pln-blue hover:text-pln-blue transition-colors flex items-center gap-1.5 disabled:opacity-40">
+                    <Camera className="h-3.5 w-3.5" /> Kamera
                   </button>
                 </>
               )}
@@ -479,14 +487,20 @@ export function TemuanPage({
               </div>
             )}
             {!form.videoUrl && (
-              <>
+              <div className="flex gap-2">
+                <input ref={videoCamRef} type="file" accept="video/*" capture="environment" className="hidden" onChange={handleVideoChange} />
                 <input ref={videoInputRef} type="file" accept="video/mp4,video/webm,video/quicktime" className="hidden" onChange={handleVideoChange} />
-                <button type="button" onClick={() => videoInputRef.current?.click()} disabled={videoUploading}
-                  className="w-full h-10 rounded-xl border border-dashed border-pln-border text-xs text-gray-400 hover:border-rose-400 hover:text-rose-500 transition-colors flex items-center justify-center gap-2 disabled:opacity-40">
-                  <Upload className="h-3.5 w-3.5" />
-                  {videoUploading ? 'Mengunggah...' : 'Upload Video'}
+                <button type="button" onClick={() => videoCamRef.current?.click()} disabled={videoUploading}
+                  className="flex-1 h-10 rounded-xl border border-dashed border-pln-border text-xs text-gray-400 hover:border-rose-400 hover:text-rose-500 transition-colors flex items-center justify-center gap-2 disabled:opacity-40">
+                  <Video className="h-3.5 w-3.5" />
+                  {videoUploading ? 'Mengunggah...' : 'Rekam'}
                 </button>
-              </>
+                <button type="button" onClick={() => videoInputRef.current?.click()} disabled={videoUploading}
+                  className="flex-1 h-10 rounded-xl border border-dashed border-pln-border text-xs text-gray-400 hover:border-rose-400 hover:text-rose-500 transition-colors flex items-center justify-center gap-2 disabled:opacity-40">
+                  <Upload className="h-3.5 w-3.5" />
+                  Pilih File
+                </button>
+              </div>
             )}
           </div>
         </div>

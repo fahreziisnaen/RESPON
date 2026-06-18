@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { format } from 'date-fns'
 import {
-  ClipboardList, Plus, Trash2, Upload, Image, Save, CheckCircle2, Loader2, LayoutGrid, Pencil, CloudRain, Users, RotateCcw, ChevronUp, ChevronDown, Sparkles, Maximize2, X, Video,
+  ClipboardList, Plus, Trash2, Upload, Image, Save, CheckCircle2, Loader2, LayoutGrid, Pencil, CloudRain, Users, RotateCcw, ChevronUp, ChevronDown, Sparkles, Maximize2, X, Video, Camera,
 } from 'lucide-react'
 import { readDraft, useFormDraft } from '../hooks/useFormDraft'
 import type {
@@ -87,8 +87,10 @@ export function LaporanPekerjaanPage({
   const [videoProgress, setVideoProgress] = useState(0)
   const [videoErr, setVideoErr] = useState('')
   const videoInputRef = useRef<HTMLInputElement>(null)
+  const videoCamRef = useRef<HTMLInputElement>(null)   // input kamera (capture) — rekam langsung
   const videoAbortRef = useRef<AbortController | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const camInputRef = useRef<HTMLInputElement>(null)   // input kamera foto (capture)
 
   const set = (patch: Partial<LaporanPekerjaanFormData>) =>
     setForm(prev => ({ ...prev, ...patch }))
@@ -614,6 +616,7 @@ export function LaporanPekerjaanPage({
                     className="hidden"
                     onChange={handleFileChange}
                   />
+                  <input ref={camInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handleFileChange} />
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
@@ -622,6 +625,11 @@ export function LaporanPekerjaanPage({
                   >
                     <Upload className="h-3.5 w-3.5" />
                     {uploading ? 'Mengunggah...' : `Upload Foto (${form.photoUrls.length}/${MAX_PHOTOS})`}
+                  </button>
+                  <button type="button" onClick={() => camInputRef.current?.click()} disabled={uploading}
+                    title="Ambil foto dari kamera"
+                    className="h-10 px-3 rounded-xl border border-dashed border-pln-border text-xs text-gray-400 hover:border-pln-blue hover:text-pln-blue transition-colors flex items-center gap-1.5 disabled:opacity-40">
+                    <Camera className="h-3.5 w-3.5" /> Kamera
                   </button>
                 </>
               )}
@@ -681,14 +689,20 @@ export function LaporanPekerjaanPage({
               </div>
             )}
             {!form.videoUrl && (
-              <>
+              <div className="flex gap-2">
+                <input ref={videoCamRef} type="file" accept="video/*" capture="environment" className="hidden" onChange={handleVideoChange} />
                 <input ref={videoInputRef} type="file" accept="video/mp4,video/webm,video/quicktime" className="hidden" onChange={handleVideoChange} />
-                <button type="button" onClick={() => videoInputRef.current?.click()} disabled={videoUploading}
-                  className="w-full h-10 rounded-xl border border-dashed border-pln-border text-xs text-gray-400 hover:border-rose-400 hover:text-rose-500 transition-colors flex items-center justify-center gap-2 disabled:opacity-40">
-                  <Upload className="h-3.5 w-3.5" />
-                  {videoUploading ? 'Mengunggah...' : 'Upload Video'}
+                <button type="button" onClick={() => videoCamRef.current?.click()} disabled={videoUploading}
+                  className="flex-1 h-10 rounded-xl border border-dashed border-pln-border text-xs text-gray-400 hover:border-rose-400 hover:text-rose-500 transition-colors flex items-center justify-center gap-2 disabled:opacity-40">
+                  <Video className="h-3.5 w-3.5" />
+                  {videoUploading ? 'Mengunggah...' : 'Rekam'}
                 </button>
-              </>
+                <button type="button" onClick={() => videoInputRef.current?.click()} disabled={videoUploading}
+                  className="flex-1 h-10 rounded-xl border border-dashed border-pln-border text-xs text-gray-400 hover:border-rose-400 hover:text-rose-500 transition-colors flex items-center justify-center gap-2 disabled:opacity-40">
+                  <Upload className="h-3.5 w-3.5" />
+                  Pilih File
+                </button>
+              </div>
             )}
           </div>
         </div>

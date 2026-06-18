@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import { format } from 'date-fns'
-import { Zap, MapPin, Radio, Shield, Gauge, CloudRain, Activity, Save, CheckCircle2, UserCheck, Loader2, Pencil, Upload, Image, LayoutGrid, RotateCcw } from 'lucide-react'
+import { Zap, MapPin, Radio, Shield, Gauge, CloudRain, Activity, Save, CheckCircle2, UserCheck, Loader2, Pencil, Upload, Image, Camera, LayoutGrid, RotateCcw } from 'lucide-react'
 import { readDraft, useFormDraft } from '../hooks/useFormDraft'
 import type { DataMaster, JurnalGangguanFormData, JenisPeralatanJurnal } from '../types'
 import { generateJurnalGangguan } from '../lib/templates'
@@ -133,6 +133,7 @@ export function JurnalGangguanPage({
   const [gridModalOpen, setGridModalOpen] = useState(false)
   const [modalInitialPhotos, setModalInitialPhotos] = useState<string[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const camInputRef = useRef<HTMLInputElement>(null)   // input kamera foto (capture)
 
   useEffect(() => {
     if (editingData) { setForm(editingData); setSaveStatus('idle'); setSavedId(null) }
@@ -608,10 +609,16 @@ export function JurnalGangguanPage({
               {form.photoUrls.length < MAX_PHOTOS && (
                 <>
                   <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFileChange} />
+                  <input ref={camInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handleFileChange} />
                   <button type="button" onClick={() => fileInputRef.current?.click()} disabled={uploading}
                     className="flex-1 h-10 rounded-xl border border-dashed border-pln-border text-xs text-gray-400 hover:border-pln-blue hover:text-pln-blue transition-colors flex items-center justify-center gap-2 disabled:opacity-40">
                     <Upload className="h-3.5 w-3.5" />
                     {uploading ? 'Mengunggah...' : `Upload Foto (${form.photoUrls.length}/${MAX_PHOTOS})`}
+                  </button>
+                  <button type="button" onClick={() => camInputRef.current?.click()} disabled={uploading}
+                    title="Ambil foto dari kamera"
+                    className="h-10 px-3 rounded-xl border border-dashed border-pln-border text-xs text-gray-400 hover:border-pln-blue hover:text-pln-blue transition-colors flex items-center gap-1.5 disabled:opacity-40">
+                    <Camera className="h-3.5 w-3.5" /> Kamera
                   </button>
                 </>
               )}
