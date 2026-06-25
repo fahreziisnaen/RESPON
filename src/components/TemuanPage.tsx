@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { format } from 'date-fns'
-import { AlertTriangle, Plus, Trash2, Save, CheckCircle2, Loader2, Upload, Image, LayoutGrid, CloudRain, Pencil, Video, Camera, UserCheck, RotateCcw, ChevronUp, ChevronDown } from 'lucide-react'
+import { AlertTriangle, Plus, Trash2, Save, CheckCircle2, Loader2, Upload, Image, LayoutGrid, CloudRain, Pencil, Video, Camera, UserCheck, RotateCcw, ChevronUp, ChevronDown, ClipboardList, Maximize2, X } from 'lucide-react'
 import { readDraft, useFormDraft } from '../hooks/useFormDraft'
 import type { DataMaster, TemuanFormData, TemuanItem } from '../types'
 import { generateTemuan } from '../lib/templates'
@@ -65,6 +65,7 @@ export function TemuanPage({
   const [videoUploading, setVideoUploading] = useState(false)
   const [videoProgress, setVideoProgress] = useState(0)
   const [videoErr, setVideoErr] = useState('')
+  const [ketModalOpen, setKetModalOpen] = useState(false)   // modal khusus isi Keterangan (teks panjang)
   const videoInputRef = useRef<HTMLInputElement>(null)
   const videoCamRef = useRef<HTMLInputElement>(null)   // input kamera (capture) — rekam langsung
   const videoAbortRef = useRef<AbortController | null>(null)
@@ -504,6 +505,64 @@ export function TemuanPage({
             )}
           </div>
         </div>
+
+        {/* Keterangan */}
+        <div className="card-section">
+          <div className="card-section-header">
+            <div className="section-dot bg-gray-50">
+              <ClipboardList className="h-3.5 w-3.5 text-gray-400" />
+            </div>
+            <span className="text-sm font-semibold text-gray-700">Keterangan</span>
+            <span className="ml-auto text-[10px] text-gray-400">opsional</span>
+            <button type="button" onClick={() => setKetModalOpen(true)}
+              className="ml-2 inline-flex items-center gap-1 text-[11px] font-medium text-gray-500 hover:text-pln-blue transition-colors">
+              <Maximize2 className="h-3.5 w-3.5" /> Perbesar
+            </button>
+          </div>
+          <div className="card-section-body">
+            {/* Klik untuk membuka modal khusus — agar teks panjang mudah ditulis & dibaca penuh */}
+            <button type="button" onClick={() => setKetModalOpen(true)}
+              className="w-full text-left rounded-xl border border-pln-border px-3 py-2 text-sm bg-white hover:border-pln-blue/50 transition-colors min-h-[3.5rem] flex">
+              {form.keterangan
+                ? <span className="whitespace-pre-wrap break-words line-clamp-3 text-gray-700">{form.keterangan}</span>
+                : <span className="text-gray-400">Catatan tambahan… (klik untuk menulis)</span>}
+            </button>
+          </div>
+        </div>
+
+        {/* Modal khusus Keterangan — textarea besar agar teks panjang terlihat penuh */}
+        {ketModalOpen && (
+          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl flex flex-col max-h-[85vh]">
+              <div className="flex items-center justify-between px-5 py-3 border-b border-pln-border">
+                <div className="flex items-center gap-2">
+                  <ClipboardList className="h-4 w-4 text-gray-400" />
+                  <span className="text-sm font-semibold text-gray-700">Keterangan</span>
+                </div>
+                <button type="button" onClick={() => setKetModalOpen(false)}
+                  className="h-8 w-8 flex items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 transition-colors">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="p-4 flex-1 overflow-auto">
+                <textarea
+                  autoFocus
+                  value={form.keterangan}
+                  onChange={e => set({ keterangan: e.target.value })}
+                  placeholder="Tulis catatan tambahan…"
+                  className="w-full min-h-[45vh] rounded-xl border border-pln-border px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue resize-none leading-relaxed"
+                />
+              </div>
+              <div className="flex items-center justify-between px-5 py-3 border-t border-pln-border">
+                <span className="text-[11px] text-gray-400">{form.keterangan.length} karakter</span>
+                <button type="button" onClick={() => setKetModalOpen(false)}
+                  className="h-9 px-5 rounded-xl bg-pln-blue text-white text-sm font-semibold hover:bg-pln-blue-dark transition-colors">
+                  Selesai
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Save */}
         <div className="flex flex-col gap-1.5">

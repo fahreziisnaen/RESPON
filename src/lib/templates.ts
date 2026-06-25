@@ -596,6 +596,10 @@ export function generateTemuan(d: TemuanFormData): string {
     ? `\n*👤 Petugas GI :* ${d.petugasGi || '—'} | ${d.noHpPetugas || '—'}`
     : ''
 
+  const keteranganBlock = d.keterangan?.trim()
+    ? `\n\n*📝 Keterangan :*\n${d.keterangan.trim()}`
+    : ''
+
   return `${header}
 
 📅 ${dateStr}
@@ -605,7 +609,7 @@ export function generateTemuan(d: TemuanFormData): string {
 ${d.temuan.trim() || '—'}
 
 *🔧 Tindak Lanjut:*
-${tindakLanjutLines}
+${tindakLanjutLines}${keteranganBlock}
 
 *🌤️ Kondisi Cuaca :* ${d.cuaca || '—'}${petugasLine}
 

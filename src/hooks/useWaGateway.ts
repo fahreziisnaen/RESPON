@@ -70,7 +70,8 @@ export function useWaGateway(
           let ok = true
           let err: string | undefined
           for (let s = 0; s < order.length; s++) {
-            if (s > 0) await new Promise(r => setTimeout(r, 600))
+            // Jeda antar media + jitter acak (anti-deteksi pola otomatis WhatsApp).
+            if (s > 0) await new Promise(r => setTimeout(r, 900 + Math.floor(Math.random() * 500)))
             const kind = order[s]
             const cap = kind === primary ? message : ''
             let r: { success: boolean; error?: string; jobId?: string }
@@ -100,8 +101,9 @@ export function useWaGateway(
         outcomes[i] = { ...outcomes[i], result, status: result.success ? 'done' : 'error' }
         onUpdate([...outcomes])
 
+        // Jeda antar penerima + jitter (anti-ban). Throttle utama tetap di gateway (limiter).
         if (i < outcomes.length - 1) {
-          await new Promise(r => setTimeout(r, 800))
+          await new Promise(r => setTimeout(r, 1500 + Math.floor(Math.random() * 1200)))
         }
       }
 
