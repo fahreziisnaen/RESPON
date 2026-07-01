@@ -9,7 +9,7 @@ import {
 import { Input } from './ui/Input'
 import { Select } from './ui/Select'
 import { SearchableSelect } from './ui/SearchableSelect'
-import { Textarea } from './ui/Textarea'
+import { RHFExpandableTextarea } from './ui/ExpandableTextarea'
 import { Button } from './ui/Button'
 import { WhatsAppPreview } from './WhatsAppPreview'
 import { generateLaporan, toRomawi, TWO_ENDPOINT_ASSETS } from '../lib/templates'
@@ -676,12 +676,13 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
                         />
                       </div>
 
-                      <Textarea
+                      <RHFExpandableTextarea
+                        name={`sections.${secIdx}.detailAset`}
+                        control={control}
                         label="Detail Aset"
                         placeholder="Trip PMT Incoming 20kV TR Bay Trafo #2 150/22kV 60 MVA GI Rungkut"
                         required
                         error={sectionErrors?.detailAset?.message}
-                        {...register(`sections.${secIdx}.detailAset`)}
                       />
 
                       <Controller
@@ -720,13 +721,15 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
                           />
                         </div>
                       )}
-                      <Textarea
+                      <RHFExpandableTextarea
+                        name={`sections.${secIdx}.kronologi`}
+                        control={control}
                         label=""
+                        modalLabel="Kronologi Gangguan"
                         placeholder={'PMT Incoming 20kV TR Bay Trafo #2 150/22kV 60 MVA GI Rungkut Trip\n(baris berikutnya jadi bullet *)'}
                         required
                         error={sectionErrors?.kronologi?.message}
                         hint="Teks setelah 'Pukul [waktu] WIB'. Baris kedua dst menjadi bullet *."
-                        {...register(`sections.${secIdx}.kronologi`)}
                       />
                     </div>
 
@@ -829,10 +832,11 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
                               {...register(`sections.${secIdx}.indikasiSections.${indIdx}.status`)}
                             />
 
-                            <Textarea
+                            <RHFExpandableTextarea
+                              name={`sections.${secIdx}.indikasiSections.${indIdx}.indikasiList`}
+                              control={control}
                               label="Indikasi Annunciator"
                               placeholder={'NS51 Trip\nAR Lockout'}
-                              {...register(`sections.${secIdx}.indikasiSections.${indIdx}.indikasiList`)}
                             />
 
                             {/* Nomor — dari arusNominals template yang dipilih sebagai Bay */}
@@ -898,13 +902,13 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
                                       </button>
                                     )}
                                   </div>
-                                  <textarea
+                                  <RHFExpandableTextarea
+                                    name={`sections.${secIdx}.indikasiSections.${indIdx}.relayList.${relIdx}.value`}
+                                    control={control}
+                                    label=""
+                                    modalLabel="Nilai Relay Proteksi"
                                     placeholder={'Pickup N\nSBEF IN>1\nArus gangguan In: 30,22 A'}
                                     rows={3}
-                                    className="w-full rounded-xl border border-pln-border px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue bg-white resize-y"
-                                    {...register(
-                                      `sections.${secIdx}.indikasiSections.${indIdx}.relayList.${relIdx}.value`,
-                                    )}
                                   />
                                 </div>
                               ))}
@@ -957,10 +961,12 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
                         <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">
                           {num}. {label}
                         </p>
-                        <Textarea
+                        <RHFExpandableTextarea
+                          name={`sections.${secIdx}.${field}`}
+                          control={control}
                           label=""
+                          modalLabel={label}
                           placeholder={placeholder}
-                          {...register(`sections.${secIdx}.${field}` as Parameters<typeof register>[0])}
                         />
                       </div>
                     ))}
@@ -983,11 +989,12 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
           {/* Lain-Lain (BAB terakhir) */}
           <section className="card-section">
             <div className="card-section-body">
-              <Textarea
+              <RHFExpandableTextarea
+                name="lainLain"
+                control={control}
                 label="Lain-Lain (BAB terakhir)"
                 placeholder="* Nihil"
                 hint="Kosongkan untuk otomatis '* Nihil'"
-                {...register('lainLain')}
               />
             </div>
           </section>

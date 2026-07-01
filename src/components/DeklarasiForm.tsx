@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { RefreshCw, Zap, Save, CheckCircle2, Pencil, ChevronDown } from 'lucide-react'
 import { Input } from './ui/Input'
 import { Select } from './ui/Select'
-import { Textarea } from './ui/Textarea'
+import { RHFExpandableTextarea } from './ui/ExpandableTextarea'
 import { Button } from './ui/Button'
 import { WhatsAppPreview } from './WhatsAppPreview'
 import { generateDeklarasi, TWO_ENDPOINT_ASSETS } from '../lib/templates'
@@ -358,8 +358,8 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
                       <h3 className="text-sm font-semibold text-gray-800">Indikasi &amp; Relay — {dari || 'GI Dari'}</h3>
                     </div>
                     <div className="card-section-body space-y-4">
-                      <Textarea label="Indikasi" placeholder={'AR Operated\nAR Success'} {...register('indikasiDari')} />
-                      <Textarea label="Relay" placeholder={'AR Success\nLCD Fault phase R'} {...register('relayDari')} />
+                      <RHFExpandableTextarea name="indikasiDari" control={control} label="Indikasi" placeholder={'AR Operated\nAR Success'} />
+                      <RHFExpandableTextarea name="relayDari" control={control} label="Relay" placeholder={'AR Success\nLCD Fault phase R'} />
                       <Input label="Fault Location (km)" placeholder="68.41" type="number" step="0.01" {...register('flDari')} />
                     </div>
                   </section>
@@ -388,8 +388,8 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
                         <h3 className="text-sm font-semibold text-amber-700">Indikasi &amp; Relay — {ke || 'GI Ke'}</h3>
                       </div>
                       <div className="card-section-body space-y-4">
-                        <Textarea label="Indikasi" placeholder={'AR Operated\nAR Success'} {...register('indikasiKe')} />
-                        <Textarea label="Relay" placeholder={'AR Success\nLCD Fault phase R'} {...register('relayKe')} />
+                        <RHFExpandableTextarea name="indikasiKe" control={control} label="Indikasi" placeholder={'AR Operated\nAR Success'} />
+                        <RHFExpandableTextarea name="relayKe" control={control} label="Relay" placeholder={'AR Success\nLCD Fault phase R'} />
                         <Input label="Fault Location (km)" placeholder="18.75" type="number" step="0.01" {...register('flKe')} />
                       </div>
                     </section>
@@ -417,8 +417,8 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
                       error={errors.namaAset?.message}
                       {...register('namaAset')}
                     />
-                    <Textarea label="Indikasi" placeholder={'Differential Trip\nBuchholz Trip'} {...register('indikasiAset')} />
-                    <Textarea label="Relay" placeholder={'Differential Trip\nBuchholz Trip'} {...register('relayAset')} />
+                    <RHFExpandableTextarea name="indikasiAset" control={control} label="Indikasi" placeholder={'Differential Trip\nBuchholz Trip'} />
+                    <RHFExpandableTextarea name="relayAset" control={control} label="Relay" placeholder={'Differential Trip\nBuchholz Trip'} />
                     <Input label="Fault Location (km) — opsional" placeholder="Kosongkan jika tidak ada" type="number" step="0.01" {...register('flAset')} />
                   </div>
                 </section>
@@ -427,7 +427,7 @@ export const DeklarasiForm: React.FC<DeklarasiFormProps> = ({
               {/* Keterangan */}
               <section className="card-section">
                 <div className="card-section-body">
-                  <Textarea label="Keterangan / Analisa Awal" placeholder="Proses Investigasi" hint="Isi pada bagian 'Analisa awal:'" {...register('keterangan')} />
+                  <RHFExpandableTextarea name="keterangan" control={control} label="Keterangan / Analisa Awal" placeholder="Proses Investigasi" hint="Isi pada bagian 'Analisa awal:'" />
                 </div>
               </section>
 

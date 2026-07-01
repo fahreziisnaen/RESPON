@@ -4,6 +4,7 @@ import { Zap, Users, Briefcase, FileText, Save, CheckCircle2, Plus, Loader2, Tra
 import { readDraft, useFormDraft } from '../hooks/useFormDraft'
 import type { DataMaster, ManuverFormData, ManuverJenis, ManualStep, ManuverAksi, LangkahKerjaItem, GangguanRecord } from '../types'
 import { generateManuver, generatePerpanjanganWaktu } from '../lib/templates'
+import { ExpandableTextarea } from './ui/ExpandableTextarea'
 import { saveRecord, updateRecord, isConflict, resolveConflict, listGangguan, getGangguan } from '../lib/gangguan-api'
 import { uploadWithProgress } from '../lib/upload'
 import { WhatsAppPreview } from './WhatsAppPreview'
@@ -368,9 +369,10 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
             {form.jenis !== 'perpanjangan_waktu' && (
               <div>
                 <label className="field-label">Pekerjaan</label>
-                <textarea
+                <ExpandableTextarea
+                  label="Pekerjaan"
                   value={form.pekerjaan}
-                  onChange={e => set({ pekerjaan: e.target.value })}
+                  onChange={v => set({ pekerjaan: v })}
                   rows={2}
                   placeholder="Deskripsi pekerjaan yang akan dilakukan..."
                   className="field-textarea"
@@ -473,9 +475,11 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
                             </button>
                           </div>
                         </div>
-                        <input
+                        <ExpandableTextarea
+                          multiline={false}
+                          label={`Progress Pekerjaan ${idx + 1}`}
                           value={l.langkah}
-                          onChange={e => updateLangkah(l.id, { langkah: e.target.value })}
+                          onChange={v => updateLangkah(l.id, { langkah: v })}
                           placeholder={`Progress pekerjaan ${idx + 1}...`}
                           className="w-full h-8 rounded-lg border border-pln-border bg-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue/30"
                         />
@@ -771,9 +775,10 @@ export function ManuverForm({ dataMaster, gatewayOnline, gatewayConfigured, onSe
             <span className="text-sm font-semibold text-gray-700">Penutup</span>
           </div>
           <div className="card-section-body">
-            <textarea
+            <ExpandableTextarea
+              label="Penutup"
               value={form.penutup}
-              onChange={e => set({ penutup: e.target.value })}
+              onChange={v => set({ penutup: v })}
               rows={2}
               placeholder="Kalimat penutup..."
               className="field-textarea"

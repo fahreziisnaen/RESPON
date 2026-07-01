@@ -10,6 +10,7 @@ import type {
 import { BIDANG_LIST } from '../types'
 import { SearchableSelect } from './ui/SearchableSelect'
 import { generateLaporanPekerjaan } from '../lib/templates'
+import { ExpandableTextarea } from './ui/ExpandableTextarea'
 import { saveRecord, updateRecord, isConflict, resolveConflict } from '../lib/gangguan-api'
 import { uploadWithProgress } from '../lib/upload'
 import { WhatsAppPreview } from './WhatsAppPreview'
@@ -345,12 +346,13 @@ export function LaporanPekerjaanPage({
           <div className="card-section-body">
             <div>
               <label className="field-label">Nama / Judul Pekerjaan</label>
-              <textarea
+              <ExpandableTextarea
+                label="Nama / Judul Pekerjaan"
                 rows={2}
                 value={form.namaPekerjaan}
-                onChange={e => set({ namaPekerjaan: e.target.value })}
+                onChange={v => set({ namaPekerjaan: v })}
                 placeholder="Contoh: Pemeliharaan 2 Tahunan Relay Proteksi TL Bay New Porong #2 di GI Sidoarjo"
-                className="rounded-xl border border-pln-border px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors resize-none"
+                className="rounded-xl border border-pln-border px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors"
               />
             </div>
             <div>
@@ -447,9 +449,11 @@ export function LaporanPekerjaanPage({
                       )}
                     </div>
                   </div>
-                  <input
+                  <ExpandableTextarea
+                    multiline={false}
+                    label={`Progress — Langkah ${idx + 1}`}
                     value={item.pekerjaan}
-                    onChange={e => updateItem(item.id, { pekerjaan: e.target.value })}
+                    onChange={v => updateItem(item.id, { pekerjaan: v })}
                     placeholder="Nama langkah / aktivitas..."
                     className="h-9 w-full rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
                   />

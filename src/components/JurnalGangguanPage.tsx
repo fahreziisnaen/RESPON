@@ -4,6 +4,7 @@ import { Zap, MapPin, Radio, Shield, Gauge, CloudRain, Activity, Save, CheckCirc
 import { readDraft, useFormDraft } from '../hooks/useFormDraft'
 import type { DataMaster, JurnalGangguanFormData, JenisPeralatanJurnal } from '../types'
 import { generateJurnalGangguan } from '../lib/templates'
+import { ExpandableTextarea } from './ui/ExpandableTextarea'
 import { saveRecord, updateRecord, isConflict, resolveConflict } from '../lib/gangguan-api'
 import { uploadWithProgress } from '../lib/upload'
 import { WhatsAppPreview } from './WhatsAppPreview'
@@ -404,10 +405,11 @@ export function JurnalGangguanPage({
                 <label className="field-label mb-0">Indikasi Annunciator</label>
                 <span className="text-[10px] text-gray-400">1 item per baris</span>
               </div>
-              <textarea
+              <ExpandableTextarea
+                label="Indikasi Annunciator"
                 rows={3}
                 value={form.annunciator}
-                onChange={e => set({ annunciator: e.target.value })}
+                onChange={v => set({ annunciator: v })}
                 placeholder={'Measuring Protection VT MCB Failur\nProtection Disturbed'}
                 className={textareaCls}
               />
@@ -419,10 +421,11 @@ export function JurnalGangguanPage({
                 <label className="field-label mb-0">Indikasi Relay Proteksi</label>
                 <span className="text-[10px] text-gray-400">nomor = relay, - = sub-item</span>
               </div>
-              <textarea
+              <ExpandableTextarea
+                label="Indikasi Relay Proteksi"
                 rows={4}
                 value={form.relayProteksi}
-                onChange={e => set({ relayProteksi: e.target.value })}
+                onChange={v => set({ relayProteksi: v })}
                 placeholder={'1. Relay LCD\n- Fault R\n- LCD OPR\n- AR SUCC'}
                 className={textareaCls + ' font-mono text-xs'}
               />

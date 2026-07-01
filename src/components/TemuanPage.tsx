@@ -4,6 +4,7 @@ import { AlertTriangle, Plus, Trash2, Save, CheckCircle2, Loader2, Upload, Image
 import { readDraft, useFormDraft } from '../hooks/useFormDraft'
 import type { DataMaster, TemuanFormData, TemuanItem } from '../types'
 import { generateTemuan } from '../lib/templates'
+import { ExpandableTextarea } from './ui/ExpandableTextarea'
 import { saveRecord, updateRecord, isConflict, resolveConflict } from '../lib/gangguan-api'
 import { uploadWithProgress } from '../lib/upload'
 import { WhatsAppPreview } from './WhatsAppPreview'
@@ -265,12 +266,13 @@ export function TemuanPage({
             <span className="text-sm font-semibold text-gray-700">Temuan</span>
           </div>
           <div className="card-section-body">
-            <textarea
+            <ExpandableTextarea
+              label="Temuan"
               value={form.temuan}
-              onChange={e => set({ temuan: e.target.value })}
+              onChange={v => set({ temuan: v })}
               rows={4}
               placeholder="Deskripsikan temuan anomali / alarm..."
-              className="w-full rounded-xl border border-pln-border px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors resize-none"
+              className="w-full rounded-xl border border-pln-border px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
             />
           </div>
         </div>
@@ -288,11 +290,14 @@ export function TemuanPage({
               {form.tindakLanjut.map((item, idx) => (
                 <div key={item.id} className="flex items-center gap-2">
                   <span className="text-xs font-semibold text-gray-400 w-5 flex-shrink-0 text-right">{idx + 1}.</span>
-                  <input
+                  <ExpandableTextarea
+                    multiline={false}
+                    label={`Tindak Lanjut ${idx + 1}`}
                     value={item.text}
-                    onChange={e => updateItem(item.id, { text: e.target.value })}
+                    onChange={v => updateItem(item.id, { text: v })}
                     placeholder={`Langkah ${idx + 1}...`}
-                    className="flex-1 h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
+                    wrapperClassName="relative flex-1"
+                    className="w-full h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
                   />
                   <button
                     type="button"
