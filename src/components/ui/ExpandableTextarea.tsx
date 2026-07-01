@@ -33,34 +33,22 @@ export function ExpandableTextarea({
   return (
     <>
       <div className={wrapperClassName ?? 'relative'}>
-        {multiline ? (
-          <textarea
-            value={value}
-            onChange={e => onChange(e.target.value)}
-            placeholder={placeholder}
-            rows={rows}
-            disabled={disabled}
-            className={`${inlineCls} resize-none pr-9`}
-          />
-        ) : (
-          <input
-            type="text"
-            value={value}
-            onChange={e => onChange(e.target.value)}
-            placeholder={placeholder}
-            disabled={disabled}
-            className={`${inlineCls} pr-9`}
-          />
-        )}
+        {/* Klik area field → modal langsung terbuka (konsisten dgn Keterangan). Pengisian di modal. */}
         <button
           type="button"
           onClick={() => setOpen(true)}
           disabled={disabled}
           title="Perbesar"
-          className={`absolute right-1.5 ${multiline ? 'top-1.5' : 'top-1/2 -translate-y-1/2'} h-6 w-6 flex items-center justify-center rounded-lg text-gray-400 hover:text-pln-blue hover:bg-pln-blue/10 transition-colors disabled:opacity-40`}
+          className={`${inlineCls} pr-9 text-left cursor-pointer overflow-hidden flex ${multiline ? 'items-start' : 'items-center'} hover:border-pln-blue/50 disabled:opacity-40`}
+          style={multiline ? { minHeight: `${rows * 1.45 + 0.9}rem` } : undefined}
         >
-          <Maximize2 className="h-3.5 w-3.5" />
+          {value
+            ? <span className={`w-full text-gray-700 ${multiline ? 'whitespace-pre-wrap break-words line-clamp-3' : 'truncate'}`}>{value}</span>
+            : <span className="w-full truncate text-gray-400">{placeholder || 'Klik untuk mengisi…'}</span>}
         </button>
+        <span className={`pointer-events-none absolute right-2 ${multiline ? 'top-2' : 'top-1/2 -translate-y-1/2'} text-gray-400`}>
+          <Maximize2 className="h-3.5 w-3.5" />
+        </span>
       </div>
 
       {open && (
