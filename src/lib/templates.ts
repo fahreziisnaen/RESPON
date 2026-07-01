@@ -2,6 +2,9 @@ import { format, parseISO } from 'date-fns'
 import { id as idLocale } from 'date-fns/locale'
 import type { DeklarasiFormData, LaporanFormData, IndikasiSectionData, ManuverFormData, ManuverTemplate, JurnalGangguanFormData, CounterFasa, LaporanPekerjaanFormData, JurnalBebanFormData, TemuanFormData } from '../types'
 
+/** Header baku semua pesan WhatsApp RESPON (ditaruh di awal tiap format). */
+export const WA_HEADER = '*RESPON*\n_Rekap Evaluasi Sistem & Pelaporan Operasional_\n\n'
+
 export const formatIndonesianDate = (dateStr: string): string => {
   if (!dateStr) return '—'
   try {
@@ -38,9 +41,10 @@ function generateFooter(ttd: string, cc: string): string {
 }
 
 export const generateDeklarasi = (data: DeklarasiFormData): string => {
-  return TWO_ENDPOINT_ASSETS.includes(data.jenisDeklarasi)
+  const body = TWO_ENDPOINT_ASSETS.includes(data.jenisDeklarasi)
     ? generateDeklarasiPenghantar(data)
     : generateDeklarasiAset(data)
+  return WA_HEADER + body
 }
 
 function generateDeklarasiPenghantar(data: DeklarasiFormData): string {
@@ -208,7 +212,7 @@ ${penormalan}`
 
   const lainLainText = `*📝 ${toRomawi(sections.length + 1)}. Lain-Lain*\n${lainLain || '* Nihil'}`
 
-  return `*📋 Laporan Gangguan ${lokasi}*
+  return `${WA_HEADER}*📋 Laporan Gangguan ${lokasi}*
 ${formatIndonesianDate(tanggal)}
 
 ${sectionsText}
@@ -256,7 +260,7 @@ export const generateManuver = (
 
   const namaTemplate = [template.nama, data.nomorUrut].filter(Boolean).join(' ')
 
-  return `*⚡ Jurnal Manuver ${jenisLabel} ${data.gi}*
+  return `${WA_HEADER}*⚡ Jurnal Manuver ${jenisLabel} ${data.gi}*
 📅 ${dateStr}
 ${'─'.repeat(30)}
 
@@ -310,7 +314,7 @@ export const generatePerpanjanganWaktu = (d: ManuverFormData): string => {
   const ttdText = ttd.length ? ttd.map(s => `• ${s}`).join('\n') : '• —'
   const ccBlock = cc.length ? `\n\n📨 *CC :*\n${cc.map(s => `• ${s}`).join('\n')}` : ''
 
-  return `📩 *Permohonan Perpanjangan Waktu Padam*
+  return `${WA_HEADER}📩 *Permohonan Perpanjangan Waktu Padam*
 
 Yth.
 Dispatcher UP2B Jawa Timur
@@ -437,7 +441,7 @@ export function generateJurnalGangguan(d: JurnalGangguanFormData): string {
     )
   }
 
-  return lines.join('\n')
+  return WA_HEADER + lines.join('\n')
 }
 
 // ─── Laporan Pekerjaan ───────────────────────────────────────
@@ -476,7 +480,7 @@ export function generateLaporanPekerjaan(d: LaporanPekerjaanFormData): string {
     `   🏭 Piket GI: ${d.piketGi?.trim() || '—'}`,
   ].join('\n')
 
-  return `${header}
+  return `${WA_HEADER}${header}
 ${d.timestamp ? (/^\d{4}-\d{2}-\d{2}$/.test(d.timestamp) ? format(new Date(d.timestamp + 'T00:00:00'), "EEEE, d MMMM yyyy", { locale: idLocale }) : d.timestamp) : '—'}
 
 *🔧 Pekerjaan :* ${d.namaPekerjaan.trim() || '—'}
@@ -525,7 +529,7 @@ export function generateJurnalBeban(d: JurnalBebanFormData): string {
   const suhuLines = d.suhuTrafo.filter(s => s.nama.trim())
     .map(s => `${s.nama} | OTI: ${s.suhu1}°C | WTI HV: ${s.suhu2}°C | WTI LV: ${s.suhu3}°C`).join('\n')
 
-  return [
+  return WA_HEADER + [
     header,
     `📅 ${dateStr} | 🕐 Jam ${jamStr} WIB`,
     '',
@@ -600,7 +604,7 @@ export function generateTemuan(d: TemuanFormData): string {
     ? `\n\n*📝 Keterangan :*\n${d.keterangan.trim()}`
     : ''
 
-  return `${header}
+  return `${WA_HEADER}${header}
 
 📅 ${dateStr}
 🕐 Jam ${d.jam || '—'} WIB

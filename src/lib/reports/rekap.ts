@@ -4,6 +4,7 @@ import type { StatusLevel } from '../../types'
 import type { ReportComputed } from './compute'
 import { worstStatus, STATUS_LABEL } from './thresholds'
 import { fmtId } from './daily'
+import { WA_HEADER } from '../templates'
 
 const fmtDateLong = (s: string) => { try { return format(parseISO(s), 'd MMMM yyyy', { locale: idLocale }) } catch { return s } }
 
@@ -201,5 +202,5 @@ export function generateRekapDailyWaMessage(
   parts.push('Terimakasih')
   if (ultgName) parts.push(`_${ultgName}_`)
 
-  return parts.join('\n')
+  return WA_HEADER + parts.join('\n')
 }

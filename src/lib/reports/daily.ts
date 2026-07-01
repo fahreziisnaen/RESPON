@@ -5,6 +5,7 @@ import {
   DEFAULT_THRESHOLDS, classifyPenghantar, classifyKapasitor, isKapasitor,
   classifyOti, classifyWti, classifyTegangan, extractNominalKv, worstStatus, statusLabel,
 } from './thresholds'
+import { WA_HEADER } from '../templates'
 
 const fmtDateLong = (s: string) => { try { return format(parseISO(s), 'd MMMM yyyy', { locale: idLocale }) } catch { return s } }
 
@@ -264,5 +265,5 @@ export function generateDailyWaMessage(
   if (org) parts.push(`⚡ ${org}`)
   parts.push(`🏭 ${gi}`)
 
-  return parts.join('\n')
+  return WA_HEADER + parts.join('\n')
 }

@@ -14,6 +14,7 @@ import { generateNarrative } from '../lib/reports/narrative'
 import { generateRecommendations } from '../lib/reports/recommendation'
 import { generateReportPdf, generateReportPdfBlob } from '../lib/reports/pdf'
 import { generateDailyRingkasan, generateDailyWaMessage, sesiLabel, fmtJam } from '../lib/reports/daily'
+import { WA_HEADER } from '../lib/templates'
 import { waBullets } from '../lib/reports/format'
 import { uploadWithProgress } from '../lib/upload'
 import { WhatsAppPreview } from './WhatsAppPreview'
@@ -154,7 +155,7 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
         const sesi = it.records.map(rec => `_${sesiLabel(rec)}${rec.waktu ? ` ${fmtJam(rec.waktu)} WIB` : ''}:_\n${waBullets(generateDailyRingkasan(rec, it.gi, thr))}`).join('\n\n')
         return `*${it.gi}*\n${sesi}`
       }).join('\n\n')
-      return `*JURNAL BEBAN HARIAN — ${scopeName}*\n📅 ${fmtDateLong(result.tanggal)}\n\n${body}\n\n📎 Detail tabel lengkap ada pada PDF terlampir.`
+      return `${WA_HEADER}*JURNAL BEBAN HARIAN — ${scopeName}*\n📅 ${fmtDateLong(result.tanggal)}\n\n${body}\n\n📎 Detail tabel lengkap ada pada PDF terlampir.`
     }
     const head = (scope: string) =>
       `*LAPORAN BEBAN — ${scope}*\n📅 Periode ${periodeLabel}: ${from} s/d ${to}`
@@ -162,17 +163,17 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
     if (result.kind === 'per-gi') {
       const rec = result.data.recommendations
       const rekomStr = rec.length ? `\n\n*Rekomendasi:*\n${waBullets(rec)}` : ''
-      return `${head(result.gi)}\n\n*Analisa Operasional:*\n${waBullets(result.data.narrative)}${rekomStr}${footer}`
+      return `${WA_HEADER}${head(result.gi)}\n\n*Analisa Operasional:*\n${waBullets(result.data.narrative)}${rekomStr}${footer}`
     }
     if (result.kind === 'rekap') {
       const rekomStr = result.recommendations.length ? `\n\n*Rekomendasi:*\n${waBullets(result.recommendations)}` : ''
-      return `${head(`Rekap ${scopeName}`)}\n\n*Analisa Operasional:*\n${waBullets(result.narrative)}${rekomStr}${footer}`
+      return `${WA_HEADER}${head(`Rekap ${scopeName}`)}\n\n*Analisa Operasional:*\n${waBullets(result.narrative)}${rekomStr}${footer}`
     }
     const body = result.items.map(it => {
       const rekomStr = it.recommendations.length ? `\n*Rekomendasi:*\n${waBullets(it.recommendations)}` : ''
       return `*${it.gi}*\n${waBullets(it.narrative)}${rekomStr}`
     }).join('\n\n')
-    return `${head(`Detail ${scopeName}`)}\n\n*Analisa Operasional per GI:*\n${body}${footer}`
+    return `${WA_HEADER}${head(`Detail ${scopeName}`)}\n\n*Analisa Operasional per GI:*\n${body}${footer}`
   }, [result, periodeLabel, from, to, scopeName, thr])
 
   const setPeriodeAndRange = (p: ReportPeriode) => {
