@@ -200,10 +200,10 @@ export function buildFlyerHtml(p, photos = [], assets = {}, frames = []) {
   .pr-head .gc svg{width:30px;height:30px;color:#fff;}
   .pr-head h3{font-family:var(--head);font-weight:800;font-size:36px;color:#fff;letter-spacing:.4px;white-space:nowrap;}
   .pr-list{flex:1;display:flex;flex-direction:column;padding:0 28px;}
-  .pstep{display:flex;align-items:center;gap:20px;flex:1;border-bottom:1.5px solid #d3e3f1;}
+  .pstep{display:flex;align-items:center;gap:20px;flex:1;border-bottom:1.5px solid #d3e3f1;overflow:hidden;}
   .pstep:last-child{border-bottom:none;}
   .pnum{flex:none;border-radius:50%;background:var(--navy);display:flex;align-items:center;justify-content:center;font-family:var(--head);font-weight:800;color:#fff;}
-  .ptxt{flex:1;min-width:0;font-family:var(--sans);font-weight:700;color:#13556a;line-height:1.16;}
+  .ptxt{flex:1;min-width:0;font-family:var(--sans);font-weight:700;color:#13556a;line-height:1.16;word-wrap:break-word;overflow:hidden;}
   .pchk{flex:none;}
   .ppct{flex:none;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#cfe0f0;color:var(--navy);font-family:var(--head);font-weight:800;}
 
@@ -383,6 +383,14 @@ export function buildFlyerHtml(p, photos = [], assets = {}, frames = []) {
         + '</div>';
     }).join('');
 
+    // Auto-size semua ptxt agar muat dalam row height
+    requestAnimationFrame(function() {
+      list.querySelectorAll('.ptxt').forEach(function(el) {
+        var step = el.closest('.pstep');
+        if (step) fitPtxt(el, step.offsetHeight);
+      });
+    });
+
     const cardBottom = lc.offsetTop + targetH;
     const thumbs = document.getElementById('thumbs');
     if (thumbs) {
@@ -443,6 +451,20 @@ export function buildFlyerHtml(p, photos = [], assets = {}, frames = []) {
     const c = document.getElementById('canvas');
     const s = Math.min(window.innerWidth/1024, window.innerHeight/1536);
     c.style.transform = 'scale('+s+')';
+  }
+
+  // Auto-size progress text agar muat dalam row height
+  function fitPtxt(el, maxH) {
+    if (!el || maxH <= 0) return;
+    let fs = parseFloat(el.style.fontSize) || 13;
+    el.style.fontSize = fs + 'px';
+    let g = 0;
+    // small step: check if content exceeds maxH, shrink until fits or hits min
+    while (fs > 9 && el.scrollHeight > maxH && g < 80) {
+      fs = Math.max(9, fs - 0.5);
+      el.style.fontSize = fs + 'px';
+      g++;
+    }
   }
 
   // Terapkan framing (cover + zoom + geser) tiap foto sesuai data-s/x/y.
