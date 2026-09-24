@@ -291,6 +291,7 @@ export function buildFlyerHtml(p, photos = [], assets = {}, frames = []) {
           <div class="lab">PERSONIL :</div>
           <div class="pers">
             <div class="prow"><span class="av">{{AV0}}</span><span class="k">P. Pekerjaan</span><span>: ${esc(p.pPekerjaan || '-')}</span></div>
+            <div class="prow"><span class="av">{{AV3}}</span><span class="k">P. Supervisi</span><span>: ${esc(p.pSupervisi || '-')}</span></div>
             <div class="prow"><span class="av">{{AV1}}</span><span class="k">P. K3</span><span>: ${esc(p.pK3 || '-')}</span></div>
             <div class="prow"><span class="av">{{AV2}}</span><span class="k">Piket GI</span><span>: ${esc(p.piketGi || '-')}</span></div>
           </div>
@@ -352,6 +353,7 @@ export function buildFlyerHtml(p, photos = [], assets = {}, frames = []) {
   }
   document.body.innerHTML = document.body.innerHTML
     .replace('{{AV0}}', avatar('#e8392c'))
+    .replace('{{AV3}}', avatar('#f4b417'))
     .replace('{{AV1}}', avatar('#2f7fd1'))
     .replace('{{AV2}}', avatar('#f2f4f7'));
 

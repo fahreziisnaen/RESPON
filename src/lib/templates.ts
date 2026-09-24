@@ -476,6 +476,7 @@ export function generateLaporanPekerjaan(d: LaporanPekerjaanFormData): string {
 
   const personilLines = [
     `   📌 P. Pekerjaan: ${d.pPekerjaan?.trim() || '—'}`,
+    `   👔 P. Supervisi: ${d.pSupervisi?.trim() || '—'}`,
     `   🦺 P. K3: ${d.pK3?.trim() || '—'}`,
     `   🏭 Piket GI: ${d.piketGi?.trim() || '—'}`,
   ].join('\n')

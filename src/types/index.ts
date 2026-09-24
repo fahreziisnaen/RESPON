@@ -267,6 +267,7 @@ export interface LaporanPekerjaanFormData {
   nomorWP: string
   waktuLaporan: string
   pPekerjaan: string
+  pSupervisi: string
   pK3: string
   piketGi: string
   items: PekerjaanItem[]

@@ -63,7 +63,7 @@ export function LaporanPekerjaanPage({
   const defaultForm: LaporanPekerjaanFormData = {
     tipe: 'harian', uptUltg: '', bidangLaporan: '', timestamp: nowTimestamp(),
     lokasi: lockedGis?.[0] ?? '', namaPekerjaan: '', nomorWP: '', waktuLaporan: '',
-    pPekerjaan: '', pK3: '', piketGi: '', items: [makeItem()], cuaca: '',
+    pPekerjaan: '', pSupervisi: '', pK3: '', piketGi: '', items: [makeItem()], cuaca: '',
     photoUrls: [], photoGridUrl: '', videoUrl: '', keterangan: '',
   }
   const [form, setForm] = useState<LaporanPekerjaanFormData>(() =>
@@ -391,6 +391,15 @@ export function LaporanPekerjaanPage({
                 value={form.pPekerjaan}
                 onChange={e => set({ pPekerjaan: e.target.value })}
                 placeholder="Nama penanggung jawab pekerjaan"
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className="field-label">P. Supervisi</label>
+              <input
+                value={form.pSupervisi}
+                onChange={e => set({ pSupervisi: e.target.value })}
+                placeholder="Nama petugas supervisi"
                 className={inputCls}
               />
             </div>

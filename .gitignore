@@ -39,3 +39,10 @@ Thumbs.db
 # Sumber brainstorming (binari)
 RESPON.v2.pdf
 RESPON.v2.pptx
+
+# Panduan / tutorial (screenshot, pptx) — materi lokal, jangan di-commit
+panduan-screenshots/
+
+# Tool lokal (Claude Code, Playwright MCP debug snapshots)
+.claude/
+.playwright-mcp/
