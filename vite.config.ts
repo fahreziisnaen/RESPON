@@ -24,6 +24,7 @@ export default defineConfig({
       workbox: {
         // HTML is excluded from precache — served NetworkFirst instead (see runtimeCaching)
         globPatterns: ['**/*.{js,css,ico,png,svg,woff2}'],
+        navigateFallback: null,
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,

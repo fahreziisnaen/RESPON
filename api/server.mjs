@@ -1431,7 +1431,7 @@ app.get('/api/users', requireAdmin, h(async (_req, res) => {
 app.post('/api/users', requireAdmin, h(async (req, res) => {
   const {
     username, password, role,
-    full_name = '', jabatan = '', no_induk = '', no_hp = '', avatar = '', gi = '',
+    full_name = '', jabatan = '', no_induk = '', no_hp = '', avatar = '', gi = '', ultg = '',
   } = req.body ?? {}
 
   if (!username?.trim() || !password || !['superadmin', 'admin_ultg', 'admin_gi'].includes(role)) {
@@ -1440,7 +1440,7 @@ app.post('/api/users', requireAdmin, h(async (req, res) => {
   try {
     const [result] = await pool.execute(
       'INSERT INTO users (username, password_hash, role, full_name, jabatan, no_induk, no_hp, avatar, gi, ultg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [username.trim(), sha256(password), role, full_name, jabatan, no_induk, no_hp, avatar, gi, ultg ?? ''],
+      [username.trim(), sha256(password), role, full_name, jabatan, no_induk, no_hp, avatar, gi, ultg],
     )
     const [[user]] = await pool.execute(
       'SELECT id, username, role, full_name, jabatan, no_induk, no_hp, avatar, gi, ultg, created_at FROM users WHERE id = ?',
@@ -1798,11 +1798,11 @@ async function cleanupOrphanUploads() {
     const SAFE_AGE_MS = 24 * 60 * 60 * 1000 // 24 jam
 
     // Kumpulkan semua filename yang direferensikan di database
-    const [rows] = await pool.execute('SELECT data FROM gangguan WHERE data IS NOT NULL')
+    const [rows] = await pool.execute('SELECT data_json FROM gangguan WHERE data_json IS NOT NULL')
     const referenced = new Set()
     for (const row of rows) {
       try {
-        const text = typeof row.data === 'string' ? row.data : JSON.stringify(row.data)
+        const text = typeof row.data_json === 'string' ? row.data_json : JSON.stringify(row.data_json)
         const matches = text.matchAll(/\/api\/uploads\/([^"'\s]+)/g)
         for (const m of matches) referenced.add(m[1])
       } catch { /* skip malformed */ }

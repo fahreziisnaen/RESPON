@@ -18,12 +18,20 @@ export async function createUser(
   token: string,
   data: { username: string; password: string; role: string } & ProfileFields,
 ): Promise<UserRecord | { error: string }> {
-  const res = await fetch('/api/users', {
-    method: 'POST',
-    headers: headers(token),
-    body: JSON.stringify(data),
-  })
-  return res.json()
+  try {
+    const res = await fetch('/api/users', {
+      method: 'POST',
+      headers: headers(token),
+      body: JSON.stringify(data),
+    })
+    const json = await res.json().catch(() => null)
+    if (!res.ok) {
+      return { error: json?.error ?? `Gagal menyimpan user (status ${res.status})` }
+    }
+    return json ?? { error: 'Format respon tidak valid' }
+  } catch (err: any) {
+    return { error: err.message ?? 'Gagal menghubungi server' }
+  }
 }
 
 export async function updateUser(
@@ -31,21 +39,37 @@ export async function updateUser(
   id: number,
   data: { username?: string; role?: string; password?: string } & ProfileFields,
 ): Promise<UserRecord | { error: string }> {
-  const res = await fetch(`/api/users/${id}`, {
-    method: 'PUT',
-    headers: headers(token),
-    body: JSON.stringify(data),
-  })
-  return res.json()
+  try {
+    const res = await fetch(`/api/users/${id}`, {
+      method: 'PUT',
+      headers: headers(token),
+      body: JSON.stringify(data),
+    })
+    const json = await res.json().catch(() => null)
+    if (!res.ok) {
+      return { error: json?.error ?? `Gagal memperbarui user (status ${res.status})` }
+    }
+    return json ?? { error: 'Format respon tidak valid' }
+  } catch (err: any) {
+    return { error: err.message ?? 'Gagal menghubungi server' }
+  }
 }
 
 export async function deleteUser(
   token: string,
   id: number,
 ): Promise<{ ok?: boolean; error?: string }> {
-  const res = await fetch(`/api/users/${id}`, {
-    method: 'DELETE',
-    headers: { Authorization: `Bearer ${token}` },
-  })
-  return res.json()
+  try {
+    const res = await fetch(`/api/users/${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    const json = await res.json().catch(() => null)
+    if (!res.ok) {
+      return { error: json?.error ?? `Gagal menghapus user (status ${res.status})` }
+    }
+    return json ?? { ok: true }
+  } catch (err: any) {
+    return { error: err.message ?? 'Gagal menghubungi server' }
+  }
 }
