@@ -7,7 +7,10 @@ interface ModalProps {
   title: string
   children: React.ReactNode
   size?: 'sm' | 'md' | 'lg' | 'xl'
+  zIndex?: string
 }
+
+let activeModalCount = 0
 
 const sizeClasses = {
   sm: 'sm:max-w-sm',
@@ -16,17 +19,30 @@ const sizeClasses = {
   xl: 'sm:max-w-4xl',
 }
 
-export const Modal: React.FC<ModalProps> = ({ open, onClose, title, children, size = 'md' }) => {
+export const Modal: React.FC<ModalProps> = ({ open, onClose, title, children, size = 'md', zIndex }) => {
   useEffect(() => {
-    document.body.style.overflow = open ? 'hidden' : ''
-    return () => { document.body.style.overflow = '' }
+    if (open) {
+      activeModalCount++
+      document.body.style.overflow = 'hidden'
+    }
+    return () => {
+      if (open) {
+        activeModalCount = Math.max(0, activeModalCount - 1)
+        if (activeModalCount === 0) {
+          document.body.style.overflow = ''
+        }
+      }
+    }
   }, [open])
 
   if (!open) return null
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className={[
+        'fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4',
+        zIndex || 'z-50',
+      ].join(' ')}
       onClick={onClose}
     >
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
