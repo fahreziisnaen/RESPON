@@ -2,9 +2,11 @@ import React, { useState, useRef } from 'react'
 import {
   Camera, Pencil, X, Save, Loader2,
   Database, Users, Zap, Settings2, ChevronRight, LogOut,
+  ShieldCheck, ShieldAlert, KeyRound, Copy, Check, Lock, Smartphone,
 } from 'lucide-react'
 import type { AuthSession } from '../hooks/useAuth'
-import { updateUser } from '../lib/users-api'
+import { updateUser, setup2fa, enable2fa, disable2fa } from '../lib/users-api'
+import { Modal } from './ui/Modal'
 
 interface AkunPageProps {
   session: AuthSession
@@ -12,7 +14,7 @@ interface AkunPageProps {
   isAdminGi?: boolean
   gwDot: string
   onLogout: () => void
-  onPatchSession: (fields: Partial<Pick<AuthSession, 'full_name' | 'jabatan' | 'no_induk' | 'no_hp' | 'avatar'>>) => void
+  onPatchSession: (fields: Partial<Pick<AuthSession, 'full_name' | 'jabatan' | 'no_induk' | 'no_hp' | 'avatar' | 'totp_enabled'>>) => void
   onOpenDm: () => void
   onOpenUserMgmt: () => void
   onOpenManuverTemplate: () => void
@@ -46,6 +48,80 @@ export const AkunPage: React.FC<AkunPageProps> = ({
   const [saving, setSaving]             = useState(false)
   const [saveError, setSaveError]       = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
+
+  // 2FA states
+  const [show2faSetupModal, setShow2faSetupModal] = useState(false)
+  const [show2faDisableModal, setShow2faDisableModal] = useState(false)
+  const [setupLoading, setSetupLoading] = useState(false)
+  const [setupData, setSetupData] = useState<{ secret: string; qrCode: string; otpauthUri: string } | null>(null)
+  const [setupCode, setSetupCode] = useState('')
+  const [setupError, setSetupError] = useState('')
+  const [setupSubmitting, setSetupSubmitting] = useState(false)
+  const [copiedSecret, setCopiedSecret] = useState(false)
+
+  const [disablePassword, setDisablePassword] = useState('')
+  const [disableCode, setDisableCode] = useState('')
+  const [disableError, setDisableError] = useState('')
+  const [disableSubmitting, setDisableSubmitting] = useState(false)
+
+  const handleStartSetup2fa = async () => {
+    setSetupLoading(true)
+    setSetupError('')
+    setSetupCode('')
+    setCopiedSecret(false)
+    setShow2faSetupModal(true)
+    const res = await setup2fa(session.token)
+    setSetupLoading(false)
+    if ('error' in res) {
+      setSetupError(res.error)
+    } else {
+      setSetupData(res)
+    }
+  }
+
+  const handleConfirmEnable2fa = async () => {
+    if (!setupData || setupCode.trim().length !== 6) return
+    setSetupSubmitting(true)
+    setSetupError('')
+    const res = await enable2fa(session.token, setupData.secret, setupCode.trim())
+    setSetupSubmitting(false)
+    if (res.ok) {
+      onPatchSession({ totp_enabled: true })
+      setShow2faSetupModal(false)
+      setSetupData(null)
+    } else {
+      setSetupError(res.error ?? 'Gagal mengaktifkan 2FA')
+    }
+  }
+
+  const handleConfirmDisable2fa = async () => {
+    if (!disablePassword && !disableCode) {
+      setDisableError('Masukkan password atau kode 6 digit untuk konfirmasi')
+      return
+    }
+    setDisableSubmitting(true)
+    setDisableError('')
+    const res = await disable2fa(session.token, {
+      password: disablePassword.trim() || undefined,
+      code: disableCode.trim() || undefined,
+    })
+    setDisableSubmitting(false)
+    if (res.ok) {
+      onPatchSession({ totp_enabled: false })
+      setShow2faDisableModal(false)
+      setDisablePassword('')
+      setDisableCode('')
+    } else {
+      setDisableError(res.error ?? 'Gagal menonaktifkan 2FA')
+    }
+  }
+
+  const copySecretToClipboard = () => {
+    if (!setupData?.secret) return
+    navigator.clipboard.writeText(setupData.secret)
+    setCopiedSecret(true)
+    setTimeout(() => setCopiedSecret(false), 2000)
+  }
 
   const nameStr  = session.full_name?.trim() || session.username || ''
   const initials = nameStr.includes(' ')
@@ -230,6 +306,60 @@ export const AkunPage: React.FC<AkunPageProps> = ({
         )}
       </div>
 
+      {/* 2FA Card */}
+      <div className="bg-white rounded-2xl border border-pln-border shadow-card overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-pln-border">
+          <div className="flex items-center gap-2">
+            <KeyRound className="h-4 w-4 text-pln-blue" />
+            <span className="text-xs font-semibold text-gray-700">Verifikasi Dua Langkah (2FA / TOTP)</span>
+          </div>
+          <span className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
+            session.totp_enabled
+              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+              : 'bg-gray-100 text-gray-600 border-gray-200'
+          }`}>
+            {session.totp_enabled ? (
+              <><ShieldCheck className="h-3 w-3 text-emerald-600" /> Aktif</>
+            ) : (
+              <><ShieldAlert className="h-3 w-3 text-gray-400" /> Belum Aktif</>
+            )}
+          </span>
+        </div>
+
+        <div className="p-4 space-y-3">
+          <p className="text-xs text-gray-600 leading-relaxed">
+            {session.totp_enabled
+              ? 'Akun Anda terlindungi dengan kode 6-digit dari aplikasi Authenticator (Google atau Microsoft Authenticator) saat masuk.'
+              : 'Tingkatkan keamanan akun Anda dengan verifikasi dua langkah menggunakan aplikasi Google Authenticator atau Microsoft Authenticator di HP.'}
+          </p>
+
+          <div className="pt-1">
+            {session.totp_enabled ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setDisablePassword('')
+                  setDisableCode('')
+                  setDisableError('')
+                  setShow2faDisableModal(true)
+                }}
+                className="w-full h-9 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold transition-colors flex items-center justify-center gap-1.5"
+              >
+                <Lock className="h-3.5 w-3.5" /> Nonaktifkan 2FA
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleStartSetup2fa}
+                className="w-full h-9 rounded-xl bg-pln-blue hover:bg-pln-blue-dark text-white text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 shadow-blue"
+              >
+                <Smartphone className="h-3.5 w-3.5" /> Aktifkan 2FA (TOTP)
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
       {/* Admin shortcuts */}
       {isAdmin && (
         <div className="bg-white rounded-2xl border border-pln-border shadow-card overflow-hidden">
@@ -259,6 +389,175 @@ export const AkunPage: React.FC<AkunPageProps> = ({
         <LogOut className="h-4 w-4" />
         Keluar dari Sistem
       </button>
+
+      {/* Modal Setup 2FA */}
+      <Modal
+        open={show2faSetupModal}
+        onClose={() => setShow2faSetupModal(false)}
+        title="Aktivasi 2FA (Google Authenticator)"
+      >
+        <div className="space-y-4 text-sm text-gray-700">
+          {setupLoading ? (
+            <div className="py-12 flex flex-col items-center justify-center gap-3 text-gray-400">
+              <Loader2 className="h-8 w-8 animate-spin text-pln-blue" />
+              <p className="text-xs">Menyiapkan konfigurasi 2FA...</p>
+            </div>
+          ) : setupError && !setupData ? (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs">
+              {setupError}
+            </div>
+          ) : setupData ? (
+            <>
+              {setupError && (
+                <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs">
+                  {setupError}
+                </div>
+              )}
+
+              {/* Step 1 */}
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-gray-800 flex items-center gap-1.5">
+                  <span className="h-5 w-5 rounded-full bg-pln-blue text-white inline-flex items-center justify-center text-[11px]">1</span>
+                  Pindai QR Code dengan Aplikasi Authenticator
+                </p>
+                <p className="text-xs text-gray-500 leading-relaxed">
+                  Buka <strong>Google Authenticator</strong>, <strong>Microsoft Authenticator</strong>, atau aplikasi TOTP pilihan Anda di smartphone, lalu pilih <em>Pindai QR Code</em>.
+                </p>
+
+                <div className="flex justify-center p-3 bg-slate-50 rounded-2xl border border-slate-200">
+                  <img
+                    src={setupData.qrCode}
+                    alt="QR Code TOTP"
+                    className="w-48 h-48 rounded-xl bg-white p-2 shadow-sm border border-gray-100"
+                  />
+                </div>
+
+                <div className="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-1">
+                  <p className="text-[11px] text-gray-500">Atau masukkan Kunci Rahasia secara manual:</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-bold text-pln-navy tracking-wider select-all break-all">
+                      {setupData.secret}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={copySecretToClipboard}
+                      className="flex-shrink-0 h-7 px-2.5 rounded-lg border border-pln-border bg-white text-gray-600 hover:text-pln-blue text-xs font-semibold flex items-center gap-1 transition-colors"
+                    >
+                      {copiedSecret ? <><Check className="h-3 w-3 text-emerald-600" /> Tersalin</> : <><Copy className="h-3 w-3" /> Salin</>}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Step 2 */}
+              <div className="space-y-2 pt-2 border-t border-slate-200">
+                <p className="text-xs font-bold text-gray-800 flex items-center gap-1.5">
+                  <span className="h-5 w-5 rounded-full bg-pln-blue text-white inline-flex items-center justify-center text-[11px]">2</span>
+                  Masukkan Kode 6-Digit dari Aplikasi
+                </p>
+                <p className="text-xs text-gray-500">
+                  Ketik 6 digit angka yang muncul di aplikasi Authenticator untuk memverifikasi:
+                </p>
+
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={6}
+                  placeholder="000000"
+                  value={setupCode}
+                  onChange={e => setSetupCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
+                  className="w-full h-11 text-center font-mono text-xl tracking-[0.25em] font-bold rounded-xl border border-pln-border bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors"
+                />
+
+                <div className="flex gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShow2faSetupModal(false)}
+                    disabled={setupSubmitting}
+                    className="flex-1 h-10 rounded-xl border border-pln-border text-xs font-semibold text-gray-600 hover:bg-slate-50 transition-colors"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleConfirmEnable2fa}
+                    disabled={setupSubmitting || setupCode.trim().length !== 6}
+                    className="flex-1 h-10 rounded-xl bg-pln-blue hover:bg-pln-blue-dark text-white text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-blue"
+                  >
+                    {setupSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <><ShieldCheck className="h-4 w-4" /> Verifikasi &amp; Aktifkan</>}
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : null}
+        </div>
+      </Modal>
+
+      {/* Modal Disable 2FA */}
+      <Modal
+        open={show2faDisableModal}
+        onClose={() => setShow2faDisableModal(false)}
+        title="Nonaktifkan 2FA"
+      >
+        <div className="space-y-4 text-sm text-gray-700">
+          <p className="text-xs text-gray-600 leading-relaxed">
+            Untuk menonaktifkan 2FA, masukkan <strong>Password akun</strong> atau <strong>Kode 6-digit saat ini</strong> dari aplikasi Authenticator sebagai konfirmasi keamanan:
+          </p>
+
+          {disableError && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs">
+              {disableError}
+            </div>
+          )}
+
+          <div>
+            <label className="field-label">Password Akun</label>
+            <input
+              type="password"
+              placeholder="Masukkan password Anda"
+              value={disablePassword}
+              onChange={e => setDisablePassword(e.target.value)}
+              className="field-input"
+            />
+          </div>
+
+          <div className="text-center text-xs text-gray-400 font-semibold">— ATAU —</div>
+
+          <div>
+            <label className="field-label">Kode 6-Digit Authenticator</label>
+            <input
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={6}
+              placeholder="Contoh: 123456"
+              value={disableCode}
+              onChange={e => setDisableCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
+              className="field-input font-mono text-center tracking-widest"
+            />
+          </div>
+
+          <div className="flex gap-2 pt-2 border-t border-slate-200">
+            <button
+              type="button"
+              onClick={() => setShow2faDisableModal(false)}
+              disabled={disableSubmitting}
+              className="flex-1 h-10 rounded-xl border border-pln-border text-xs font-semibold text-gray-600 hover:bg-slate-50 transition-colors"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmDisable2fa}
+              disabled={disableSubmitting || (!disablePassword && !disableCode)}
+              className="flex-1 h-10 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-sm"
+            >
+              {disableSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Lock className="h-4 w-4" /> Konfirmasi Nonaktifkan</>}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   )
 }

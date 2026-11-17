@@ -270,7 +270,8 @@ Cek tipe / build produksi: `npm run build` (tsc + vite). Cek backend: `node --ch
 - **Session** di tabel `sessions`; token Bearer di setiap request API.
 - **Remember me** 30 hari (`localStorage`); tanpa: 8 jam (`sessionStorage`).
 - **Brute-force protection**: 5 gagal → lock 30 detik.
-- Password sebagai **SHA-256** hash. Semua endpoint perlu `Authorization: Bearer <token>` kecuali `/api/auth/login` & `/api/health`.
+- Password sebagai **SHA-256** hash. Semua endpoint perlu `Authorization: Bearer <token>` kecuali `/api/auth/login`, `/api/auth/login-2fa`, & `/api/health`.
+- **2FA / Two-Factor Authentication (TOTP)**: User dapat mengaktifkan 2FA secara mandiri di menu Profil/Akun dengan memindai QR Code via Google Authenticator atau Microsoft Authenticator (RFC 6238). Superadmin dapat me-reset 2FA pengguna dari Manajemen User jika perangkat hilang.
 
 ---
 

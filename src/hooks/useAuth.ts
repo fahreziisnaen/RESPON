@@ -16,6 +16,7 @@ export interface AuthSession {
   gi:        string
   ultg:      string
   subordinateGis?: string
+  totp_enabled?: boolean
 }
 
 const SESSION_KEY = 'pln_auth_v2'
@@ -52,7 +53,7 @@ export function useAuth() {
   const isAdmin = session?.role === 'superadmin'
   const isAdminGi = session?.role === 'admin_gi'
 
-  const login = useCallback(async (username: string, password: string, remember: boolean) => {
+  const login = useCallback(async (username: string, password: string, remember: boolean): Promise<boolean | { require2fa: true; tempToken: string; username: string }> => {
     setLoading(true)
     setError('')
     try {
@@ -64,6 +65,36 @@ export function useAuth() {
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         setError(data.error ?? 'Login gagal')
+        return false
+      }
+      if (data.require2fa) {
+        return { require2fa: true, tempToken: data.tempToken, username: data.username }
+      }
+      const s = data as AuthSession
+      const store = remember ? localStorage : sessionStorage
+      store.setItem(SESSION_KEY, JSON.stringify(s))
+      setSession(s)
+      return true
+    } catch {
+      setError('Tidak dapat terhubung ke server')
+      return false
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  const login2fa = useCallback(async (tempToken: string, code: string, remember: boolean): Promise<boolean> => {
+    setLoading(true)
+    setError('')
+    try {
+      const res = await fetch('/api/auth/login-2fa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tempToken, code, remember }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setError(data.error ?? 'Verifikasi 2FA gagal')
         return false
       }
       const s = data as AuthSession
@@ -92,7 +123,7 @@ export function useAuth() {
     setError('')
   }, [session?.token])
 
-  const patchSession = useCallback((fields: Partial<Pick<AuthSession, 'full_name' | 'jabatan' | 'no_induk' | 'no_hp' | 'avatar'>>) => {
+  const patchSession = useCallback((fields: Partial<Pick<AuthSession, 'full_name' | 'jabatan' | 'no_induk' | 'no_hp' | 'avatar' | 'totp_enabled'>>) => {
     setSession(prev => {
       if (!prev) return prev
       const updated = { ...prev, ...fields }
@@ -103,5 +134,5 @@ export function useAuth() {
     })
   }, [])
 
-  return { isAuthenticated, isAdmin, isAdminGi, session, error, loading, login, logout, setError, patchSession }
+  return { isAuthenticated, isAdmin, isAdminGi, session, error, loading, login, login2fa, logout, setError, patchSession }
 }

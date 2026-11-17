@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import {
   Plus, Pencil, Trash2, Check, Eye, EyeOff, Users,
-  RefreshCw, ShieldCheck, User, Phone, Hash, Briefcase, Camera, Search, X,
+  RefreshCw, ShieldCheck, User, Phone, Hash, Briefcase, Camera, Search, X, RotateCcw,
 } from 'lucide-react'
 
 function resizeImage(file: File, maxSize = 200): Promise<string> {
@@ -20,7 +20,7 @@ function resizeImage(file: File, maxSize = 200): Promise<string> {
   })
 }
 
-import { listUsers, createUser, updateUser, deleteUser } from '../lib/users-api'
+import { listUsers, createUser, updateUser, deleteUser, resetUser2fa } from '../lib/users-api'
 import { SearchableSelect } from './ui/SearchableSelect'
 import type { UserRecord, UserRole } from '../types'
 import { useSettings } from '../hooks/useSettings'
@@ -188,6 +188,19 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
     setDeleting(false)
     if (result.error) { setFormError(result.error); return }
     setDeleteConfirmId(null); refresh()
+  }
+
+  const [resetting2fa, setResetting2fa] = useState(false)
+  const handleReset2fa = async (userId: number) => {
+    if (!window.confirm('Reset 2FA untuk pengguna ini? Pengguna tidak lagi diminta kode TOTP saat login.')) return
+    setResetting2fa(true)
+    const res = await resetUser2fa(token, userId)
+    setResetting2fa(false)
+    if (res.ok) {
+      refresh()
+    } else {
+      setFormError(res.error || 'Gagal me-reset 2FA')
+    }
   }
 
   const inputCls  = 'h-10 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue transition-colors w-full'
@@ -510,6 +523,11 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                       {u.full_name && <span className="text-[11px] text-gray-400">@{u.username}</span>}
                       {isSelf && <span className="text-[10px] text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded-full">Anda</span>}
                       <RoleBadge role={u.role} />
+                      {u.totp_enabled && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200" title="Verifikasi 2FA Aktif">
+                          <ShieldCheck className="h-2.5 w-2.5 text-emerald-600" /> 2FA
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-center gap-3 mt-0.5 flex-wrap">
                       {u.jabatan && (
@@ -670,6 +688,24 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                         {showEditPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
                     </div>
+
+                    {u.totp_enabled && (
+                      <div className="flex items-center justify-between p-2.5 rounded-xl bg-amber-100/60 border border-amber-200 text-xs">
+                        <div className="flex items-center gap-2">
+                          <ShieldCheck className="h-4 w-4 text-emerald-600 flex-shrink-0" />
+                          <span className="text-gray-700 font-medium">Autentikasi Dua Langkah (2FA) Aktif</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleReset2fa(u.id)}
+                          disabled={resetting2fa}
+                          className="px-2.5 py-1 rounded-lg border border-red-300 bg-white text-red-600 hover:bg-red-50 font-semibold text-xs transition-colors flex items-center gap-1 shadow-xs"
+                        >
+                          {resetting2fa ? <RefreshCw className="h-3 w-3 animate-spin" /> : <RotateCcw className="h-3 w-3" />}
+                          Reset 2FA
+                        </button>
+                      </div>
+                    )}
 
                     <div className="border-t border-amber-100 pt-3 space-y-3">
                       <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Informasi Profil</p>

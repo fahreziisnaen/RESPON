@@ -73,3 +73,72 @@ export async function deleteUser(
     return { error: err.message ?? 'Gagal menghubungi server' }
   }
 }
+
+// ── 2FA APIs ──────────────────────────────────────────────────
+export async function setup2fa(token: string): Promise<{ secret: string; qrCode: string; otpauthUri: string } | { error: string }> {
+  try {
+    const res = await fetch('/api/auth/2fa/setup', {
+      method: 'POST',
+      headers: headers(token),
+    })
+    const json = await res.json().catch(() => null)
+    if (!res.ok) return { error: json?.error ?? 'Gagal membuat QR Code 2FA' }
+    return json
+  } catch (err: any) {
+    return { error: err.message ?? 'Gagal menghubungi server' }
+  }
+}
+
+export async function enable2fa(
+  token: string,
+  secret: string,
+  code: string,
+): Promise<{ ok: boolean; message?: string; error?: string }> {
+  try {
+    const res = await fetch('/api/auth/2fa/enable', {
+      method: 'POST',
+      headers: headers(token),
+      body: JSON.stringify({ secret, code }),
+    })
+    const json = await res.json().catch(() => null)
+    if (!res.ok) return { ok: false, error: json?.error ?? 'Gagal mengaktifkan 2FA' }
+    return { ok: true, message: json?.message }
+  } catch (err: any) {
+    return { ok: false, error: err.message ?? 'Gagal menghubungi server' }
+  }
+}
+
+export async function disable2fa(
+  token: string,
+  data: { password?: string; code?: string },
+): Promise<{ ok: boolean; message?: string; error?: string }> {
+  try {
+    const res = await fetch('/api/auth/2fa/disable', {
+      method: 'POST',
+      headers: headers(token),
+      body: JSON.stringify(data),
+    })
+    const json = await res.json().catch(() => null)
+    if (!res.ok) return { ok: false, error: json?.error ?? 'Gagal menonaktifkan 2FA' }
+    return { ok: true, message: json?.message }
+  } catch (err: any) {
+    return { ok: false, error: err.message ?? 'Gagal menghubungi server' }
+  }
+}
+
+export async function resetUser2fa(
+  token: string,
+  userId: number,
+): Promise<{ ok: boolean; message?: string; error?: string }> {
+  try {
+    const res = await fetch(`/api/users/${userId}/reset-2fa`, {
+      method: 'POST',
+      headers: headers(token),
+    })
+    const json = await res.json().catch(() => null)
+    if (!res.ok) return { ok: false, error: json?.error ?? 'Gagal me-reset 2FA pengguna' }
+    return { ok: true, message: json?.message }
+  } catch (err: any) {
+    return { ok: false, error: err.message ?? 'Gagal menghubungi server' }
+  }
+}

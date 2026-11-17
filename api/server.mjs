@@ -2,7 +2,8 @@ import express          from 'express'
 import mysql            from 'mysql2/promise'
 import multer           from 'multer'
 import puppeteer        from 'puppeteer-core'
-import { createHash, randomUUID } from 'crypto'
+import QRCode           from 'qrcode'
+import { createHash, randomUUID, createHmac, randomBytes } from 'crypto'
 import { dirname, join, extname } from 'path'
 import { fileURLToPath }  from 'url'
 import { mkdirSync, existsSync, unlink, readdirSync, statSync, writeFileSync, readFileSync, mkdtempSync, rmSync } from 'fs'
@@ -50,6 +51,69 @@ function gatewayBase(url) {
 
 // Wraps async route handlers so Express receives thrown errors
 const h = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next)
+
+// ── TOTP / 2FA Helpers (RFC 6238 / RFC 4226) ───────────────────
+const B32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+
+function base32Encode(buffer) {
+  let bits = 0, value = 0, output = ''
+  for (let i = 0; i < buffer.length; i++) {
+    value = (value << 8) | buffer[i]
+    bits += 8
+    while (bits >= 5) {
+      output += B32_ALPHABET[(value >>> (bits - 5)) & 31]
+      bits -= 5
+    }
+  }
+  if (bits > 0) output += B32_ALPHABET[(value << (5 - bits)) & 31]
+  return output
+}
+
+function base32Decode(str) {
+  const clean = String(str).toUpperCase().replace(/=+$/, '').replace(/[^A-Z2-7]/g, '')
+  let bits = 0, value = 0
+  const out = []
+  for (let i = 0; i < clean.length; i++) {
+    const idx = B32_ALPHABET.indexOf(clean[i])
+    if (idx === -1) continue
+    value = (value << 5) | idx
+    bits += 5
+    if (bits >= 8) {
+      out.push((value >>> (bits - 8)) & 255)
+      bits -= 8
+    }
+  }
+  return Buffer.from(out)
+}
+
+function generateTotpSecret(length = 20) {
+  return base32Encode(randomBytes(length))
+}
+
+function generateTotp(secret, step = Math.floor(Date.now() / 1000 / 30)) {
+  const key = base32Decode(secret)
+  const buf = Buffer.alloc(8)
+  buf.writeBigInt64BE(BigInt(step))
+  const hmac = createHmac('sha1', key).update(buf).digest()
+  const offset = hmac[hmac.length - 1] & 0x0f
+  const code = (hmac.readUInt32BE(offset) & 0x7fffffff) % 1000000
+  return code.toString().padStart(6, '0')
+}
+
+function verifyTotp(code, secret, window = 1) {
+  if (!code || !secret) return false
+  const clean = String(code).trim().replace(/\s+/g, '')
+  if (clean.length !== 6) return false
+  const currentStep = Math.floor(Date.now() / 1000 / 30)
+  for (let i = -window; i <= window; i++) {
+    if (generateTotp(secret, currentStep + i) === clean) return true
+  }
+  return false
+}
+
+function getOtpauthUri(secret, accountName, issuer = 'RESPON') {
+  return `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(accountName)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`
+}
 
 // ── Multer ────────────────────────────────────────────────────
 const storage = multer.diskStorage({
@@ -168,7 +232,19 @@ async function initDB() {
     await addColumnIfMissing('users', 'gi',         "VARCHAR(500) NOT NULL DEFAULT ''")
     await addColumnIfMissing('users', 'ultg',       "VARCHAR(500) NOT NULL DEFAULT ''")
     await addColumnIfMissing('users', 'created_at', 'DATETIME DEFAULT NOW()')
+    await addColumnIfMissing('users', 'totp_secret',  'VARCHAR(64) NULL DEFAULT NULL')
+    await addColumnIfMissing('users', 'totp_enabled', 'TINYINT NOT NULL DEFAULT 0')
     await addColumnIfMissing('sessions', 'role',    "VARCHAR(20) NOT NULL DEFAULT 'admin_ultg'")
+
+    // Tabel token sementara untuk login 2FA (TTL 5 menit)
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS temp_2fa_tokens (
+        token      VARCHAR(36) PRIMARY KEY,
+        user_id    INT NOT NULL,
+        expires_at BIGINT NOT NULL,
+        remember   TINYINT NOT NULL DEFAULT 0
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `)
 
     // wa_sent_log: rincian per item kiriman (flyer/pesan/pdf/mp4) agar bisa ditarik satu-satu.
     // JSON: [{ jobId, kind, revoked }]. Baris lama tanpa parts → ditarik sebagai satu kesatuan.
@@ -489,12 +565,13 @@ async function authenticate(req, res) {
   if (!token) { res.status(401).json({ error: 'Unauthorized' }); return null }
 
   const [[session]] = await pool.execute(
-    `SELECT s.user_id, s.role, u.username, u.gi, u.ultg
+    `SELECT s.user_id, s.role, u.username, u.gi, u.ultg, u.totp_enabled
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token = ? AND s.expires_at > ?`,
     [token, Date.now()],
   )
   if (!session) { res.status(401).json({ error: 'Session expired atau tidak valid' }); return null }
+  session.totp_enabled = Boolean(session.totp_enabled)
   session.subordinateGis = await getSubordinateGis(session.role, session.ultg)
   return session
 }
@@ -837,6 +914,21 @@ app.post('/api/auth/login', h(async (req, res) => {
   )
   if (!user) return res.status(401).json({ error: 'Username atau password salah' })
 
+  // Jika 2FA aktif untuk user ini, terbitkan tempToken untuk verifikasi TOTP
+  if (user.totp_enabled && user.totp_secret) {
+    const tempToken = randomUUID()
+    const expiresAt = Date.now() + 5 * 60 * 1000 // Berlaku 5 menit
+    await pool.execute(
+      'INSERT INTO temp_2fa_tokens (token, user_id, expires_at, remember) VALUES (?, ?, ?, ?)',
+      [tempToken, user.id, expiresAt, remember ? 1 : 0],
+    )
+    return res.json({
+      require2fa: true,
+      tempToken,
+      username: user.username,
+    })
+  }
+
   const token     = randomUUID()
   const ttl       = remember ? 30 * 24 * 60 * 60 * 1000 : 8 * 60 * 60 * 1000
   const expiresAt = Date.now() + ttl
@@ -858,8 +950,112 @@ app.post('/api/auth/login', h(async (req, res) => {
     avatar:    user.avatar ?? '',
     gi:        user.gi,
     ultg:      user.ultg,
+    totp_enabled: Boolean(user.totp_enabled),
     subordinateGis: await getSubordinateGis(user.role, user.ultg),
   })
+}))
+
+// ── Verifikasi 2FA saat Login ─────────────────────────────────
+app.post('/api/auth/login-2fa', h(async (req, res) => {
+  const { tempToken, code } = req.body ?? {}
+  if (!tempToken || !code) {
+    return res.status(400).json({ error: 'Kode 2FA wajib diisi' })
+  }
+
+  const [[tempRow]] = await pool.execute(
+    'SELECT user_id, expires_at, remember FROM temp_2fa_tokens WHERE token = ?',
+    [tempToken],
+  )
+  if (!tempRow || Date.now() > tempRow.expires_at) {
+    if (tempRow) await pool.execute('DELETE FROM temp_2fa_tokens WHERE token = ?', [tempToken])
+    return res.status(401).json({ error: 'Sesi verifikasi kadaluarsa. Silakan login kembali.' })
+  }
+
+  const [[user]] = await pool.execute('SELECT * FROM users WHERE id = ?', [tempRow.user_id])
+  if (!user || !user.totp_enabled || !user.totp_secret) {
+    return res.status(400).json({ error: '2FA tidak aktif untuk akun ini' })
+  }
+
+  const isValid = verifyTotp(code, user.totp_secret)
+  if (!isValid) {
+    return res.status(401).json({ error: 'Kode TOTP salah atau telah kadaluarsa' })
+  }
+
+  await pool.execute('DELETE FROM temp_2fa_tokens WHERE token = ?', [tempToken])
+
+  const token     = randomUUID()
+  const ttl       = tempRow.remember ? 30 * 24 * 60 * 60 * 1000 : 8 * 60 * 60 * 1000
+  const expiresAt = Date.now() + ttl
+
+  await pool.execute(
+    'INSERT INTO sessions (token, user_id, role, expires_at) VALUES (?, ?, ?, ?)',
+    [token, user.id, user.role, expiresAt],
+  )
+
+  res.json({
+    token, expiresAt,
+    userId:    user.id,
+    username:  user.username,
+    role:      user.role,
+    full_name: user.full_name,
+    jabatan:   user.jabatan,
+    no_induk:  user.no_induk,
+    no_hp:     user.no_hp,
+    avatar:    user.avatar ?? '',
+    gi:        user.gi,
+    ultg:      user.ultg,
+    totp_enabled: true,
+    subordinateGis: await getSubordinateGis(user.role, user.ultg),
+  })
+}))
+
+// ── 2FA Self-Service (Setup, Enable, Disable) ─────────────────
+app.post('/api/auth/2fa/setup', requireAnyAuth, h(async (req, res) => {
+  const session = req.authSession
+  const secret = generateTotpSecret(20)
+  const otpauthUri = getOtpauthUri(secret, session.username, 'RESPON PLN')
+  const qrCode = await QRCode.toDataURL(otpauthUri, { width: 256, margin: 2 })
+  res.json({ secret, qrCode, otpauthUri })
+}))
+
+app.post('/api/auth/2fa/enable', requireAnyAuth, h(async (req, res) => {
+  const session = req.authSession
+  const { secret, code } = req.body ?? {}
+  if (!secret || !code) {
+    return res.status(400).json({ error: 'Secret dan kode TOTP wajib diisi' })
+  }
+  if (!verifyTotp(code, secret)) {
+    return res.status(400).json({ error: 'Kode verifikasi tidak valid. Pastikan jam pada perangkat Anda sinkron.' })
+  }
+  await pool.execute(
+    'UPDATE users SET totp_secret = ?, totp_enabled = 1 WHERE id = ?',
+    [secret, session.user_id],
+  )
+  res.json({ ok: true, message: '2FA berhasil diaktifkan' })
+}))
+
+app.post('/api/auth/2fa/disable', requireAnyAuth, h(async (req, res) => {
+  const session = req.authSession
+  const { password, code } = req.body ?? {}
+  const [[user]] = await pool.execute('SELECT password_hash, totp_secret FROM users WHERE id = ?', [session.user_id])
+  if (!user) return res.status(404).json({ error: 'User tidak ditemukan' })
+
+  let verified = false
+  if (password && sha256(password) === user.password_hash) {
+    verified = true
+  } else if (code && user.totp_secret && verifyTotp(code, user.totp_secret)) {
+    verified = true
+  }
+
+  if (!verified) {
+    return res.status(400).json({ error: 'Password atau kode 2FA tidak sesuai untuk konfirmasi' })
+  }
+
+  await pool.execute(
+    'UPDATE users SET totp_secret = NULL, totp_enabled = 0 WHERE id = ?',
+    [session.user_id],
+  )
+  res.json({ ok: true, message: '2FA berhasil dinonaktifkan' })
 }))
 
 app.post('/api/auth/logout', h(async (req, res) => {
@@ -1423,9 +1619,9 @@ app.get('/api/reports/beban', requireAnyAuth, h(async (req, res) => {
 // ── User Management (admin only) ──────────────────────────────
 app.get('/api/users', requireAdmin, h(async (_req, res) => {
   const [rows] = await pool.execute(
-    'SELECT id, username, role, full_name, jabatan, no_induk, no_hp, avatar, gi, ultg, created_at FROM users ORDER BY id',
+    'SELECT id, username, role, full_name, jabatan, no_induk, no_hp, avatar, gi, ultg, totp_enabled, created_at FROM users ORDER BY id',
   )
-  res.json(rows)
+  res.json(rows.map(r => ({ ...r, totp_enabled: Boolean(r.totp_enabled) })))
 }))
 
 app.post('/api/users', requireAdmin, h(async (req, res) => {
@@ -1443,10 +1639,10 @@ app.post('/api/users', requireAdmin, h(async (req, res) => {
       [username.trim(), sha256(password), role, full_name, jabatan, no_induk, no_hp, avatar, gi, ultg],
     )
     const [[user]] = await pool.execute(
-      'SELECT id, username, role, full_name, jabatan, no_induk, no_hp, avatar, gi, ultg, created_at FROM users WHERE id = ?',
+      'SELECT id, username, role, full_name, jabatan, no_induk, no_hp, avatar, gi, ultg, totp_enabled, created_at FROM users WHERE id = ?',
       [result.insertId],
     )
-    res.status(201).json(user)
+    res.status(201).json({ ...user, totp_enabled: Boolean(user.totp_enabled) })
   } catch (e) {
     if (e.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Username sudah digunakan' })
     throw e
@@ -1490,10 +1686,18 @@ app.put('/api/users/:id', requireAdmin, h(async (req, res) => {
   }
 
   const [[updated]] = await pool.execute(
-    'SELECT id, username, role, full_name, jabatan, no_induk, no_hp, avatar, gi, ultg, created_at FROM users WHERE id = ?',
+    'SELECT id, username, role, full_name, jabatan, no_induk, no_hp, avatar, gi, ultg, totp_enabled, created_at FROM users WHERE id = ?',
     [req.params.id],
   )
-  res.json(updated)
+  res.json({ ...updated, totp_enabled: Boolean(updated.totp_enabled) })
+}))
+
+app.post('/api/users/:id/reset-2fa', requireAdmin, h(async (req, res) => {
+  await pool.execute(
+    'UPDATE users SET totp_secret = NULL, totp_enabled = 0 WHERE id = ?',
+    [req.params.id],
+  )
+  res.json({ ok: true, message: '2FA berhasil di-reset' })
 }))
 
 app.delete('/api/users/:id', requireAdmin, h(async (req, res) => {

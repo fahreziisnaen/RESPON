@@ -71,7 +71,7 @@ const NAV_ITEMS: { id: PageType; label: string; icon: React.ElementType }[] = [
 type RecentItem = { id: number; jenis_deklarasi: string; tanggal: string; waktu: string; lokasi: string; jenis_gangguan: string }
 
 export default function App() {
-  const { isAuthenticated, isAdmin, isAdminGi, session, error: authError, loading: authLoading, login, logout, setError: setAuthError, patchSession } = useAuth()
+  const { isAuthenticated, isAdmin, isAdminGi, session, error: authError, loading: authLoading, login, login2fa, logout, setError: setAuthError, patchSession } = useAuth()
   const { gatewayConfig, recipients, dataMaster, syncError, clearSyncError, updateGatewayConfig, updateRecipients, updateDataMaster } = useSettings(session?.token)
   const giList   = isAdminGi && session?.gi   ? session.gi.split(',').map(s => s.trim()).filter(Boolean)   : undefined
   const ultgList = !isAdmin && !isAdminGi && session?.ultg ? session.ultg.split(',').map(s => s.trim()).filter(Boolean) : undefined
@@ -248,7 +248,7 @@ export default function App() {
   )
 
   if (!isAuthenticated) {
-    return <LoginPage error={authError} loading={authLoading} onLogin={login} onClearError={() => setAuthError('')} />
+    return <LoginPage error={authError} loading={authLoading} onLogin={login} onLogin2fa={login2fa} onClearError={() => setAuthError('')} />
   }
 
   const isDashboard = currentPage === 'dashboard'

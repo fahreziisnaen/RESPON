@@ -351,6 +351,7 @@ export interface UserRecord {
   avatar:    string
   gi:        string
   ultg:      string
+  totp_enabled?: boolean
   created_at: string
 }
 
