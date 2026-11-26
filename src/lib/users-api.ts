@@ -126,6 +126,46 @@ export async function disable2fa(
   }
 }
 
+export async function updateOwnProfile(
+  token: string,
+  data: { full_name?: string; no_induk?: string; no_hp?: string; avatar?: string },
+): Promise<UserRecord | { error: string }> {
+  try {
+    const res = await fetch('/api/auth/profile', {
+      method: 'PUT',
+      headers: headers(token),
+      body: JSON.stringify(data),
+    })
+    const json = await res.json().catch(() => null)
+    if (!res.ok) {
+      return { error: json?.error ?? `Gagal memperbarui profil (status ${res.status})` }
+    }
+    return json ?? { error: 'Format respon tidak valid' }
+  } catch (err: any) {
+    return { error: err.message ?? 'Gagal menghubungi server' }
+  }
+}
+
+export async function changeOwnPassword(
+  token: string,
+  data: { currentPassword: string; newPassword: string },
+): Promise<{ ok: boolean; message?: string; error?: string }> {
+  try {
+    const res = await fetch('/api/auth/change-password', {
+      method: 'POST',
+      headers: headers(token),
+      body: JSON.stringify(data),
+    })
+    const json = await res.json().catch(() => null)
+    if (!res.ok) {
+      return { ok: false, error: json?.error ?? `Gagal mengubah password (status ${res.status})` }
+    }
+    return { ok: true, message: json?.message }
+  } catch (err: any) {
+    return { ok: false, error: err.message ?? 'Gagal menghubungi server' }
+  }
+}
+
 export async function resetUser2fa(
   token: string,
   userId: number,
@@ -140,5 +180,59 @@ export async function resetUser2fa(
     return { ok: true, message: json?.message }
   } catch (err: any) {
     return { ok: false, error: err.message ?? 'Gagal menghubungi server' }
+  }
+}
+
+export interface ImportUserPayloadItem {
+  rowNumber: number
+  username: string
+  password?: string
+  role: 'superadmin' | 'admin_ultg' | 'admin_gi'
+  full_name: string
+  jabatan: string
+  no_induk: string
+  no_hp: string
+  gi: string
+  ultg: string
+}
+
+export interface ImportUsersResultRow {
+  row: number
+  username: string
+  status: 'created' | 'updated' | 'skipped' | 'error'
+  reason?: string
+}
+
+export interface ImportUsersResponse {
+  ok?: boolean
+  error?: string
+  summary?: {
+    total: number
+    created: number
+    updated: number
+    skipped: number
+    failed: number
+  }
+  results?: ImportUsersResultRow[]
+}
+
+export async function importUsers(
+  token: string,
+  users: ImportUserPayloadItem[],
+  mode: 'skip' | 'upsert' = 'skip',
+): Promise<ImportUsersResponse> {
+  try {
+    const res = await fetch('/api/users/import', {
+      method: 'POST',
+      headers: headers(token),
+      body: JSON.stringify({ users, mode }),
+    })
+    const json = await res.json().catch(() => null)
+    if (!res.ok) {
+      return { error: json?.error ?? `Gagal mengimport user (status ${res.status})` }
+    }
+    return json ?? { error: 'Format respon tidak valid' }
+  } catch (err: any) {
+    return { error: err.message ?? 'Gagal menghubungi server' }
   }
 }

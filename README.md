@@ -325,7 +325,7 @@ Prefix `/api`. **A** = perlu login (`requireAnyAuth`), **S** = superadmin (`requ
 | Trending | `GET /trending/activity` · `GET /trending/beban` | A |
 | Data Master | `GET/PUT /settings/data_master` · `POST /settings/data_master/copy` | A / S |
 | Settings | `GET /settings/:key` · `PUT /settings/sld_layout` · `PUT /settings/:key` | A / A / S |
-| User | `GET/POST /users` · `PUT/DELETE /users/:id` | S |
+| User | `GET/POST /users` · `POST /users/import` · `PUT/DELETE /users/:id` | S |
 | WA Proxy | `POST /proxy/test · /proxy/send · /proxy/send-image · /proxy/send-video · /proxy/send-document` | A |
 | WA Riwayat | `POST /wa-sent` · `GET /wa-sent` · `POST /wa-sent/:id/revoke` | A |
 

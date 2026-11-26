@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import {
-  Plus, Pencil, Trash2, Check, Eye, EyeOff, Users,
+  Plus, Pencil, Trash2, Check, Eye, EyeOff, Users, Upload,
   RefreshCw, ShieldCheck, User, Phone, Hash, Briefcase, Camera, Search, X, RotateCcw,
 } from 'lucide-react'
 
@@ -21,6 +21,7 @@ function resizeImage(file: File, maxSize = 200): Promise<string> {
 }
 
 import { listUsers, createUser, updateUser, deleteUser, resetUser2fa } from '../lib/users-api'
+import { UserImportModal } from './UserImportModal'
 import { SearchableSelect } from './ui/SearchableSelect'
 import type { UserRecord, UserRole } from '../types'
 import { useSettings } from '../hooks/useSettings'
@@ -64,7 +65,7 @@ function RoleBadge({ role }: { role: UserRole }) {
 }
 
 export function UserManagementPage({ token, currentUserId }: UserManagementPageProps) {
-  const { dataMaster } = useSettings()
+  const { dataMaster } = useSettings(token)
   const hierarki = dataMaster.hierarki ?? { upt: [], ultg: [], gi: [] }
   // ULTG yang berada di bawah sebuah UPT (untuk dropdown 2 langkah)
   const ultgUnder = (upt: string) => hierarki.ultg.filter(u => u.upt === upt)
@@ -83,6 +84,7 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
   const [uptFilter, setUptFilter]   = useState('')   // '' = semua UPT
   const [ultgFilter, setUltgFilter] = useState('')   // '' = semua ULTG (dalam UPT terpilih)
   const [showAddForm, setShowAddForm] = useState(false)
+  const [showImportModal, setShowImportModal] = useState(false)
   const [editingId, setEditingId]   = useState<number | null>(null)
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null)
   const [deleting, setDeleting]     = useState(false)
@@ -253,9 +255,16 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => refresh()}
+          <button type="button" onClick={() => refresh()} title="Muat ulang daftar pengguna"
             className="h-9 w-9 flex items-center justify-center rounded-xl border border-pln-border bg-white text-gray-400 hover:text-pln-blue hover:border-pln-blue transition-colors">
             <RefreshCw className="h-4 w-4" />
+          </button>
+          <button type="button"
+            onClick={() => { setShowImportModal(true); setShowAddForm(false); setEditingId(null) }}
+            className="flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-pln-blue/30 bg-pln-blue-50 text-pln-blue text-sm font-semibold hover:bg-pln-blue/10 transition-colors">
+            <Upload className="h-4 w-4" />
+            <span className="hidden sm:inline">Import User</span>
+            <span className="sm:hidden">Import</span>
           </button>
           <button type="button"
             onClick={() => { resetAddForm(); setShowAddForm(v => !v); setEditingId(null) }}
@@ -741,6 +750,15 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
           })}
         </div>
       )}
+
+      <UserImportModal
+        open={showImportModal}
+        onClose={() => setShowImportModal(false)}
+        token={token}
+        hierarki={hierarki}
+        existingUsers={users}
+        onImported={refresh}
+      />
     </div>
   )
 }

@@ -3,9 +3,10 @@ import {
   Camera, Pencil, X, Save, Loader2,
   Database, Users, Zap, Settings2, ChevronRight, LogOut,
   ShieldCheck, ShieldAlert, KeyRound, Copy, Check, Lock, Smartphone,
+  Eye, EyeOff,
 } from 'lucide-react'
 import type { AuthSession } from '../hooks/useAuth'
-import { updateUser, setup2fa, enable2fa, disable2fa } from '../lib/users-api'
+import { updateOwnProfile, changeOwnPassword, setup2fa, enable2fa, disable2fa } from '../lib/users-api'
 import { Modal } from './ui/Modal'
 
 interface AkunPageProps {
@@ -63,6 +64,63 @@ export const AkunPage: React.FC<AkunPageProps> = ({
   const [disableCode, setDisableCode] = useState('')
   const [disableError, setDisableError] = useState('')
   const [disableSubmitting, setDisableSubmitting] = useState(false)
+
+  // Self-service password change states
+  const [showChangePwModal, setShowChangePwModal] = useState(false)
+  const [currentPw, setCurrentPw] = useState('')
+  const [newPw, setNewPw] = useState('')
+  const [confirmPw, setConfirmPw] = useState('')
+  const [showCurrentPw, setShowCurrentPw] = useState(false)
+  const [showNewPw, setShowNewPw] = useState(false)
+  const [pwError, setPwError] = useState('')
+  const [pwSuccess, setPwSuccess] = useState('')
+  const [pwSubmitting, setPwSubmitting] = useState(false)
+
+  const openChangePwModal = () => {
+    setCurrentPw('')
+    setNewPw('')
+    setConfirmPw('')
+    setShowCurrentPw(false)
+    setShowNewPw(false)
+    setPwError('')
+    setShowChangePwModal(true)
+  }
+
+  const handleConfirmChangePw = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!currentPw || !newPw || !confirmPw) {
+      setPwError('Semua kolom password wajib diisi')
+      return
+    }
+    if (newPw.length < 6) {
+      setPwError('Password baru minimal 6 karakter')
+      return
+    }
+    if (newPw !== confirmPw) {
+      setPwError('Konfirmasi password baru tidak sama')
+      return
+    }
+    if (currentPw === newPw) {
+      setPwError('Password baru harus berbeda dengan password saat ini')
+      return
+    }
+    setPwSubmitting(true)
+    setPwError('')
+    const res = await changeOwnPassword(session.token, {
+      currentPassword: currentPw,
+      newPassword: newPw,
+    })
+    setPwSubmitting(false)
+    if (res.ok) {
+      setShowChangePwModal(false)
+      setCurrentPw('')
+      setNewPw('')
+      setConfirmPw('')
+      setPwSuccess('Password akun berhasil diubah. Gunakan password baru pada login berikutnya.')
+    } else {
+      setPwError(res.error ?? 'Gagal mengubah password')
+    }
+  }
 
   const handleStartSetup2fa = async () => {
     setSetupLoading(true)
@@ -155,14 +213,14 @@ export const AkunPage: React.FC<AkunPageProps> = ({
     setSaving(true)
     setSaveError('')
     try {
-      const payload: Parameters<typeof updateUser>[2] = {
+      const payload: Parameters<typeof updateOwnProfile>[1] = {
         full_name: form.full_name.trim(),
         no_induk:  form.no_induk.trim(),
         no_hp:     form.no_hp.trim(),
       }
       if (avatarPreview) payload.avatar = avatarPreview
 
-      const result = await updateUser(session.token, session.userId, payload)
+      const result = await updateOwnProfile(session.token, payload)
       if ('error' in result) {
         setSaveError((result as { error: string }).error)
         return
@@ -306,34 +364,62 @@ export const AkunPage: React.FC<AkunPageProps> = ({
         )}
       </div>
 
-      {/* 2FA Card */}
+      {/* Security: Password & 2FA Card */}
       <div className="bg-white rounded-2xl border border-pln-border shadow-card overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3 border-b border-pln-border">
           <div className="flex items-center gap-2">
             <KeyRound className="h-4 w-4 text-pln-blue" />
-            <span className="text-xs font-semibold text-gray-700">Verifikasi Dua Langkah (2FA / TOTP)</span>
+            <span className="text-xs font-semibold text-gray-700">Keamanan Akun (Password &amp; 2FA)</span>
           </div>
           <span className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
             session.totp_enabled
               ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-              : 'bg-gray-100 text-gray-600 border-gray-200'
+              : 'bg-amber-50 text-amber-700 border-amber-200'
           }`}>
             {session.totp_enabled ? (
-              <><ShieldCheck className="h-3 w-3 text-emerald-600" /> Aktif</>
+              <><ShieldCheck className="h-3 w-3 text-emerald-600" /> 2FA Aktif</>
             ) : (
-              <><ShieldAlert className="h-3 w-3 text-gray-400" /> Belum Aktif</>
+              <><ShieldAlert className="h-3 w-3 text-amber-500" /> 2FA Belum Aktif</>
             )}
           </span>
         </div>
 
         <div className="p-4 space-y-3">
-          <p className="text-xs text-gray-600 leading-relaxed">
+          {pwSuccess && (
+            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs">
+              <Check className="h-4 w-4 flex-shrink-0 text-emerald-600" />
+              <span>{pwSuccess}</span>
+            </div>
+          )}
+
+          {!session.totp_enabled && (
+            <div className="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 text-amber-800 text-[11px] leading-relaxed">
+              <strong>Rekomendasi Keamanan:</strong> Jika Anda masih memakai password awal/standar dari admin, segera ganti password akun Anda dan aktifkan Verifikasi 2 Langkah (2FA).
+            </div>
+          )}
+
+          {/* Password action row */}
+          <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-gray-800">Password Login</p>
+              <p className="text-[11px] text-gray-500 mt-0.5">Ubah password akun Anda secara berkala</p>
+            </div>
+            <button
+              type="button"
+              onClick={openChangePwModal}
+              className="flex-shrink-0 h-8 px-3 rounded-lg border border-pln-border bg-white text-pln-blue hover:bg-pln-blue-50 text-xs font-semibold transition-colors flex items-center gap-1.5"
+            >
+              <Lock className="h-3 w-3" /> Ganti Password
+            </button>
+          </div>
+
+          <p className="text-xs text-gray-600 leading-relaxed pt-1">
             {session.totp_enabled
               ? 'Akun Anda terlindungi dengan kode 6-digit dari aplikasi Authenticator (Google atau Microsoft Authenticator) saat masuk.'
               : 'Tingkatkan keamanan akun Anda dengan verifikasi dua langkah menggunakan aplikasi Google Authenticator atau Microsoft Authenticator di HP.'}
           </p>
 
-          <div className="pt-1">
+          <div>
             {session.totp_enabled ? (
               <button
                 type="button"
@@ -557,6 +643,99 @@ export const AkunPage: React.FC<AkunPageProps> = ({
             </button>
           </div>
         </div>
+      </Modal>
+
+      {/* Modal Ganti Password */}
+      <Modal
+        open={showChangePwModal}
+        onClose={() => !pwSubmitting && setShowChangePwModal(false)}
+        title="Ganti Password Akun"
+      >
+        <form onSubmit={handleConfirmChangePw} className="space-y-4 text-sm text-gray-700">
+          <p className="text-xs text-gray-600 leading-relaxed">
+            Masukkan password saat ini lalu buat password baru (minimal 6 karakter). Untuk keamanan, sesi login di perangkat lain akan otomatis keluar setelah password diganti.
+          </p>
+
+          {pwError && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs">
+              {pwError}
+            </div>
+          )}
+
+          <div>
+            <label className="field-label">Password Saat Ini *</label>
+            <div className="relative">
+              <input
+                type={showCurrentPw ? 'text' : 'password'}
+                autoComplete="current-password"
+                placeholder="Masukkan password saat ini"
+                value={currentPw}
+                onChange={e => { setCurrentPw(e.target.value); setPwError('') }}
+                className="field-input pr-10"
+              />
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={() => setShowCurrentPw(s => !s)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+              >
+                {showCurrentPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label className="field-label">Password Baru *</label>
+            <div className="relative">
+              <input
+                type={showNewPw ? 'text' : 'password'}
+                autoComplete="new-password"
+                placeholder="Minimal 6 karakter"
+                value={newPw}
+                onChange={e => { setNewPw(e.target.value); setPwError('') }}
+                className="field-input pr-10"
+              />
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={() => setShowNewPw(s => !s)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+              >
+                {showNewPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label className="field-label">Konfirmasi Password Baru *</label>
+            <input
+              type={showNewPw ? 'text' : 'password'}
+              autoComplete="new-password"
+              placeholder="Ulangi password baru"
+              value={confirmPw}
+              onChange={e => { setConfirmPw(e.target.value); setPwError('') }}
+              className="field-input"
+            />
+          </div>
+
+          <div className="flex gap-2 pt-2 border-t border-slate-200">
+            <button
+              type="button"
+              onClick={() => setShowChangePwModal(false)}
+              disabled={pwSubmitting}
+              className="flex-1 h-10 rounded-xl border border-pln-border text-xs font-semibold text-gray-600 hover:bg-slate-50 transition-colors"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={pwSubmitting || !currentPw || !newPw || !confirmPw}
+              className="flex-1 h-10 rounded-xl bg-pln-blue hover:bg-pln-blue-dark text-white text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-blue"
+            >
+              {pwSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Save className="h-4 w-4" /> Simpan Password</>}
+            </button>
+          </div>
+        </form>
       </Modal>
     </div>
   )

@@ -1058,6 +1058,62 @@ app.post('/api/auth/2fa/disable', requireAnyAuth, h(async (req, res) => {
   res.json({ ok: true, message: '2FA berhasil dinonaktifkan' })
 }))
 
+app.post('/api/auth/change-password', requireAnyAuth, h(async (req, res) => {
+  const session = req.authSession
+  const { currentPassword, newPassword } = req.body ?? {}
+  if (!currentPassword || !newPassword) {
+    return res.status(400).json({ error: 'Password saat ini dan password baru wajib diisi' })
+  }
+  const nextPw = String(newPassword)
+  if (nextPw.length < 6) {
+    return res.status(400).json({ error: 'Password baru minimal 6 karakter' })
+  }
+  if (String(currentPassword) === nextPw) {
+    return res.status(400).json({ error: 'Password baru tidak boleh sama dengan password saat ini' })
+  }
+
+  const [[user]] = await pool.execute('SELECT password_hash FROM users WHERE id = ?', [session.user_id])
+  if (!user) return res.status(404).json({ error: 'User tidak ditemukan' })
+  if (sha256(String(currentPassword)) !== user.password_hash) {
+    return res.status(400).json({ error: 'Password saat ini tidak sesuai' })
+  }
+
+  await pool.execute('UPDATE users SET password_hash = ? WHERE id = ?', [sha256(nextPw), session.user_id])
+
+  // Putuskan sesi lain milik user ini selain sesi yang sedang aktif
+  const currentToken = req.headers.authorization?.replace(/^Bearer\s+/, '').trim() ?? ''
+  await pool.execute('DELETE FROM sessions WHERE user_id = ? AND token <> ?', [session.user_id, currentToken])
+
+  res.json({ ok: true, message: 'Password berhasil diubah' })
+}))
+
+app.put('/api/auth/profile', requireAnyAuth, h(async (req, res) => {
+  const session = req.authSession
+  const [[user]] = await pool.execute(
+    'SELECT id, username, role, full_name, jabatan, no_induk, no_hp, avatar, gi, ultg FROM users WHERE id = ?',
+    [session.user_id],
+  )
+  if (!user) return res.status(404).json({ error: 'User tidak ditemukan' })
+
+  const { full_name, no_induk, no_hp, avatar } = req.body ?? {}
+  await pool.execute(
+    'UPDATE users SET full_name=?, no_induk=?, no_hp=?, avatar=? WHERE id=?',
+    [
+      full_name ?? user.full_name,
+      no_induk  ?? user.no_induk,
+      no_hp     ?? user.no_hp,
+      avatar    ?? user.avatar,
+      session.user_id,
+    ],
+  )
+
+  const [[updated]] = await pool.execute(
+    'SELECT id, username, role, full_name, jabatan, no_induk, no_hp, avatar, gi, ultg, totp_enabled, created_at FROM users WHERE id = ?',
+    [session.user_id],
+  )
+  res.json({ ...updated, totp_enabled: Boolean(updated.totp_enabled) })
+}))
+
 app.post('/api/auth/logout', h(async (req, res) => {
   const token = req.headers.authorization?.replace(/^Bearer\s+/, '').trim()
   if (token) await pool.execute('DELETE FROM sessions WHERE token = ?', [token])
@@ -1646,6 +1702,121 @@ app.post('/api/users', requireAdmin, h(async (req, res) => {
   } catch (e) {
     if (e.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Username sudah digunakan' })
     throw e
+  }
+}))
+
+app.post('/api/users/import', requireAdmin, h(async (req, res) => {
+  const { users, mode = 'skip' } = req.body ?? {}
+  if (!Array.isArray(users) || users.length === 0) {
+    return res.status(400).json({ error: 'Data user yang akan diimport kosong' })
+  }
+  if (users.length > 1000) {
+    return res.status(400).json({ error: 'Maksimal 1000 user per sekali import' })
+  }
+  const importMode = mode === 'upsert' ? 'upsert' : 'skip'
+
+  const conn = await pool.getConnection()
+  try {
+    const [existingRows] = await conn.execute('SELECT id, username, role FROM users')
+    const existingMap = new Map()
+    let superadminCount = 0
+    for (const r of existingRows) {
+      existingMap.set(String(r.username).trim().toLowerCase(), { id: r.id, username: r.username, role: r.role })
+      if (r.role === 'superadmin') superadminCount++
+    }
+
+    const results = []
+    let created = 0, updated = 0, skipped = 0, failed = 0
+
+    for (let i = 0; i < users.length; i++) {
+      const item = users[i] ?? {}
+      const row = Number(item.rowNumber) || (i + 1)
+      const username = String(item.username ?? '').trim()
+      const password = String(item.password ?? '')
+      const role = String(item.role ?? '').trim()
+      const full_name = String(item.full_name ?? '').trim()
+      const jabatan = String(item.jabatan ?? '').trim()
+      const no_induk = String(item.no_induk ?? '').trim()
+      const no_hp = String(item.no_hp ?? '').trim()
+      const gi = role === 'admin_gi' ? String(item.gi ?? '').trim() : ''
+      const ultg = (role === 'admin_ultg' || role === 'admin_gi') ? String(item.ultg ?? '').trim() : ''
+
+      const fail = reason => {
+        failed++
+        results.push({ row, username: username || '(kosong)', status: 'error', reason })
+      }
+
+      if (!username) { fail('Username wajib diisi'); continue }
+      if (username.length > 100) { fail('Username maksimal 100 karakter'); continue }
+      if (!['superadmin', 'admin_ultg', 'admin_gi'].includes(role)) { fail(`Role tidak valid: ${role || '(kosong)'}`); continue }
+      if (role === 'admin_gi' && !gi) { fail('Role Admin GI wajib memiliki minimal 1 GI'); continue }
+      if (role === 'admin_ultg' && !ultg) { fail('Role Admin ULTG wajib memiliki ULTG'); continue }
+      if (full_name.length > 255) { fail('Nama lengkap maksimal 255 karakter'); continue }
+      if (jabatan.length > 255) { fail('Jabatan maksimal 255 karakter'); continue }
+      if (no_induk.length > 50) { fail('No. Induk / NIP maksimal 50 karakter'); continue }
+      if (no_hp.length > 20) { fail('No. HP maksimal 20 karakter'); continue }
+      if (gi.length > 500) { fail('Daftar GI terlalu panjang (maks 500 karakter)'); continue }
+      if (ultg.length > 500) { fail('ULTG terlalu panjang (maks 500 karakter)'); continue }
+
+      const key = username.toLowerCase()
+      const existing = existingMap.get(key)
+
+      try {
+        if (existing) {
+          if (importMode !== 'upsert') {
+            skipped++
+            results.push({ row, username, status: 'skipped', reason: 'Username sudah terdaftar' })
+            continue
+          }
+          if (existing.id === req.authSession.user_id && role !== 'superadmin') {
+            fail('Tidak dapat menurunkan role akun sendiri')
+            continue
+          }
+          if (existing.role === 'superadmin' && role !== 'superadmin' && superadminCount <= 1) {
+            fail('Tidak dapat mengubah role superadmin terakhir')
+            continue
+          }
+
+          await conn.execute(
+            'UPDATE users SET role=?, full_name=?, jabatan=?, no_induk=?, no_hp=?, gi=?, ultg=? WHERE id=?',
+            [role, full_name, jabatan, no_induk, no_hp, gi, ultg, existing.id],
+          )
+          if (password) {
+            await conn.execute('UPDATE users SET password_hash=? WHERE id=?', [sha256(password), existing.id])
+          }
+          if (existing.role === 'superadmin' && role !== 'superadmin') superadminCount--
+          else if (existing.role !== 'superadmin' && role === 'superadmin') superadminCount++
+          existing.role = role
+
+          updated++
+          results.push({ row, username: existing.username, status: 'updated' })
+        } else {
+          if (!password) {
+            fail('Password wajib diisi untuk user baru')
+            continue
+          }
+          const [ins] = await conn.execute(
+            "INSERT INTO users (username, password_hash, role, full_name, jabatan, no_induk, no_hp, avatar, gi, ultg) VALUES (?, ?, ?, ?, ?, ?, ?, '', ?, ?)",
+            [username, sha256(password), role, full_name, jabatan, no_induk, no_hp, gi, ultg],
+          )
+          existingMap.set(key, { id: ins.insertId, username, role })
+          if (role === 'superadmin') superadminCount++
+
+          created++
+          results.push({ row, username, status: 'created' })
+        }
+      } catch (e) {
+        fail(e?.code === 'ER_DUP_ENTRY' ? 'Username sudah digunakan' : (e?.message || 'Gagal menyimpan baris'))
+      }
+    }
+
+    res.json({
+      ok: true,
+      summary: { total: users.length, created, updated, skipped, failed },
+      results,
+    })
+  } finally {
+    conn.release()
   }
 }))
 
