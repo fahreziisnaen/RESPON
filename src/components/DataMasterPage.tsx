@@ -97,15 +97,27 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
     void refreshAccounts()
   }, [token]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Cari akun user yang masih terikat pada UPT / ULTG / PDKB / GI tertentu
+  // Cari akun user yang masih terikat pada UPT / ULTG / PDKB / GI tertentu (dipisah per role agar nama ULTG & PDKB yang sama tak saling mengunci)
   const getUptBlockers = (upt: string, list: AccountRef[] = accounts) =>
-    list.filter(a => a.ultg.split(',').some(s => s.trim() === upt || s.trim().startsWith(`${upt} - `)))
+    list.filter(a =>
+      ['admin_ultg', 'admin_gi', 'admin_pdkb', 'user'].includes(a.role) &&
+      a.ultg.split(',').some(s => s.trim() === upt || s.trim().startsWith(`${upt} - `)),
+    )
   const getUltgBlockers = (upt: string, ultg: string, list: AccountRef[] = accounts) =>
-    list.filter(a => a.ultg.split(',').map(s => s.trim()).includes(`${upt} - ${ultg}`))
+    list.filter(a =>
+      ['admin_ultg', 'admin_gi', 'user'].includes(a.role) &&
+      a.ultg.split(',').map(s => s.trim()).includes(`${upt} - ${ultg}`),
+    )
   const getPdkbBlockers = (upt: string, pdkb: string, list: AccountRef[] = accounts) =>
-    list.filter(a => a.ultg.split(',').map(s => s.trim()).includes(`${upt} - ${pdkb}`))
+    list.filter(a =>
+      a.role === 'admin_pdkb' &&
+      a.ultg.split(',').map(s => s.trim()).includes(`${upt} - ${pdkb}`),
+    )
   const getGiBlockers = (gi: string, list: AccountRef[] = accounts) =>
-    list.filter(a => a.gi.split(',').map(s => s.trim()).includes(gi))
+    list.filter(a =>
+      a.role === 'admin_gi' &&
+      a.gi.split(',').map(s => s.trim()).includes(gi),
+    )
 
   // Scope Data Master: '' = Global Default, selain itu = nama UPT
   const [scope, setScope] = useState('')
