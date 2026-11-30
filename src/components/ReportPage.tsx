@@ -35,6 +35,7 @@ interface ReportPageProps {
   ultgName?: string    // nama ULTG (untuk cover rekap/detail)
   giMeta?: GiNode[]    // hierarki GI → {upt, ultg} untuk turunkan UPT/ULTG dari GI yang dilaporkan
   isAdminGi?: boolean  // admin GI: sembunyikan mode "Rekap Semua GI" (flyer beban = artefak ULTG)
+  isAdminPdkb?: boolean // admin PDKB: hanya Generate Flyer Progress Pekerjaan PDKB
   thresholds?: ReportThresholds
   gatewayOnline?: boolean | null
   gatewayConfigured?: boolean
@@ -66,7 +67,7 @@ function buildSingle(gi: string, records: ReportBebanRecord[], thr: ReportThresh
 
 const inputCls ='h-9 rounded-xl border border-pln-border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue/30 focus:border-pln-blue w-full transition-colors'
 
-export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptName, ultgName, giMeta, isAdminGi, thresholds, gatewayOnline, gatewayConfigured, onSendViaGateway, preset, onPresetApplied }: ReportPageProps) {
+export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptName, ultgName, giMeta, isAdminGi, isAdminPdkb, thresholds, gatewayOnline, gatewayConfigured, onSendViaGateway, preset, onPresetApplied }: ReportPageProps) {
   const thr = thresholds ?? DEFAULT_THRESHOLDS
   const today = format(new Date(), 'yyyy-MM-dd')
   const multiAllowed = giOptions.length > 1
@@ -74,7 +75,7 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
   const modeOptions: [ReportMode, string][] = isAdminGi
     ? [['per-gi', 'Per GI'], ['detail-all', 'Detail Semua GI']]
     : [['per-gi', 'Per GI'], ['rekap', 'Rekap Semua GI'], ['detail-all', 'Detail Semua GI']]
-  const [category, setCategory] = useState<'beban' | 'pekerjaan'>(preset?.category ?? 'beban')
+  const [category, setCategory] = useState<'beban' | 'pekerjaan'>(isAdminPdkb ? 'pekerjaan' : (preset?.category ?? 'beban'))
   const [reportKind, setReportKind] = useState<ReportKind>('harian')
   // Preset beban → mode 'rekap' (jalur flyer beban; berlaku utk 1 GI maupun banyak GI). admin GI tidak boleh rekap.
   const [mode, setMode] = useState<ReportMode>(!isAdminGi && preset?.category === 'beban' && preset?.tanggal ? 'rekap' : 'per-gi')
@@ -414,10 +415,10 @@ export function ReportPage({ giOptions, lockedGi, scopeName = 'Semua GI', uptNam
     </div>
   )
 
-  if (category === 'pekerjaan') {
+  if (isAdminPdkb || category === 'pekerjaan') {
     return (
       <div className="space-y-4">
-        {categoryToggle}
+        {!isAdminPdkb && categoryToggle}
         <PekerjaanFlyerReport
           lockedGis={lockedGi ? [lockedGi] : undefined}
           gatewayOnline={gatewayOnline}

@@ -60,6 +60,7 @@ const PDKB_PAGE_META_OVERRIDE: Partial<Record<PageType, { title: string; subtitl
   temuan: { title: 'Temuan Anomali / Inspeksi PDKB', subtitle: 'Laporan temuan anomali dan hasil inspeksi PDKB se-UPT', icon: AlertTriangle, color: 'text-red-500' },
   riwayat: { title: 'Riwayat Report PDKB', subtitle: 'Riwayat laporan PDKB & riwayat kirim WA Anda', icon: Database, color: 'text-purple-600' },
   trending: { title: 'Trending PDKB', subtitle: 'Tren aktivitas pelaporan PDKB Anda', icon: TrendingUp, color: 'text-emerald-600' },
+  report: { title: 'Generate Laporan', subtitle: 'Generate flyer progress pekerjaan PDKB dari laporan Anda', icon: FileText, color: 'text-emerald-600' },
 }
 
 const NAV_ITEMS: { id: PageType; label: string; icon: React.ElementType }[] = [
@@ -203,7 +204,7 @@ export default function App() {
   // Pastikan admin_pdkb tidak terjebak di halaman di luar wewenangnya (mis. sisa sessionStorage)
   useEffect(() => {
     if (!isAuthenticated || !isAdminPdkb) return
-    const allowed: PageType[] = ['dashboard', 'laporan_pekerjaan', 'temuan', 'briefing_pdkb', 'riwayat', 'trending', 'akun']
+    const allowed: PageType[] = ['dashboard', 'laporan_pekerjaan', 'temuan', 'briefing_pdkb', 'riwayat', 'trending', 'report', 'akun']
     if (!allowed.includes(currentPage)) {
       setCurrentPage('dashboard')
       sessionStorage.setItem('pln_current_page', 'dashboard')
@@ -330,6 +331,7 @@ export default function App() {
     { id: 'laporan_pekerjaan' as PageType, title: 'Laporan Progress Pekerjaan PDKB', desc: 'Laporan progress pekerjaan PDKB harian dan kritikal lintas GI se-UPT.', btn: 'Buat Laporan', sub: 'WP, Procedure, IK & Progress', icon: FileText, iBg: 'bg-indigo-100', iColor: 'text-indigo-600', bCls: 'bg-indigo-600 hover:bg-indigo-700 text-white', onClick: () => navigate('laporan_pekerjaan') },
     { id: 'temuan' as PageType, title: 'Temuan Anomali / Inspeksi PDKB', desc: 'Laporan temuan anomali, hasil inspeksi PDKB, dan tindak lanjut.', btn: 'Buat Laporan', sub: 'Temuan & tindak lanjut', icon: AlertTriangle, iBg: 'bg-red-100', iColor: 'text-red-500', bCls: 'bg-red-500 hover:bg-red-600 text-white', onClick: () => navigate('temuan') },
     { id: 'briefing_pdkb' as PageType, title: 'Laporan Briefing PDKB', desc: 'Laporan tailgate session / briefing pekerjaan PDKB beserta procedure & personil.', btn: 'Buat Briefing', sub: 'Tailgate Session PDKB', icon: FileCheck2, iBg: 'bg-sky-100', iColor: 'text-sky-600', bCls: 'bg-sky-600 hover:bg-sky-700 text-white', onClick: () => navigate('briefing_pdkb') },
+    { id: 'report' as PageType, title: 'Generate Laporan', desc: 'Generate flyer progress pekerjaan PDKB dari laporan yang Anda buat.', btn: 'Generate Flyer', sub: 'Flyer progress PDKB', icon: FileText, iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('report') },
     { id: 'riwayat' as PageType, title: 'Riwayat Report & Kirim WA', desc: 'Lihat dan kelola riwayat laporan PDKB serta riwayat kirim WA Anda.', btn: 'Lihat Riwayat', sub: 'Arsip laporan Anda', icon: Database, iBg: 'bg-purple-100', iColor: 'text-purple-600', bCls: 'bg-purple-600 hover:bg-purple-700 text-white', onClick: () => navigate('riwayat') },
     { id: 'trending' as PageType, title: 'Trending PDKB', desc: 'Grafik tren aktivitas laporan progress, temuan inspeksi & briefing PDKB Anda.', btn: 'Lihat Trending', sub: 'Tren aktivitas Anda', icon: TrendingUp, iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('trending') },
   ] : []
@@ -393,6 +395,7 @@ export default function App() {
             { id: 'laporan_pekerjaan' as PageType, label: 'Laporan Progress Pekerjaan PDKB', icon: FileText },
             { id: 'temuan' as PageType, label: 'Temuan Anomali / Inspeksi PDKB', icon: AlertTriangle },
             { id: 'briefing_pdkb' as PageType, label: 'Laporan Briefing PDKB', icon: FileCheck2 },
+            { id: 'report' as PageType, label: 'Generate Laporan', icon: FileText },
             { id: 'riwayat' as PageType, label: 'Riwayat Report & WA', icon: Database },
             { id: 'trending' as PageType, label: 'Trending', icon: TrendingUp },
           ] : NAV_ITEMS.filter(item => {
@@ -860,10 +863,11 @@ export default function App() {
 
             {currentPage === 'report' && (
               <ReportPage giOptions={reportGiOptions} lockedGi={reportLockedGi}
-                scopeName={isAdmin ? 'Semua GI' : (ultgList && ultgList.length ? ultgList.join(' · ') : 'GI Saya')}
+                scopeName={isAdmin ? 'Semua GI' : isAdminPdkb ? `PDKB ${pdkbUpt || ''}`.trim() : (ultgList && ultgList.length ? ultgList.join(' · ') : 'GI Saya')}
                 uptName={reportUptName} ultgName={reportUltgName}
                 giMeta={dataMaster.hierarki?.gi ?? []}
                 isAdminGi={isAdminGi}
+                isAdminPdkb={isAdminPdkb}
                 thresholds={mergeThresholds(dataMaster.reportThresholds)}
                 gatewayOnline={gatewayOnline} gatewayConfigured={isConfigured}
                 onSendViaGateway={openRecipientSelector}

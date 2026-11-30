@@ -895,14 +895,12 @@ app.post('/api/flyer/render', requireAnyAuth, h(async (req, res) => {
   const p = req.body ?? {}
   const recordId = p.recordId
 
-  // Scope check (admin_gi) bila terkait record
+  // Scope check bila terkait record (admin_gi, admin_ultg, admin_pdkb)
   if (recordId) {
-    const [[row]] = await pool.execute('SELECT lokasi FROM gangguan WHERE id = ?', [recordId])
+    const [[row]] = await pool.execute('SELECT id, type, lokasi, created_by, data_json FROM gangguan WHERE id = ?', [recordId])
     if (!row) return res.status(404).json({ error: 'Laporan tidak ditemukan.' })
-    const session = req.authSession
-    if (session.role === 'admin_gi' && session.gi) {
-      const giList = session.gi.split(',').map(s => s.trim()).filter(Boolean)
-      if (!giList.includes(row.lokasi)) return res.status(403).json({ error: 'Forbidden' })
+    if (!isGangguanAccessible(req.authSession, row)) {
+      return res.status(403).json({ error: 'Forbidden' })
     }
   }
 

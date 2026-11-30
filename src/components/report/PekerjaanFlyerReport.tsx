@@ -110,7 +110,7 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
   const caption = useMemo(() => {
     if (!form) return ''
     return [
-      '*LAPORAN PROGRESS PEKERJAAN*',
+      form.isPdkb ? '*LAPORAN PROGRESS PEKERJAAN PDKB*' : '*LAPORAN PROGRESS PEKERJAAN*',
       form.namaPekerjaan || '',
       `📍 ${form.lokasi || '-'} · ${fmtLong(form.timestamp)}${form.waktuLaporan ? ` · ${form.waktuLaporan} WIB` : ''}`,
       `Progress: *${totalProgress}%*`,
