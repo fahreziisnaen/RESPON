@@ -7,8 +7,9 @@ import { listGangguan, getGangguan, deleteGangguan } from '../lib/gangguan-api'
 import { SearchableSelect } from './ui/SearchableSelect'
 import { generateDeklarasi, generateLaporan, generateJurnalGangguan, generateLaporanPekerjaan, generateJurnalBeban, generateTemuan } from '../lib/templates'
 import { WaSentHistoryPage } from './WaSentHistoryPage'
-import type {
+import {
   GangguanRecord, HistoryType, DeklarasiFormData, LaporanFormData, JurnalGangguanFormData, LaporanPekerjaanFormData, JurnalBebanFormData, TemuanFormData, GatewayConfig,
+  BIDANG_LIST,
 } from '../types'
 
 interface RiwayatPageProps {
@@ -16,6 +17,7 @@ interface RiwayatPageProps {
   onEditRecord: (id: number, type: HistoryType, data: unknown) => void
   allowedTypes?: HistoryType[]
   allowedLokasi?: string[]
+  allowedUltg?: string[]
   gatewayConfig?: GatewayConfig
 }
 
@@ -186,7 +188,7 @@ function ActionBtn({ children, title, onClick, disabled, className }: {
 
 // ── Main Component ────────────────────────────────────────
 
-export const RiwayatPage: React.FC<RiwayatPageProps> = ({ onEditDeklarasi, onEditRecord, allowedTypes, allowedLokasi, gatewayConfig }) => {
+export const RiwayatPage: React.FC<RiwayatPageProps> = ({ onEditDeklarasi, onEditRecord, allowedTypes, allowedLokasi, allowedUltg, gatewayConfig }) => {
   const [section, setSection] = useState<'catatan' | 'wa'>('catatan')
   const [list, setList] = useState<GangguanRecord[]>([])
   const [loading, setLoading] = useState(true)
@@ -249,11 +251,34 @@ export const RiwayatPage: React.FC<RiwayatPageProps> = ({ onEditDeklarasi, onEdi
     [allowedTypes],
   )
 
-  const baseList = useMemo(() => list.filter(r => {
-    if (allowedTypes && !allowedTypes.includes(r.type)) return false
-    if (allowedLokasi && allowedLokasi.length > 0 && !allowedLokasi.includes(r.lokasi ?? '')) return false
-    return true
-  }), [list, allowedTypes, allowedLokasi])
+  const baseList = useMemo(() => {
+    const lokasiSet = allowedLokasi !== undefined ? new Set(allowedLokasi) : null
+    const bidangSet = allowedUltg !== undefined ? new Set<string>(BIDANG_LIST) : null
+    const ultgSet = allowedUltg !== undefined
+      ? new Set(allowedUltg.flatMap(u => {
+          const p = u.split(' - ')
+          return p.length > 1 ? [u, p.slice(1).join(' - ').trim()] : [u]
+        }))
+      : null
+
+    return list.filter(r => {
+      if (allowedTypes && !allowedTypes.includes(r.type)) return false
+      if (lokasiSet !== null) {
+        const loc = (r.lokasi ?? '').trim()
+        if (lokasiSet.has(loc)) return true
+        // Deklarasi/Laporan Penghantar berformat "GI Dari - GI Ke": cocok jika salah satu ujung masuk ULTG user
+        if (allowedUltg !== undefined && (r.type === 'deklarasi' || r.type === 'laporan') && loc.includes(' - ')) {
+          if (loc.split(' - ').some(ep => lokasiSet.has(ep.trim()))) return true
+        }
+        // Laporan Pekerjaan per-Bidang milik admin_ultg (lokasi = nama bidang / ULTG; server sudah filter milik ULTG lain)
+        if (r.type === 'laporan_pekerjaan' && (bidangSet?.has(loc) || ultgSet?.has(loc))) {
+          return true
+        }
+        return false
+      }
+      return true
+    })
+  }, [list, allowedTypes, allowedLokasi, allowedUltg])
 
   // Unique lokasi values for filter
   const lokasiOptions = useMemo(() =>

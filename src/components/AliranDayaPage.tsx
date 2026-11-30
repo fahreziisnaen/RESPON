@@ -1272,7 +1272,7 @@ export function AliranDayaPage({ lockedGis }: AliranDayaPageProps) {
   const giOptions = [...new Set(records.map(r => r.gi))].sort()
 
   const visible = records.filter(r => {
-    if (lockedGis?.length && !lockedGis.includes(r.gi)) return false
+    if (lockedGis !== undefined && !lockedGis.includes(r.gi)) return false
     if (filterGi && r.gi !== filterGi) return false
     return true
   })

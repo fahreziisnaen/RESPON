@@ -1353,43 +1353,124 @@ app.put('/api/settings/:key', requireAdmin, h(async (req, res) => {
   res.json({ ok: true })
 }))
 
+function parseCsvList(val) {
+  return String(val || '').split(',').map(s => s.trim()).filter(Boolean)
+}
+
+function getSessionScope(session) {
+  if (session.role === 'admin_gi') {
+    return {
+      allowedGis: new Set(parseCsvList(session.gi)),
+      allowedUltgs: null,
+    }
+  }
+  if (session.role === 'admin_ultg') {
+    const ultgEntries = parseCsvList(session.ultg)
+    const ultgNames = ultgEntries.flatMap(u => {
+      const parts = u.split(' - ')
+      return parts.length > 1 ? [u, parts.slice(1).join(' - ').trim()] : [u]
+    })
+    return {
+      allowedGis: new Set(parseCsvList(session.subordinateGis)),
+      allowedUltgs: new Set(ultgNames.filter(Boolean)),
+    }
+  }
+  return { allowedGis: null, allowedUltgs: null }
+}
+
+function isGangguanAccessible(session, row) {
+  if (session.role === 'superadmin') return true
+  const { allowedGis, allowedUltgs } = getSessionScope(session)
+  const lokasi = String(row.lokasi ?? '').trim()
+
+  if (session.role === 'admin_gi') {
+    return Boolean(lokasi && allowedGis?.has(lokasi))
+  }
+
+  // admin_ultg: GI di bawah ULTG-nya, penghantar dengan ujung GI miliknya, atau laporan_pekerjaan bidang miliknya
+  if (session.role === 'admin_ultg') {
+    if (lokasi && allowedGis?.has(lokasi)) return true
+
+    let data = null
+    if (row.data_json) {
+      try { data = typeof row.data_json === 'string' ? JSON.parse(row.data_json) : row.data_json } catch { data = null }
+    }
+
+    if (row.type === 'deklarasi' || row.type === 'laporan') {
+      const dari = String(data?.dari ?? '').trim()
+      const ke = String(data?.ke ?? '').trim()
+      const lokasiGi = String(data?.lokasiGI ?? '').trim()
+      if ((dari && allowedGis?.has(dari)) || (ke && allowedGis?.has(ke)) || (lokasiGi && allowedGis?.has(lokasiGi))) {
+        return true
+      }
+      if (lokasi.includes(' - ')) {
+        const endpoints = lokasi.split(' - ').map(s => s.trim()).filter(Boolean)
+        if (endpoints.some(ep => allowedGis?.has(ep))) return true
+      }
+      return false
+    }
+
+    if (row.type === 'laporan_pekerjaan') {
+      const uptUltg = String(data?.uptUltg ?? '').trim()
+      const bidang = String(data?.bidangLaporan ?? '').trim()
+      // Laporan per-GI: lokasi berisi nama GI, wajib termasuk subordinateGis
+      const formLokasi = String(data?.lokasi ?? '').trim()
+      if (!bidang && formLokasi) return Boolean(allowedGis?.has(formLokasi))
+      // Laporan per-Bidang (admin_ultg): cocokkan uptUltg / lokasi terhadap ULTG user
+      if (uptUltg && allowedUltgs?.has(uptUltg)) return true
+      if (lokasi && allowedUltgs?.has(lokasi)) return true
+      return false
+    }
+
+    return false
+  }
+
+  return false
+}
+
 // ── Gangguan CRUD ─────────────────────────────────────────────
 app.get('/api/gangguan', requireAnyAuth, h(async (req, res) => {
   const { type, lokasi } = req.query
   const session = req.authSession
-  // admin_gi: paksa filter ke GI miliknya
-  const giFilter = session.role === 'admin_gi' && session.gi
-    ? session.gi.split(',').map(s => s.trim()).filter(Boolean)
-    : lokasi ? [lokasi] : null
 
   const conditions = []
   const params = []
-  if (type)     { conditions.push('type = ?');   params.push(type) }
-  if (giFilter) { conditions.push(`lokasi IN (${giFilter.map(() => '?').join(',')})`); params.push(...giFilter) }
+  if (type)   { conditions.push('type = ?');   params.push(type) }
+  if (lokasi) { conditions.push('lokasi = ?'); params.push(lokasi) }
+
+  if (session.role === 'admin_gi') {
+    const giList = parseCsvList(session.gi)
+    if (giList.length === 0) return res.json([])
+    conditions.push(`lokasi IN (${giList.map(() => '?').join(',')})`)
+    params.push(...giList)
+  }
 
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
-  // laporan_pekerjaan: sertakan namaPekerjaan (dari data_json) utk dropdown, lalu buang data_json (payload ringan).
+  // laporan_pekerjaan butuh data_json (namaPekerjaan + uptUltg); admin_ultg juga butuh data_json utk cek penghantar & bidang.
   const needNama = type === 'laporan_pekerjaan'
-  const cols = 'id, created_at, type, jenis_deklarasi, tanggal, waktu, lokasi, jenis_gangguan' + (needNama ? ', data_json' : '')
+  const needDataJson = needNama || session.role === 'admin_ultg'
+  const cols = 'id, created_at, type, jenis_deklarasi, tanggal, waktu, lokasi, jenis_gangguan' + (needDataJson ? ', data_json' : '')
   const sql = `SELECT ${cols} FROM gangguan ${where} ORDER BY id DESC`
   const [rows] = await pool.execute(sql, params)
-  if (needNama) {
-    for (const r of rows) {
+
+  const scopedRows = session.role === 'admin_ultg'
+    ? rows.filter(r => isGangguanAccessible(session, r))
+    : rows
+
+  for (const r of scopedRows) {
+    if (needNama) {
       try { r.nama = JSON.parse(r.data_json)?.namaPekerjaan || '' } catch { r.nama = '' }
-      delete r.data_json
     }
+    if ('data_json' in r) delete r.data_json
   }
-  res.json(rows)
+  res.json(scopedRows)
 }))
 
 app.get('/api/gangguan/:id', requireAnyAuth, h(async (req, res) => {
   const [[row]] = await pool.execute('SELECT * FROM gangguan WHERE id = ?', [req.params.id])
   if (!row) return res.status(404).json({ error: 'Tidak ditemukan' })
-  // admin_gi: hanya boleh akses record milik GI-nya
-  const session = req.authSession
-  if (session.role === 'admin_gi' && session.gi) {
-    const giList = session.gi.split(',').map(s => s.trim()).filter(Boolean)
-    if (!giList.includes(row.lokasi)) return res.status(403).json({ error: 'Forbidden' })
+  if (!isGangguanAccessible(req.authSession, row)) {
+    return res.status(403).json({ error: 'Forbidden' })
   }
   res.json({ ...row, data: JSON.parse(row.data_json) })
 }))
@@ -1421,12 +1502,14 @@ function buildGangguanParams(type, body) {
   }
 }
 
-// Helper: cek apakah session admin_gi boleh akses lokasi ini
-function checkGiOwnership(session, lokasi) {
-  if (session.role !== 'admin_gi') return true
-  if (!session.gi) return false
-  const giList = session.gi.split(',').map(s => s.trim()).filter(Boolean)
-  return giList.includes(lokasi)
+// Helper: cek apakah session boleh menulis (create/update/delete) record gangguan ini
+function checkGiOwnership(session, record) {
+  if (session.role === 'superadmin') return true
+  if (typeof record === 'string') {
+    const { allowedGis } = getSessionScope(session)
+    return Boolean(record && allowedGis?.has(record))
+  }
+  return isGangguanAccessible(session, record)
 }
 
 app.post('/api/gangguan', requireAnyAuth, h(async (req, res) => {
@@ -1436,8 +1519,8 @@ app.post('/api/gangguan', requireAnyAuth, h(async (req, res) => {
 
   const p = buildGangguanParams(type, body)
 
-  if (!checkGiOwnership(req.authSession, p.lokasi)) {
-    return res.status(403).json({ error: 'Forbidden: lokasi bukan milik GI Anda' })
+  if (!checkGiOwnership(req.authSession, p)) {
+    return res.status(403).json({ error: 'Forbidden: lokasi bukan milik wilayah kerja Anda' })
   }
 
   // Cek duplikat.
@@ -1495,16 +1578,16 @@ app.put('/api/gangguan/:id', requireAnyAuth, h(async (req, res) => {
   const [[existing]] = await pool.execute('SELECT * FROM gangguan WHERE id = ?', [req.params.id])
   if (!existing) return res.status(404).json({ error: 'Tidak ditemukan' })
 
-  if (!checkGiOwnership(req.authSession, existing.lokasi)) {
-    return res.status(403).json({ error: 'Forbidden: lokasi bukan milik GI Anda' })
+  if (!checkGiOwnership(req.authSession, existing)) {
+    return res.status(403).json({ error: 'Forbidden: lokasi bukan milik wilayah kerja Anda' })
   }
 
   const body = req.body
   const type = body.type ?? existing.type ?? 'deklarasi'
   const p    = buildGangguanParams(type, body)
 
-  if (!checkGiOwnership(req.authSession, p.lokasi)) {
-    return res.status(403).json({ error: 'Forbidden: lokasi baru bukan milik GI Anda' })
+  if (!checkGiOwnership(req.authSession, p)) {
+    return res.status(403).json({ error: 'Forbidden: lokasi baru bukan milik wilayah kerja Anda' })
   }
 
   await pool.execute(
@@ -1516,10 +1599,10 @@ app.put('/api/gangguan/:id', requireAnyAuth, h(async (req, res) => {
 }))
 
 app.delete('/api/gangguan/:id', requireAnyAuth, h(async (req, res) => {
-  const [[existing]] = await pool.execute('SELECT id, lokasi FROM gangguan WHERE id = ?', [req.params.id])
+  const [[existing]] = await pool.execute('SELECT id, type, lokasi, data_json FROM gangguan WHERE id = ?', [req.params.id])
   if (!existing) return res.status(404).json({ error: 'Tidak ditemukan' })
-  if (!checkGiOwnership(req.authSession, existing.lokasi)) {
-    return res.status(403).json({ error: 'Forbidden: lokasi bukan milik GI Anda' })
+  if (!checkGiOwnership(req.authSession, existing)) {
+    return res.status(403).json({ error: 'Forbidden: lokasi bukan milik wilayah kerja Anda' })
   }
   await pool.execute('DELETE FROM gangguan WHERE id = ?', [req.params.id])
   res.json({ ok: true })
@@ -1531,13 +1614,43 @@ app.get('/api/trending/activity', requireAnyAuth, h(async (req, res) => {
   const fromStr = req.query.from || todayStr
   const toStr   = req.query.to   || todayStr
 
-  // admin_gi: paksa gi ke miliknya; validasi jika gi param dikirim user lain
   const session = req.authSession
   let giParam = req.query.gi || null
-  if (session.role === 'admin_gi') {
-    const giList = session.gi ? session.gi.split(',').map(s => s.trim()).filter(Boolean) : []
-    if (giParam && !giList.includes(giParam)) return res.status(403).json({ error: 'Forbidden' })
-    if (!giParam && giList.length === 1) giParam = giList[0]
+  if (session.role === 'admin_gi' || session.role === 'admin_ultg') {
+    const { allowedGis } = getSessionScope(session)
+    if (giParam && !allowedGis?.has(String(giParam).trim())) {
+      return res.status(403).json({ error: 'Forbidden' })
+    }
+    if (session.role === 'admin_gi' && !giParam && allowedGis?.size === 1) {
+      giParam = [...allowedGis][0]
+    }
+    if (!giParam) {
+      if (!allowedGis || allowedGis.size === 0) return res.json([])
+      if (session.role === 'admin_ultg') {
+        const [rows] = await pool.execute(
+          'SELECT type, tanggal, lokasi, data_json FROM gangguan WHERE tanggal BETWEEN ? AND ? ORDER BY tanggal ASC',
+          [fromStr, toStr],
+        )
+        const counts = new Map()
+        for (const r of rows) {
+          if (!isGangguanAccessible(session, r)) continue
+          const key = `${r.type}\0${r.tanggal}`
+          counts.set(key, (counts.get(key) ?? 0) + 1)
+        }
+        return res.json(
+          [...counts.entries()].map(([k, count]) => {
+            const [type, tanggal] = k.split('\0')
+            return { type, tanggal, count }
+          }),
+        )
+      }
+      const list = [...allowedGis]
+      const [rows] = await pool.execute(
+        `SELECT type, tanggal, COUNT(*) as count FROM gangguan WHERE tanggal BETWEEN ? AND ? AND lokasi IN (${list.map(() => '?').join(',')}) GROUP BY type, tanggal ORDER BY tanggal ASC`,
+        [fromStr, toStr, ...list],
+      )
+      return res.json(rows)
+    }
   }
 
   let sql = 'SELECT type, tanggal, COUNT(*) as count FROM gangguan WHERE tanggal BETWEEN ? AND ?'
@@ -1552,9 +1665,12 @@ app.get('/api/trending/activity', requireAnyAuth, h(async (req, res) => {
 // ── Aliran Daya: record jurnal_beban terbaru per GI ─────────────────────────
 app.get('/api/beban/latest', requireAnyAuth, h(async (req, res) => {
   const session = req.authSession
-  const giFilter = session.role === 'admin_gi' && session.gi
-    ? session.gi.split(',').map(s => s.trim()).filter(Boolean)
-    : null
+  const { allowedGis } = getSessionScope(session)
+  let giFilter = null
+  if (allowedGis !== null) {
+    giFilter = [...allowedGis]
+    if (giFilter.length === 0) return res.json([])
+  }
 
   // Opsional: ?tanggal=YYYY-MM-DD → record terbaru (MAX id) per GI PADA tanggal itu.
   // Tanpa tanggal → record terbaru keseluruhan per GI (perilaku lama).
@@ -1592,18 +1708,27 @@ app.get('/api/trending/beban', requireAnyAuth, h(async (req, res) => {
   const fromStr = req.query.from || todayStr
   const toStr   = req.query.to   || todayStr
 
-  // admin_gi: paksa gi ke miliknya; validasi jika gi param dikirim user lain
   const session = req.authSession
   let giParam = req.query.gi || null
-  if (session.role === 'admin_gi') {
-    const giList = session.gi ? session.gi.split(',').map(s => s.trim()).filter(Boolean) : []
-    if (giParam && !giList.includes(giParam)) return res.status(403).json({ error: 'Forbidden' })
-    if (!giParam && giList.length === 1) giParam = giList[0]
+  const { allowedGis } = getSessionScope(session)
+  if (allowedGis !== null) {
+    if (giParam && !allowedGis.has(String(giParam).trim())) {
+      return res.status(403).json({ error: 'Forbidden' })
+    }
+    if (!giParam && allowedGis.size === 1) giParam = [...allowedGis][0]
   }
 
   let sql = "SELECT id, tanggal, waktu, data_json FROM gangguan WHERE type = 'laporan_beban' AND tanggal BETWEEN ? AND ?"
   const params = [fromStr, toStr]
-  if (giParam) { sql += ' AND lokasi = ?'; params.push(giParam) }
+  if (giParam) {
+    sql += ' AND lokasi = ?'
+    params.push(giParam)
+  } else if (allowedGis !== null) {
+    const list = [...allowedGis]
+    if (list.length === 0) return res.json([])
+    sql += ` AND lokasi IN (${list.map(() => '?').join(',')})`
+    params.push(...list)
+  }
   sql += ' ORDER BY tanggal ASC, waktu ASC'
 
   const [rows] = await pool.execute(sql, params)

@@ -727,7 +727,8 @@ export default function App() {
                       ? ['deklarasi', 'laporan', 'laporan_pekerjaan', 'temuan']
                       : undefined
                 }
-                allowedLokasi={isAdminGi ? giList : undefined}
+                allowedLokasi={isAdminGi ? (giList ?? []) : !isAdmin ? (subordinateGiList ?? []) : undefined}
+                allowedUltg={!isAdmin && !isAdminGi ? (ultgList ?? []) : undefined}
                 gatewayConfig={config}
               />
             )}
@@ -815,11 +816,15 @@ export default function App() {
             )}
 
             {currentPage === 'trending' && (
-              <TrendingPage dataMaster={dataMaster} lockedGis={giList} />
+              <TrendingPage
+                dataMaster={dataMaster}
+                lockedGis={isAdminGi ? (giList ?? []) : !isAdmin ? (subordinateGiList ?? []) : undefined}
+                allowAllInScope={!isAdmin && !isAdminGi}
+              />
             )}
 
             {currentPage === 'aliran_daya' && (
-              <AliranDayaPage lockedGis={giList} />
+              <AliranDayaPage lockedGis={isAdminGi ? (giList ?? []) : !isAdmin ? (subordinateGiList ?? []) : undefined} />
             )}
 
             {currentPage === 'akun' && session && (

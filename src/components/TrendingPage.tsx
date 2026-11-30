@@ -169,17 +169,19 @@ function StatCard({ label, value, color, icon: Icon }: {
 interface TrendingPageProps {
   dataMaster: DataMaster
   lockedGis?: string[]
+  allowAllInScope?: boolean
 }
 
-export function TrendingPage({ dataMaster, lockedGis }: TrendingPageProps) {
+export function TrendingPage({ dataMaster, lockedGis, allowAllInScope = false }: TrendingPageProps) {
   const [dateFrom, setDateFrom] = useState(() => fromIso(7))
   const [dateTo,   setDateTo]   = useState(() => todayIso())
   const [mainTab, setMainTab]   = useState<MainTab>('aktivitas')
   const [bebanTab, setBebanTab] = useState<BebanTab>('busbar')
 
-  // GI: locked (admin_gi) or selectable
+  // GI: locked (admin_gi / admin_ultg) or all (superadmin)
   const giOptions = lockedGis ?? dataMaster.lokasi
-  const [selectedGi, setSelectedGi] = useState<string>(giOptions[0] ?? '')
+  const showAllOpt = !lockedGis || allowAllInScope
+  const [selectedGi, setSelectedGi] = useState<string>(showAllOpt ? '' : (giOptions[0] ?? ''))
 
   const dayCount = useMemo(() => {
     try { return differenceInDays(parseISO(dateTo), parseISO(dateFrom)) + 1 }
@@ -406,7 +408,7 @@ export function TrendingPage({ dataMaster, lockedGis }: TrendingPageProps) {
                 value={selectedGi}
                 onChange={setSelectedGi}
                 options={[
-                  ...(lockedGis ? [] : [{ value: '', label: '— Semua GI —' }]),
+                  ...(showAllOpt ? [{ value: '', label: allowAllInScope ? '— Semua GI ULTG —' : '— Semua GI —' }] : []),
                   ...giOptions.map(g => ({ value: g, label: g })),
                 ]}
                 placeholder="Pilih GI..."
