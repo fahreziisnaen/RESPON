@@ -270,8 +270,8 @@ export const UserImportModal: React.FC<UserImportModalProps> = ({
                       <code className="bg-blue-100 px-1 rounded">ultg</code> otomatis terdeteksi dari Hierarki Data Master jika dikosongkan.
                     </li>
                     <li>
-                      <strong>Role Admin PDKB:</strong> isi kolom <code className="bg-blue-100 px-1 rounded">upt</code> (misal{' '}
-                      <em>UPT Surabaya</em>) — akses langsung di bawah UPT untuk semua GI di UPT tersebut.
+                      <strong>Role Admin PDKB:</strong> isi kolom <code className="bg-blue-100 px-1 rounded">upt</code> &amp; <code className="bg-blue-100 px-1 rounded">ultg</code> / <code className="bg-blue-100 px-1 rounded">pdkb</code> (misal{' '}
+                      <em>PDKB Jaringan</em> atau <em>UPT Surabaya - PDKB Jaringan</em> sesuai Data Master) — akses langsung untuk semua GI di UPT induknya.
                     </li>
                     <li>
                       <strong>Kolom profil (opsional):</strong> <code className="bg-blue-100 px-1 rounded">full_name</code>,{' '}

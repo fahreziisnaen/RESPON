@@ -552,8 +552,8 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
             </div>
           </div>
 
-          {/* Akses Lokasi (UPT / ULTG / GI) */}
-          {((dataMaster.lokasi ?? []).length > 0 || (dataMaster.uptUltg ?? []).length > 0 || (dataMaster.hierarki?.upt ?? []).length > 0) && (
+          {/* Akses Lokasi (UPT / PDKB / ULTG / GI) */}
+          {((dataMaster.lokasi ?? []).length > 0 || (dataMaster.uptUltg ?? []).length > 0 || (dataMaster.hierarki?.upt ?? []).length > 0 || (dataMaster.hierarki?.pdkb ?? []).length > 0) && (
             <div className="space-y-2 pt-2 border-t border-slate-200">
               <div className="flex items-center justify-between">
                 <label className="field-label block">Akses Lokasi</label>
@@ -571,12 +571,15 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
                 Pilih lokasi yang relevan. Jika tidak ada yang dipilih, penerima otomatis berstatus <strong className="text-gray-700">Global (semua lokasi)</strong>.
               </p>
 
-              {/* UPT / PDKB Selection */}
-              {(dataMaster.hierarki?.upt ?? []).length > 0 && (
+              {/* PDKB & UPT Selection */}
+              {((dataMaster.hierarki?.pdkb ?? []).length > 0 || (dataMaster.hierarki?.upt ?? []).length > 0) && (
                 <div>
-                  <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block mb-1">UPT / PDKB</span>
+                  <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block mb-1">PDKB &amp; UPT</span>
                   <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-1">
-                    {(dataMaster.hierarki?.upt ?? []).flatMap(u => [u, `${u} - PDKB JARINGAN`]).map(l => {
+                    {[
+                      ...(dataMaster.hierarki?.pdkb ?? []).map(p => `${p.upt} - ${p.nama}`),
+                      ...(dataMaster.hierarki?.upt ?? []),
+                    ].map(l => {
                       const active = newLokasi.includes(l)
                       return (
                         <button

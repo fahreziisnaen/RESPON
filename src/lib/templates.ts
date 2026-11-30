@@ -449,9 +449,11 @@ export function generateJurnalGangguan(d: JurnalGangguanFormData): string {
 export function generateLaporanPekerjaan(d: LaporanPekerjaanFormData): string {
   let header: string
   if (d.isPdkb) {
-    const uptLine = d.uptUltg ? `*${d.uptUltg.split(' - ')[0].trim().toUpperCase()}*` : ''
+    const [uptPart = '', subPart = ''] = d.uptUltg.split(' - ')
+    const uptLine = uptPart.trim() ? `*${uptPart.trim().toUpperCase()}*` : ''
+    const subLine = `*${(subPart.trim() || 'PDKB JARINGAN').toUpperCase()}*`
     const locLine = d.lokasi ? `*${d.lokasi.toUpperCase()}*` : ''
-    header = [uptLine, '*PDKB JARINGAN*', locLine].filter(Boolean).join('\n')
+    header = [uptLine, subLine, locLine].filter(Boolean).join('\n')
   } else if (d.uptUltg) {
     const [uptPart = '', ultgPart = ''] = d.uptUltg.split(' - ')
     const uptLine = `*${uptPart.trim().toUpperCase()}*`

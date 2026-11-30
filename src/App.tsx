@@ -85,7 +85,11 @@ export default function App() {
   const { isAuthenticated, isAdmin, isAdminGi, isAdminPdkb, session, error: authError, loading: authLoading, login, login2fa, logout, setError: setAuthError, patchSession } = useAuth()
   const { gatewayConfig, recipients, dataMaster, syncError, clearSyncError, updateGatewayConfig, updateRecipients, updateDataMaster } = useSettings(session?.token)
   const giList   = isAdminGi && session?.gi   ? session.gi.split(',').map(s => s.trim()).filter(Boolean)   : undefined
-  const pdkbUpt  = isAdminPdkb && session?.ultg ? session.ultg.split(',')[0].split(' - ')[0].trim() : undefined
+  const pdkbFullUnit = isAdminPdkb && session?.ultg ? session.ultg.split(',')[0].trim() : undefined
+  const pdkbUpt  = pdkbFullUnit ? pdkbFullUnit.split(' - ')[0].trim() : undefined
+  const pdkbSubUnit = pdkbFullUnit && pdkbFullUnit.includes(' - ')
+    ? pdkbFullUnit.split(' - ').slice(1).join(' - ').trim()
+    : (isAdminPdkb ? 'PDKB JARINGAN' : undefined)
   const ultgList = !isAdmin && !isAdminGi && !isAdminPdkb && session?.ultg ? session.ultg.split(',').map(s => s.trim()).filter(Boolean) : undefined
   // GI yang berada di bawah ULTG (admin_ultg) atau UPT (admin_pdkb)
   const subordinateGiList = !isAdmin && !isAdminGi && session?.subordinateGis
@@ -96,8 +100,9 @@ export default function App() {
     const ultgsInUpt = (dataMaster.hierarki?.ultg ?? [])
       .filter(u => u.upt === pdkbUpt)
       .map(u => `${u.upt} - ${u.nama}`)
-    return [pdkbUpt, `${pdkbUpt} - PDKB JARINGAN`, ...ultgsInUpt]
-  }, [isAdminPdkb, pdkbUpt, dataMaster.hierarki])
+    const items = [pdkbFullUnit, pdkbUpt, `${pdkbUpt} - PDKB JARINGAN`, ...ultgsInUpt].filter((x): x is string => Boolean(x))
+    return [...new Set(items)]
+  }, [isAdminPdkb, pdkbFullUnit, pdkbUpt, dataMaster.hierarki])
   // GI yang boleh diakses untuk Report (sesuai role)
   const reportGiOptions = isAdmin ? (dataMaster.lokasi ?? [])
     : isAdminGi ? (giList ?? [])
@@ -428,7 +433,7 @@ export default function App() {
           {isAdminPdkb && (
             <div className="pt-3 px-3 pb-1">
               <p className="text-white/40 text-[10px] font-semibold uppercase tracking-widest">
-                PDKB · {pdkbUpt || '—'}
+                {pdkbFullUnit || 'PDKB'}
               </p>
             </div>
           )}
@@ -463,7 +468,7 @@ export default function App() {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-white text-xs font-semibold truncate">{session?.full_name || session?.username}</p>
-              <p className="text-white/50 text-[10px] truncate">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi ? session.gi.split(',').map((s: string) => s.trim()).filter(Boolean).join(' · ') : '—'}` : isAdminPdkb ? `Admin PDKB · ${pdkbUpt || '—'}` : 'Admin ULTG')}</p>
+              <p className="text-white/50 text-[10px] truncate">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi ? session.gi.split(',').map((s: string) => s.trim()).filter(Boolean).join(' · ') : '—'}` : isAdminPdkb ? `Admin PDKB · ${pdkbFullUnit || '—'}` : 'Admin ULTG')}</p>
             </div>
             <button type="button" onClick={logout} title="Logout"
               className="h-7 w-7 flex items-center justify-center rounded-lg text-white/50 hover:bg-red-500/20 hover:text-red-300 transition-colors">
@@ -539,7 +544,7 @@ export default function App() {
               </div>
               <div className="text-left">
                 <p className="text-xs font-semibold text-gray-800 leading-none">{session?.full_name || session?.username}</p>
-                <p className="text-[10px] text-gray-400 leading-none mt-0.5">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi ? session.gi.split(',').map((s: string) => s.trim()).filter(Boolean).join(' · ') : '—'}` : isAdminPdkb ? `Admin PDKB · ${pdkbUpt || '—'}` : 'Admin ULTG')}</p>
+                <p className="text-[10px] text-gray-400 leading-none mt-0.5">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi ? session.gi.split(',').map((s: string) => s.trim()).filter(Boolean).join(' · ') : '—'}` : isAdminPdkb ? `Admin PDKB · ${pdkbFullUnit || '—'}` : 'Admin ULTG')}</p>
               </div>
               <ChevronDown className={['h-3.5 w-3.5 text-gray-400 transition-transform duration-200', userMenuOpen ? 'rotate-180' : ''].join(' ')} />
             </button>
@@ -550,7 +555,7 @@ export default function App() {
                 <div className="absolute top-full right-0 mt-1.5 w-52 bg-white rounded-xl border border-pln-border shadow-card-md overflow-hidden animate-scale-in z-50">
                   <div className="px-4 py-3 border-b border-pln-border">
                     <p className="text-sm font-semibold text-gray-900">{session?.full_name || session?.username}</p>
-                    <p className="text-xs text-gray-400 mt-0.5">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi ? session.gi.split(',').map((s: string) => s.trim()).filter(Boolean).join(' · ') : '—'}` : isAdminPdkb ? `Admin PDKB · ${pdkbUpt || '—'}` : 'Admin ULTG')}</p>
+                    <p className="text-xs text-gray-400 mt-0.5">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi ? session.gi.split(',').map((s: string) => s.trim()).filter(Boolean).join(' · ') : '—'}` : isAdminPdkb ? `Admin PDKB · ${pdkbFullUnit || '—'}` : 'Admin ULTG')}</p>
                   </div>
                   <button type="button" onClick={() => { navigate('akun'); setUserMenuOpen(false) }}
                     className="w-full flex items-center gap-2.5 px-4 py-3 text-sm text-gray-700 hover:bg-pln-surface transition-colors">
@@ -825,7 +830,7 @@ export default function App() {
                 lockedGis={isAdminGi ? giList : isAdminPdkb ? subordinateGiList : undefined}
                 showBidang={!isAdminGi && !isAdminPdkb}
                 isPdkb={isAdminPdkb || (editingRecord?.type === 'laporan_pekerjaan' && Boolean((editingRecord.data as LaporanPekerjaanFormData)?.isPdkb))}
-                defaultUpt={isAdminPdkb ? pdkbUpt : undefined}
+                defaultUpt={isAdminPdkb ? pdkbFullUnit : undefined}
                 editingId={editingRecord?.type === 'laporan_pekerjaan' ? editingRecord.id : undefined}
                 editingData={editingRecord?.type === 'laporan_pekerjaan' ? editingRecord.data as LaporanPekerjaanFormData : undefined}
                 onEditComplete={handleEditComplete}
@@ -840,7 +845,7 @@ export default function App() {
                 gatewayConfigured={isConfigured}
                 onSendViaGateway={openRecipientSelector}
                 lockedGis={isAdminGi ? giList : isAdminPdkb ? subordinateGiList : undefined}
-                defaultUptUltg={isAdminPdkb && pdkbUpt ? `${pdkbUpt} - PDKB JARINGAN` : undefined}
+                defaultUptUltg={isAdminPdkb ? pdkbFullUnit : undefined}
                 editingId={editingRecord?.type === 'temuan' ? editingRecord.id : undefined}
                 editingData={editingRecord?.type === 'temuan' ? editingRecord.data as TemuanFormData : undefined}
                 onEditComplete={handleEditComplete}
@@ -855,6 +860,7 @@ export default function App() {
                 onSendViaGateway={openRecipientSelector}
                 lockedGis={isAdminPdkb ? subordinateGiList : undefined}
                 defaultUpt={isAdminPdkb ? pdkbUpt : undefined}
+                defaultSubUnit={isAdminPdkb ? pdkbSubUnit : undefined}
                 editingId={editingRecord?.type === 'briefing_pdkb' ? editingRecord.id : undefined}
                 editingData={editingRecord?.type === 'briefing_pdkb' ? editingRecord.data as BriefingPdkbFormData : undefined}
                 onEditComplete={handleEditComplete}

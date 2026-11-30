@@ -70,8 +70,9 @@ function RoleBadge({ role }: { role: UserRole }) {
 export function UserManagementPage({ token, currentUserId }: UserManagementPageProps) {
   const { dataMaster } = useSettings(token)
   const hierarki = dataMaster.hierarki ?? { upt: [], ultg: [], gi: [] }
-  // ULTG yang berada di bawah sebuah UPT (untuk dropdown 2 langkah)
+  // ULTG & PDKB yang berada di bawah sebuah UPT (untuk dropdown 2 langkah)
   const ultgUnder = (upt: string) => hierarki.ultg.filter(u => u.upt === upt)
+  const pdkbUnder = (upt: string) => (hierarki.pdkb ?? []).filter(p => p.upt === upt)
   // GI di bawah UPT+ULTG terpilih. Jika ULTG belum dipilih → kosong (paksa pilih ULTG dulu).
   // Fallback: kalau hierarki.gi belum punya mapping ULTG sama sekali, pakai semua lokasi.
   const giUnder = (upt: string, ultgNama: string): string[] => {
@@ -141,7 +142,7 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
     if (!addUsername.trim() || !addPassword) { setFormError('Username dan password wajib diisi'); return }
     if (addRole === 'admin_gi' && addGis.length === 0) { setFormError('Pilih minimal 1 GI untuk role Admin GI'); return }
     if (addRole === 'admin_ultg' && !addUltg) { setFormError('Pilih ULTG untuk role Admin ULTG'); return }
-    if (addRole === 'admin_pdkb' && !addUltg) { setFormError('Pilih UPT untuk role Admin PDKB'); return }
+    if (addRole === 'admin_pdkb' && !addUltg) { setFormError('Pilih unit PDKB untuk role Admin PDKB'); return }
     setSubmitting(true); setFormError('')
     const result = await createUser(token, {
       username: addUsername.trim(), password: addPassword, role: addRole,
@@ -176,7 +177,7 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
     if (!editUsername.trim()) { setFormError('Username wajib diisi'); return }
     if (editRole === 'admin_gi' && editGis.length === 0) { setFormError('Pilih minimal 1 GI untuk role Admin GI'); return }
     if (editRole === 'admin_ultg' && !editUltg) { setFormError('Pilih ULTG untuk role Admin ULTG'); return }
-    if (editRole === 'admin_pdkb' && !editUltg) { setFormError('Pilih UPT untuk role Admin PDKB'); return }
+    if (editRole === 'admin_pdkb' && !editUltg) { setFormError('Pilih unit PDKB untuk role Admin PDKB'); return }
     setSubmitting(true); setFormError('')
     const payload: Parameters<typeof updateUser>[2] = {
       username: editUsername.trim(), role: editRole,
@@ -405,12 +406,10 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                       const nr = v as UserRole
                       setAddRole(nr)
                       setAddGis([])
-                      if (nr === 'admin_pdkb') {
-                        setAddUltg(addUltgUpt || '')
-                      } else if (nr === 'superadmin') {
+                      if (nr === 'superadmin') {
                         setAddUltg('')
                         setAddUltgUpt('')
-                      } else if (addUltg && !addUltg.includes(' - ')) {
+                      } else {
                         setAddUltg('')
                       }
                     }}
@@ -423,20 +422,36 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                     className="!h-10"
                   />
                 </div>
-                {addRole === 'admin_pdkb' && hierarki.upt.length > 0 && (
-                  <div className="rounded-xl border border-pln-border bg-pln-surface p-2 space-y-2">
-                    <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1">
-                      UPT Induk <span className="text-gray-400 normal-case">(akses seluruh GI di UPT ini)</span>
-                    </p>
-                    <select
-                      value={addUltg}
-                      onChange={e => { setAddUltgUpt(e.target.value); setAddUltg(e.target.value) }}
-                      className="w-full h-9 rounded-lg border border-pln-border px-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent"
-                    >
-                      <option value="">— Pilih UPT —</option>
-                      {hierarki.upt.map(u => <option key={u} value={u}>{u}</option>)}
-                    </select>
-                  </div>
+                {addRole === 'admin_pdkb' && (
+                  hierarki.upt.length === 0 ? (
+                    <p className="text-xs text-amber-600 px-1">Belum ada UPT/PDKB di Hierarki Data Master.</p>
+                  ) : (
+                    <div className="rounded-xl border border-pln-border bg-pln-surface p-2 space-y-2">
+                      <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1">
+                        UPT &amp; Unit PDKB <span className="text-gray-400 normal-case">(akses seluruh GI di UPT ini)</span>
+                      </p>
+                      <div className="grid grid-cols-2 gap-2 px-1">
+                        <select value={addUltgUpt}
+                          onChange={e => { setAddUltgUpt(e.target.value); setAddUltg('') }}
+                          className="h-9 rounded-lg border border-pln-border px-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent">
+                          <option value="">— Pilih UPT —</option>
+                          {hierarki.upt.map(u => <option key={u} value={u}>{u}</option>)}
+                        </select>
+                        <select value={addUltg} disabled={!addUltgUpt}
+                          onChange={e => setAddUltg(e.target.value)}
+                          className="h-9 rounded-lg border border-pln-border px-2 text-sm bg-white disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent">
+                          <option value="">— Pilih PDKB —</option>
+                          {pdkbUnder(addUltgUpt).map(p => {
+                            const val = `${p.upt} - ${p.nama}`
+                            return <option key={val} value={val}>{p.nama}</option>
+                          })}
+                        </select>
+                      </div>
+                      {addUltgUpt && pdkbUnder(addUltgUpt).length === 0 && (
+                        <p className="text-xs text-amber-600 px-1">Belum ada unit PDKB pada {addUltgUpt}. Tambahkan dulu di Data Master → Hierarki.</p>
+                      )}
+                    </div>
+                  )
                 )}
                 {(addRole === 'admin_ultg' || addRole === 'admin_gi') && hierarki.upt.length > 0 && (
                   <div className="rounded-xl border border-pln-border bg-pln-surface p-2 space-y-2">
@@ -602,7 +617,7 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                       {u.role === 'admin_pdkb' && u.ultg && (
                         <p className="text-xs text-sky-600 font-medium flex items-center gap-1">
                           <Zap className="h-3 w-3 flex-shrink-0" />
-                          <span>UPT: {u.ultg} (Semua GI)</span>
+                          <span>PDKB: {u.ultg}</span>
                         </p>
                       )}
                       {u.role === 'admin_gi' && u.gi && (
@@ -675,12 +690,10 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                               const nr = v as UserRole
                               setEditRole(nr)
                               setEditGis([])
-                              if (nr === 'admin_pdkb') {
-                                setEditUltg(editUltgUpt || (editUltg ? editUltg.split(' - ')[0].trim() : ''))
-                              } else if (nr === 'superadmin') {
+                              if (nr === 'superadmin') {
                                 setEditUltg('')
                                 setEditUltgUpt('')
-                              } else if (editUltg && !editUltg.includes(' - ')) {
+                              } else {
                                 setEditUltg('')
                               }
                             }}
@@ -693,20 +706,36 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                             className="!h-10"
                           />
                         </div>
-                        {editRole === 'admin_pdkb' && hierarki.upt.length > 0 && (
-                          <div className="rounded-xl border border-pln-border bg-pln-surface p-2 space-y-2">
-                            <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1">
-                              UPT Induk <span className="text-gray-400 normal-case">(akses seluruh GI di UPT ini)</span>
-                            </p>
-                            <select
-                              value={editUltg}
-                              onChange={e => { setEditUltgUpt(e.target.value); setEditUltg(e.target.value) }}
-                              className="w-full h-9 rounded-lg border border-pln-border px-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent"
-                            >
-                              <option value="">— Pilih UPT —</option>
-                              {hierarki.upt.map(u => <option key={u} value={u}>{u}</option>)}
-                            </select>
-                          </div>
+                        {editRole === 'admin_pdkb' && (
+                          hierarki.upt.length === 0 ? (
+                            <p className="text-xs text-amber-600 px-1">Belum ada UPT/PDKB di Hierarki Data Master.</p>
+                          ) : (
+                            <div className="rounded-xl border border-pln-border bg-pln-surface p-2 space-y-2">
+                              <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1">
+                                UPT &amp; Unit PDKB <span className="text-gray-400 normal-case">(akses seluruh GI di UPT ini)</span>
+                              </p>
+                              <div className="grid grid-cols-2 gap-2 px-1">
+                                <select value={editUltgUpt}
+                                  onChange={e => { setEditUltgUpt(e.target.value); setEditUltg('') }}
+                                  className="h-9 rounded-lg border border-pln-border px-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent">
+                                  <option value="">— Pilih UPT —</option>
+                                  {hierarki.upt.map(u => <option key={u} value={u}>{u}</option>)}
+                                </select>
+                                <select value={editUltg} disabled={!editUltgUpt}
+                                  onChange={e => setEditUltg(e.target.value)}
+                                  className="h-9 rounded-lg border border-pln-border px-2 text-sm bg-white disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent">
+                                  <option value="">— Pilih PDKB —</option>
+                                  {pdkbUnder(editUltgUpt).map(p => {
+                                    const val = `${p.upt} - ${p.nama}`
+                                    return <option key={val} value={val}>{p.nama}</option>
+                                  })}
+                                </select>
+                              </div>
+                              {editUltgUpt && pdkbUnder(editUltgUpt).length === 0 && (
+                                <p className="text-xs text-amber-600 px-1">Belum ada unit PDKB pada {editUltgUpt}. Tambahkan dulu di Data Master → Hierarki.</p>
+                              )}
+                            </div>
+                          )
                         )}
                         {(editRole === 'admin_ultg' || editRole === 'admin_gi') && hierarki.upt.length > 0 && (
                           <div className="rounded-xl border border-pln-border bg-pln-surface p-2 space-y-2">

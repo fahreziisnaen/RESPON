@@ -329,7 +329,7 @@ export function LaporanPekerjaanPage({
             {!showBidang && (
               <>
                 <div>
-                  <label className="field-label">{isPdkb ? 'UPT (PDKB Jaringan)' : 'UPT / ULTG'}</label>
+                  <label className="field-label">{isPdkb ? 'UPT - Unit PDKB' : 'UPT / ULTG'}</label>
                   {isPdkb && defaultUpt?.trim() ? (
                     <input
                       value={form.uptUltg}
@@ -341,9 +341,11 @@ export function LaporanPekerjaanPage({
                       value={form.uptUltg}
                       onChange={v => set({ uptUltg: v })}
                       options={isPdkb
-                        ? [...new Set((dataMaster.hierarki?.upt ?? []).filter(Boolean))].sort()
+                        ? ((dataMaster.uptPdkb && dataMaster.uptPdkb.length > 0)
+                            ? dataMaster.uptPdkb
+                            : [...new Set((dataMaster.hierarki?.upt ?? []).filter(Boolean))].sort())
                         : dataMaster.uptUltg}
-                      placeholder={isPdkb ? 'Pilih UPT...' : 'Pilih UPT / ULTG...'}
+                      placeholder={isPdkb ? 'Pilih UPT - Unit PDKB...' : 'Pilih UPT / ULTG...'}
                       className="!h-9"
                     />
                   )}

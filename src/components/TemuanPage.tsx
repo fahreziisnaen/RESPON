@@ -238,7 +238,7 @@ export function TemuanPage({
           </div>
           <div className="card-section-body">
             <div>
-              <label className="field-label">{defaultUptUltg ? 'UPT - Sub Unit' : 'UPT - ULTG'}</label>
+              <label className="field-label">{defaultUptUltg ? 'UPT - Unit PDKB' : 'UPT - ULTG'}</label>
               {defaultUptUltg ? (
                 <input
                   value={form.uptUltg}

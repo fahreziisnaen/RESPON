@@ -21,6 +21,7 @@ interface BriefingPdkbPageProps {
   onSendViaGateway: (message: string, imageUrl?: string, videoUrl?: string) => void
   lockedGis?: string[]
   defaultUpt?: string
+  defaultSubUnit?: string
   editingId?: number
   editingData?: BriefingPdkbFormData
   onEditComplete?: () => void
@@ -50,14 +51,15 @@ const labelCls = 'block text-xs font-medium text-gray-600 mb-1.5'
 
 const DRAFT_KEY = 'draft:briefing_pdkb'
 
-function buildDefaultForm(defaultUpt?: string): BriefingPdkbFormData {
+function buildDefaultForm(defaultUpt?: string, defaultSubUnit?: string): BriefingPdkbFormData {
   const upt = defaultUpt?.trim() ?? ''
+  const subUnit = defaultSubUnit?.trim() || 'PDKB JARINGAN'
   return {
     upt,
-    subUnit: 'PDKB JARINGAN',
+    subUnit,
     lokasi: '',
     tanggal: nowDate(),
-    judulSesi: upt ? `Tailgate Session PDKB ${upt}` : 'Tailgate Session PDKB',
+    judulSesi: upt ? `Tailgate Session ${subUnit.toLowerCase().includes('pdkb') ? subUnit : `PDKB ${subUnit}`} ${upt}` : 'Tailgate Session PDKB',
     namaPekerjaan: '',
     nomorProcedure: '',
     nomorIk: '',
@@ -82,23 +84,25 @@ export const BriefingPdkbPage: React.FC<BriefingPdkbPageProps> = ({
   onSendViaGateway,
   lockedGis,
   defaultUpt,
+  defaultSubUnit,
   editingId,
   editingData,
   onEditComplete,
 }) => {
   const [form, setForm] = useState<BriefingPdkbFormData>(() => {
     if (editingData) {
-      return { ...buildDefaultForm(defaultUpt), ...editingData }
+      return { ...buildDefaultForm(defaultUpt, defaultSubUnit), ...editingData }
     }
     const draft = readDraft<BriefingPdkbFormData>(DRAFT_KEY)
     if (draft) {
       return {
-        ...buildDefaultForm(defaultUpt),
+        ...buildDefaultForm(defaultUpt, defaultSubUnit),
         ...draft,
         upt: defaultUpt?.trim() || draft.upt || '',
+        subUnit: defaultSubUnit?.trim() || draft.subUnit || 'PDKB JARINGAN',
       }
     }
-    return buildDefaultForm(defaultUpt)
+    return buildDefaultForm(defaultUpt, defaultSubUnit)
   })
 
   const [savedId, setSavedId] = useState<number | undefined>(editingId)
@@ -116,25 +120,32 @@ export const BriefingPdkbPage: React.FC<BriefingPdkbPageProps> = ({
   // Sync editingData when editing from Riwayat
   useEffect(() => {
     if (editingData) {
-      setForm({ ...buildDefaultForm(defaultUpt), ...editingData })
+      setForm({ ...buildDefaultForm(defaultUpt, defaultSubUnit), ...editingData })
       setSavedId(editingId)
     }
-  }, [editingId, editingData, defaultUpt])
+  }, [editingId, editingData, defaultUpt, defaultSubUnit])
 
-  // Keep locked UPT synced for Admin PDKB
+  // Keep locked UPT & Unit PDKB synced for Admin PDKB
   useEffect(() => {
-    if (defaultUpt?.trim() && !editingData && form.upt !== defaultUpt.trim()) {
+    if (editingData) return
+    const nextUpt = defaultUpt?.trim()
+    const nextSub = defaultSubUnit?.trim()
+    if ((nextUpt && form.upt !== nextUpt) || (nextSub && form.subUnit !== nextSub)) {
       setForm(prev => {
-        const nextUpt = defaultUpt.trim()
+        const effUpt = nextUpt || prev.upt
+        const effSub = nextSub || prev.subUnit || 'PDKB JARINGAN'
         const wasGenericTitle = !prev.judulSesi || prev.judulSesi === 'Tailgate Session PDKB'
         return {
           ...prev,
-          upt: nextUpt,
-          judulSesi: wasGenericTitle ? `Tailgate Session PDKB ${nextUpt}` : prev.judulSesi,
+          upt: effUpt,
+          subUnit: effSub,
+          judulSesi: wasGenericTitle && effUpt
+            ? `Tailgate Session ${effSub.toLowerCase().includes('pdkb') ? effSub : `PDKB ${effSub}`} ${effUpt}`
+            : prev.judulSesi,
         }
       })
     }
-  }, [defaultUpt, editingData, form.upt])
+  }, [defaultUpt, defaultSubUnit, editingData, form.upt, form.subUnit])
 
   const { hasDraft, clearDraft } = useFormDraft(DRAFT_KEY, form, !editingId)
 
@@ -233,7 +244,7 @@ export const BriefingPdkbPage: React.FC<BriefingPdkbPageProps> = ({
   }, [form, savedId, buildPayload, clearDraft, onEditComplete])
 
   const handleReset = () => {
-    setForm(buildDefaultForm(defaultUpt))
+    setForm(buildDefaultForm(defaultUpt, defaultSubUnit))
     setSavedId(undefined)
     setSaveMsg(null)
     clearDraft()
@@ -329,13 +340,21 @@ export const BriefingPdkbPage: React.FC<BriefingPdkbPageProps> = ({
                 )}
               </div>
               <div>
-                <label className={labelCls}>Sub Unit</label>
-                <input
-                  value={form.subUnit}
-                  onChange={e => set({ subUnit: e.target.value })}
-                  placeholder="PDKB JARINGAN"
-                  className={inputCls}
-                />
+                <label className={labelCls}>Unit PDKB</label>
+                {defaultSubUnit?.trim() ? (
+                  <input
+                    value={form.subUnit}
+                    readOnly
+                    className={inputCls + ' bg-gray-50 text-gray-600 cursor-not-allowed'}
+                  />
+                ) : (
+                  <input
+                    value={form.subUnit}
+                    onChange={e => set({ subUnit: e.target.value })}
+                    placeholder="PDKB JARINGAN"
+                    className={inputCls}
+                  />
+                )}
               </div>
             </div>
 

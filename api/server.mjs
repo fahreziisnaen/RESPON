@@ -1169,12 +1169,14 @@ app.get('/api/settings/data_master', requireAnyAuth, h(async (req, res) => {
   const [[thr]] = await pool.execute('SELECT value FROM settings WHERE `key` = ?', [`report_thresholds${sfx}`])
   result.reportThresholds = thr ? JSON.parse(thr.value) : null
 
-  // Hierarki SELALU global; DERIVE lokasi & uptUltg darinya
+  // Hierarki SELALU global; DERIVE lokasi, uptUltg & uptPdkb darinya
   const [[hier]] = await pool.execute("SELECT value FROM settings WHERE `key` = 'hierarki'")
-  const h = hier ? JSON.parse(hier.value) : { upt: [], ultg: [], gi: [] }
+  const h = hier ? JSON.parse(hier.value) : { upt: [], ultg: [], pdkb: [], gi: [] }
+  if (!Array.isArray(h.pdkb)) h.pdkb = []
   result.hierarki = h
   result.lokasi   = (h.gi   ?? []).map(g => g.nama)
   result.uptUltg  = (h.ultg ?? []).map(u => `${u.upt} - ${u.nama}`)
+  result.uptPdkb  = (h.pdkb ?? []).map(p => `${p.upt} - ${p.nama}`)
   // Backup hierarki sebelumnya (untuk tombol Pulihkan)
   const [[hierBak]] = await pool.execute("SELECT value FROM settings WHERE `key` = 'hierarki_backup'")
   result.hierarkiBackup = hierBak ? JSON.parse(hierBak.value) : null
@@ -1263,6 +1265,7 @@ app.put('/api/settings/data_master', requireAdmin, h(async (req, res) => {
     const derived = {
       lokasi:  (h.gi   ?? []).map(g => g.nama),
       uptUltg: (h.ultg ?? []).map(u => `${u.upt} - ${u.nama}`),
+      uptPdkb: (h.pdkb ?? []).map(p => `${p.upt} - ${p.nama}`),
     }
     for (const [category, items] of Object.entries(derived)) {
       await pool.execute("DELETE FROM master_data WHERE category = ? AND upt = ''", [category])
@@ -1557,7 +1560,7 @@ function checkGiOwnership(session, record) {
     if (!PDKB_TYPES.has(record.type)) return false
     const { allowedGis, allowedUpt } = getSessionScope(session)
     const lokasi = String(record.lokasi ?? '').trim()
-    if (record.type === 'briefing_pdkb' && (!lokasi || lokasi === 'PDKB JARINGAN' || (allowedUpt && lokasi === allowedUpt))) {
+    if (record.type === 'briefing_pdkb' && (!lokasi || lokasi === 'PDKB JARINGAN' || (allowedUpt && lokasi === allowedUpt) || (session.ultg && lokasi === session.ultg.split(',')[0].trim()))) {
       return true
     }
     return Boolean(lokasi && allowedGis?.has(lokasi))

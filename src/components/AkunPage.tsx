@@ -286,7 +286,7 @@ export const AkunPage: React.FC<AkunPageProps> = ({
               : isAdminGi
                 ? `Admin GI · ${session.gi ? session.gi.split(',').map((s: string) => s.trim()).filter(Boolean).join(' · ') : '—'}`
                 : session.role === 'admin_pdkb'
-                  ? `Admin PDKB · ${session.ultg ? session.ultg.split(',')[0].split(' - ')[0].trim() : '—'}`
+                  ? `Admin PDKB · ${session.ultg ? session.ultg.split(',')[0].trim() : '—'}`
                   : 'Admin ULTG'}
           </span>
         </div>

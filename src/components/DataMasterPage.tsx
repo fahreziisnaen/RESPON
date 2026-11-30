@@ -12,7 +12,7 @@ interface DataMasterPageProps {
   token?: string
 }
 
-type StringArrayKey = Exclude<keyof DataMaster, 'manuverTemplates' | 'arusNominalPenghantar' | 'infoBanner' | 'hierarki' | 'hierarkiBackup' | 'reportThresholds'>
+type StringArrayKey = Exclude<keyof DataMaster, 'manuverTemplates' | 'arusNominalPenghantar' | 'infoBanner' | 'hierarki' | 'hierarkiBackup' | 'reportThresholds' | 'uptPdkb'>
 
 const FIELD_LABELS: Record<StringArrayKey, string> = {
   jenisGangguan: 'Jenis Gangguan',
@@ -46,11 +46,13 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
       .catch(() => { /* abaikan; blokir berbasis hierarki tetap jalan */ })
   }, [token])
 
-  // Apakah UPT / ULTG / GI dipakai oleh akun user?
+  // Apakah UPT / ULTG / PDKB / GI dipakai oleh akun user?
   const uptUsedByUser = (upt: string) =>
-    accounts.some(a => a.ultg.split(',').some(s => s.trim().startsWith(`${upt} - `)))
+    accounts.some(a => a.ultg.split(',').some(s => s.trim() === upt || s.trim().startsWith(`${upt} - `)))
   const ultgUsedByUser = (upt: string, ultg: string) =>
     accounts.some(a => a.ultg.split(',').map(s => s.trim()).includes(`${upt} - ${ultg}`))
+  const pdkbUsedByUser = (upt: string, pdkb: string) =>
+    accounts.some(a => a.ultg.split(',').map(s => s.trim()).includes(`${upt} - ${pdkb}`))
   const giUsedByUser = (gi: string) =>
     accounts.some(a => a.gi.split(',').map(s => s.trim()).includes(gi))
 
@@ -90,12 +92,19 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
     }
   }
 
-  // ── Hierarki UPT → ULTG → GI ──────────────────────────────
-  const hierarki: Hierarki = local.hierarki ?? { upt: [], ultg: [], gi: [] }
+  // ── Hierarki UPT → ULTG / PDKB → GI ───────────────────────
+  const hierarki: Hierarki = {
+    upt: local.hierarki?.upt ?? [],
+    ultg: local.hierarki?.ultg ?? [],
+    pdkb: local.hierarki?.pdkb ?? [],
+    gi: local.hierarki?.gi ?? [],
+  }
   const setHierarki = (h: Hierarki) => setLocal(prev => ({ ...prev, hierarki: h }))
   const [newUpt, setNewUpt] = useState('')
   const [newUltgNama, setNewUltgNama] = useState('')
   const [newUltgUpt, setNewUltgUpt] = useState('')
+  const [newPdkbNama, setNewPdkbNama] = useState('')
+  const [newPdkbUpt, setNewPdkbUpt] = useState('')
   const [newGiNama, setNewGiNama] = useState('')
   const [newGiUltgIdx, setNewGiUltgIdx] = useState('')
   const [selectedUltgFilter, setSelectedUltgFilter] = useState('')
@@ -125,9 +134,10 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
   // Edit inline hierarki: simpan key/index yang sedang diedit + nilai sementara
   const [editUpt, setEditUpt] = useState<{ old: string; val: string } | null>(null)
   const [editUltg, setEditUltg] = useState<{ idx: number; val: string } | null>(null)
+  const [editPdkb, setEditPdkb] = useState<{ idx: number; val: string } | null>(null)
   const [editGi, setEditGi] = useState<{ idx: number; val: string } | null>(null)
 
-  // Rename UPT (cascade ke ultg & gi)
+  // Rename UPT (cascade ke ultg, pdkb & gi)
   const saveEditUpt = () => {
     if (!editUpt) return
     const val = editUpt.val.trim()
@@ -136,6 +146,7 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
     setHierarki({
       upt:  hierarki.upt.map(u => u === editUpt.old ? val : u),
       ultg: hierarki.ultg.map(u => u.upt === editUpt.old ? { ...u, upt: val } : u),
+      pdkb: (hierarki.pdkb ?? []).map(p => p.upt === editUpt.old ? { ...p, upt: val } : p),
       gi:   hierarki.gi.map(g => g.upt === editUpt.old ? { ...g, upt: val } : g),
     })
     setEditUpt(null)
@@ -180,8 +191,9 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
   }
   const removeUpt = (u: string) => {
     const nUltg = hierarki.ultg.filter(x => x.upt === u).length
-    if (nUltg > 0) {
-      window.alert(`Tidak bisa hapus UPT "${u}".\n\nMasih ada ${nUltg} ULTG di bawahnya. Hapus dulu semua ULTG-nya.`)
+    const nPdkb = (hierarki.pdkb ?? []).filter(x => x.upt === u).length
+    if (nUltg > 0 || nPdkb > 0) {
+      window.alert(`Tidak bisa hapus UPT "${u}".\n\nMasih ada ${nUltg} ULTG dan ${nPdkb} PDKB di bawahnya. Hapus dulu semua ULTG/PDKB-nya.`)
       return
     }
     if (uptUsedByUser(u)) {
@@ -190,6 +202,40 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
     }
     if (!window.confirm(`Hapus UPT "${u}"? Data Master khusus UPT ini juga akan ikut terhapus saat disimpan.`)) return
     setHierarki({ ...hierarki, upt: hierarki.upt.filter(x => x !== u) })
+  }
+  const addPdkb = () => {
+    const nama = newPdkbNama.trim()
+    if (!nama || !newPdkbUpt) return
+    const list = hierarki.pdkb ?? []
+    if (list.some(p => p.nama.toLowerCase() === nama.toLowerCase() && p.upt === newPdkbUpt)) return
+    setHierarki({ ...hierarki, pdkb: [...list, { nama, upt: newPdkbUpt }] })
+    setNewPdkbNama(''); setNewPdkbUpt('')
+  }
+  const saveEditPdkb = () => {
+    if (!editPdkb) return
+    const list = hierarki.pdkb ?? []
+    const target = list[editPdkb.idx]
+    const val = editPdkb.val.trim()
+    if (!target || !val || val === target.nama) { setEditPdkb(null); return }
+    if (list.some((p, i) => i !== editPdkb.idx && p.nama.toLowerCase() === val.toLowerCase() && p.upt === target.upt)) {
+      window.alert('PDKB dengan nama itu sudah ada di UPT ini.'); return
+    }
+    setHierarki({
+      ...hierarki,
+      pdkb: list.map((p, i) => i === editPdkb.idx ? { ...p, nama: val } : p),
+    })
+    setEditPdkb(null)
+  }
+  const removePdkb = (p: { nama: string; upt: string }) => {
+    if (pdkbUsedByUser(p.upt, p.nama)) {
+      window.alert(`Tidak bisa hapus PDKB "${p.nama}".\n\nMasih ada akun Admin PDKB yang terikat ke unit ini. Pindahkan/hapus akunnya dulu.`)
+      return
+    }
+    if (!window.confirm(`Hapus PDKB "${p.nama}" (${p.upt})?`)) return
+    setHierarki({
+      ...hierarki,
+      pdkb: (hierarki.pdkb ?? []).filter(x => !(x.nama === p.nama && x.upt === p.upt)),
+    })
   }
   const addUltg = () => {
     const nama = newUltgNama.trim()
@@ -289,12 +335,13 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
 
   const handleSave = async () => {
     setSaving(true)
-    // Derive lokasi & uptUltg dari hierarki agar state frontend konsisten dgn backend
-    const h = local.hierarki ?? { upt: [], ultg: [], gi: [] }
+    // Derive lokasi, uptUltg & uptPdkb dari hierarki agar state frontend konsisten dgn backend
+    const h = local.hierarki ?? { upt: [], ultg: [], pdkb: [], gi: [] }
     const synced: DataMaster = {
       ...local,
       lokasi:  h.gi.map(g => g.nama),
       uptUltg: h.ultg.map(u => `${u.upt} - ${u.nama}`),
+      uptPdkb: (h.pdkb ?? []).map(p => `${p.upt} - ${p.nama}`),
     }
     setLocal(synced)
     if (scope === '') {
@@ -376,8 +423,8 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
       <div className="border border-pln-border rounded-xl overflow-hidden">
         <div className="px-4 py-3 bg-pln-surface flex items-center justify-between gap-2">
           <div>
-            <span className="text-sm font-medium text-gray-800">Hierarki UPT → ULTG → GI</span>
-            <p className="text-[11px] text-gray-400 mt-0.5">Sumber data Lokasi GI & UPT-ULTG. Atur struktur di sini.</p>
+            <span className="text-sm font-medium text-gray-800">Hierarki UPT → ULTG / PDKB → GI</span>
+            <p className="text-[11px] text-gray-400 mt-0.5">Sumber data Lokasi GI, UPT-ULTG, dan UPT-PDKB. Atur struktur di sini.</p>
           </div>
           {local.hierarkiBackup && JSON.stringify(local.hierarkiBackup) !== JSON.stringify(hierarki) && (
             <Button variant="outline" size="sm" icon={<RotateCcw className="h-3.5 w-3.5" />}
@@ -519,6 +566,85 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
                 {hierarki.upt.map(u => <option key={u} value={u}>{u}</option>)}
               </select>
               <button type="button" onClick={addUltg} disabled={!newUltgNama.trim() || !newUltgUpt}
+                className="h-9 px-3 bg-pln-blue text-white rounded-lg text-sm hover:bg-pln-blue-dark disabled:opacity-40 flex items-center gap-1"><Plus className="h-3.5 w-3.5" /></button>
+            </div>
+          </div>
+
+          {/* PDKB (selevel ULTG) */}
+          <div className="pt-3 border-t border-slate-200">
+            <div className="flex items-center justify-between mb-1.5">
+              <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">
+                PDKB ({(hierarki.pdkb ?? []).length})
+              </p>
+              <p className="text-[10px] text-gray-400 italic">Unit PDKB selevel ULTG di bawah UPT (akses lintas seluruh GI se-UPT)</p>
+            </div>
+            <div className="space-y-1.5 mb-2 max-h-56 overflow-y-auto pr-0.5">
+              {(hierarki.pdkb ?? []).map((p, i) => (
+                <div
+                  key={i}
+                  className="flex items-center gap-2 border rounded-lg px-2.5 py-1.5 bg-pln-surface border-pln-border hover:bg-slate-50 transition-all"
+                >
+                  {editPdkb?.idx === i ? (
+                    <div className="flex items-center gap-2 flex-1">
+                      <input
+                        autoFocus
+                        value={editPdkb.val}
+                        onChange={e => setEditPdkb({ idx: i, val: e.target.value })}
+                        onKeyDown={e => {
+                          if (e.key === 'Enter') saveEditPdkb()
+                          if (e.key === 'Escape') setEditPdkb(null)
+                        }}
+                        className="flex-1 h-8 text-sm px-2 border border-pln-border rounded focus:outline-none focus:ring-1 focus:ring-pln-blue"
+                      />
+                      <span className="text-xs text-gray-400 flex-shrink-0">({p.upt})</span>
+                      <button type="button" onClick={saveEditPdkb} className="text-emerald-600 hover:text-emerald-700">
+                        <Check className="h-3.5 w-3.5" />
+                      </button>
+                      <button type="button" onClick={() => setEditPdkb(null)} className="text-gray-400 hover:text-gray-600">
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <span className="text-sm flex-1 text-gray-800">
+                        {p.nama} <span className="text-xs text-gray-400 font-normal">({p.upt})</span>
+                      </span>
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
+                        Lintas GI Se-UPT
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setEditPdkb({ idx: i, val: p.nama })}
+                        className="text-gray-300 hover:text-pln-blue"
+                        title="Edit nama PDKB"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removePdkb(p)}
+                        className="text-gray-300 hover:text-red-500"
+                        title="Hapus PDKB"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </>
+                  )}
+                </div>
+              ))}
+              {(hierarki.pdkb ?? []).length === 0 && <p className="text-xs text-gray-400 py-1">Belum ada PDKB.</p>}
+            </div>
+            <div className="flex gap-2">
+              <input value={newPdkbNama} onChange={e => setNewPdkbNama(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addPdkb())}
+                placeholder="Nama PDKB (cth: PDKB Jaringan)"
+                className="flex-1 h-9 rounded-lg border border-pln-border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent" />
+              <select value={newPdkbUpt} onChange={e => setNewPdkbUpt(e.target.value)}
+                className="h-9 rounded-lg border border-pln-border px-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent max-w-[40%]">
+                <option value="">— Induk UPT —</option>
+                {hierarki.upt.map(u => <option key={u} value={u}>{u}</option>)}
+              </select>
+              <button type="button" onClick={addPdkb} disabled={!newPdkbNama.trim() || !newPdkbUpt}
                 className="h-9 px-3 bg-pln-blue text-white rounded-lg text-sm hover:bg-pln-blue-dark disabled:opacity-40 flex items-center gap-1"><Plus className="h-3.5 w-3.5" /></button>
             </div>
           </div>

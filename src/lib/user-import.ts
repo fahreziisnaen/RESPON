@@ -29,6 +29,7 @@ type CanonicalField =
   | 'role'
   | 'upt'
   | 'ultg'
+  | 'pdkb'
   | 'gi'
   | 'full_name'
   | 'jabatan'
@@ -41,6 +42,7 @@ const HEADER_ALIASES: Record<CanonicalField, string[]> = {
   role: ['role', 'peran', 'level', 'hakakses'],
   upt: ['upt', 'indukupt', 'namaupt'],
   ultg: ['ultg', 'uptultg', 'indukultg', 'namaultg', 'unitultg'],
+  pdkb: ['pdkb', 'uptpdkb', 'unitpdkb', 'namapdkb'],
   gi: ['gi', 'garduinduk', 'lokasi', 'lokasigi', 'namagi', 'daftargi'],
   full_name: ['fullname', 'namalengkap', 'nama', 'namapengguna', 'name'],
   jabatan: ['jabatan', 'posisi', 'position', 'title'],
@@ -230,6 +232,19 @@ export function validateAndResolveUserRows(
     ultgByNama.set(nama.toLowerCase(), list)
   }
 
+  const pdkbByFull = new Map<string, { upt: string; nama: string; full: string }>()
+  const pdkbByNama = new Map<string, { upt: string; nama: string; full: string }[]>()
+  for (const p of hierarki.pdkb ?? []) {
+    const upt = p.upt.trim()
+    const nama = p.nama.trim()
+    const full = `${upt} - ${nama}`
+    const item = { upt, nama, full }
+    pdkbByFull.set(full.toLowerCase(), item)
+    const list = pdkbByNama.get(nama.toLowerCase()) ?? []
+    list.push(item)
+    pdkbByNama.set(nama.toLowerCase(), list)
+  }
+
   const giByNama = new Map<string, { nama: string; upt: string; ultg: string; fullUltg: string }>()
   for (const g of hierarki.gi ?? []) {
     const nama = g.nama.trim()
@@ -282,6 +297,34 @@ export function validateAndResolveUserRows(
     return { error: `ULTG "${token}" tidak ditemukan di Hierarki Data Master` }
   }
 
+  const resolveSinglePdkb = (
+    token: string,
+    uptHint: string,
+  ): { full?: string; error?: string } => {
+    const key = token.trim().toLowerCase()
+    const exactFull = pdkbByFull.get(key)
+    if (exactFull) return { full: exactFull.full }
+    if (token.includes(' - ')) {
+      const [uPart, ...rest] = token.split(' - ')
+      const combined = `${uPart.trim()} - ${rest.join(' - ').trim()}`.toLowerCase()
+      const matched = pdkbByFull.get(combined)
+      if (matched) return { full: matched.full }
+    }
+    if (uptHint) {
+      const exactUpt = uptMap.get(uptHint.trim().toLowerCase()) ?? uptHint.trim()
+      const combined = `${exactUpt} - ${token.trim()}`.toLowerCase()
+      const matched = pdkbByFull.get(combined)
+      if (matched) return { full: matched.full }
+      return { error: `PDKB "${token}" di "${uptHint}" tidak ditemukan di Hierarki Data Master` }
+    }
+    const candidates = pdkbByNama.get(key) ?? []
+    if (candidates.length === 1) return { full: candidates[0].full }
+    if (candidates.length > 1) {
+      return { error: `PDKB "${token}" ada di ${candidates.length} UPT (${candidates.map(c => c.upt).join(', ')}). Isi kolom UPT atau format "UPT - PDKB"` }
+    }
+    return { error: `PDKB "${token}" tidak ditemukan di Hierarki Data Master` }
+  }
+
   const seenUsernames = new Set<string>()
 
   return rawRows.map(({ rowNumber, fields }) => {
@@ -290,6 +333,7 @@ export function validateAndResolveUserRows(
     const roleRaw = (fields.role ?? '').trim()
     const uptRaw = (fields.upt ?? '').trim()
     const ultgRaw = (fields.ultg ?? '').trim()
+    const pdkbRaw = (fields.pdkb ?? '').trim()
     const giRaw = (fields.gi ?? '').trim()
     const full_name = (fields.full_name ?? '').trim()
     const jabatan = (fields.jabatan ?? '').trim()
@@ -397,23 +441,29 @@ export function validateAndResolveUserRows(
         }
       }
     } else if (role === 'admin_pdkb') {
-      if (ultgRaw || giRaw) {
-        warnings.push('Kolom ULTG/GI diabaikan untuk Admin PDKB (akses lintas semua GI dalam 1 UPT)')
+      if (giRaw) {
+        warnings.push('Kolom GI diabaikan untuk Admin PDKB (akses lintas semua GI dalam 1 UPT)')
       }
-      const uptTokens = splitList(uptRaw)
-      if (uptTokens.length === 0) {
-        errors.push('Role Admin PDKB wajib mengisi kolom UPT')
-      } else {
-        const resolvedUpts: string[] = []
-        for (const t of uptTokens) {
-          const matchedUpt = uptMap.get(t.toLowerCase())
-          if (!matchedUpt) {
-            errors.push(`UPT "${t}" tidak ditemukan di Hierarki Data Master`)
-          } else if (!resolvedUpts.includes(matchedUpt)) {
-            resolvedUpts.push(matchedUpt)
+      const rawUnit = pdkbRaw || ultgRaw
+      const pdkbTokens = splitList(rawUnit)
+      if (pdkbTokens.length > 0) {
+        const res = resolveSinglePdkb(pdkbTokens[0], uptRaw)
+        if (res.error) errors.push(res.error)
+        else if (res.full) resolvedUltg = res.full
+      } else if (uptRaw) {
+        const exactUpt = uptMap.get(uptRaw.toLowerCase())
+        if (exactUpt) {
+          const under = (hierarki.pdkb ?? []).filter(p => p.upt.trim() === exactUpt)
+          if (under.length === 1) {
+            resolvedUltg = `${exactUpt} - ${under[0].nama.trim()}`
+          } else if (under.length === 0) {
+            errors.push(`Belum ada unit PDKB untuk "${exactUpt}" di Hierarki Data Master`)
+          } else {
+            errors.push(`Terdapat ${under.length} unit PDKB di "${exactUpt}". Isi kolom pdkb / ultg untuk memilih salah satu`)
           }
         }
-        resolvedUltg = resolvedUpts.join(',')
+      } else {
+        errors.push('Role Admin PDKB wajib mengisi kolom PDKB atau UPT')
       }
     }
 
@@ -463,8 +513,10 @@ const TEMPLATE_HEADERS = [
 
 function buildExampleRows(hierarki: Hierarki): string[][] {
   const firstUltg = hierarki.ultg?.[0]
-  const sampleUpt = firstUltg?.upt ?? hierarki.upt?.[0] ?? 'UPT Surabaya'
+  const firstPdkb = hierarki.pdkb?.[0]
+  const sampleUpt = firstUltg?.upt ?? firstPdkb?.upt ?? hierarki.upt?.[0] ?? 'UPT Surabaya'
   const sampleUltg = firstUltg?.nama ?? 'ULTG Surabaya Selatan'
+  const samplePdkb = firstPdkb?.nama ?? 'PDKB Jaringan'
   const gisInUltg = (hierarki.gi ?? []).filter(g => g.upt === sampleUpt && g.ultg === sampleUltg).map(g => g.nama)
   const sampleGi1 = gisInUltg[0] ?? hierarki.gi?.[0]?.nama ?? 'GI Waru'
   const sampleGi2 = gisInUltg[1] ?? ''
@@ -473,7 +525,7 @@ function buildExampleRows(hierarki: Hierarki): string[][] {
   return [
     ['admin_ultg_contoh', 'Password123!', 'admin_ultg', sampleUpt, sampleUltg, '', 'Budi Santoso', 'Manager ULTG', '88123456', '081234567890'],
     ['admin_gi_contoh', 'Password123!', 'admin_gi', sampleUpt, sampleUltg, multiGiExample, 'Andi Pratama', 'Supervisor GI', '89123457', '081298765432'],
-    ['admin_pdkb_contoh', 'Password123!', 'admin_pdkb', sampleUpt, '', '', 'Fajar Santoso', 'Pengawas PDKB', '89123459', '081255667788'],
+    ['admin_pdkb_contoh', 'Password123!', 'admin_pdkb', sampleUpt, samplePdkb, '', 'Fajar Santoso', 'Pengawas PDKB', '89123459', '081255667788'],
     ['superadmin_contoh', 'Password123!', 'superadmin', '', '', '', 'Siti Rahma', 'Admin Sistem', '90123458', '081311223344'],
   ]
 }
@@ -513,7 +565,7 @@ export async function downloadUserTemplateXlsx(hierarki: Hierarki) {
     ['superadmin', 'Akses penuh seluruh UPT/ULTG/GI + Data Master + Manajemen User (kosongkan UPT/ULTG/GI)'],
     ['admin_ultg', 'Akses 1 ULTG & seluruh GI di bawahnya (isi kolom ULTG; GI kosongkan)'],
     ['admin_gi', 'Akses 1 atau beberapa GI tertentu, pisah koma (isi kolom GI; UPT/ULTG otomatis terdeteksi)'],
-    ['admin_pdkb', 'Akses PDKB lintas seluruh GI di bawah 1 UPT (isi kolom UPT; ULTG/GI kosongkan)'],
+    ['admin_pdkb', 'Akses PDKB lintas seluruh GI di bawah UPT (isi kolom ultg/pdkb sesuai unit PDKB di Data Master)'],
     [],
     ['DAFTAR WILAYAH TERDAFTAR (HIERARKI DATA MASTER)'],
     ['UPT', 'ULTG', 'Format Gabungan (UPT - ULTG)', 'GI'],
@@ -537,6 +589,14 @@ export async function downloadUserTemplateXlsx(hierarki: Hierarki) {
   } else {
     for (const upt of hierarki.upt ?? []) {
       refRows.push([upt, '', '', ''])
+    }
+  }
+
+  const pdkbList = hierarki.pdkb ?? []
+  if (pdkbList.length > 0) {
+    refRows.push([], ['DAFTAR UNIT PDKB TERDAFTAR (SELEVEL ULTG)'], ['UPT', 'PDKB', 'Format Gabungan (UPT - PDKB)'])
+    for (const p of pdkbList) {
+      refRows.push([p.upt, p.nama, `${p.upt} - ${p.nama}`])
     }
   }
 

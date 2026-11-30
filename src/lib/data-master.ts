@@ -10,13 +10,14 @@ export const DEFAULT_DATA_MASTER: DataMaster = {
   lokasi:           [],
   tipeJaringan:     [],
   uptUltg:          [],
+  uptPdkb:          [],
   jenisAset:        [],
   statusGangguan:   [],
   ttd:              [],
   cc:               [],
   manuverTemplates: [],
   arusNominalPenghantar: [],
-  hierarki: { upt: [], ultg: [], gi: [] },
+  hierarki: { upt: [], ultg: [], pdkb: [], gi: [] },
 }
 
 const STORAGE_KEY = 'pln_data_master_v2'

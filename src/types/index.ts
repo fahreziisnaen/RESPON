@@ -12,12 +12,14 @@ export interface InfoBanner {
   aktif: boolean
 }
 
-// ─── Hierarki UPT → ULTG → GI ────────────────────────────────
+// ─── Hierarki UPT → ULTG / PDKB → GI ─────────────────────────
 export interface UltgNode { nama: string; upt: string }                // ULTG, induk UPT
+export interface PdkbNode { nama: string; upt: string }                // PDKB, selevel ULTG, induk UPT
 export interface GiNode   { nama: string; upt: string; ultg: string }  // GI, referensi penuh (upt+ultg)
 export interface Hierarki {
   upt:  string[]
   ultg: UltgNode[]
+  pdkb?: PdkbNode[]
   gi:   GiNode[]
 }
 
@@ -29,6 +31,7 @@ export interface DataMaster {
   lokasi: string[]        // DERIVE dari hierarki.gi (read-only, untuk kompat dropdown lama)
   tipeJaringan: string[]
   uptUltg: string[]       // DERIVE dari hierarki.ultg (read-only, untuk kompat)
+  uptPdkb?: string[]      // DERIVE dari hierarki.pdkb (read-only)
   jenisAset: string[]
   statusGangguan: string[]
   ttd: string[]

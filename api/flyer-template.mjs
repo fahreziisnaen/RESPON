@@ -39,7 +39,8 @@ export function buildFlyerHtml(p, photos = [], assets = {}, frames = []) {
     .split(/\s+[-–/|·•]\s+|\n/).map(s => s.trim()).filter(Boolean)
     .slice(0, 2).map(s => s.toUpperCase())
   let uptLine = unitLines.find(l => /^UPT\b/.test(l)) || ''
-  let ultgLine = p.isPdkb ? 'PDKB JARINGAN' : (unitLines.find(l => /^ULTG\b/.test(l)) || '')
+  const pdkbUnit = unitLines.find(l => !/^UPT\b/.test(l)) || 'PDKB JARINGAN'
+  let ultgLine = p.isPdkb ? pdkbUnit : (unitLines.find(l => /^ULTG\b/.test(l)) || '')
   if (!uptLine && !ultgLine) {
     if (unitLines.length >= 2) { uptLine = unitLines[0]; ultgLine = unitLines[1] }
     else { ultgLine = unitLines[0] || '-' }
