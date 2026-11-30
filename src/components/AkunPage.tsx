@@ -273,9 +273,21 @@ export const AkunPage: React.FC<AkunPageProps> = ({
           {session.jabatan && <p className="text-white/60 text-sm mt-0.5">{session.jabatan}</p>}
           <span className={[
             'mt-2 px-3 py-1 rounded-full text-xs font-bold',
-            isAdmin ? 'bg-pln-yellow text-pln-navy' : isAdminGi ? 'bg-amber-400 text-white' : 'bg-white/20 text-white',
+            isAdmin
+              ? 'bg-pln-yellow text-pln-navy'
+              : isAdminGi
+                ? 'bg-amber-400 text-white'
+                : session.role === 'admin_pdkb'
+                  ? 'bg-sky-400 text-white'
+                  : 'bg-white/20 text-white',
           ].join(' ')}>
-            {isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session.gi ? session.gi.split(',').map((s: string) => s.trim()).filter(Boolean).join(' · ') : '—'}` : 'Admin ULTG'}
+            {isAdmin
+              ? 'Superadmin'
+              : isAdminGi
+                ? `Admin GI · ${session.gi ? session.gi.split(',').map((s: string) => s.trim()).filter(Boolean).join(' · ') : '—'}`
+                : session.role === 'admin_pdkb'
+                  ? `Admin PDKB · ${session.ultg ? session.ultg.split(',')[0].split(' - ')[0].trim() : '—'}`
+                  : 'Admin ULTG'}
           </span>
         </div>
 

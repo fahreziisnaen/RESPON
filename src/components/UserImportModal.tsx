@@ -29,6 +29,7 @@ const ROLE_LABELS: Record<string, string> = {
   superadmin: 'Superadmin',
   admin_ultg: 'Admin ULTG',
   admin_gi: 'Admin GI',
+  admin_pdkb: 'Admin PDKB',
 }
 
 export const UserImportModal: React.FC<UserImportModalProps> = ({
@@ -257,7 +258,7 @@ export const UserImportModal: React.FC<UserImportModalProps> = ({
                       <strong>Kolom wajib:</strong> <code className="bg-blue-100 px-1 rounded">username</code>,{' '}
                       <code className="bg-blue-100 px-1 rounded">password</code> (untuk user baru), dan{' '}
                       <code className="bg-blue-100 px-1 rounded">role</code> (<code className="bg-blue-100 px-1 rounded">superadmin</code>,{' '}
-                      <code className="bg-blue-100 px-1 rounded">admin_ultg</code>, atau <code className="bg-blue-100 px-1 rounded">admin_gi</code>).
+                      <code className="bg-blue-100 px-1 rounded">admin_ultg</code>, <code className="bg-blue-100 px-1 rounded">admin_gi</code>, atau <code className="bg-blue-100 px-1 rounded">admin_pdkb</code>).
                     </li>
                     <li>
                       <strong>Role Admin ULTG:</strong> isi kolom <code className="bg-blue-100 px-1 rounded">ultg</code> (misal{' '}
@@ -267,6 +268,10 @@ export const UserImportModal: React.FC<UserImportModalProps> = ({
                       <strong>Role Admin GI:</strong> isi kolom <code className="bg-blue-100 px-1 rounded">gi</code> (bisa beberapa GI dipisah koma, misal{' '}
                       <em>GI Waru, GI Rungkut</em>). Kolom <code className="bg-blue-100 px-1 rounded">upt</code> &amp;{' '}
                       <code className="bg-blue-100 px-1 rounded">ultg</code> otomatis terdeteksi dari Hierarki Data Master jika dikosongkan.
+                    </li>
+                    <li>
+                      <strong>Role Admin PDKB:</strong> isi kolom <code className="bg-blue-100 px-1 rounded">upt</code> (misal{' '}
+                      <em>UPT Surabaya</em>) — akses langsung di bawah UPT untuk semua GI di UPT tersebut.
                     </li>
                     <li>
                       <strong>Kolom profil (opsional):</strong> <code className="bg-blue-100 px-1 rounded">full_name</code>,{' '}

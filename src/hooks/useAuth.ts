@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react'
 
-export type UserRole = 'superadmin' | 'admin_ultg' | 'admin_gi'
+export type UserRole = 'superadmin' | 'admin_ultg' | 'admin_gi' | 'admin_pdkb'
 
 export interface AuthSession {
   token: string
@@ -52,6 +52,7 @@ export function useAuth() {
   const isAuthenticated = Boolean(session && Date.now() < session.expiresAt)
   const isAdmin = session?.role === 'superadmin'
   const isAdminGi = session?.role === 'admin_gi'
+  const isAdminPdkb = session?.role === 'admin_pdkb'
 
   const login = useCallback(async (username: string, password: string, remember: boolean): Promise<boolean | { require2fa: true; tempToken: string; username: string }> => {
     setLoading(true)
@@ -134,5 +135,5 @@ export function useAuth() {
     })
   }, [])
 
-  return { isAuthenticated, isAdmin, isAdminGi, session, error, loading, login, login2fa, logout, setError, patchSession }
+  return { isAuthenticated, isAdmin, isAdminGi, isAdminPdkb, session, error, loading, login, login2fa, logout, setError, patchSession }
 }

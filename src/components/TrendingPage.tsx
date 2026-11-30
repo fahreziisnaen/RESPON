@@ -7,11 +7,11 @@ import { format, parseISO, eachDayOfInterval, subDays, differenceInDays } from '
 import { id as idLocale } from 'date-fns/locale'
 import {
   TrendingUp, Activity, Zap, Thermometer, Gauge,
-  BarChart2, CalendarDays, Loader2, AlertCircle, MapPin,
+  BarChart2, CalendarDays, Loader2, AlertCircle, MapPin, AlertTriangle, FileCheck2,
 } from 'lucide-react'
 import { SearchableSelect } from './ui/SearchableSelect'
 import { authHeaders } from '../lib/gangguan-api'
-import type { DataMaster } from '../types'
+import type { DataMaster, HistoryType } from '../types'
 
 // ── Types ────────────────────────────────────────────────────
 interface ActivityRow { type: string; tanggal: string; count: number }
@@ -35,6 +35,8 @@ const TYPE_META: Record<string, { label: string; color: string }> = {
   jurnal_gangguan:   { label: 'Jurnal Gangguan GI',   color: '#DC2626' },
   laporan_beban:     { label: 'Jurnal Beban GI',      color: '#10B981' },
   laporan_pekerjaan: { label: 'Laporan Pekerjaan',    color: '#6366F1' },
+  temuan:            { label: 'Temuan Anomali',       color: '#F97316' },
+  briefing_pdkb:     { label: 'Briefing PDKB',        color: '#0284C7' },
 }
 
 const PALETTE = [
@@ -170,15 +172,31 @@ interface TrendingPageProps {
   dataMaster: DataMaster
   lockedGis?: string[]
   allowAllInScope?: boolean
+  allowedActivityTypes?: HistoryType[]
+  hideBebanTab?: boolean
 }
 
-export function TrendingPage({ dataMaster, lockedGis, allowAllInScope = false }: TrendingPageProps) {
+export function TrendingPage({
+  dataMaster,
+  lockedGis,
+  allowAllInScope = false,
+  allowedActivityTypes,
+  hideBebanTab = false,
+}: TrendingPageProps) {
   const [dateFrom, setDateFrom] = useState(() => fromIso(7))
   const [dateTo,   setDateTo]   = useState(() => todayIso())
   const [mainTab, setMainTab]   = useState<MainTab>('aktivitas')
   const [bebanTab, setBebanTab] = useState<BebanTab>('busbar')
 
-  // GI: locked (admin_gi / admin_ultg) or all (superadmin)
+  const activeTypeEntries = useMemo(() => {
+    return Object.entries(TYPE_META).filter(([type]) =>
+      allowedActivityTypes
+        ? allowedActivityTypes.includes(type as HistoryType)
+        : type !== 'briefing_pdkb' && type !== 'temuan',
+    )
+  }, [allowedActivityTypes])
+
+  // GI: locked (admin_gi / admin_ultg / admin_pdkb) or all (superadmin)
   const giOptions = lockedGis ?? dataMaster.lokasi
   const showAllOpt = !lockedGis || allowAllInScope
   const [selectedGi, setSelectedGi] = useState<string>(showAllOpt ? '' : (giOptions[0] ?? ''))
@@ -208,7 +226,7 @@ export function TrendingPage({ dataMaster, lockedGis, allowAllInScope = false }:
   const [bebanLoading, setBebanLoading] = useState(false)
 
   useEffect(() => {
-    if (!selectedGi) return
+    if (!selectedGi || hideBebanTab) return
     setBebanLoading(true)
     const qs = new URLSearchParams({ from: dateFrom, to: dateTo, gi: selectedGi })
     fetch(`/api/trending/beban?${qs}`, { headers: authHeaders() })
@@ -216,7 +234,7 @@ export function TrendingPage({ dataMaster, lockedGis, allowAllInScope = false }:
       .then((d: BebanEntry[]) => setBebanRecords(d))
       .catch(() => setBebanRecords([]))
       .finally(() => setBebanLoading(false))
-  }, [dateFrom, dateTo, selectedGi])
+  }, [dateFrom, dateTo, selectedGi, hideBebanTab])
 
   // ── Chart data: Activity ──
   const dates = useMemo(() => allDates(dateFrom, dateTo), [dateFrom, dateTo])
@@ -229,20 +247,23 @@ export function TrendingPage({ dataMaster, lockedGis, allowAllInScope = false }:
     }
     return dates.map(d => {
       const entry: Record<string, string | number> = { date: fmtDate(d, dayCount) }
-      for (const type of Object.keys(TYPE_META)) {
-        entry[TYPE_META[type].label] = countMap[d]?.[type] ?? 0
+      for (const [type, meta] of activeTypeEntries) {
+        entry[meta.label] = countMap[d]?.[type] ?? 0
       }
       return entry
     })
-  }, [activityRows, dates, dayCount])
+  }, [activityRows, dates, dayCount, activeTypeEntries])
+
+  const activeTypeSet = useMemo(() => new Set(activeTypeEntries.map(([t]) => t)), [activeTypeEntries])
 
   const activityTotals = useMemo(() => {
     const totals: Record<string, number> = {}
     for (const row of activityRows) {
+      if (!activeTypeSet.has(row.type)) continue
       totals[row.type] = (totals[row.type] ?? 0) + Number(row.count)
     }
     return totals
-  }, [activityRows])
+  }, [activityRows, activeTypeSet])
 
   const totalAll = Object.values(activityTotals).reduce((s, v) => s + v, 0)
 
@@ -336,6 +357,7 @@ export function TrendingPage({ dataMaster, lockedGis, allowAllInScope = false }:
   const TYPE_ICONS: Record<string, React.ElementType> = {
     deklarasi: AlertCircle, laporan: BarChart2, manuver: Zap,
     jurnal_gangguan: Activity, laporan_beban: Gauge, laporan_pekerjaan: TrendingUp,
+    temuan: AlertTriangle, briefing_pdkb: FileCheck2,
   }
 
   // Y-axis width based on unit
@@ -349,20 +371,22 @@ export function TrendingPage({ dataMaster, lockedGis, allowAllInScope = false }:
         {/* Row 1: tabs + range presets */}
         <div className="flex flex-wrap items-center gap-2">
           {/* Main tabs */}
-          <div className="flex bg-white border border-pln-border rounded-xl p-1 gap-1">
-            {([['aktivitas', BarChart2, 'Aktivitas'], ['beban', Gauge, 'Beban GI']] as const).map(([id, Icon, label]) => (
-              <button key={id} type="button"
-                onClick={() => setMainTab(id)}
-                className={[
-                  'flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-150',
-                  mainTab === id
-                    ? 'bg-pln-blue text-white shadow-sm'
-                    : 'text-gray-500 hover:text-gray-800',
-                ].join(' ')}>
-                <Icon className="h-3.5 w-3.5" />{label}
-              </button>
-            ))}
-          </div>
+          {!hideBebanTab && (
+            <div className="flex bg-white border border-pln-border rounded-xl p-1 gap-1">
+              {([['aktivitas', BarChart2, 'Aktivitas'], ['beban', Gauge, 'Beban GI']] as const).map(([id, Icon, label]) => (
+                <button key={id} type="button"
+                  onClick={() => setMainTab(id)}
+                  className={[
+                    'flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-150',
+                    mainTab === id
+                      ? 'bg-pln-blue text-white shadow-sm'
+                      : 'text-gray-500 hover:text-gray-800',
+                  ].join(' ')}>
+                  <Icon className="h-3.5 w-3.5" />{label}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Range presets */}
           <div className="flex bg-white border border-pln-border rounded-xl p-1 gap-1">
@@ -408,7 +432,7 @@ export function TrendingPage({ dataMaster, lockedGis, allowAllInScope = false }:
                 value={selectedGi}
                 onChange={setSelectedGi}
                 options={[
-                  ...(showAllOpt ? [{ value: '', label: allowAllInScope ? '— Semua GI ULTG —' : '— Semua GI —' }] : []),
+                  ...(showAllOpt ? [{ value: '', label: allowAllInScope ? (hideBebanTab ? '— Semua GI UPT —' : '— Semua GI ULTG —') : '— Semua GI —' }] : []),
                   ...giOptions.map(g => ({ value: g, label: g })),
                 ]}
                 placeholder="Pilih GI..."
@@ -426,8 +450,8 @@ export function TrendingPage({ dataMaster, lockedGis, allowAllInScope = false }:
         <div className="space-y-4">
 
           {/* Stat summary cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
-            {Object.entries(TYPE_META).map(([type, meta]) => (
+          <div className={`grid grid-cols-2 sm:grid-cols-3 ${activeTypeEntries.length <= 3 ? 'xl:grid-cols-3' : 'xl:grid-cols-6'} gap-3`}>
+            {activeTypeEntries.map(([type, meta]) => (
               <StatCard
                 key={type}
                 label={meta.label}
@@ -469,9 +493,9 @@ export function TrendingPage({ dataMaster, lockedGis, allowAllInScope = false }:
                     <Tooltip content={<ActivityTooltip />} cursor={{ fill: '#F3F4F6', radius: 6 }} />
                     <Legend iconType="circle" iconSize={7}
                       wrapperStyle={{ fontSize: 10, paddingTop: 12 }} />
-                    {Object.entries(TYPE_META).map(([type, meta]) => (
+                    {activeTypeEntries.map(([type, meta], idx) => (
                       <Bar key={type} dataKey={meta.label} stackId="a"
-                        fill={meta.color} radius={type === 'laporan_pekerjaan' ? [4,4,0,0] : [0,0,0,0]} />
+                        fill={meta.color} radius={idx === activeTypeEntries.length - 1 ? [4,4,0,0] : [0,0,0,0]} />
                     ))}
                   </BarChart>
                 </ResponsiveContainer>
@@ -481,7 +505,7 @@ export function TrendingPage({ dataMaster, lockedGis, allowAllInScope = false }:
 
           {/* Per-type breakdown cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-            {Object.entries(TYPE_META).filter(([type]) => activityTotals[type] > 0).map(([type, meta]) => {
+            {activeTypeEntries.filter(([type]) => activityTotals[type] > 0).map(([type, meta]) => {
               const typeRows = activityRows.filter(r => r.type === type)
               const maxCount = Math.max(...typeRows.map(r => Number(r.count)), 1)
               return (

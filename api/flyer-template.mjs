@@ -34,12 +34,12 @@ export function buildFlyerHtml(p, photos = [], assets = {}, frames = []) {
     : 0
   const done = total >= 100
 
-  // Badge unit (header tengah): baris 1 = UPT (kecil), baris 2 = ULTG (besar).
+  // Badge unit (header tengah): baris 1 = UPT (kecil), baris 2 = ULTG / PDKB JARINGAN (besar).
   const unitLines = String(p.uptUltg || '')
     .split(/\s+[-–/|·•]\s+|\n/).map(s => s.trim()).filter(Boolean)
     .slice(0, 2).map(s => s.toUpperCase())
   let uptLine = unitLines.find(l => /^UPT\b/.test(l)) || ''
-  let ultgLine = unitLines.find(l => /^ULTG\b/.test(l)) || ''
+  let ultgLine = p.isPdkb ? 'PDKB JARINGAN' : (unitLines.find(l => /^ULTG\b/.test(l)) || '')
   if (!uptLine && !ultgLine) {
     if (unitLines.length >= 2) { uptLine = unitLines[0]; ultgLine = unitLines[1] }
     else { ultgLine = unitLines[0] || '-' }

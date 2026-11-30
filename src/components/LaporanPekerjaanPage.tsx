@@ -23,6 +23,8 @@ interface LaporanPekerjaanPageProps {
   onSendViaGateway: (message: string, imageUrl?: string, videoUrl?: string) => void
   lockedGis?: string[]
   showBidang?: boolean
+  isPdkb?: boolean
+  defaultUpt?: string
   editingId?: number
   editingData?: LaporanPekerjaanFormData
   onEditComplete?: () => void
@@ -53,26 +55,52 @@ export function LaporanPekerjaanPage({
   onSendViaGateway,
   lockedGis,
   showBidang = false,
+  isPdkb = false,
+  defaultUpt,
   editingId,
   editingData,
   onEditComplete,
   onGenerateFlyer,
 }: LaporanPekerjaanPageProps) {
-  const singleGi = lockedGis?.length === 1 ? lockedGis[0] : undefined
-  const DRAFT_KEY = `draft_laporan_pekerjaan_${singleGi ?? 'all'}`
+  const singleGi = !isPdkb && lockedGis?.length === 1 ? lockedGis[0] : undefined
+  const DRAFT_KEY = `draft_laporan_pekerjaan_${isPdkb ? `pdkb_${defaultUpt ?? 'all'}` : (singleGi ?? 'all')}`
   const defaultForm: LaporanPekerjaanFormData = {
-    tipe: 'harian', uptUltg: '', bidangLaporan: '', timestamp: nowTimestamp(),
-    lokasi: lockedGis?.[0] ?? '', namaPekerjaan: '', nomorWP: '', waktuLaporan: '',
+    tipe: 'harian',
+    uptUltg: isPdkb ? (defaultUpt?.trim() ?? '') : '',
+    bidangLaporan: '',
+    timestamp: nowTimestamp(),
+    lokasi: lockedGis?.[0] ?? '',
+    namaPekerjaan: '',
+    nomorWP: '',
+    nomorProcedure: '',
+    nomorIk: '',
+    isPdkb: isPdkb || undefined,
+    waktuLaporan: '',
     pPekerjaan: '', pSupervisi: '', pK3: '', piketGi: '', items: [makeItem()], cuaca: '',
     photoUrls: [], photoGridUrl: '', videoUrl: '', keterangan: '',
   }
-  const [form, setForm] = useState<LaporanPekerjaanFormData>(() =>
-    editingData ?? readDraft<LaporanPekerjaanFormData>(DRAFT_KEY) ?? defaultForm
-  )
+  const [form, setForm] = useState<LaporanPekerjaanFormData>(() => {
+    if (editingData) return editingData
+    const draft = readDraft<LaporanPekerjaanFormData>(DRAFT_KEY)
+    if (draft) {
+      return isPdkb
+        ? { ...defaultForm, ...draft, isPdkb: true, uptUltg: defaultUpt?.trim() || draft.uptUltg }
+        : draft
+    }
+    return defaultForm
+  })
 
   useEffect(() => {
     if (editingData) { setForm(editingData); setSaveStatus('idle'); setSavedId(null) }
   }, [editingData])
+
+  useEffect(() => {
+    if (isPdkb && !editingData && defaultUpt?.trim()) {
+      setForm(prev => (prev.uptUltg === defaultUpt.trim() && prev.isPdkb)
+        ? prev
+        : { ...prev, isPdkb: true, uptUltg: defaultUpt.trim() })
+    }
+  }, [isPdkb, defaultUpt, editingData])
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   // id record yg sudah tersimpan → operasi berikutnya jadi update, cegah dobel
   const [savedId, setSavedId] = useState<number | null>(null)
@@ -187,9 +215,11 @@ export function LaporanPekerjaanPage({
 
   const buildParams = (f: LaporanPekerjaanFormData) => ({
     type: 'laporan_pekerjaan' as const,
-    data: f,
+    data: { ...f, isPdkb: isPdkb || f.isPdkb || undefined },
     meta: {
-      label: `Laporan Pekerjaan ${f.tipe === 'kritikal' ? 'Kritikal' : 'Harian'}`,
+      label: isPdkb
+        ? `Laporan Progress Pekerjaan PDKB (${f.tipe === 'kritikal' ? 'Kritikal' : 'Harian'})`
+        : `Laporan Pekerjaan ${f.tipe === 'kritikal' ? 'Kritikal' : 'Harian'}`,
       tanggal: format(new Date(), 'yyyy-MM-dd'),
       waktu: format(new Date(), 'HH:mm'),
       lokasi: showBidang ? (f.bidangLaporan || f.uptUltg) : f.lokasi,
@@ -295,18 +325,28 @@ export function LaporanPekerjaanPage({
               </>
             )}
 
-            {/* UPT/ULTG + Lokasi — untuk admin GI */}
+            {/* UPT/ULTG + Lokasi — untuk admin GI & PDKB */}
             {!showBidang && (
               <>
                 <div>
-                  <label className="field-label">UPT / ULTG</label>
-                  <SearchableSelect
-                    value={form.uptUltg}
-                    onChange={v => set({ uptUltg: v })}
-                    options={dataMaster.uptUltg}
-                    placeholder="Pilih UPT / ULTG..."
-                    className="!h-9"
-                  />
+                  <label className="field-label">{isPdkb ? 'UPT (PDKB Jaringan)' : 'UPT / ULTG'}</label>
+                  {isPdkb && defaultUpt?.trim() ? (
+                    <input
+                      value={form.uptUltg}
+                      readOnly
+                      className={inputCls + ' bg-gray-50 text-gray-600 cursor-not-allowed'}
+                    />
+                  ) : (
+                    <SearchableSelect
+                      value={form.uptUltg}
+                      onChange={v => set({ uptUltg: v })}
+                      options={isPdkb
+                        ? [...new Set((dataMaster.hierarki?.upt ?? []).filter(Boolean))].sort()
+                        : dataMaster.uptUltg}
+                      placeholder={isPdkb ? 'Pilih UPT...' : 'Pilih UPT / ULTG...'}
+                      className="!h-9"
+                    />
+                  )}
                 </div>
                 <div>
                   <label className="field-label">Lokasi / GI</label>
@@ -364,6 +404,28 @@ export function LaporanPekerjaanPage({
                 className={inputCls}
               />
             </div>
+            {(isPdkb || form.isPdkb || form.nomorProcedure || form.nomorIk) && (
+              <>
+                <div>
+                  <label className="field-label">📄 No Procedure</label>
+                  <input
+                    value={form.nomorProcedure ?? ''}
+                    onChange={e => set({ nomorProcedure: e.target.value })}
+                    placeholder="Contoh: 7.001/PROS/TRS.00.003/KOMISI-PDKB PUSAT/2026"
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className="field-label">📄 No IK</label>
+                  <input
+                    value={form.nomorIk ?? ''}
+                    onChange={e => set({ nomorIk: e.target.value })}
+                    placeholder="Contoh: 8.003/IK/TRS.00.003/KOMISI-PDKB PUSAT/2025"
+                    className={inputCls}
+                  />
+                </div>
+              </>
+            )}
             <div>
               <label className="field-label">Waktu Laporan</label>
               <input

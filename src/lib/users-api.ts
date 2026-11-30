@@ -187,7 +187,7 @@ export interface ImportUserPayloadItem {
   rowNumber: number
   username: string
   password?: string
-  role: 'superadmin' | 'admin_ultg' | 'admin_gi'
+  role: 'superadmin' | 'admin_ultg' | 'admin_gi' | 'admin_pdkb'
   full_name: string
   jabatan: string
   no_induk: string

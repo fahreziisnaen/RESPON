@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect, useMemo } from 'react'
 import {
   AlertTriangle, FileText, Database, Settings2, LogOut,
   History, Users, Zap, ChevronRight, ChevronLeft, Menu, X,
-  LayoutGrid, ChevronDown, Clock, CheckCircle2, WifiOff, User, TrendingUp, ExternalLink,
+  LayoutGrid, ChevronDown, Clock, CheckCircle2, WifiOff, User, TrendingUp, ExternalLink, FileCheck2,
 } from 'lucide-react'
 import { DeklarasiForm } from './components/DeklarasiForm'
 import { LaporanForm } from './components/LaporanForm'
@@ -20,6 +20,7 @@ import { LaporanBebanPage } from './components/LaporanBebanPage'
 import { LaporanPekerjaanPage } from './components/LaporanPekerjaanPage'
 import { TrendingPage } from './components/TrendingPage'
 import { TemuanPage } from './components/TemuanPage'
+import { BriefingPdkbPage } from './components/BriefingPdkbPage'
 import { ReportPage } from './components/ReportPage'
 import { AliranDayaPage } from './components/AliranDayaPage'
 import { mergeThresholds } from './lib/reports/thresholds'
@@ -29,10 +30,10 @@ import { useSettings } from './hooks/useSettings'
 import { authHeaders } from './lib/gangguan-api'
 import type {
   GatewayRecipient, SendOutcome, DeklarasiFormData, HistoryType,
-  JurnalGangguanFormData, LaporanPekerjaanFormData, JurnalBebanFormData, ManuverFormData, LaporanFormData, TemuanFormData,
+  JurnalGangguanFormData, LaporanPekerjaanFormData, JurnalBebanFormData, ManuverFormData, LaporanFormData, TemuanFormData, BriefingPdkbFormData,
 } from './types'
 
-type PageType = 'dashboard' | 'deklarasi' | 'laporan' | 'manuver' | 'riwayat' | 'akun' | 'jurnal_gangguan' | 'laporan_beban' | 'laporan_pekerjaan' | 'temuan' | 'report' | 'user_management' | 'data_master' | 'manuver_template' | 'trending' | 'aliran_daya'
+type PageType = 'dashboard' | 'deklarasi' | 'laporan' | 'manuver' | 'riwayat' | 'akun' | 'jurnal_gangguan' | 'laporan_beban' | 'laporan_pekerjaan' | 'temuan' | 'briefing_pdkb' | 'report' | 'user_management' | 'data_master' | 'manuver_template' | 'trending' | 'aliran_daya'
 
 const PAGE_META: Record<PageType, { title: string; subtitle: string; icon: React.ElementType; color: string }> = {
   dashboard: { title: 'Dashboard', subtitle: 'Selamat datang di RESPON', icon: LayoutGrid, color: 'text-pln-blue' },
@@ -50,7 +51,15 @@ const PAGE_META: Record<PageType, { title: string; subtitle: string; icon: React
   trending: { title: 'Trending', subtitle: 'Tren aktivitas & beban gardu induk', icon: TrendingUp, color: 'text-emerald-600' },
   aliran_daya: { title: 'Aliran Daya GI', subtitle: 'Visualisasi arah aliran daya berdasarkan jurnal beban terakhir', icon: Zap, color: 'text-sky-600' },
   temuan: { title: 'Temuan Anomali / Alarm GI', subtitle: 'Laporan temuan anomali dan tindak lanjut', icon: AlertTriangle, color: 'text-red-500' },
+  briefing_pdkb: { title: 'Laporan Briefing PDKB', subtitle: 'Laporan tailgate session / briefing pekerjaan PDKB', icon: FileCheck2, color: 'text-sky-600' },
   report: { title: 'Generate Laporan', subtitle: 'Laporan beban GI (PDF) & flyer progress pekerjaan (gambar)', icon: FileText, color: 'text-emerald-600' },
+}
+
+const PDKB_PAGE_META_OVERRIDE: Partial<Record<PageType, { title: string; subtitle: string; icon: React.ElementType; color: string }>> = {
+  laporan_pekerjaan: { title: 'Laporan Progress Pekerjaan PDKB', subtitle: 'Laporan progress pekerjaan PDKB harian/kritikal se-UPT', icon: FileText, color: 'text-indigo-600' },
+  temuan: { title: 'Temuan Anomali / Inspeksi PDKB', subtitle: 'Laporan temuan anomali dan hasil inspeksi PDKB se-UPT', icon: AlertTriangle, color: 'text-red-500' },
+  riwayat: { title: 'Riwayat Report PDKB', subtitle: 'Riwayat laporan PDKB & riwayat kirim WA Anda', icon: Database, color: 'text-purple-600' },
+  trending: { title: 'Trending PDKB', subtitle: 'Tren aktivitas pelaporan PDKB Anda', icon: TrendingUp, color: 'text-emerald-600' },
 }
 
 const NAV_ITEMS: { id: PageType; label: string; icon: React.ElementType }[] = [
@@ -62,6 +71,7 @@ const NAV_ITEMS: { id: PageType; label: string; icon: React.ElementType }[] = [
   { id: 'laporan_pekerjaan', label: 'Laporan Progress Pekerjaan ULTG & GI', icon: FileText },
   { id: 'laporan_beban', label: 'Jurnal Beban GI', icon: Database },
   { id: 'temuan', label: 'Temuan Anomali / Alarm GI', icon: AlertTriangle },
+  { id: 'briefing_pdkb', label: 'Laporan Briefing PDKB', icon: FileCheck2 },
   { id: 'riwayat', label: 'Riwayat Report ULTG & GI', icon: Database },
   { id: 'aliran_daya', label: 'Aliran Daya', icon: Zap },
   { id: 'trending', label: 'Trending', icon: TrendingUp },
@@ -71,14 +81,22 @@ const NAV_ITEMS: { id: PageType; label: string; icon: React.ElementType }[] = [
 type RecentItem = { id: number; jenis_deklarasi: string; tanggal: string; waktu: string; lokasi: string; jenis_gangguan: string }
 
 export default function App() {
-  const { isAuthenticated, isAdmin, isAdminGi, session, error: authError, loading: authLoading, login, login2fa, logout, setError: setAuthError, patchSession } = useAuth()
+  const { isAuthenticated, isAdmin, isAdminGi, isAdminPdkb, session, error: authError, loading: authLoading, login, login2fa, logout, setError: setAuthError, patchSession } = useAuth()
   const { gatewayConfig, recipients, dataMaster, syncError, clearSyncError, updateGatewayConfig, updateRecipients, updateDataMaster } = useSettings(session?.token)
   const giList   = isAdminGi && session?.gi   ? session.gi.split(',').map(s => s.trim()).filter(Boolean)   : undefined
-  const ultgList = !isAdmin && !isAdminGi && session?.ultg ? session.ultg.split(',').map(s => s.trim()).filter(Boolean) : undefined
-  // GI yang berada di bawah ULTG admin_ultg (untuk filter recipient)
+  const pdkbUpt  = isAdminPdkb && session?.ultg ? session.ultg.split(',')[0].split(' - ')[0].trim() : undefined
+  const ultgList = !isAdmin && !isAdminGi && !isAdminPdkb && session?.ultg ? session.ultg.split(',').map(s => s.trim()).filter(Boolean) : undefined
+  // GI yang berada di bawah ULTG (admin_ultg) atau UPT (admin_pdkb)
   const subordinateGiList = !isAdmin && !isAdminGi && session?.subordinateGis
     ? session.subordinateGis.split(',').map(s => s.trim()).filter(Boolean)
     : undefined
+  const pdkbUltgsForRecipient = useMemo(() => {
+    if (!isAdminPdkb || !pdkbUpt) return undefined
+    const ultgsInUpt = (dataMaster.hierarki?.ultg ?? [])
+      .filter(u => u.upt === pdkbUpt)
+      .map(u => `${u.upt} - ${u.nama}`)
+    return [pdkbUpt, `${pdkbUpt} - PDKB JARINGAN`, ...ultgsInUpt]
+  }, [isAdminPdkb, pdkbUpt, dataMaster.hierarki])
   // GI yang boleh diakses untuk Report (sesuai role)
   const reportGiOptions = isAdmin ? (dataMaster.lokasi ?? [])
     : isAdminGi ? (giList ?? [])
@@ -182,6 +200,16 @@ export default function App() {
     navigate('report')
   }, [navigate])
 
+  // Pastikan admin_pdkb tidak terjebak di halaman di luar wewenangnya (mis. sisa sessionStorage)
+  useEffect(() => {
+    if (!isAuthenticated || !isAdminPdkb) return
+    const allowed: PageType[] = ['dashboard', 'laporan_pekerjaan', 'temuan', 'briefing_pdkb', 'riwayat', 'trending', 'akun']
+    if (!allowed.includes(currentPage)) {
+      setCurrentPage('dashboard')
+      sessionStorage.setItem('pln_current_page', 'dashboard')
+    }
+  }, [isAuthenticated, isAdminPdkb, currentPage])
+
   // Handle Android hardware back button via popstate
   useEffect(() => {
     const handlePopState = (e: PopStateEvent) => {
@@ -222,6 +250,7 @@ export default function App() {
       laporan_beban: 'laporan_beban',
       manuver: 'manuver',
       temuan: 'temuan',
+      briefing_pdkb: 'briefing_pdkb',
     }
     const page = pageMap[type]
     if (page) { setCurrentPage(page); window.scrollTo({ top: 0 }) }
@@ -252,7 +281,7 @@ export default function App() {
   }
 
   const isDashboard = currentPage === 'dashboard'
-  const pageMeta = PAGE_META[currentPage]
+  const pageMeta = (isAdminPdkb && PDKB_PAGE_META_OVERRIDE[currentPage]) || PAGE_META[currentPage]
 
   const systemStatus = !isConfigured
     ? { label: 'Gateway Belum Dikonfigurasi', dot: 'bg-gray-400', text: 'text-gray-500' }
@@ -278,6 +307,7 @@ export default function App() {
     { id: 'laporan_pekerjaan' as PageType, title: 'Laporan Progress Pekerjaan ULTG & GI', desc: 'Laporan proses pekerjaan per bidang harian dan kritikal.', btn: 'Buat Laporan', sub: 'Harpro/Hargi/Harjar/K3', icon: FileText, iBg: 'bg-indigo-100', iColor: 'text-indigo-600', bCls: 'bg-indigo-600 hover:bg-indigo-700 text-white', onClick: () => navigate('laporan_pekerjaan') },
     { id: 'laporan_beban' as PageType, title: 'Jurnal Beban GI', desc: 'Jurnal beban tegangan busbar, penghantar, trafo, dan suhu trafo GI.', btn: 'Buat Jurnal', sub: 'Tegangan & beban GI', icon: Database, iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('laporan_beban') },
     { id: 'temuan' as PageType, title: 'Temuan Anomali / Alarm GI', desc: 'Laporan temuan anomali dan tindak lanjut perbaikan.', btn: 'Buat Laporan', sub: 'Temuan & tindak lanjut', icon: AlertTriangle, iBg: 'bg-red-100', iColor: 'text-red-500', bCls: 'bg-red-500 hover:bg-red-600 text-white', onClick: () => navigate('temuan') },
+    { id: 'briefing_pdkb' as PageType, title: 'Laporan Briefing PDKB', desc: 'Laporan tailgate session / briefing pekerjaan PDKB sebelum pelaksanaan.', btn: 'Buat Briefing', sub: 'Procedure, IK & Personil', icon: FileCheck2, iBg: 'bg-sky-100', iColor: 'text-sky-600', bCls: 'bg-sky-600 hover:bg-sky-700 text-white', onClick: () => navigate('briefing_pdkb') },
     { id: 'report' as PageType, title: 'Generate Laporan', desc: 'Laporan mingguan & bulanan beban GI dalam PDF profesional.', btn: 'Buat Report', sub: 'PDF mingguan & bulanan', icon: FileText, iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('report') },
     { id: 'aliran_daya' as PageType, title: 'Aliran Daya GI', desc: 'Visualisasi arah aliran daya berdasarkan jurnal beban terakhir per GI.', btn: 'Lihat Aliran', sub: 'Flow daya real-time', icon: Zap, iBg: 'bg-sky-100', iColor: 'text-sky-600', bCls: 'bg-sky-500 hover:bg-sky-600 text-white', onClick: () => navigate('aliran_daya') },
     { id: 'riwayat' as PageType, title: 'Riwayat Report ULTG & GI', desc: 'Lihat dan kelola riwayat semua laporan yang tersimpan.', btn: 'Lihat Riwayat', sub: 'Arsip laporan', icon: Database, iBg: 'bg-purple-100', iColor: 'text-purple-600', bCls: 'bg-purple-600 hover:bg-purple-700 text-white', onClick: () => navigate('riwayat') },
@@ -295,6 +325,23 @@ export default function App() {
     { id: 'riwayat' as PageType, title: 'Riwayat GI', desc: 'Lihat dan kelola riwayat catatan GI yang tersimpan.', btn: 'Lihat Riwayat', sub: 'Arsip catatan GI', icon: Database, iBg: 'bg-purple-100', iColor: 'text-purple-600', bCls: 'bg-purple-600 hover:bg-purple-700 text-white', onClick: () => navigate('riwayat') },
     { id: 'trending' as PageType, title: 'Trending', desc: 'Tren beban GI — busbar, penghantar, trafo & suhu trafo.', btn: 'Lihat Trending', sub: 'Grafik mingguan & bulanan', icon: TrendingUp, iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('trending') },
   ] : []
+
+  const pdkbCards = isAdminPdkb ? [
+    { id: 'laporan_pekerjaan' as PageType, title: 'Laporan Progress Pekerjaan PDKB', desc: 'Laporan progress pekerjaan PDKB harian dan kritikal lintas GI se-UPT.', btn: 'Buat Laporan', sub: 'WP, Procedure, IK & Progress', icon: FileText, iBg: 'bg-indigo-100', iColor: 'text-indigo-600', bCls: 'bg-indigo-600 hover:bg-indigo-700 text-white', onClick: () => navigate('laporan_pekerjaan') },
+    { id: 'temuan' as PageType, title: 'Temuan Anomali / Inspeksi PDKB', desc: 'Laporan temuan anomali, hasil inspeksi PDKB, dan tindak lanjut.', btn: 'Buat Laporan', sub: 'Temuan & tindak lanjut', icon: AlertTriangle, iBg: 'bg-red-100', iColor: 'text-red-500', bCls: 'bg-red-500 hover:bg-red-600 text-white', onClick: () => navigate('temuan') },
+    { id: 'briefing_pdkb' as PageType, title: 'Laporan Briefing PDKB', desc: 'Laporan tailgate session / briefing pekerjaan PDKB beserta procedure & personil.', btn: 'Buat Briefing', sub: 'Tailgate Session PDKB', icon: FileCheck2, iBg: 'bg-sky-100', iColor: 'text-sky-600', bCls: 'bg-sky-600 hover:bg-sky-700 text-white', onClick: () => navigate('briefing_pdkb') },
+    { id: 'riwayat' as PageType, title: 'Riwayat Report & Kirim WA', desc: 'Lihat dan kelola riwayat laporan PDKB serta riwayat kirim WA Anda.', btn: 'Lihat Riwayat', sub: 'Arsip laporan Anda', icon: Database, iBg: 'bg-purple-100', iColor: 'text-purple-600', bCls: 'bg-purple-600 hover:bg-purple-700 text-white', onClick: () => navigate('riwayat') },
+    { id: 'trending' as PageType, title: 'Trending PDKB', desc: 'Grafik tren aktivitas laporan progress, temuan inspeksi & briefing PDKB Anda.', btn: 'Lihat Trending', sub: 'Tren aktivitas Anda', icon: TrendingUp, iBg: 'bg-emerald-100', iColor: 'text-emerald-600', bCls: 'bg-emerald-600 hover:bg-emerald-700 text-white', onClick: () => navigate('trending') },
+  ] : []
+
+  const roleCards = isAdminGi ? giCards
+    : isAdminPdkb ? pdkbCards
+    : mainCards.filter(c => {
+      if (c.id === 'laporan_beban' && !isAdmin) return false
+      if ((c.id === 'manuver' || c.id === 'jurnal_gangguan') && !isAdmin) return false
+      if ((c.id === 'temuan' || c.id === 'briefing_pdkb') && !isAdmin) return false
+      return true
+    })
 
 
   return (
@@ -341,10 +388,17 @@ export default function App() {
             { id: 'riwayat' as PageType, label: 'Riwayat GI', icon: Database },
             { id: 'trending' as PageType, label: 'Trending', icon: TrendingUp },
             { id: 'report' as PageType, label: 'Generate Laporan', icon: FileText },
+          ] : isAdminPdkb ? [
+            { id: 'dashboard' as PageType, label: 'Dashboard', icon: LayoutGrid },
+            { id: 'laporan_pekerjaan' as PageType, label: 'Laporan Progress Pekerjaan PDKB', icon: FileText },
+            { id: 'temuan' as PageType, label: 'Temuan Anomali / Inspeksi PDKB', icon: AlertTriangle },
+            { id: 'briefing_pdkb' as PageType, label: 'Laporan Briefing PDKB', icon: FileCheck2 },
+            { id: 'riwayat' as PageType, label: 'Riwayat Report & WA', icon: Database },
+            { id: 'trending' as PageType, label: 'Trending', icon: TrendingUp },
           ] : NAV_ITEMS.filter(item => {
             if (item.id === 'laporan_beban' && !isAdmin) return false
             if ((item.id === 'manuver' || item.id === 'jurnal_gangguan') && !isAdmin) return false
-            if (item.id === 'temuan' && !isAdmin) return false
+            if ((item.id === 'temuan' || item.id === 'briefing_pdkb') && !isAdmin) return false
             return true
           })).map(item => {
             const active = currentPage === item.id
@@ -365,6 +419,13 @@ export default function App() {
             <div className="pt-3 px-3 pb-1">
               <p className="text-white/40 text-[10px] font-semibold uppercase tracking-widest">
                 GI: {session?.gi ? session.gi.split(',').map(s => s.trim()).filter(Boolean).join(' · ') : '—'}
+              </p>
+            </div>
+          )}
+          {isAdminPdkb && (
+            <div className="pt-3 px-3 pb-1">
+              <p className="text-white/40 text-[10px] font-semibold uppercase tracking-widest">
+                PDKB · {pdkbUpt || '—'}
               </p>
             </div>
           )}
@@ -399,7 +460,7 @@ export default function App() {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-white text-xs font-semibold truncate">{session?.full_name || session?.username}</p>
-              <p className="text-white/50 text-[10px] truncate">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi ? session.gi.split(',').map((s: string) => s.trim()).filter(Boolean).join(' · ') : '—'}` : 'Admin ULTG')}</p>
+              <p className="text-white/50 text-[10px] truncate">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi ? session.gi.split(',').map((s: string) => s.trim()).filter(Boolean).join(' · ') : '—'}` : isAdminPdkb ? `Admin PDKB · ${pdkbUpt || '—'}` : 'Admin ULTG')}</p>
             </div>
             <button type="button" onClick={logout} title="Logout"
               className="h-7 w-7 flex items-center justify-center rounded-lg text-white/50 hover:bg-red-500/20 hover:text-red-300 transition-colors">
@@ -475,7 +536,7 @@ export default function App() {
               </div>
               <div className="text-left">
                 <p className="text-xs font-semibold text-gray-800 leading-none">{session?.full_name || session?.username}</p>
-                <p className="text-[10px] text-gray-400 leading-none mt-0.5">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi ? session.gi.split(',').map((s: string) => s.trim()).filter(Boolean).join(' · ') : '—'}` : 'Admin ULTG')}</p>
+                <p className="text-[10px] text-gray-400 leading-none mt-0.5">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi ? session.gi.split(',').map((s: string) => s.trim()).filter(Boolean).join(' · ') : '—'}` : isAdminPdkb ? `Admin PDKB · ${pdkbUpt || '—'}` : 'Admin ULTG')}</p>
               </div>
               <ChevronDown className={['h-3.5 w-3.5 text-gray-400 transition-transform duration-200', userMenuOpen ? 'rotate-180' : ''].join(' ')} />
             </button>
@@ -486,7 +547,7 @@ export default function App() {
                 <div className="absolute top-full right-0 mt-1.5 w-52 bg-white rounded-xl border border-pln-border shadow-card-md overflow-hidden animate-scale-in z-50">
                   <div className="px-4 py-3 border-b border-pln-border">
                     <p className="text-sm font-semibold text-gray-900">{session?.full_name || session?.username}</p>
-                    <p className="text-xs text-gray-400 mt-0.5">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi ? session.gi.split(',').map((s: string) => s.trim()).filter(Boolean).join(' · ') : '—'}` : 'Admin ULTG')}</p>
+                    <p className="text-xs text-gray-400 mt-0.5">{session?.jabatan || (isAdmin ? 'Superadmin' : isAdminGi ? `Admin GI · ${session?.gi ? session.gi.split(',').map((s: string) => s.trim()).filter(Boolean).join(' · ') : '—'}` : isAdminPdkb ? `Admin PDKB · ${pdkbUpt || '—'}` : 'Admin ULTG')}</p>
                   </div>
                   <button type="button" onClick={() => { navigate('akun'); setUserMenuOpen(false) }}
                     className="w-full flex items-center gap-2.5 px-4 py-3 text-sm text-gray-700 hover:bg-pln-surface transition-colors">
@@ -557,16 +618,17 @@ export default function App() {
               })()}
 
               <div className="grid grid-cols-2 gap-3">
-                {(isAdminGi ? giCards : mainCards.filter(c => {
-                  if (c.id === 'laporan_beban' && !isAdmin) return false
-                  if ((c.id === 'manuver' || c.id === 'jurnal_gangguan') && !isAdmin) return false
-                  if (c.id === 'temuan' && !isAdmin) return false
-                  return true
-                })).map((card, i) => (
+                {roleCards.map((card, i) => (
                   <button key={i} type="button" onClick={card.onClick}
                     className="bg-white rounded-2xl border border-pln-border shadow-card p-4 flex items-center gap-3 text-left active:scale-[0.97] transition-all duration-150">
                     <div className="flex-shrink-0 p-[2.5px] rounded-2xl" style={{ background: 'linear-gradient(145deg,rgba(255,255,255,0.45) 0%,rgba(0,0,0,0.3) 100%)', boxShadow: '0 4px 10px rgba(0,0,0,0.28),0 1px 3px rgba(0,0,0,0.18),inset 0 1px 0 rgba(255,255,255,0.12)' }}>
-                      <img src={`/icons/${card.id}.png?v=2`} alt="" className="h-12 w-12 rounded-[13px] object-cover object-top block" />
+                      {card.id === 'briefing_pdkb' ? (
+                        <div className="h-12 w-12 rounded-[13px] bg-gradient-to-br from-sky-50 to-sky-100 flex items-center justify-center">
+                          <FileCheck2 className="h-6 w-6 text-sky-600" />
+                        </div>
+                      ) : (
+                        <img src={`/icons/${card.id}.png?v=2`} alt="" className="h-12 w-12 rounded-[13px] object-cover object-top block" />
+                      )}
                     </div>
                     <p className="text-xs font-bold text-gray-800 leading-snug line-clamp-2">{card.title}</p>
                   </button>
@@ -644,14 +706,16 @@ export default function App() {
 
             <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-4">Menu Operasional</p>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
-              {(isAdminGi ? giCards : mainCards.filter(c => {
-                if (c.id === 'laporan_beban' && !isAdmin) return false
-                if ((c.id === 'manuver' || c.id === 'jurnal_gangguan') && !isAdmin) return false
-                return true
-              })).map((card, i) => (
+              {roleCards.map((card, i) => (
                 <div key={i} className="card-hover p-6 flex flex-col items-center text-center group">
                   <div className="flex-shrink-0 p-[3px] rounded-3xl mb-5" style={{ background: 'linear-gradient(145deg,rgba(255,255,255,0.45) 0%,rgba(0,0,0,0.3) 100%)', boxShadow: '0 6px 16px rgba(0,0,0,0.28),0 2px 5px rgba(0,0,0,0.18),inset 0 1px 0 rgba(255,255,255,0.12)' }}>
-                    <img src={`/icons/${card.id}.png?v=2`} alt="" className="h-20 w-20 rounded-[calc(1.5rem-3px)] object-cover object-top block" />
+                    {card.id === 'briefing_pdkb' ? (
+                      <div className="h-20 w-20 rounded-[calc(1.5rem-3px)] bg-gradient-to-br from-sky-50 to-sky-100 flex items-center justify-center">
+                        <FileCheck2 className="h-10 w-10 text-sky-600" />
+                      </div>
+                    ) : (
+                      <img src={`/icons/${card.id}.png?v=2`} alt="" className="h-20 w-20 rounded-[calc(1.5rem-3px)] object-cover object-top block" />
+                    )}
                   </div>
                   <h3 className="text-sm font-bold text-gray-900 mb-2">{card.title}</h3>
                   <p className="text-xs text-gray-400 leading-relaxed flex-1 mb-4">{card.desc}</p>
@@ -721,14 +785,16 @@ export default function App() {
                 onEditDeklarasi={handleEditGangguan}
                 onEditRecord={handleEditRecord}
                 allowedTypes={
-                  isAdminGi
-                    ? ['manuver', 'jurnal_gangguan', 'laporan_beban', 'laporan_pekerjaan', 'temuan']
-                    : !isAdmin
-                      ? ['deklarasi', 'laporan', 'laporan_pekerjaan', 'temuan']
-                      : undefined
+                  isAdminPdkb
+                    ? ['laporan_pekerjaan', 'temuan', 'briefing_pdkb']
+                    : isAdminGi
+                      ? ['manuver', 'jurnal_gangguan', 'laporan_beban', 'laporan_pekerjaan', 'temuan']
+                      : !isAdmin
+                        ? ['deklarasi', 'laporan', 'laporan_pekerjaan', 'temuan']
+                        : undefined
                 }
-                allowedLokasi={isAdminGi ? (giList ?? []) : !isAdmin ? (subordinateGiList ?? []) : undefined}
-                allowedUltg={!isAdmin && !isAdminGi ? (ultgList ?? []) : undefined}
+                allowedLokasi={isAdminGi ? (giList ?? []) : isAdminPdkb ? undefined : !isAdmin ? (subordinateGiList ?? []) : undefined}
+                allowedUltg={!isAdmin && !isAdminGi && !isAdminPdkb ? (ultgList ?? []) : undefined}
                 gatewayConfig={config}
               />
             )}
@@ -765,8 +831,10 @@ export default function App() {
                 gatewayOnline={gatewayOnline}
                 gatewayConfigured={isConfigured}
                 onSendViaGateway={openRecipientSelector}
-                lockedGis={giList}
-                showBidang={!isAdminGi}
+                lockedGis={isAdminGi ? giList : isAdminPdkb ? subordinateGiList : undefined}
+                showBidang={!isAdminGi && !isAdminPdkb}
+                isPdkb={isAdminPdkb || (editingRecord?.type === 'laporan_pekerjaan' && Boolean((editingRecord.data as LaporanPekerjaanFormData)?.isPdkb))}
+                defaultUpt={isAdminPdkb ? pdkbUpt : undefined}
                 editingId={editingRecord?.type === 'laporan_pekerjaan' ? editingRecord.id : undefined}
                 editingData={editingRecord?.type === 'laporan_pekerjaan' ? editingRecord.data as LaporanPekerjaanFormData : undefined}
                 onEditComplete={handleEditComplete}
@@ -780,9 +848,24 @@ export default function App() {
                 gatewayOnline={gatewayOnline}
                 gatewayConfigured={isConfigured}
                 onSendViaGateway={openRecipientSelector}
-                lockedGis={giList}
+                lockedGis={isAdminGi ? giList : isAdminPdkb ? subordinateGiList : undefined}
+                defaultUptUltg={isAdminPdkb && pdkbUpt ? `${pdkbUpt} - PDKB JARINGAN` : undefined}
                 editingId={editingRecord?.type === 'temuan' ? editingRecord.id : undefined}
                 editingData={editingRecord?.type === 'temuan' ? editingRecord.data as TemuanFormData : undefined}
+                onEditComplete={handleEditComplete}
+              />
+            )}
+
+            {currentPage === 'briefing_pdkb' && (
+              <BriefingPdkbPage
+                dataMaster={dataMaster}
+                gatewayOnline={gatewayOnline}
+                gatewayConfigured={isConfigured}
+                onSendViaGateway={openRecipientSelector}
+                lockedGis={isAdminPdkb ? subordinateGiList : undefined}
+                defaultUpt={isAdminPdkb ? pdkbUpt : undefined}
+                editingId={editingRecord?.type === 'briefing_pdkb' ? editingRecord.id : undefined}
+                editingData={editingRecord?.type === 'briefing_pdkb' ? editingRecord.data as BriefingPdkbFormData : undefined}
                 onEditComplete={handleEditComplete}
               />
             )}
@@ -820,6 +903,8 @@ export default function App() {
                 dataMaster={dataMaster}
                 lockedGis={isAdminGi ? (giList ?? []) : !isAdmin ? (subordinateGiList ?? []) : undefined}
                 allowAllInScope={!isAdmin && !isAdminGi}
+                allowedActivityTypes={isAdminPdkb ? ['laporan_pekerjaan', 'temuan', 'briefing_pdkb'] : undefined}
+                hideBebanTab={isAdminPdkb}
               />
             )}
 
@@ -904,7 +989,7 @@ export default function App() {
         message={pendingMessage} imageUrl={pendingImageUrl} videoUrl={pendingVideoUrl}
         documentUrl={pendingDocumentUrl} fileName={pendingFileName}
         recipients={recipients} gatewayOnline={gatewayOnline}
-        userGi={giList} userUltg={ultgList} userSubordinateGis={subordinateGiList} isAdmin={isAdmin}
+        userGi={giList} userUltg={isAdminPdkb ? pdkbUltgsForRecipient : ultgList} userSubordinateGis={subordinateGiList} isAdmin={isAdmin}
         onSendBulk={handleSendBulk}
         onOpenSettings={() => { setRecipientOpen(false); setGwSettingsOpen(true) }} />
     </div>

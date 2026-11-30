@@ -192,6 +192,7 @@ function normalizeRoleInput(raw: string): UserRole | null {
   if (clean === 'superadmin' || clean === 'super_admin' || clean === 'admin') return 'superadmin'
   if (clean === 'admin_ultg' || clean === 'ultg') return 'admin_ultg'
   if (clean === 'admin_gi' || clean === 'gi') return 'admin_gi'
+  if (clean === 'admin_pdkb' || clean === 'pdkb') return 'admin_pdkb'
   return null
 }
 
@@ -313,9 +314,9 @@ export function validateAndResolveUserRows(
 
     const role = normalizeRoleInput(roleRaw)
     if (!roleRaw) {
-      errors.push('Role wajib diisi (superadmin / admin_ultg / admin_gi)')
+      errors.push('Role wajib diisi (superadmin / admin_ultg / admin_gi / admin_pdkb)')
     } else if (!role) {
-      errors.push(`Role "${roleRaw}" tidak valid (gunakan: superadmin, admin_ultg, atau admin_gi)`)
+      errors.push(`Role "${roleRaw}" tidak valid (gunakan: superadmin, admin_ultg, admin_gi, atau admin_pdkb)`)
     }
 
     const existingUser = username ? existingMap.get(username.toLowerCase()) : undefined
@@ -395,6 +396,25 @@ export function validateAndResolveUserRows(
           }
         }
       }
+    } else if (role === 'admin_pdkb') {
+      if (ultgRaw || giRaw) {
+        warnings.push('Kolom ULTG/GI diabaikan untuk Admin PDKB (akses lintas semua GI dalam 1 UPT)')
+      }
+      const uptTokens = splitList(uptRaw)
+      if (uptTokens.length === 0) {
+        errors.push('Role Admin PDKB wajib mengisi kolom UPT')
+      } else {
+        const resolvedUpts: string[] = []
+        for (const t of uptTokens) {
+          const matchedUpt = uptMap.get(t.toLowerCase())
+          if (!matchedUpt) {
+            errors.push(`UPT "${t}" tidak ditemukan di Hierarki Data Master`)
+          } else if (!resolvedUpts.includes(matchedUpt)) {
+            resolvedUpts.push(matchedUpt)
+          }
+        }
+        resolvedUltg = resolvedUpts.join(',')
+      }
     }
 
     if (resolvedGi.length > 500) errors.push('Daftar GI melebihi batas 500 karakter')
@@ -453,6 +473,7 @@ function buildExampleRows(hierarki: Hierarki): string[][] {
   return [
     ['admin_ultg_contoh', 'Password123!', 'admin_ultg', sampleUpt, sampleUltg, '', 'Budi Santoso', 'Manager ULTG', '88123456', '081234567890'],
     ['admin_gi_contoh', 'Password123!', 'admin_gi', sampleUpt, sampleUltg, multiGiExample, 'Andi Pratama', 'Supervisor GI', '89123457', '081298765432'],
+    ['admin_pdkb_contoh', 'Password123!', 'admin_pdkb', sampleUpt, '', '', 'Fajar Santoso', 'Pengawas PDKB', '89123459', '081255667788'],
     ['superadmin_contoh', 'Password123!', 'superadmin', '', '', '', 'Siti Rahma', 'Admin Sistem', '90123458', '081311223344'],
   ]
 }
@@ -492,6 +513,7 @@ export async function downloadUserTemplateXlsx(hierarki: Hierarki) {
     ['superadmin', 'Akses penuh seluruh UPT/ULTG/GI + Data Master + Manajemen User (kosongkan UPT/ULTG/GI)'],
     ['admin_ultg', 'Akses 1 ULTG & seluruh GI di bawahnya (isi kolom ULTG; GI kosongkan)'],
     ['admin_gi', 'Akses 1 atau beberapa GI tertentu, pisah koma (isi kolom GI; UPT/ULTG otomatis terdeteksi)'],
+    ['admin_pdkb', 'Akses PDKB lintas seluruh GI di bawah 1 UPT (isi kolom UPT; ULTG/GI kosongkan)'],
     [],
     ['DAFTAR WILAYAH TERDAFTAR (HIERARKI DATA MASTER)'],
     ['UPT', 'ULTG', 'Format Gabungan (UPT - ULTG)', 'GI'],

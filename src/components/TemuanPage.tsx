@@ -28,6 +28,7 @@ interface TemuanPageProps {
   gatewayConfigured: boolean
   onSendViaGateway: (message: string, imageUrl?: string, videoUrl?: string) => void
   lockedGis?: string[]
+  defaultUptUltg?: string
   editingId?: number
   editingData?: TemuanFormData
   onEditComplete?: () => void
@@ -35,21 +36,32 @@ interface TemuanPageProps {
 
 export function TemuanPage({
   dataMaster, gatewayOnline, gatewayConfigured, onSendViaGateway,
-  lockedGis, editingId, editingData, onEditComplete,
+  lockedGis, defaultUptUltg, editingId, editingData, onEditComplete,
 }: TemuanPageProps) {
-  const DRAFT_KEY = `draft_temuan_${lockedGis?.[0] ?? 'all'}`
+  const DRAFT_KEY = `draft_temuan_${defaultUptUltg ? 'pdkb' : (lockedGis?.[0] ?? 'all')}`
   const defaultForm: TemuanFormData = {
-    uptUltg: '', lokasi: lockedGis?.[0] ?? '', tanggal: nowDate(), jam: nowTime(),
+    uptUltg: defaultUptUltg ?? '', lokasi: lockedGis?.[0] ?? '', tanggal: nowDate(), jam: nowTime(),
     temuan: '', tindakLanjut: [makeItem()], cuaca: '', petugasGi: '', noHpPetugas: '',
     photoUrls: [], photoGridUrl: '', videoUrl: '', keterangan: '',
   }
-  const [form, setForm] = useState<TemuanFormData>(() =>
-    editingData ?? readDraft<TemuanFormData>(DRAFT_KEY) ?? defaultForm
-  )
+  const [form, setForm] = useState<TemuanFormData>(() => {
+    if (editingData) return editingData
+    const draft = readDraft<TemuanFormData>(DRAFT_KEY)
+    if (draft) {
+      return defaultUptUltg ? { ...defaultForm, ...draft, uptUltg: defaultUptUltg } : draft
+    }
+    return defaultForm
+  })
 
   useEffect(() => {
     if (editingData) { setForm(editingData); setSaveStatus('idle'); setSavedId(null) }
   }, [editingData])
+
+  useEffect(() => {
+    if (defaultUptUltg && !editingData) {
+      setForm(prev => prev.uptUltg === defaultUptUltg ? prev : { ...prev, uptUltg: defaultUptUltg })
+    }
+  }, [defaultUptUltg, editingData])
 
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   // id record yg sudah tersimpan → operasi berikutnya jadi update, cegah dobel
@@ -226,13 +238,21 @@ export function TemuanPage({
           </div>
           <div className="card-section-body">
             <div>
-              <label className="field-label">UPT - ULTG</label>
-              <SearchableSelect
-                value={form.uptUltg}
-                onChange={v => set({ uptUltg: v })}
-                options={dataMaster.uptUltg}
-                placeholder="Pilih UPT-ULTG..."
-              />
+              <label className="field-label">{defaultUptUltg ? 'UPT - Sub Unit' : 'UPT - ULTG'}</label>
+              {defaultUptUltg ? (
+                <input
+                  value={form.uptUltg}
+                  readOnly
+                  className={inputCls + ' bg-gray-50 text-gray-600 cursor-not-allowed'}
+                />
+              ) : (
+                <SearchableSelect
+                  value={form.uptUltg}
+                  onChange={v => set({ uptUltg: v })}
+                  options={dataMaster.uptUltg}
+                  placeholder="Pilih UPT-ULTG..."
+                />
+              )}
             </div>
             <div>
               <label className="field-label">Lokasi GI</label>
@@ -241,7 +261,7 @@ export function TemuanPage({
                 onChange={v => set({ lokasi: v })}
                 options={lockedGis ?? dataMaster.lokasi}
                 placeholder="Pilih lokasi..."
-                disabled={lockedGis?.length === 1}
+                disabled={!defaultUptUltg && lockedGis?.length === 1}
               />
             </div>
             <div className="grid grid-cols-2 gap-3">

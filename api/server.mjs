@@ -162,6 +162,7 @@ async function initDB() {
         waktu           TIME,
         lokasi          VARCHAR(255),
         jenis_gangguan  VARCHAR(255),
+        created_by      VARCHAR(100) NOT NULL DEFAULT '',
         data_json       LONGTEXT     NOT NULL
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     `)
@@ -235,6 +236,7 @@ async function initDB() {
     await addColumnIfMissing('users', 'totp_secret',  'VARCHAR(64) NULL DEFAULT NULL')
     await addColumnIfMissing('users', 'totp_enabled', 'TINYINT NOT NULL DEFAULT 0')
     await addColumnIfMissing('sessions', 'role',    "VARCHAR(20) NOT NULL DEFAULT 'admin_ultg'")
+    await addColumnIfMissing('gangguan', 'created_by', "VARCHAR(100) NOT NULL DEFAULT ''")
 
     // Tabel token sementara untuk login 2FA (TTL 5 menit)
     await conn.query(`
@@ -520,10 +522,27 @@ async function initDB() {
 // Kumpulkan GI yang berada di bawah ULTG seorang admin_ultg.
 // Sumber utama: hierarki tree (akurat). Fallback: data user admin_gi (kompat lama).
 async function getSubordinateGis(role, ultg) {
-  if (role !== 'admin_ultg' || !ultg?.trim()) return ''
-  const keys = ultg.split(',').map(s => s.trim()).filter(Boolean)  // tiap item = "UPT - ULTG"
+  if (!['admin_ultg', 'admin_pdkb'].includes(role) || !ultg?.trim()) return ''
+  const keys = ultg.split(',').map(s => s.trim()).filter(Boolean)
   if (!keys.length) return ''
 
+  // admin_pdkb: ultg berisi nama UPT (mis. "UPT Surabaya") -> semua GI dalam UPT tsb
+  if (role === 'admin_pdkb') {
+    const uptNames = [...new Set(keys.map(s => (s.split(' - ')[0] ?? '').trim()).filter(Boolean))]
+    if (!uptNames.length) return ''
+    const [[hier]] = await pool.execute("SELECT value FROM settings WHERE `key` = 'hierarki'")
+    if (hier) {
+      const h = JSON.parse(hier.value)
+      const gis = new Set()
+      for (const g of (h.gi ?? [])) {
+        if (uptNames.includes(String(g.upt ?? '').trim())) gis.add(g.nama)
+      }
+      return [...gis].join(',')
+    }
+    return ''
+  }
+
+  // admin_ultg: tiap item = "UPT - ULTG"
   // Sumber utama: hierarki
   const [[hier]] = await pool.execute("SELECT value FROM settings WHERE `key` = 'hierarki'")
   if (hier) {
@@ -1353,6 +1372,8 @@ app.put('/api/settings/:key', requireAdmin, h(async (req, res) => {
   res.json({ ok: true })
 }))
 
+const PDKB_TYPES = new Set(['laporan_pekerjaan', 'temuan', 'briefing_pdkb'])
+
 function parseCsvList(val) {
   return String(val || '').split(',').map(s => s.trim()).filter(Boolean)
 }
@@ -1362,6 +1383,7 @@ function getSessionScope(session) {
     return {
       allowedGis: new Set(parseCsvList(session.gi)),
       allowedUltgs: null,
+      allowedUpt: getUserUpt(session),
     }
   }
   if (session.role === 'admin_ultg') {
@@ -1373,9 +1395,17 @@ function getSessionScope(session) {
     return {
       allowedGis: new Set(parseCsvList(session.subordinateGis)),
       allowedUltgs: new Set(ultgNames.filter(Boolean)),
+      allowedUpt: getUserUpt(session),
     }
   }
-  return { allowedGis: null, allowedUltgs: null }
+  if (session.role === 'admin_pdkb') {
+    return {
+      allowedGis: new Set(parseCsvList(session.subordinateGis)),
+      allowedUltgs: null,
+      allowedUpt: getUserUpt(session),
+    }
+  }
+  return { allowedGis: null, allowedUltgs: null, allowedUpt: null }
 }
 
 function isGangguanAccessible(session, row) {
@@ -1385,6 +1415,12 @@ function isGangguanAccessible(session, row) {
 
   if (session.role === 'admin_gi') {
     return Boolean(lokasi && allowedGis?.has(lokasi))
+  }
+
+  if (session.role === 'admin_pdkb') {
+    if (!PDKB_TYPES.has(row.type)) return false
+    const owner = String(row.created_by ?? '').trim()
+    return Boolean(owner && owner === String(session.username ?? '').trim())
   }
 
   // admin_ultg: GI di bawah ULTG-nya, penghantar dengan ujung GI miliknya, atau laporan_pekerjaan bidang miliknya
@@ -1443,13 +1479,17 @@ app.get('/api/gangguan', requireAnyAuth, h(async (req, res) => {
     if (giList.length === 0) return res.json([])
     conditions.push(`lokasi IN (${giList.map(() => '?').join(',')})`)
     params.push(...giList)
+  } else if (session.role === 'admin_pdkb') {
+    conditions.push('created_by = ?')
+    params.push(session.username)
+    conditions.push("type IN ('laporan_pekerjaan','temuan','briefing_pdkb')")
   }
 
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
   // laporan_pekerjaan butuh data_json (namaPekerjaan + uptUltg); admin_ultg juga butuh data_json utk cek penghantar & bidang.
-  const needNama = type === 'laporan_pekerjaan'
+  const needNama = type === 'laporan_pekerjaan' || type === 'briefing_pdkb'
   const needDataJson = needNama || session.role === 'admin_ultg'
-  const cols = 'id, created_at, type, jenis_deklarasi, tanggal, waktu, lokasi, jenis_gangguan' + (needDataJson ? ', data_json' : '')
+  const cols = 'id, created_at, created_by, type, jenis_deklarasi, tanggal, waktu, lokasi, jenis_gangguan' + (needDataJson ? ', data_json' : '')
   const sql = `SELECT ${cols} FROM gangguan ${where} ORDER BY id DESC`
   const [rows] = await pool.execute(sql, params)
 
@@ -1459,7 +1499,10 @@ app.get('/api/gangguan', requireAnyAuth, h(async (req, res) => {
 
   for (const r of scopedRows) {
     if (needNama) {
-      try { r.nama = JSON.parse(r.data_json)?.namaPekerjaan || '' } catch { r.nama = '' }
+      try {
+        const parsed = JSON.parse(r.data_json)
+        r.nama = parsed?.namaPekerjaan || parsed?.pekerjaan || ''
+      } catch { r.nama = '' }
     }
     if ('data_json' in r) delete r.data_json
   }
@@ -1509,6 +1552,18 @@ function checkGiOwnership(session, record) {
     const { allowedGis } = getSessionScope(session)
     return Boolean(record && allowedGis?.has(record))
   }
+  if (session.role === 'admin_pdkb') {
+    if ('id' in record || 'created_by' in record) {
+      return isGangguanAccessible(session, record)
+    }
+    if (!PDKB_TYPES.has(record.type)) return false
+    const { allowedGis, allowedUpt } = getSessionScope(session)
+    const lokasi = String(record.lokasi ?? '').trim()
+    if (record.type === 'briefing_pdkb' && (!lokasi || lokasi === 'PDKB JARINGAN' || (allowedUpt && lokasi === allowedUpt))) {
+      return true
+    }
+    return Boolean(lokasi && allowedGis?.has(lokasi))
+  }
   return isGangguanAccessible(session, record)
 }
 
@@ -1518,10 +1573,14 @@ app.post('/api/gangguan', requireAnyAuth, h(async (req, res) => {
   if (!type) return res.status(400).json({ error: 'Data gangguan tidak valid' })
 
   const p = buildGangguanParams(type, body)
+  const createdBy = String(req.authSession.username ?? '').trim()
 
   if (!checkGiOwnership(req.authSession, p)) {
     return res.status(403).json({ error: 'Forbidden: lokasi bukan milik wilayah kerja Anda' })
   }
+
+  const pdkbScopeSql = req.authSession.role === 'admin_pdkb' ? ' AND created_by = ?' : ''
+  const pdkbScopeArgs = req.authSession.role === 'admin_pdkb' ? [createdBy] : []
 
   // Cek duplikat.
   // - laporan_pekerjaan: tanggal + lokasi + JUDUL pekerjaan (jam simpan diabaikan, krn selalu berubah).
@@ -1532,8 +1591,8 @@ app.post('/api/gangguan', requireAnyAuth, h(async (req, res) => {
     try { nama = String(JSON.parse(p.data_json)?.namaPekerjaan || '').trim().toLowerCase() } catch { /* ignore */ }
     if (nama) {
       const [rows] = await pool.execute(
-        "SELECT id, created_at, data_json FROM gangguan WHERE type = 'laporan_pekerjaan' AND tanggal = ? AND lokasi = ? ORDER BY id DESC",
-        [p.tanggal, p.lokasi],
+        `SELECT id, created_at, data_json FROM gangguan WHERE type = 'laporan_pekerjaan' AND tanggal = ? AND lokasi = ?${pdkbScopeSql} ORDER BY id DESC`,
+        [p.tanggal, p.lokasi, ...pdkbScopeArgs],
       )
       const dup = rows.find(r => {
         try { return String(JSON.parse(r.data_json)?.namaPekerjaan || '').trim().toLowerCase() === nama } catch { return false }
@@ -1552,9 +1611,9 @@ app.post('/api/gangguan', requireAnyAuth, h(async (req, res) => {
     const [[dup]] = await pool.execute(
       `SELECT id, created_at FROM gangguan
        WHERE type = ? AND tanggal = ? AND (waktu = ? OR (waktu IS NULL AND ? IS NULL))
-         AND lokasi = ? AND jenis_gangguan = ?
+         AND lokasi = ? AND jenis_gangguan = ?${pdkbScopeSql}
        ORDER BY id DESC LIMIT 1`,
-      [p.type, p.tanggal, waktuVal, waktuVal, p.lokasi, p.jenis_gangguan ?? ''],
+      [p.type, p.tanggal, waktuVal, waktuVal, p.lokasi, p.jenis_gangguan ?? '', ...pdkbScopeArgs],
     )
     if (dup) {
       return res.status(409).json({
@@ -1567,8 +1626,8 @@ app.post('/api/gangguan', requireAnyAuth, h(async (req, res) => {
   }
 
   const [result] = await pool.execute(
-    'INSERT INTO gangguan (type, jenis_deklarasi, tanggal, waktu, lokasi, jenis_gangguan, data_json) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    [p.type, p.jenis_deklarasi, p.tanggal, p.waktu, p.lokasi, p.jenis_gangguan, p.data_json],
+    'INSERT INTO gangguan (type, jenis_deklarasi, tanggal, waktu, lokasi, jenis_gangguan, created_by, data_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    [p.type, p.jenis_deklarasi, p.tanggal, p.waktu, p.lokasi, p.jenis_gangguan, createdBy, p.data_json],
   )
   const [[created]] = await pool.execute('SELECT * FROM gangguan WHERE id = ?', [result.insertId])
   res.status(201).json({ ...created, data: JSON.parse(created.data_json) })
@@ -1599,7 +1658,7 @@ app.put('/api/gangguan/:id', requireAnyAuth, h(async (req, res) => {
 }))
 
 app.delete('/api/gangguan/:id', requireAnyAuth, h(async (req, res) => {
-  const [[existing]] = await pool.execute('SELECT id, type, lokasi, data_json FROM gangguan WHERE id = ?', [req.params.id])
+  const [[existing]] = await pool.execute('SELECT id, type, lokasi, created_by, data_json FROM gangguan WHERE id = ?', [req.params.id])
   if (!existing) return res.status(404).json({ error: 'Tidak ditemukan' })
   if (!checkGiOwnership(req.authSession, existing)) {
     return res.status(403).json({ error: 'Forbidden: lokasi bukan milik wilayah kerja Anda' })
@@ -1616,6 +1675,20 @@ app.get('/api/trending/activity', requireAnyAuth, h(async (req, res) => {
 
   const session = req.authSession
   let giParam = req.query.gi || null
+
+  if (session.role === 'admin_pdkb') {
+    const { allowedGis } = getSessionScope(session)
+    if (giParam && !allowedGis?.has(String(giParam).trim())) {
+      return res.status(403).json({ error: 'Forbidden' })
+    }
+    let sql = "SELECT type, tanggal, COUNT(*) as count FROM gangguan WHERE tanggal BETWEEN ? AND ? AND created_by = ? AND type IN ('laporan_pekerjaan','temuan','briefing_pdkb')"
+    const params = [fromStr, toStr, session.username]
+    if (giParam) { sql += ' AND lokasi = ?'; params.push(giParam) }
+    sql += ' GROUP BY type, tanggal ORDER BY tanggal ASC'
+    const [rows] = await pool.execute(sql, params)
+    return res.json(rows)
+  }
+
   if (session.role === 'admin_gi' || session.role === 'admin_ultg') {
     const { allowedGis } = getSessionScope(session)
     if (giParam && !allowedGis?.has(String(giParam).trim())) {
@@ -1665,6 +1738,7 @@ app.get('/api/trending/activity', requireAnyAuth, h(async (req, res) => {
 // ── Aliran Daya: record jurnal_beban terbaru per GI ─────────────────────────
 app.get('/api/beban/latest', requireAnyAuth, h(async (req, res) => {
   const session = req.authSession
+  if (session.role === 'admin_pdkb') return res.json([])
   const { allowedGis } = getSessionScope(session)
   let giFilter = null
   if (allowedGis !== null) {
@@ -1709,6 +1783,7 @@ app.get('/api/trending/beban', requireAnyAuth, h(async (req, res) => {
   const toStr   = req.query.to   || todayStr
 
   const session = req.authSession
+  if (session.role === 'admin_pdkb') return res.json([])
   let giParam = req.query.gi || null
   const { allowedGis } = getSessionScope(session)
   if (allowedGis !== null) {
@@ -1767,6 +1842,8 @@ app.get('/api/reports/beban', requireAnyAuth, h(async (req, res) => {
   } else if (session.role === 'admin_ultg') {
     const subs = (session.subordinateGis || '').split(',').map(s => s.trim()).filter(Boolean)
     if (!subs.includes(gi)) return res.status(403).json({ error: 'Forbidden: GI di luar ULTG Anda' })
+  } else if (session.role === 'admin_pdkb') {
+    return res.status(403).json({ error: 'Forbidden: Admin PDKB tidak memiliki akses laporan beban GI' })
   }
   // superadmin: bebas
 
@@ -1811,7 +1888,7 @@ app.post('/api/users', requireAdmin, h(async (req, res) => {
     full_name = '', jabatan = '', no_induk = '', no_hp = '', avatar = '', gi = '', ultg = '',
   } = req.body ?? {}
 
-  if (!username?.trim() || !password || !['superadmin', 'admin_ultg', 'admin_gi'].includes(role)) {
+  if (!username?.trim() || !password || !['superadmin', 'admin_ultg', 'admin_gi', 'admin_pdkb'].includes(role)) {
     return res.status(400).json({ error: 'username, password, dan role wajib diisi' })
   }
   try {
@@ -1864,7 +1941,7 @@ app.post('/api/users/import', requireAdmin, h(async (req, res) => {
       const no_induk = String(item.no_induk ?? '').trim()
       const no_hp = String(item.no_hp ?? '').trim()
       const gi = role === 'admin_gi' ? String(item.gi ?? '').trim() : ''
-      const ultg = (role === 'admin_ultg' || role === 'admin_gi') ? String(item.ultg ?? '').trim() : ''
+      const ultg = (role === 'admin_ultg' || role === 'admin_gi' || role === 'admin_pdkb') ? String(item.ultg ?? '').trim() : ''
 
       const fail = reason => {
         failed++
@@ -1873,9 +1950,10 @@ app.post('/api/users/import', requireAdmin, h(async (req, res) => {
 
       if (!username) { fail('Username wajib diisi'); continue }
       if (username.length > 100) { fail('Username maksimal 100 karakter'); continue }
-      if (!['superadmin', 'admin_ultg', 'admin_gi'].includes(role)) { fail(`Role tidak valid: ${role || '(kosong)'}`); continue }
+      if (!['superadmin', 'admin_ultg', 'admin_gi', 'admin_pdkb'].includes(role)) { fail(`Role tidak valid: ${role || '(kosong)'}`); continue }
       if (role === 'admin_gi' && !gi) { fail('Role Admin GI wajib memiliki minimal 1 GI'); continue }
       if (role === 'admin_ultg' && !ultg) { fail('Role Admin ULTG wajib memiliki ULTG'); continue }
+      if (role === 'admin_pdkb' && !ultg) { fail('Role Admin PDKB wajib memiliki UPT'); continue }
       if (full_name.length > 255) { fail('Nama lengkap maksimal 255 karakter'); continue }
       if (jabatan.length > 255) { fail('Jabatan maksimal 255 karakter'); continue }
       if (no_induk.length > 50) { fail('No. Induk / NIP maksimal 50 karakter'); continue }
@@ -1953,7 +2031,7 @@ app.put('/api/users/:id', requireAdmin, h(async (req, res) => {
   if (!user) return res.status(404).json({ error: 'User tidak ditemukan' })
 
   const { username, role, password, full_name, jabatan, no_induk, no_hp, avatar, gi, ultg } = req.body ?? {}
-  if (role !== undefined && !['superadmin', 'admin_ultg', 'admin_gi'].includes(role)) {
+  if (role !== undefined && !['superadmin', 'admin_ultg', 'admin_gi', 'admin_pdkb'].includes(role)) {
     return res.status(400).json({ error: 'Role tidak valid' })
   }
   try {

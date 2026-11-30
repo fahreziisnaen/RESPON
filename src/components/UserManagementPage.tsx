@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import {
   Plus, Pencil, Trash2, Check, Eye, EyeOff, Users, Upload,
-  RefreshCw, ShieldCheck, User, Phone, Hash, Briefcase, Camera, Search, X, RotateCcw,
+  RefreshCw, ShieldCheck, User, Phone, Hash, Briefcase, Camera, Search, X, RotateCcw, Zap,
 } from 'lucide-react'
 
 function resizeImage(file: File, maxSize = 200): Promise<string> {
@@ -35,18 +35,21 @@ const ROLE_BADGE: Record<UserRole, string> = {
   superadmin: 'bg-purple-100 text-purple-700 border-purple-200',
   admin_ultg: 'bg-pln-blue-50 text-pln-blue border-pln-blue-100',
   admin_gi:   'bg-amber-100 text-amber-700 border-amber-200',
+  admin_pdkb: 'bg-sky-100 text-sky-700 border-sky-200',
 }
 
 const ROLE_ICON: Record<UserRole, React.ReactNode> = {
   superadmin: <ShieldCheck className="h-3 w-3" />,
   admin_ultg: <User className="h-3 w-3" />,
   admin_gi:   <Briefcase className="h-3 w-3" />,
+  admin_pdkb: <Zap className="h-3 w-3" />,
 }
 
 const ROLE_LABEL: Record<UserRole, string> = {
   superadmin: 'Superadmin',
   admin_ultg: 'Admin ULTG',
   admin_gi:   'Admin GI',
+  admin_pdkb: 'Admin PDKB',
 }
 
 const LEGACY_ROLE_MAP: Record<string, UserRole> = { admin: 'superadmin', user: 'admin_ultg' }
@@ -137,13 +140,15 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
   const handleAdd = async () => {
     if (!addUsername.trim() || !addPassword) { setFormError('Username dan password wajib diisi'); return }
     if (addRole === 'admin_gi' && addGis.length === 0) { setFormError('Pilih minimal 1 GI untuk role Admin GI'); return }
+    if (addRole === 'admin_ultg' && !addUltg) { setFormError('Pilih ULTG untuk role Admin ULTG'); return }
+    if (addRole === 'admin_pdkb' && !addUltg) { setFormError('Pilih UPT untuk role Admin PDKB'); return }
     setSubmitting(true); setFormError('')
     const result = await createUser(token, {
       username: addUsername.trim(), password: addPassword, role: addRole,
       full_name: addFullName.trim(), jabatan: addJabatan.trim(),
       no_induk: addNoInduk.trim(), no_hp: addNoHp.trim(), avatar: addAvatar,
-      gi:   addRole === 'admin_gi'   ? addGis.join(',') : '',
-      ultg: (addRole === 'admin_ultg' || addRole === 'admin_gi') ? addUltg : '',
+      gi:   addRole === 'admin_gi' ? addGis.join(',') : '',
+      ultg: (addRole === 'admin_ultg' || addRole === 'admin_gi' || addRole === 'admin_pdkb') ? addUltg : '',
     })
     setSubmitting(false)
     if ('error' in result) { setFormError(result.error); return }
@@ -153,10 +158,11 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
   const startEdit = (u: UserRecord) => {
     setEditingId(u.id)
     setEditUsername(u.username)
-    setEditRole(normalizeRole(u.role as string))
+    const r = normalizeRole(u.role as string)
+    setEditRole(r)
     setEditGis(u.gi ? u.gi.split(',').map(s => s.trim()).filter(Boolean) : [])
     setEditUltg(u.ultg ?? '')
-    setEditUltgUpt(u.ultg ? (u.ultg.split(' - ')[0] ?? '') : '')
+    setEditUltgUpt(u.ultg ? (u.ultg.split(' - ')[0] ?? '').trim() : '')
     setEditPassword('')
     setEditFullName(u.full_name ?? '')
     setEditJabatan(u.jabatan ?? '')
@@ -169,13 +175,15 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
   const handleEdit = async () => {
     if (!editUsername.trim()) { setFormError('Username wajib diisi'); return }
     if (editRole === 'admin_gi' && editGis.length === 0) { setFormError('Pilih minimal 1 GI untuk role Admin GI'); return }
+    if (editRole === 'admin_ultg' && !editUltg) { setFormError('Pilih ULTG untuk role Admin ULTG'); return }
+    if (editRole === 'admin_pdkb' && !editUltg) { setFormError('Pilih UPT untuk role Admin PDKB'); return }
     setSubmitting(true); setFormError('')
     const payload: Parameters<typeof updateUser>[2] = {
       username: editUsername.trim(), role: editRole,
       full_name: editFullName.trim(), jabatan: editJabatan.trim(),
       no_induk: editNoInduk.trim(), no_hp: editNoHp.trim(), avatar: editAvatar,
-      gi:   editRole === 'admin_gi'   ? editGis.join(',') : '',
-      ultg: (editRole === 'admin_ultg' || editRole === 'admin_gi') ? editUltg : '',
+      gi:   editRole === 'admin_gi' ? editGis.join(',') : '',
+      ultg: (editRole === 'admin_ultg' || editRole === 'admin_gi' || editRole === 'admin_pdkb') ? editUltg : '',
     }
     if (editPassword) payload.password = editPassword
     const result = await updateUser(token, editingId!, payload)
@@ -213,6 +221,7 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
     superadmin: users.filter(u => normalizeRole(u.role as string) === 'superadmin').length,
     admin_ultg: users.filter(u => normalizeRole(u.role as string) === 'admin_ultg').length,
     admin_gi:   users.filter(u => normalizeRole(u.role as string) === 'admin_gi').length,
+    admin_pdkb: users.filter(u => normalizeRole(u.role as string) === 'admin_pdkb').length,
   }
 
   // ── Filter wilayah: UPT → ULTG (kaskade dari hierarki) ──
@@ -238,6 +247,7 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
     { key: 'superadmin', label: 'Superadmin' },
     { key: 'admin_ultg', label: 'Admin ULTG' },
     { key: 'admin_gi', label: 'Admin GI' },
+    { key: 'admin_pdkb', label: 'Admin PDKB' },
   ]
 
   return (
@@ -276,12 +286,13 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
       </div>
 
       {/* Stat cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
         {([
-          { key: 'all' as const,        label: 'Total',      val: counts.all,        icon: <Users className="h-4 w-4" />,      color: 'text-gray-600 bg-gray-100' },
+          { key: 'all' as const,        label: 'Total',      val: counts.all,        icon: <Users className="h-4 w-4" />,       color: 'text-gray-600 bg-gray-100' },
           { key: 'superadmin' as const, label: 'Superadmin', val: counts.superadmin, icon: <ShieldCheck className="h-4 w-4" />, color: 'text-purple-600 bg-purple-100' },
           { key: 'admin_ultg' as const, label: 'Admin ULTG', val: counts.admin_ultg, icon: <User className="h-4 w-4" />,        color: 'text-pln-blue bg-pln-blue-50' },
           { key: 'admin_gi' as const,   label: 'Admin GI',   val: counts.admin_gi,   icon: <Briefcase className="h-4 w-4" />,   color: 'text-amber-600 bg-amber-100' },
+          { key: 'admin_pdkb' as const, label: 'Admin PDKB', val: counts.admin_pdkb, icon: <Zap className="h-4 w-4" />,         color: 'text-sky-600 bg-sky-100' },
         ]).map(s => (
           <button key={s.key} type="button" onClick={() => setRoleFilter(s.key)}
             className={[
@@ -390,15 +401,43 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                     onChange={e => setAddUsername(e.target.value)} className={inputCls} />
                   <SearchableSelect
                     value={addRole}
-                    onChange={v => { setAddRole(v as UserRole); setAddGis([]) }}
+                    onChange={v => {
+                      const nr = v as UserRole
+                      setAddRole(nr)
+                      setAddGis([])
+                      if (nr === 'admin_pdkb') {
+                        setAddUltg(addUltgUpt || '')
+                      } else if (nr === 'superadmin') {
+                        setAddUltg('')
+                        setAddUltgUpt('')
+                      } else if (addUltg && !addUltg.includes(' - ')) {
+                        setAddUltg('')
+                      }
+                    }}
                     options={[
                       { value: 'admin_ultg', label: 'Admin ULTG' },
                       { value: 'admin_gi', label: 'Admin GI' },
+                      { value: 'admin_pdkb', label: 'Admin PDKB' },
                       { value: 'superadmin', label: 'Superadmin' },
                     ]}
                     className="!h-10"
                   />
                 </div>
+                {addRole === 'admin_pdkb' && hierarki.upt.length > 0 && (
+                  <div className="rounded-xl border border-pln-border bg-pln-surface p-2 space-y-2">
+                    <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1">
+                      UPT Induk <span className="text-gray-400 normal-case">(akses seluruh GI di UPT ini)</span>
+                    </p>
+                    <select
+                      value={addUltg}
+                      onChange={e => { setAddUltgUpt(e.target.value); setAddUltg(e.target.value) }}
+                      className="w-full h-9 rounded-lg border border-pln-border px-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent"
+                    >
+                      <option value="">— Pilih UPT —</option>
+                      {hierarki.upt.map(u => <option key={u} value={u}>{u}</option>)}
+                    </select>
+                  </div>
+                )}
                 {(addRole === 'admin_ultg' || addRole === 'admin_gi') && hierarki.upt.length > 0 && (
                   <div className="rounded-xl border border-pln-border bg-pln-surface p-2 space-y-2">
                     <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1">
@@ -560,13 +599,19 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                           <span>{u.ultg}</span>
                         </p>
                       )}
+                      {u.role === 'admin_pdkb' && u.ultg && (
+                        <p className="text-xs text-sky-600 font-medium flex items-center gap-1">
+                          <Zap className="h-3 w-3 flex-shrink-0" />
+                          <span>UPT: {u.ultg} (Semua GI)</span>
+                        </p>
+                      )}
                       {u.role === 'admin_gi' && u.gi && (
                         <span className="flex items-start gap-1 text-[11px] text-amber-600 font-medium">
                           <Briefcase className="h-3 w-3 mt-0.5 flex-shrink-0" />
                           <span>{u.gi.split(',').map(s => s.trim()).filter(Boolean).join(' · ')}</span>
                         </span>
                       )}
-                      {!u.jabatan && !u.no_hp && !u.no_induk && !(u.role === 'admin_gi' && u.gi) && (
+                      {!u.jabatan && !u.no_hp && !u.no_induk && !(u.role === 'admin_gi' && u.gi) && !(u.role === 'admin_pdkb' && u.ultg) && (
                         <p className="text-[11px] text-gray-400">Dibuat: {u.created_at}</p>
                       )}
                     </div>
@@ -626,15 +671,43 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                             onChange={e => setEditUsername(e.target.value)} className={inputCls} />
                           <SearchableSelect
                             value={editRole}
-                            onChange={v => { setEditRole(v as UserRole); setEditGis([]) }}
+                            onChange={v => {
+                              const nr = v as UserRole
+                              setEditRole(nr)
+                              setEditGis([])
+                              if (nr === 'admin_pdkb') {
+                                setEditUltg(editUltgUpt || (editUltg ? editUltg.split(' - ')[0].trim() : ''))
+                              } else if (nr === 'superadmin') {
+                                setEditUltg('')
+                                setEditUltgUpt('')
+                              } else if (editUltg && !editUltg.includes(' - ')) {
+                                setEditUltg('')
+                              }
+                            }}
                             options={[
                               { value: 'admin_ultg', label: 'Admin ULTG' },
                               { value: 'admin_gi', label: 'Admin GI' },
+                              { value: 'admin_pdkb', label: 'Admin PDKB' },
                               { value: 'superadmin', label: 'Superadmin' },
                             ]}
                             className="!h-10"
                           />
                         </div>
+                        {editRole === 'admin_pdkb' && hierarki.upt.length > 0 && (
+                          <div className="rounded-xl border border-pln-border bg-pln-surface p-2 space-y-2">
+                            <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1">
+                              UPT Induk <span className="text-gray-400 normal-case">(akses seluruh GI di UPT ini)</span>
+                            </p>
+                            <select
+                              value={editUltg}
+                              onChange={e => { setEditUltgUpt(e.target.value); setEditUltg(e.target.value) }}
+                              className="w-full h-9 rounded-lg border border-pln-border px-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pln-blue focus:border-transparent"
+                            >
+                              <option value="">— Pilih UPT —</option>
+                              {hierarki.upt.map(u => <option key={u} value={u}>{u}</option>)}
+                            </select>
+                          </div>
+                        )}
                         {(editRole === 'admin_ultg' || editRole === 'admin_gi') && hierarki.upt.length > 0 && (
                           <div className="rounded-xl border border-pln-border bg-pln-surface p-2 space-y-2">
                             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-1">

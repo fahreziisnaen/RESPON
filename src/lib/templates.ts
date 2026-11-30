@@ -1,6 +1,6 @@
 import { format, parseISO } from 'date-fns'
 import { id as idLocale } from 'date-fns/locale'
-import type { DeklarasiFormData, LaporanFormData, IndikasiSectionData, ManuverFormData, ManuverTemplate, JurnalGangguanFormData, CounterFasa, LaporanPekerjaanFormData, JurnalBebanFormData, TemuanFormData } from '../types'
+import type { DeklarasiFormData, LaporanFormData, IndikasiSectionData, ManuverFormData, ManuverTemplate, JurnalGangguanFormData, CounterFasa, LaporanPekerjaanFormData, JurnalBebanFormData, TemuanFormData, BriefingPdkbFormData } from '../types'
 
 /** Header baku semua pesan WhatsApp RESPON (ditaruh di awal tiap format). */
 export const WA_HEADER = '*RESPON*\n_Rekap Evaluasi Sistem & Pelaporan Operasional_\n\n'
@@ -269,7 +269,7 @@ ${data.pekerjaan || '—'}
 
 *👥 Personil:*
    🔧 P. Manuver: ${data.pManuver || '—'}
-   📌 P. Pekerjaan: ${data.pPekerjaan || '—'}
+   👷 P. Pekerjaan: ${data.pPekerjaan || '—'}
    🦺 P. K3: ${data.pK3 || '—'}
    📡 Dispatcher: ${data.dispatcher || '—'}
 
@@ -448,7 +448,11 @@ export function generateJurnalGangguan(d: JurnalGangguanFormData): string {
 
 export function generateLaporanPekerjaan(d: LaporanPekerjaanFormData): string {
   let header: string
-  if (d.uptUltg) {
+  if (d.isPdkb) {
+    const uptLine = d.uptUltg ? `*${d.uptUltg.split(' - ')[0].trim().toUpperCase()}*` : ''
+    const locLine = d.lokasi ? `*${d.lokasi.toUpperCase()}*` : ''
+    header = [uptLine, '*PDKB JARINGAN*', locLine].filter(Boolean).join('\n')
+  } else if (d.uptUltg) {
     const [uptPart = '', ultgPart = ''] = d.uptUltg.split(' - ')
     const uptLine = `*${uptPart.trim().toUpperCase()}*`
     const ultgLine = `*${ultgPart.trim().toUpperCase()}*`
@@ -475,18 +479,22 @@ export function generateLaporanPekerjaan(d: LaporanPekerjaanFormData): string {
   const totalLine = validItems.length > 0 ? `*📈 Total Progress : ${totalPersen}%*` : ''
 
   const personilLines = [
-    `   📌 P. Pekerjaan: ${d.pPekerjaan?.trim() || '—'}`,
+    `   👷 P. Pekerjaan: ${d.pPekerjaan?.trim() || '—'}`,
     `   👔 P. Supervisi: ${d.pSupervisi?.trim() || '—'}`,
     `   🦺 P. K3: ${d.pK3?.trim() || '—'}`,
     `   🏭 Piket GI: ${d.piketGi?.trim() || '—'}`,
   ].join('\n')
+
+  const pdkbDocsBlock = (d.isPdkb || d.nomorProcedure?.trim() || d.nomorIk?.trim())
+    ? `\n*📄 No Procedure :* ${d.nomorProcedure?.trim() || '—'}\n*📄 No IK :* ${d.nomorIk?.trim() || '—'}`
+    : ''
 
   return `${WA_HEADER}${header}
 ${d.timestamp ? (/^\d{4}-\d{2}-\d{2}$/.test(d.timestamp) ? format(new Date(d.timestamp + 'T00:00:00'), "EEEE, d MMMM yyyy", { locale: idLocale }) : d.timestamp) : '—'}
 
 *🔧 Pekerjaan :* ${d.namaPekerjaan.trim() || '—'}
 
-*📄 No WP :* ${d.nomorWP?.trim() || '—'}
+*📄 No WP :* ${d.nomorWP?.trim() || '—'}${pdkbDocsBlock}
 
 *🕐 Jam :* ${d.waktuLaporan?.trim() ? d.waktuLaporan.trim() + ' WIB' : '—'}
 
@@ -501,6 +509,54 @@ ${progressLines || '—'}
 *🌤️ Kondisi Cuaca :* ${d.cuaca.trim() || '—'}
 
 ${totalPersen >= 100 ? 'Alhamdulilah pekerjaan aman dan lancar.' : 'Semoga pekerjaan berjalan aman & lancar.\nAamiin 🤲'}`
+}
+
+// ─── Laporan Briefing PDKB ───────────────────────────────────
+
+export function generateBriefingPdkb(d: BriefingPdkbFormData): string {
+  const uptLine = `*${(d.upt?.trim() || 'UPT SURABAYA').toUpperCase()}*`
+  const subUnitLine = `*${(d.subUnit?.trim() || 'PDKB JARINGAN').toUpperCase()}*`
+  const dateStr = d.tanggal
+    ? (/^\d{4}-\d{2}-\d{2}$/.test(d.tanggal)
+      ? format(new Date(d.tanggal + 'T00:00:00'), 'EEEE, d MMMM yyyy', { locale: idLocale })
+      : d.tanggal)
+    : '—'
+  const sessionTitle = d.judulSesi?.trim() || `Tailgate Session PDKB ${d.upt?.trim() || 'UPT'}`
+
+  const personilLines = [
+    `   👷 P. Pekerjaan: ${d.pPekerjaan?.trim() || '—'}`,
+    `   👔 P. Supervisi: ${d.pSupervisi?.trim() || '—'}`,
+    `   🦺 P. K3: ${d.pK3?.trim() || '—'}`,
+    `   🏭 Piket GI: ${d.piketGi?.trim() || '—'}`,
+  ].join('\n')
+
+  const jml = d.jumlahPersonil?.trim() ? ` ${d.jumlahPersonil.trim()}` : ''
+  const noteVal = d.keterangan?.trim() ? `\n${d.keterangan.trim()}` : ''
+
+  return `${WA_HEADER}${uptLine}
+${subUnitLine}
+${dateStr}
+
+*${sessionTitle}*
+
+*🔧 Pekerjaan :* ${d.namaPekerjaan.trim() || '—'}
+
+*📄 No Procedure :* ${d.nomorProcedure?.trim() || '—'}
+*📄 No IK :* ${d.nomorIk?.trim() || '—'}
+
+*🕐 Jam :* ${d.jam?.trim() ? d.jam.trim() + ' WIB' : '—'}
+
+*👥 Personil:*
+${personilLines}
+
+*Jumlah Personil :*${jml}
+
+*📝 Note :*${noteVal}
+
+*🌤️ Kondisi Cuaca :* ${d.cuaca?.trim() || '—'}
+
+Semoga pekerjaan berjalan dengan aman, lancar dan selamat ... Aamiin 🤲
+Demikian terima kasih. 🙏🏼`
 }
 
 // ─── Jurnal Beban ────────────────────────────────────────────

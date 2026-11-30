@@ -552,8 +552,8 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
             </div>
           </div>
 
-          {/* Akses Lokasi (ULTG & GI) */}
-          {((dataMaster.lokasi ?? []).length > 0 || (dataMaster.uptUltg ?? []).length > 0) && (
+          {/* Akses Lokasi (UPT / ULTG / GI) */}
+          {((dataMaster.lokasi ?? []).length > 0 || (dataMaster.uptUltg ?? []).length > 0 || (dataMaster.hierarki?.upt ?? []).length > 0) && (
             <div className="space-y-2 pt-2 border-t border-slate-200">
               <div className="flex items-center justify-between">
                 <label className="field-label block">Akses Lokasi</label>
@@ -570,6 +570,34 @@ export const GatewaySettingsModal: React.FC<GatewaySettingsModalProps> = ({
               <p className="text-xs text-gray-500">
                 Pilih lokasi yang relevan. Jika tidak ada yang dipilih, penerima otomatis berstatus <strong className="text-gray-700">Global (semua lokasi)</strong>.
               </p>
+
+              {/* UPT / PDKB Selection */}
+              {(dataMaster.hierarki?.upt ?? []).length > 0 && (
+                <div>
+                  <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block mb-1">UPT / PDKB</span>
+                  <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-1">
+                    {(dataMaster.hierarki?.upt ?? []).flatMap(u => [u, `${u} - PDKB JARINGAN`]).map(l => {
+                      const active = newLokasi.includes(l)
+                      return (
+                        <button
+                          key={l}
+                          type="button"
+                          onClick={() => toggleLokasi(l)}
+                          className={[
+                            'text-xs px-2.5 py-1 rounded-lg border font-medium transition-colors flex items-center gap-1',
+                            active
+                              ? 'bg-sky-600 border-sky-600 text-white shadow-xs'
+                              : 'bg-white border-pln-border text-gray-700 hover:border-sky-400 hover:bg-slate-50',
+                          ].join(' ')}
+                        >
+                          {active && <Check className="h-3 w-3" />}
+                          <span>{l}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* ULTG Selection */}
               {(dataMaster.uptUltg ?? []).length > 0 && (

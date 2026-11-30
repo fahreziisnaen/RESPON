@@ -71,7 +71,7 @@ export interface IndikasiSectionData {
   fl: string
 }
 
-export type HistoryType = 'deklarasi' | 'laporan' | 'manuver' | 'jurnal_gangguan' | 'laporan_pekerjaan' | 'laporan_beban' | 'temuan'
+export type HistoryType = 'deklarasi' | 'laporan' | 'manuver' | 'jurnal_gangguan' | 'laporan_pekerjaan' | 'laporan_beban' | 'temuan' | 'briefing_pdkb'
 
 export interface GangguanRecord {
   id: number
@@ -261,10 +261,13 @@ export interface LaporanPekerjaanFormData {
   tipe: LaporanTipe
   uptUltg: string
   bidangLaporan: string
+  isPdkb?: boolean
   timestamp: string
   lokasi: string
   namaPekerjaan: string
   nomorWP: string
+  nomorProcedure?: string
+  nomorIk?: string
   waktuLaporan: string
   pPekerjaan: string
   pSupervisi: string
@@ -279,6 +282,30 @@ export interface LaporanPekerjaanFormData {
   aiFlyerUrl?: string   // URL flyer hasil render (disimpan agar persist)
   photoFrames?: PhotoFrame[]   // framing (zoom/geser) per foto, sejajar photoUrls saat render
   hideThumbs?: boolean   // sembunyikan foto pojok kanan-bawah (thumbs); note melebar ke area itu
+}
+
+// ─── Briefing PDKB ───────────────────────────────────────────
+
+export interface BriefingPdkbFormData {
+  upt: string
+  subUnit: string
+  lokasi: string
+  tanggal: string
+  judulSesi: string
+  namaPekerjaan: string
+  nomorProcedure: string
+  nomorIk: string
+  jam: string
+  pPekerjaan: string
+  pSupervisi: string
+  pK3: string
+  piketGi: string
+  jumlahPersonil: string
+  keterangan: string
+  cuaca: string
+  photoUrls: string[]
+  photoGridUrl: string
+  videoUrl?: string
 }
 
 /** Framing foto di flyer: s=zoom(≥1), x/y=geser (% dari frame). */
@@ -338,7 +365,7 @@ export interface JurnalBebanFormData {
   noHp: string
 }
 
-export type UserRole = 'superadmin' | 'admin_ultg' | 'admin_gi'
+export type UserRole = 'superadmin' | 'admin_ultg' | 'admin_gi' | 'admin_pdkb'
 
 export interface UserRecord {
   id: number

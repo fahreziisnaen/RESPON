@@ -1,14 +1,18 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import {
   Eye, Pencil, Trash2, RefreshCw, X, Copy, Check, AlertTriangle, Clock,
-  FileText, Zap, History, ClipboardList, Database, CopyPlus, MessageSquare,
+  FileText, Zap, History, ClipboardList, Database, CopyPlus, MessageSquare, FileCheck2,
 } from 'lucide-react'
 import { listGangguan, getGangguan, deleteGangguan } from '../lib/gangguan-api'
 import { SearchableSelect } from './ui/SearchableSelect'
-import { generateDeklarasi, generateLaporan, generateJurnalGangguan, generateLaporanPekerjaan, generateJurnalBeban, generateTemuan } from '../lib/templates'
+import {
+  generateDeklarasi, generateLaporan, generateJurnalGangguan,
+  generateLaporanPekerjaan, generateJurnalBeban, generateTemuan, generateBriefingPdkb,
+} from '../lib/templates'
 import { WaSentHistoryPage } from './WaSentHistoryPage'
 import {
-  GangguanRecord, HistoryType, DeklarasiFormData, LaporanFormData, JurnalGangguanFormData, LaporanPekerjaanFormData, JurnalBebanFormData, TemuanFormData, GatewayConfig,
+  GangguanRecord, HistoryType, DeklarasiFormData, LaporanFormData, JurnalGangguanFormData,
+  LaporanPekerjaanFormData, JurnalBebanFormData, TemuanFormData, BriefingPdkbFormData, GatewayConfig,
   BIDANG_LIST,
 } from '../types'
 
@@ -31,6 +35,7 @@ const TYPE_META: Record<HistoryType, { label: string; icon: React.ElementType; c
   laporan_pekerjaan: { label: 'Laporan Pekerjaan',  icon: FileText,      color: 'text-indigo-600',  badge: 'bg-indigo-50 text-indigo-700 border-indigo-200'      },
   laporan_beban:     { label: 'Jurnal Beban',      icon: Database,      color: 'text-emerald-600', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200'    },
   temuan:            { label: 'Temuan Anomali',    icon: AlertTriangle, color: 'text-red-500',     badge: 'bg-red-50 text-red-700 border-red-200'                },
+  briefing_pdkb:     { label: 'Briefing PDKB',     icon: FileCheck2,    color: 'text-sky-600',     badge: 'bg-sky-50 text-sky-700 border-sky-200'                },
 }
 
 const TYPE_LEFT: Record<HistoryType, string> = {
@@ -41,9 +46,10 @@ const TYPE_LEFT: Record<HistoryType, string> = {
   laporan_pekerjaan: 'bg-indigo-500',
   laporan_beban:     'bg-emerald-500',
   temuan:            'bg-red-500',
+  briefing_pdkb:     'bg-sky-500',
 }
 
-const ALL_TYPES: HistoryType[] = ['deklarasi', 'laporan', 'manuver', 'jurnal_gangguan', 'laporan_pekerjaan', 'laporan_beban', 'temuan']
+const ALL_TYPES: HistoryType[] = ['deklarasi', 'laporan', 'manuver', 'jurnal_gangguan', 'laporan_pekerjaan', 'laporan_beban', 'temuan', 'briefing_pdkb']
 
 // ── Generate message from stored data ─────────────────────
 
@@ -57,6 +63,7 @@ function resolveMessage(record: GangguanRecord & { data: unknown }): string {
     if (record.type === 'jurnal_gangguan')    return generateJurnalGangguan(data as unknown as JurnalGangguanFormData)
     if (record.type === 'laporan_pekerjaan')  return generateLaporanPekerjaan(data as unknown as LaporanPekerjaanFormData)
     if (record.type === 'temuan')             return generateTemuan(data as unknown as TemuanFormData)
+    if (record.type === 'briefing_pdkb')      return generateBriefingPdkb(data as unknown as BriefingPdkbFormData)
     if (record.type === 'laporan_beban') {
       const d = { ...data }
       if (!Array.isArray(d.pekHariIni)) d.pekHariIni = d.pekHariIni ? [String(d.pekHariIni)] : ['']
