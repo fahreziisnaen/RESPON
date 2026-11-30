@@ -2035,19 +2035,22 @@ app.put('/api/users/:id', requireAdmin, h(async (req, res) => {
   if (role !== undefined && !['superadmin', 'admin_ultg', 'admin_gi', 'admin_pdkb'].includes(role)) {
     return res.status(400).json({ error: 'Role tidak valid' })
   }
+  const nextRole = role ?? user.role
+  const nextGi   = nextRole === 'admin_gi' ? (gi ?? user.gi) : ''
+  const nextUltg = nextRole === 'superadmin' ? '' : (ultg ?? user.ultg)
   try {
     await pool.execute(
       'UPDATE users SET username=?, role=?, full_name=?, jabatan=?, no_induk=?, no_hp=?, avatar=?, gi=?, ultg=? WHERE id=?',
       [
         username?.trim()  ?? user.username,
-        role              ?? user.role,
+        nextRole,
         full_name         ?? user.full_name,
         jabatan           ?? user.jabatan,
         no_induk          ?? user.no_induk,
         no_hp             ?? user.no_hp,
         avatar            ?? user.avatar,
-        gi                ?? user.gi,
-        ultg              ?? user.ultg,
+        nextGi,
+        nextUltg,
         req.params.id,
       ],
     )

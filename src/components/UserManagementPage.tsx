@@ -620,10 +620,13 @@ export function UserManagementPage({ token, currentUserId }: UserManagementPageP
                           <span>PDKB: {u.ultg}</span>
                         </p>
                       )}
-                      {u.role === 'admin_gi' && u.gi && (
+                      {u.role === 'admin_gi' && (u.gi || u.ultg) && (
                         <span className="flex items-start gap-1 text-[11px] text-amber-600 font-medium">
                           <Briefcase className="h-3 w-3 mt-0.5 flex-shrink-0" />
-                          <span>{u.gi.split(',').map(s => s.trim()).filter(Boolean).join(' · ')}</span>
+                          <span>
+                            {u.gi ? u.gi.split(',').map(s => s.trim()).filter(Boolean).join(' · ') : '—'}
+                            {u.ultg ? <span className="text-gray-400 font-normal"> ({u.ultg})</span> : null}
+                          </span>
                         </span>
                       )}
                       {!u.jabatan && !u.no_hp && !u.no_induk && !(u.role === 'admin_gi' && u.gi) && !(u.role === 'admin_pdkb' && u.ultg) && (

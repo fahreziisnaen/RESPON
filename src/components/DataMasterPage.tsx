@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useMemo } from 'react'
-import { Plus, Trash2, RotateCcw, Save, ChevronDown, ChevronRight, Loader2, CheckCircle2, ExternalLink, Building2, CopyPlus, Pencil, Check, X, Search } from 'lucide-react'
+import React, { useState, useEffect, useMemo, useCallback } from 'react'
+import { Plus, Trash2, RotateCcw, Save, ChevronDown, ChevronRight, Loader2, CheckCircle2, ExternalLink, Building2, CopyPlus, Pencil, Check, X, Search, AlertTriangle, Users, Info } from 'lucide-react'
 import { Button } from './ui/Button'
+import { Modal } from './ui/Modal'
 import type { DataMaster, Hierarki, ReportThresholds } from '../types'
 import { DEFAULT_DATA_MASTER, resetDataMaster } from '../lib/data-master'
 import { DEFAULT_THRESHOLDS, mergeThresholds } from '../lib/reports/thresholds'
@@ -28,6 +29,36 @@ const FIELD_LABELS: Record<StringArrayKey, string> = {
   cc: 'CC (Penerima Tembusan)',
 }
 
+type AccountRef = { id?: number; username: string; full_name?: string; role: string; gi: string; ultg: string }
+
+type DialogState =
+  | null
+  | {
+      kind: 'alert'
+      title: string
+      tone?: 'error' | 'warning' | 'info'
+      message: string
+      details?: string[]
+      blockingUsers?: AccountRef[]
+    }
+  | {
+      kind: 'confirm'
+      title: string
+      message: string
+      confirmLabel?: string
+      confirmDanger?: boolean
+      onConfirm: () => void | Promise<void>
+    }
+
+const ROLE_TEXT: Record<string, string> = {
+  superadmin: 'Superadmin',
+  admin_ultg: 'Admin ULTG',
+  admin_pdkb: 'Admin PDKB',
+  admin_gi: 'Admin GI',
+  admin: 'Superadmin',
+  user: 'Admin ULTG',
+}
+
 export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, token }) => {
   const [local, setLocal] = useState<DataMaster>(data)
   const [expanded, setExpanded] = useState<Set<StringArrayKey>>(new Set(['jenisGangguan']))
@@ -35,26 +66,46 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
   const [newItems, setNewItems] = useState<Partial<Record<StringArrayKey, string>>>({})
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
-  // Daftar akun (untuk blokir hapus hierarki yang masih dipakai user)
-  const [accounts, setAccounts] = useState<{ gi: string; ultg: string }[]>([])
+  const [dialog, setDialog] = useState<DialogState>(null)
+  const [dialogBusy, setDialogBusy] = useState(false)
+  // Daftar akun lengkap (untuk blokir & menampilkan detail siapa yang masih nyangkut di hierarki)
+  const [accounts, setAccounts] = useState<AccountRef[]>([])
+
+  const refreshAccounts = useCallback(async (): Promise<AccountRef[]> => {
+    if (!token) return accounts
+    try {
+      const r = await fetch('/api/users', { headers: { Authorization: `Bearer ${token}` } })
+      if (!r.ok) return accounts
+      const rows = (await r.json()) as { id?: number; username?: string; full_name?: string; role?: string; gi?: string; ultg?: string }[]
+      const mapped = rows.map(u => ({
+        id: u.id,
+        username: u.username ?? '(tanpa username)',
+        full_name: u.full_name ?? '',
+        role: u.role ?? '',
+        gi: u.gi ?? '',
+        ultg: u.ultg ?? '',
+      }))
+      setAccounts(mapped)
+      return mapped
+    } catch {
+      return accounts
+    }
+  }, [token, accounts])
+
   useEffect(() => {
     if (!token) return
-    fetch('/api/users', { headers: { Authorization: `Bearer ${token}` } })
-      .then(r => r.ok ? r.json() : [])
-      .then((rows: { gi?: string; ultg?: string }[]) =>
-        setAccounts(rows.map(u => ({ gi: u.gi ?? '', ultg: u.ultg ?? '' }))))
-      .catch(() => { /* abaikan; blokir berbasis hierarki tetap jalan */ })
-  }, [token])
+    void refreshAccounts()
+  }, [token]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Apakah UPT / ULTG / PDKB / GI dipakai oleh akun user?
-  const uptUsedByUser = (upt: string) =>
-    accounts.some(a => a.ultg.split(',').some(s => s.trim() === upt || s.trim().startsWith(`${upt} - `)))
-  const ultgUsedByUser = (upt: string, ultg: string) =>
-    accounts.some(a => a.ultg.split(',').map(s => s.trim()).includes(`${upt} - ${ultg}`))
-  const pdkbUsedByUser = (upt: string, pdkb: string) =>
-    accounts.some(a => a.ultg.split(',').map(s => s.trim()).includes(`${upt} - ${pdkb}`))
-  const giUsedByUser = (gi: string) =>
-    accounts.some(a => a.gi.split(',').map(s => s.trim()).includes(gi))
+  // Cari akun user yang masih terikat pada UPT / ULTG / PDKB / GI tertentu
+  const getUptBlockers = (upt: string, list: AccountRef[] = accounts) =>
+    list.filter(a => a.ultg.split(',').some(s => s.trim() === upt || s.trim().startsWith(`${upt} - `)))
+  const getUltgBlockers = (upt: string, ultg: string, list: AccountRef[] = accounts) =>
+    list.filter(a => a.ultg.split(',').map(s => s.trim()).includes(`${upt} - ${ultg}`))
+  const getPdkbBlockers = (upt: string, pdkb: string, list: AccountRef[] = accounts) =>
+    list.filter(a => a.ultg.split(',').map(s => s.trim()).includes(`${upt} - ${pdkb}`))
+  const getGiBlockers = (gi: string, list: AccountRef[] = accounts) =>
+    list.filter(a => a.gi.split(',').map(s => s.trim()).includes(gi))
 
   // Scope Data Master: '' = Global Default, selain itu = nama UPT
   const [scope, setScope] = useState('')
@@ -76,20 +127,28 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
   }
 
   // Salin seluruh Data Master dari Global ke scope UPT aktif
-  const handleCopyFromGlobal = async () => {
+  const handleCopyFromGlobal = () => {
     if (!scope || copying) return
-    if (!window.confirm(`Salin semua Data Master dari Global Default ke "${scope}"? Data ${scope} yang ada akan ditimpa.`)) return
-    setCopying(true)
-    try {
-      const { ok } = await copyDataMaster('', scope, token)
-      if (ok) {
-        const dm = await fetchDataMasterScoped<DataMaster>(scope, token)
-        setLocal({ ...DEFAULT_DATA_MASTER, ...(dm ?? {}) })
-        setSaved(true); setTimeout(() => setSaved(false), 2500)
-      }
-    } finally {
-      setCopying(false)
-    }
+    setDialog({
+      kind: 'confirm',
+      title: 'Salin dari Global Default',
+      message: `Salin semua Data Master dari Global Default ke "${scope}"? Data ${scope} yang ada saat ini akan ditimpa.`,
+      confirmLabel: 'Ya, Salin & Timpa',
+      confirmDanger: true,
+      onConfirm: async () => {
+        setCopying(true)
+        try {
+          const { ok } = await copyDataMaster('', scope, token)
+          if (ok) {
+            const dm = await fetchDataMasterScoped<DataMaster>(scope, token)
+            setLocal({ ...DEFAULT_DATA_MASTER, ...(dm ?? {}) })
+            setSaved(true); setTimeout(() => setSaved(false), 2500)
+          }
+        } finally {
+          setCopying(false)
+        }
+      },
+    })
   }
 
   // ── Hierarki UPT → ULTG / PDKB → GI ───────────────────────
@@ -142,7 +201,10 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
     if (!editUpt) return
     const val = editUpt.val.trim()
     if (!val || val === editUpt.old) { setEditUpt(null); return }
-    if (hierarki.upt.includes(val)) { window.alert('Nama UPT sudah ada.'); return }
+    if (hierarki.upt.includes(val)) {
+      setDialog({ kind: 'alert', tone: 'warning', title: 'Nama UPT Duplikat', message: `UPT dengan nama "${val}" sudah terdaftar.` })
+      return
+    }
     setHierarki({
       upt:  hierarki.upt.map(u => u === editUpt.old ? val : u),
       ultg: hierarki.ultg.map(u => u.upt === editUpt.old ? { ...u, upt: val } : u),
@@ -158,7 +220,8 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
     const val = editUltg.val.trim()
     if (!target || !val || val === target.nama) { setEditUltg(null); return }
     if (hierarki.ultg.some((u, i) => i !== editUltg.idx && u.nama === val && u.upt === target.upt)) {
-      window.alert('ULTG dengan nama itu sudah ada di UPT ini.'); return
+      setDialog({ kind: 'alert', tone: 'warning', title: 'Nama ULTG Duplikat', message: `ULTG "${val}" sudah ada di ${target.upt}.` })
+      return
     }
     const oldKey = `${target.upt} - ${target.nama}`
     const newKey = `${target.upt} - ${val}`
@@ -177,7 +240,8 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
     const val = editGi.val.trim()
     if (!target || !val || val === target.nama) { setEditGi(null); return }
     if (hierarki.gi.some((g, i) => i !== editGi.idx && g.nama === val)) {
-      window.alert('Nama GI sudah ada.'); return
+      setDialog({ kind: 'alert', tone: 'warning', title: 'Nama GI Duplikat', message: `GI dengan nama "${val}" sudah terdaftar.` })
+      return
     }
     setHierarki({ ...hierarki, gi: hierarki.gi.map((g, i) => i === editGi.idx ? { ...g, nama: val } : g) })
     setEditGi(null)
@@ -189,19 +253,40 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
     setHierarki({ ...hierarki, upt: [...hierarki.upt, v] })
     setNewUpt('')
   }
-  const removeUpt = (u: string) => {
-    const nUltg = hierarki.ultg.filter(x => x.upt === u).length
-    const nPdkb = (hierarki.pdkb ?? []).filter(x => x.upt === u).length
-    if (nUltg > 0 || nPdkb > 0) {
-      window.alert(`Tidak bisa hapus UPT "${u}".\n\nMasih ada ${nUltg} ULTG dan ${nPdkb} PDKB di bawahnya. Hapus dulu semua ULTG/PDKB-nya.`)
+  const removeUpt = async (u: string) => {
+    const childUltg = hierarki.ultg.filter(x => x.upt === u).map(x => `ULTG: ${x.nama}`)
+    const childPdkb = (hierarki.pdkb ?? []).filter(x => x.upt === u).map(x => `PDKB: ${x.nama}`)
+    const children = [...childUltg, ...childPdkb]
+    if (children.length > 0) {
+      setDialog({
+        kind: 'alert',
+        tone: 'error',
+        title: `Tidak Bisa Menghapus UPT "${u}"`,
+        message: `Masih terdapat ${childUltg.length} ULTG dan ${childPdkb.length} PDKB di bawah UPT ini. Hapus dulu seluruh unit tersebut:`,
+        details: children,
+      })
       return
     }
-    if (uptUsedByUser(u)) {
-      window.alert(`Tidak bisa hapus UPT "${u}".\n\nMasih ada akun user yang terikat ke UPT ini. Pindahkan/hapus akunnya dulu.`)
+    const latest = await refreshAccounts()
+    const blockers = getUptBlockers(u, latest)
+    if (blockers.length > 0) {
+      setDialog({
+        kind: 'alert',
+        tone: 'error',
+        title: `Tidak Bisa Menghapus UPT "${u}"`,
+        message: `Terdapat ${blockers.length} akun pengguna yang datanya masih terikat ke UPT "${u}". Edit atau pindahkan akun berikut di menu Manajemen User:`,
+        blockingUsers: blockers,
+      })
       return
     }
-    if (!window.confirm(`Hapus UPT "${u}"? Data Master khusus UPT ini juga akan ikut terhapus saat disimpan.`)) return
-    setHierarki({ ...hierarki, upt: hierarki.upt.filter(x => x !== u) })
+    setDialog({
+      kind: 'confirm',
+      title: `Hapus UPT "${u}"?`,
+      message: `UPT "${u}" beserta Data Master khusus UPT ini akan ikut terhapus saat perubahan disimpan.`,
+      confirmLabel: 'Hapus UPT',
+      confirmDanger: true,
+      onConfirm: () => setHierarki({ ...hierarki, upt: hierarki.upt.filter(x => x !== u) }),
+    })
   }
   const addPdkb = () => {
     const nama = newPdkbNama.trim()
@@ -218,7 +303,8 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
     const val = editPdkb.val.trim()
     if (!target || !val || val === target.nama) { setEditPdkb(null); return }
     if (list.some((p, i) => i !== editPdkb.idx && p.nama.toLowerCase() === val.toLowerCase() && p.upt === target.upt)) {
-      window.alert('PDKB dengan nama itu sudah ada di UPT ini.'); return
+      setDialog({ kind: 'alert', tone: 'warning', title: 'Nama PDKB Duplikat', message: `PDKB "${val}" sudah ada di ${target.upt}.` })
+      return
     }
     setHierarki({
       ...hierarki,
@@ -226,15 +312,29 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
     })
     setEditPdkb(null)
   }
-  const removePdkb = (p: { nama: string; upt: string }) => {
-    if (pdkbUsedByUser(p.upt, p.nama)) {
-      window.alert(`Tidak bisa hapus PDKB "${p.nama}".\n\nMasih ada akun Admin PDKB yang terikat ke unit ini. Pindahkan/hapus akunnya dulu.`)
+  const removePdkb = async (p: { nama: string; upt: string }) => {
+    const latest = await refreshAccounts()
+    const blockers = getPdkbBlockers(p.upt, p.nama, latest)
+    if (blockers.length > 0) {
+      setDialog({
+        kind: 'alert',
+        tone: 'error',
+        title: `Tidak Bisa Menghapus PDKB "${p.nama}"`,
+        message: `Terdapat ${blockers.length} akun pengguna yang masih terikat ke "${p.upt} - ${p.nama}". Edit atau pindahkan akun berikut di menu Manajemen User:`,
+        blockingUsers: blockers,
+      })
       return
     }
-    if (!window.confirm(`Hapus PDKB "${p.nama}" (${p.upt})?`)) return
-    setHierarki({
-      ...hierarki,
-      pdkb: (hierarki.pdkb ?? []).filter(x => !(x.nama === p.nama && x.upt === p.upt)),
+    setDialog({
+      kind: 'confirm',
+      title: `Hapus PDKB "${p.nama}"?`,
+      message: `Unit PDKB "${p.nama}" (${p.upt}) akan dihapus dari daftar saat perubahan disimpan.`,
+      confirmLabel: 'Hapus PDKB',
+      confirmDanger: true,
+      onConfirm: () => setHierarki({
+        ...hierarki,
+        pdkb: (hierarki.pdkb ?? []).filter(x => !(x.nama === p.nama && x.upt === p.upt)),
+      }),
     })
   }
   const addUltg = () => {
@@ -244,22 +344,44 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
     setHierarki({ ...hierarki, ultg: [...hierarki.ultg, { nama, upt: newUltgUpt }] })
     setNewUltgNama(''); setNewUltgUpt('')
   }
-  const removeUltg = (u: { nama: string; upt: string }) => {
-    const nGi = hierarki.gi.filter(g => g.upt === u.upt && g.ultg === u.nama).length
-    if (nGi > 0) {
-      window.alert(`Tidak bisa hapus ULTG "${u.nama}".\n\nMasih ada ${nGi} GI di bawahnya. Hapus dulu semua GI-nya.`)
+  const removeUltg = async (u: { nama: string; upt: string }) => {
+    const childGis = hierarki.gi.filter(g => g.upt === u.upt && g.ultg === u.nama).map(g => g.nama)
+    if (childGis.length > 0) {
+      setDialog({
+        kind: 'alert',
+        tone: 'error',
+        title: `Tidak Bisa Menghapus ULTG "${u.nama}"`,
+        message: `Masih terdapat ${childGis.length} GI di bawah ULTG ini. Hapus atau pindahkan GI berikut terlebih dahulu:`,
+        details: childGis,
+      })
       return
     }
-    if (ultgUsedByUser(u.upt, u.nama)) {
-      window.alert(`Tidak bisa hapus ULTG "${u.nama}".\n\nMasih ada akun user yang terikat ke ULTG ini. Pindahkan/hapus akunnya dulu.`)
+    const latest = await refreshAccounts()
+    const blockers = getUltgBlockers(u.upt, u.nama, latest)
+    if (blockers.length > 0) {
+      setDialog({
+        kind: 'alert',
+        tone: 'error',
+        title: `Tidak Bisa Menghapus ULTG "${u.nama}"`,
+        message: `Terdapat ${blockers.length} akun pengguna yang masih menyimpan referensi ULTG "${u.upt} - ${u.nama}". Edit/pindahkan akun berikut di menu Manajemen User (catatan: akun Admin GI juga menyimpan induk ULTG-nya):`,
+        blockingUsers: blockers,
+      })
       return
     }
-    if (!window.confirm(`Hapus ULTG "${u.nama}" (${u.upt})?`)) return
-    const key = `${u.upt} - ${u.nama}`
-    if (selectedUltgFilter === key) setSelectedUltgFilter('')
-    setHierarki({
-      ...hierarki,
-      ultg: hierarki.ultg.filter(x => !(x.nama === u.nama && x.upt === u.upt)),
+    setDialog({
+      kind: 'confirm',
+      title: `Hapus ULTG "${u.nama}"?`,
+      message: `ULTG "${u.nama}" (${u.upt}) akan dihapus dari hierarki saat perubahan disimpan.`,
+      confirmLabel: 'Hapus ULTG',
+      confirmDanger: true,
+      onConfirm: () => {
+        const key = `${u.upt} - ${u.nama}`
+        if (selectedUltgFilter === key) setSelectedUltgFilter('')
+        setHierarki({
+          ...hierarki,
+          ultg: hierarki.ultg.filter(x => !(x.nama === u.nama && x.upt === u.upt)),
+        })
+      },
     })
   }
   const addGi = () => {
@@ -267,21 +389,35 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
     const parent = hierarki.ultg[Number(newGiUltgIdx)]
     if (!nama || !parent) return
     if (hierarki.gi.some(g => g.nama.toLowerCase() === nama.toLowerCase())) {
-      window.alert(`Nama GI "${nama}" sudah ada.`)
+      setDialog({ kind: 'alert', tone: 'warning', title: 'Nama GI Duplikat', message: `GI dengan nama "${nama}" sudah ada di hierarki.` })
       return
     }
     setHierarki({ ...hierarki, gi: [...hierarki.gi, { nama, upt: parent.upt, ultg: parent.nama }] })
     setNewGiNama('')
   }
-  const removeGi = (nama: string) => {
-    if (giUsedByUser(nama)) {
-      window.alert(`Tidak bisa hapus GI "${nama}".\n\nMasih ada akun user yang terikat ke GI ini. Pindahkan/hapus akunnya dulu.`)
+  const removeGi = async (nama: string) => {
+    const latest = await refreshAccounts()
+    const blockers = getGiBlockers(nama, latest)
+    if (blockers.length > 0) {
+      setDialog({
+        kind: 'alert',
+        tone: 'error',
+        title: `Tidak Bisa Menghapus GI "${nama}"`,
+        message: `Terdapat ${blockers.length} akun pengguna yang masih terikat ke GI "${nama}". Edit atau pindahkan akun berikut di menu Manajemen User:`,
+        blockingUsers: blockers,
+      })
       return
     }
     const nTmpl = (local.manuverTemplates ?? []).filter(t => t.gi === nama).length
     const detail = nTmpl ? ` Template manuver GI ini (${nTmpl}) juga akan terhapus saat disimpan.` : ''
-    if (!window.confirm(`Hapus GI "${nama}"?${detail}`)) return
-    setHierarki({ ...hierarki, gi: hierarki.gi.filter(g => g.nama !== nama) })
+    setDialog({
+      kind: 'confirm',
+      title: `Hapus GI "${nama}"?`,
+      message: `GI "${nama}" akan dihapus dari daftar.${detail}`,
+      confirmLabel: 'Hapus GI',
+      confirmDanger: true,
+      onConfirm: () => setHierarki({ ...hierarki, gi: hierarki.gi.filter(g => g.nama !== nama) }),
+    })
   }
 
   // ── Threshold Report ──────────────────────────────────────
@@ -322,15 +458,28 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
 
   const removeItemAt = (key: StringArrayKey, index: number) => {
     const item = (local[key] as string[])[index] ?? ''
-    if (!window.confirm(`Hapus "${item || 'item ini'}"?`)) return
-    setLocal(prev => ({ ...prev, [key]: (prev[key] as string[]).filter((_, i) => i !== index) }))
+    setDialog({
+      kind: 'confirm',
+      title: 'Hapus Item Dropdown?',
+      message: `Hapus "${item || 'item ini'}" dari daftar ${FIELD_LABELS[key]}?`,
+      confirmLabel: 'Hapus',
+      confirmDanger: true,
+      onConfirm: () => setLocal(prev => ({ ...prev, [key]: (prev[key] as string[]).filter((_, i) => i !== index) })),
+    })
   }
 
   const handleReset = () => {
-    if (window.confirm('Reset semua Data Master ke nilai default?')) {
-      resetDataMaster()
-      setLocal(DEFAULT_DATA_MASTER)
-    }
+    setDialog({
+      kind: 'confirm',
+      title: 'Reset Data Master?',
+      message: 'Kembalikan seluruh pilihan Data Master pada halaman ini ke nilai default?',
+      confirmLabel: 'Reset Default',
+      confirmDanger: true,
+      onConfirm: () => {
+        resetDataMaster()
+        setLocal(DEFAULT_DATA_MASTER)
+      },
+    })
   }
 
   const handleSave = async () => {
@@ -429,9 +578,13 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
           {local.hierarkiBackup && JSON.stringify(local.hierarkiBackup) !== JSON.stringify(hierarki) && (
             <Button variant="outline" size="sm" icon={<RotateCcw className="h-3.5 w-3.5" />}
               onClick={() => {
-                if (window.confirm('Pulihkan Hierarki ke versi sebelumnya (sebelum perubahan terakhir disimpan)? Perubahan saat ini akan ditimpa. Tetap perlu klik Simpan untuk menyimpan.')) {
-                  setHierarki(local.hierarkiBackup!)
-                }
+                setDialog({
+                  kind: 'confirm',
+                  title: 'Pulihkan Hierarki?',
+                  message: 'Pulihkan Hierarki ke versi sebelumnya (sebelum perubahan terakhir disimpan)? Perubahan saat ini akan ditimpa. Anda tetap perlu klik Simpan untuk menyimpan ke server.',
+                  confirmLabel: 'Ya, Pulihkan',
+                  onConfirm: () => setHierarki(local.hierarkiBackup!),
+                })
               }}
               className="flex-shrink-0">Pulihkan</Button>
           )}
@@ -1092,6 +1245,120 @@ export const DataMasterPage: React.FC<DataMasterPageProps> = ({ data, onSave, to
           {saved ? 'Tersimpan!' : saving ? 'Menyimpan...' : 'Simpan Perubahan'}
         </Button>
       </div>
+      {/* Modal In-App (pengganti alert/confirm browser) */}
+      <Modal
+        open={Boolean(dialog)}
+        onClose={() => !dialogBusy && setDialog(null)}
+        title={dialog?.title ?? ''}
+        size="md"
+      >
+        {dialog?.kind === 'alert' && (
+          <div className="space-y-4">
+            <div className={[
+              'flex items-start gap-3 p-3.5 rounded-xl border text-sm',
+              dialog.tone === 'error'
+                ? 'bg-red-50 border-red-200 text-red-800'
+                : dialog.tone === 'warning'
+                  ? 'bg-amber-50 border-amber-200 text-amber-800'
+                  : 'bg-sky-50 border-sky-200 text-sky-800',
+            ].join(' ')}>
+              {dialog.tone === 'info'
+                ? <Info className="h-5 w-5 flex-shrink-0 mt-0.5 text-sky-600" />
+                : <AlertTriangle className={`h-5 w-5 flex-shrink-0 mt-0.5 ${dialog.tone === 'error' ? 'text-red-500' : 'text-amber-500'}`} />}
+              <p className="leading-relaxed">{dialog.message}</p>
+            </div>
+
+            {dialog.details && dialog.details.length > 0 && (
+              <div className="rounded-xl border border-pln-border bg-pln-surface/60 p-3 max-h-52 overflow-y-auto space-y-1">
+                {dialog.details.map((d, i) => (
+                  <div key={i} className="text-xs font-medium text-gray-700 bg-white border border-pln-border/70 rounded-lg px-2.5 py-1.5">
+                    {d}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {dialog.blockingUsers && dialog.blockingUsers.length > 0 && (
+              <div className="space-y-2">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-600">
+                  <Users className="h-3.5 w-3.5 text-pln-blue" />
+                  <span>Akun yang masih terikat ({dialog.blockingUsers.length}):</span>
+                </div>
+                <div className="rounded-xl border border-pln-border bg-pln-surface/60 p-2.5 max-h-60 overflow-y-auto space-y-2">
+                  {dialog.blockingUsers.map((u, i) => (
+                    <div key={u.id ?? i} className="bg-white border border-pln-border rounded-xl p-2.5 text-xs space-y-1">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="font-bold text-gray-900">
+                          @{u.username}
+                          {u.full_name ? <span className="font-normal text-gray-500"> ({u.full_name})</span> : null}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-pln-blue-50 text-pln-blue border border-pln-blue-100">
+                          {ROLE_TEXT[u.role] ?? (u.role || 'User')}
+                        </span>
+                      </div>
+                      {u.ultg && (
+                        <p className="text-[11px] text-gray-600">
+                          <span className="font-semibold text-gray-500">Kolom ULTG/Unit:</span> {u.ultg}
+                        </p>
+                      )}
+                      {u.gi && (
+                        <p className="text-[11px] text-amber-700">
+                          <span className="font-semibold">Kolom GI:</span> {u.gi}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end pt-2 border-t border-pln-border">
+              <Button type="button" variant="primary" size="sm" onClick={() => setDialog(null)}>
+                Tutup
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {dialog?.kind === 'confirm' && (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm">
+              <AlertTriangle className="h-5 w-5 text-amber-500 flex-shrink-0 mt-0.5" />
+              <p className="leading-relaxed">{dialog.message}</p>
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-pln-border">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={dialogBusy}
+                onClick={() => setDialog(null)}
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                disabled={dialogBusy}
+                className={dialog.confirmDanger ? '!bg-red-600 !border-red-600 hover:!bg-red-700' : ''}
+                icon={dialogBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : undefined}
+                onClick={async () => {
+                  setDialogBusy(true)
+                  try {
+                    await dialog.onConfirm()
+                    setDialog(null)
+                  } finally {
+                    setDialogBusy(false)
+                  }
+                }}
+              >
+                {dialog.confirmLabel ?? 'Lanjutkan'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   )
 }

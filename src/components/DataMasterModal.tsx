@@ -33,6 +33,7 @@ export const DataMasterModal: React.FC<DataMasterModalProps> = ({ open, onClose,
   const [expanded, setExpanded] = useState<Set<StringArrayKey>>(new Set(['jenisGangguan']))
   const [newItems, setNewItems] = useState<Partial<Record<StringArrayKey, string>>>({})
   const [saving, setSaving] = useState(false)
+  const [confirmReset, setConfirmReset] = useState(false)
 
   const toggleExpand = (key: StringArrayKey) => {
     setExpanded(prev => {
@@ -57,10 +58,7 @@ export const DataMasterModal: React.FC<DataMasterModalProps> = ({ open, onClose,
   }
 
   const handleReset = () => {
-    if (window.confirm('Reset semua Data Master ke nilai default?')) {
-      resetDataMaster()
-      setLocal(DEFAULT_DATA_MASTER)
-    }
+    setConfirmReset(true)
   }
 
   const handleSave = async () => {
@@ -134,6 +132,24 @@ export const DataMasterModal: React.FC<DataMasterModalProps> = ({ open, onClose,
           </div>
         ))}
       </div>
+
+      {confirmReset && (
+        <div className="mb-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center justify-between gap-2">
+          <span>Yakin reset semua Data Master ke nilai default?</span>
+          <div className="flex gap-1.5 flex-shrink-0">
+            <Button type="button" variant="outline" size="sm" onClick={() => setConfirmReset(false)}>Batal</Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              className="!bg-red-600 !border-red-600 hover:!bg-red-700"
+              onClick={() => { resetDataMaster(); setLocal(DEFAULT_DATA_MASTER); setConfirmReset(false) }}
+            >
+              Ya, Reset
+            </Button>
+          </div>
+        </div>
+      )}
 
       <div className="flex gap-2 pt-2 border-t border-pln-border">
         <Button
