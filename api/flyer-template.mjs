@@ -175,12 +175,15 @@ export function buildFlyerHtml(p, photos = [], assets = {}, frames = []) {
     box-shadow:0 14px 34px rgba(8,30,60,.30);
     display:flex;flex-direction:column;gap:13px;
   }
+  .card-left.pdkb-docs{padding:19px 26px;gap:10px;}
   .irow{display:flex;gap:17px;align-items:flex-start;}
   .icol{width:54px;flex:none;display:flex;justify-content:center;padding-top:2px;}
   .icol svg{width:50px;height:50px;color:var(--navy);}
   .itxt{flex:1;min-width:0;padding-top:1px;}
   .lab{font-family:var(--head);font-weight:700;font-size:25px;color:var(--navy);letter-spacing:.2px;}
   .val{font-family:var(--sans);font-weight:500;font-size:24px;color:var(--ink);line-height:1.24;margin-top:2px;}
+  .sublab{font-family:var(--head);font-weight:700;font-size:16px;color:var(--navy);letter-spacing:.2px;margin-top:7px;}
+  .subval{font-family:var(--sans);font-weight:500;font-size:17px;color:var(--ink);line-height:1.2;margin-top:1px;word-break:break-word;}
   .sep{height:1px;background:#cfe0f0;}
 
   .pers{display:flex;flex-direction:column;gap:8px;margin-top:6px;}
@@ -266,12 +269,12 @@ export function buildFlyerHtml(p, photos = [], assets = {}, frames = []) {
     ${topPhotosHtml}
 
     <!-- LEFT INFO CARD -->
-    <div class="card-left">
+    <div class="card-left${(p.isPdkb || p.nomorProcedure || p.nomorIk) ? ' pdkb-docs' : ''}">
       <div class="irow">
         <div class="icol"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.34 10.19l1.41-1.41 2.12 2.12c1.17-1.17 1.17-3.07 0-4.24l-3.54-3.54-1.41 1.41V1.71l-.7-.71-3.54 3.54.71.71h2.83l-1.41 1.41 1.06 1.06-2.89 2.89-4.13-4.13V5.06L4.83 2.04 2 4.87 5.03 7.9h1.41l4.13 4.13-.85.85H7.6l-5.3 5.3c-.39.39-.39 1.02 0 1.41l2.12 2.12c.39.39 1.02.39 1.41 0l5.3-5.3v-2.12l5.15-5.15 1.06 1.06z"/></svg></div>
         <div class="itxt">
           <div class="lab">PEKERJAAN :</div>
-          <div class="val fitbox" data-max="24" data-min="15" data-maxh="98">${esc(p.namaPekerjaan || '-')}</div>
+          <div class="val fitbox" data-max="24" data-min="15" data-maxh="${(p.isPdkb || p.nomorProcedure || p.nomorIk) ? '84' : '98'}">${esc(p.namaPekerjaan || '-')}</div>
         </div>
       </div>
       <div class="sep"></div>
@@ -281,6 +284,12 @@ export function buildFlyerHtml(p, photos = [], assets = {}, frames = []) {
         <div class="itxt">
           <div class="lab">NO WP :</div>
           <div class="val fitline" data-max="24" data-min="15" data-maxw="320">${esc(p.nomorWP || '-')}</div>
+          ${(p.isPdkb || p.nomorProcedure) ? `
+          <div class="sublab">NO PROCEDURE :</div>
+          <div class="subval fitbox" data-max="17" data-min="10" data-maxh="36">${esc(p.nomorProcedure || '-')}</div>` : ''}
+          ${(p.isPdkb || p.nomorIk) ? `
+          <div class="sublab">NO IK :</div>
+          <div class="subval fitbox" data-max="17" data-min="10" data-maxh="36">${esc(p.nomorIk || '-')}</div>` : ''}
         </div>
       </div>
       <div class="sep"></div>

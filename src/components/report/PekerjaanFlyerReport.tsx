@@ -113,6 +113,9 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
       form.isPdkb ? '*LAPORAN PROGRESS PEKERJAAN PDKB*' : '*LAPORAN PROGRESS PEKERJAAN*',
       form.namaPekerjaan || '',
       `📍 ${form.lokasi || '-'} · ${fmtLong(form.timestamp)}${form.waktuLaporan ? ` · ${form.waktuLaporan} WIB` : ''}`,
+      form.nomorWP ? `📄 No WP: ${form.nomorWP}` : '',
+      form.nomorProcedure ? `📄 No Procedure: ${form.nomorProcedure}` : '',
+      form.nomorIk ? `📄 No IK: ${form.nomorIk}` : '',
       `Progress: *${totalProgress}%*`,
     ].filter(Boolean).join('\n')
   }, [form, totalProgress])
@@ -251,6 +254,15 @@ export function PekerjaanFlyerReport({ lockedGis, gatewayOnline, gatewayConfigur
                 <div className="rounded-xl border border-pln-border bg-pln-surface/50 p-3 text-xs space-y-1">
                   <p className="font-semibold text-gray-800 text-sm">{form.namaPekerjaan || '—'}</p>
                   <p className="text-gray-500">📍 {form.lokasi || '-'} · {fmtLong(form.timestamp)}{form.waktuLaporan ? ` · ${form.waktuLaporan} WIB` : ''}</p>
+                  {(form.nomorWP || form.nomorProcedure || form.nomorIk) && (
+                    <p className="text-gray-500">
+                      {[
+                        form.nomorWP ? `WP: ${form.nomorWP}` : '',
+                        form.nomorProcedure ? `Procedure: ${form.nomorProcedure}` : '',
+                        form.nomorIk ? `IK: ${form.nomorIk}` : '',
+                      ].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
                   <p className="text-gray-500">Progress <b className="text-gray-700">{totalProgress}%</b> · {form.items.filter(i => i.pekerjaan.trim()).length} langkah · {photoOrder.length} foto</p>
                 </div>
 
