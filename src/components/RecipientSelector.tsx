@@ -21,6 +21,8 @@ interface RecipientSelectorProps {
   userUltg?: string[]
   userSubordinateGis?: string[]
   isAdmin?: boolean
+  retryingConnection?: boolean
+  onRetryConnection?: () => Promise<boolean>
   onSendBulk: (
     selected: GatewayRecipient[],
     message: string,
@@ -50,7 +52,7 @@ const TYPE_COLOR: Record<RecipientType, string> = {
 
 export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
   open, onClose, message, imageUrl, videoUrl, documentUrl, fileName, recipients, gatewayOnline,
-  userGi, userUltg, userSubordinateGis, isAdmin,
+  userGi, userUltg, userSubordinateGis, isAdmin, retryingConnection, onRetryConnection,
   onSendBulk, onOpenSettings,
 }) => {
   // Filter recipients berdasarkan lokasi user
@@ -115,20 +117,39 @@ export const RecipientSelector: React.FC<RecipientSelectorProps> = ({
             <AlertCircle className="h-7 w-7 text-gray-400" />
           </div>
           <div>
-            <p className="font-semibold text-gray-800">Gateway Belum Dikonfigurasi</p>
+            <p className="font-semibold text-gray-800">
+              {gatewayOnline === false ? 'Gateway Tidak Terjangkau' : 'Gateway Belum Dikonfigurasi'}
+            </p>
             <p className="text-sm text-gray-500 mt-1">
               {gatewayOnline === false
-                ? 'Tidak dapat terhubung ke gateway.'
-                : 'URL gateway belum diisi.'}
+                ? 'Tidak dapat terhubung ke service WA Gateway. Pastikan container/service WA Gateway aktif lalu coba hubungkan ulang.'
+                : isAdmin
+                  ? 'URL gateway belum diisi di pengaturan.'
+                  : 'URL gateway belum dikonfigurasi. Hubungi Superadmin untuk mengatur koneksi WA Gateway.'}
             </p>
           </div>
-          <Button
-            variant="primary"
-            size="md"
-            onClick={() => { onClose(); onOpenSettings() }}
-          >
-            Buka Pengaturan Gateway
-          </Button>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {onRetryConnection && gatewayOnline === false && (
+              <Button
+                variant="secondary"
+                size="md"
+                loading={retryingConnection}
+                icon={<RefreshCw className="h-4 w-4" />}
+                onClick={() => { void onRetryConnection() }}
+              >
+                Coba Hubungkan Ulang
+              </Button>
+            )}
+            {isAdmin && (
+              <Button
+                variant={gatewayOnline === false ? 'outline' : 'primary'}
+                size="md"
+                onClick={() => { onClose(); onOpenSettings() }}
+              >
+                Buka Pengaturan Gateway
+              </Button>
+            )}
+          </div>
         </div>
       </Modal>
     )

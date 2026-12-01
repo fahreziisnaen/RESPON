@@ -584,7 +584,7 @@ async function authenticate(req, res) {
   if (!token) { res.status(401).json({ error: 'Unauthorized' }); return null }
 
   const [[session]] = await pool.execute(
-    `SELECT s.user_id, s.role, u.username, u.gi, u.ultg, u.totp_enabled
+    `SELECT s.user_id, u.role, u.username, u.gi, u.ultg, u.totp_enabled
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token = ? AND s.expires_at > ?`,
     [token, Date.now()],
@@ -2114,8 +2114,17 @@ app.post('/api/proxy/test', requireAnyAuth, h(async (req, res) => {
 
   for (const path of ['/health', '/']) {
     try {
-      await fetch(`${base}${path}`, { headers, signal: AbortSignal.timeout(5000) })
-      return res.json({ ok: true })
+      const r = await fetch(`${base}${path}`, { headers, signal: AbortSignal.timeout(5000) })
+      if (!r.ok) continue
+      let waStatus
+      try {
+        const sr = await fetch(`${base}/status`, { headers, signal: AbortSignal.timeout(3000) })
+        if (sr.ok) {
+          const sj = await sr.json()
+          waStatus = sj?.status
+        }
+      } catch { /* abaikan jika /status gagal atau butuh instance */ }
+      return res.json({ ok: true, ...(waStatus ? { waStatus } : {}) })
     } catch { /* coba path berikutnya */ }
   }
   res.json({ ok: false, error: 'Tidak dapat terhubung ke gateway' })

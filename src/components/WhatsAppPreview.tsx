@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import {
   MessageSquare, Copy, Check, Send, ExternalLink,
-  Wifi, WifiOff, AlertCircle,
+  Wifi, WifiOff, AlertCircle, Loader2,
 } from 'lucide-react'
 import { parseInlineMarkdown, copyToClipboard, getWhatsAppUrl } from '../lib/whatsapp'
 import { Button } from './ui/Button'
@@ -58,6 +58,8 @@ interface WhatsAppPreviewProps {
   gatewayOnline: boolean | null
   gatewayConfigured: boolean
   onSendViaGateway: () => void
+  errorMsg?: string
+  busy?: boolean
 }
 
 export const WhatsAppPreview: React.FC<WhatsAppPreviewProps> = ({
@@ -68,6 +70,8 @@ export const WhatsAppPreview: React.FC<WhatsAppPreviewProps> = ({
   gatewayOnline,
   gatewayConfigured,
   onSendViaGateway,
+  errorMsg,
+  busy = false,
 }) => {
   const [copied, setCopied] = useState(false)
 
@@ -209,18 +213,32 @@ export const WhatsAppPreview: React.FC<WhatsAppPreviewProps> = ({
             </Button>
           </div>
 
+          {errorMsg && (
+            <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              <AlertCircle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0 text-red-500" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
           {/* Row 2: Gateway Send (prominent) */}
           <Button
             variant={gwReady ? 'secondary' : 'ghost'}
             size="md"
             fullWidth
-            icon={gwReady
-              ? <Send className="h-4 w-4" />
-              : <WifiOff className="h-4 w-4" />}
+            disabled={busy}
+            icon={busy
+              ? <Loader2 className="h-4 w-4 animate-spin" />
+              : gwReady
+                ? <Send className="h-4 w-4" />
+                : <WifiOff className="h-4 w-4" />}
             onClick={onSendViaGateway}
-            className={!gwReady ? 'border border-dashed border-pln-border text-gray-400 cursor-pointer' : ''}
+            className={!gwReady ? 'border border-dashed border-pln-border text-gray-500 cursor-pointer hover:bg-pln-surface/60' : ''}
           >
-            {gwLabel}
+            {busy
+              ? 'Menyiapkan pengiriman...'
+              : gatewayOnline === false && gatewayConfigured
+                ? 'Gateway offline — Klik untuk coba lagi'
+                : gwLabel}
           </Button>
         </div>
       )}

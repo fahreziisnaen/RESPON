@@ -11,9 +11,24 @@ export function useWaGateway(
   const [gatewayOnline, setGatewayOnline] = useState<boolean | null>(null)
   const [checking, setChecking] = useState(false)
 
-  // Ping gateway on mount and when config URL changes
+  const recheckGateway = useCallback(async (): Promise<boolean> => {
+    if (!config.url?.trim()) {
+      setGatewayOnline(null)
+      return false
+    }
+    setChecking(true)
+    try {
+      const ok = await testGatewayConnection(config)
+      setGatewayOnline(ok)
+      return ok
+    } finally {
+      setChecking(false)
+    }
+  }, [config.url, config.apiKey])
+
+  // Ping gateway on mount, when config changes, on window focus, and retry periodically when offline
   useEffect(() => {
-    if (!config.url) {
+    if (!config.url?.trim()) {
       setGatewayOnline(null)
       return
     }
@@ -25,8 +40,27 @@ export function useWaGateway(
         setChecking(false)
       }
     })
-    return () => { cancelled = true }
-  }, [config.url])
+    const handleFocus = () => {
+      testGatewayConnection(config).then(ok => {
+        if (!cancelled) setGatewayOnline(ok)
+      })
+    }
+    window.addEventListener('focus', handleFocus)
+    return () => {
+      cancelled = true
+      window.removeEventListener('focus', handleFocus)
+    }
+  }, [config.url, config.apiKey])
+
+  useEffect(() => {
+    if (!config.url?.trim() || gatewayOnline !== false) return
+    const timer = window.setInterval(() => {
+      testGatewayConnection(config).then(ok => {
+        setGatewayOnline(ok)
+      })
+    }, 30000)
+    return () => window.clearInterval(timer)
+  }, [config.url, config.apiKey, gatewayOnline])
 
   const sendBulk = useCallback(
     async (
@@ -112,7 +146,7 @@ export function useWaGateway(
     [config],
   )
 
-  const isConfigured = Boolean(config.url && config.apiKey)
+  const isConfigured = Boolean(config.url?.trim())
 
   return {
     config,
@@ -120,6 +154,7 @@ export function useWaGateway(
     gatewayOnline,
     checking,
     isConfigured,
+    recheckGateway,
     updateConfig: onUpdateConfig,
     updateRecipients: onUpdateRecipients,
     sendBulk,

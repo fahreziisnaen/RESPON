@@ -105,29 +105,34 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
             <span className="text-pln-yellow">SISTEM &amp;</span><br />
             <span className="text-white/80 text-3xl">PELAPORAN OPERASIONAL</span>
           </h1>
-          <p className="text-white/40 text-sm mt-5 leading-relaxed max-w-xs">
-            Terintegrasi untuk Operasi yang Andal — Platform rekap evaluasi dan pelaporan operasional terpadu.
+          <p className="text-white/50 text-sm mt-5 leading-relaxed max-w-sm">
+            Terintegrasi untuk Operasi yang Andal — Platform terpadu pelaporan operasional UPT, ULTG, Gardu Induk, dan PDKB.
           </p>
         </div>
 
         {/* Feature list */}
-        <div className="relative space-y-3">
+        <div className="relative space-y-2.5">
           {[
-            'Deklarasi Gangguan ULTG',
-            'Laporan Gangguan ULTG Terstruktur',
-            'Jurnal Manuver GI — Pembebasan & Penormalan',
-            'Jurnal Gangguan & Beban Gardu Induk',
-            'Laporan Progress Pekerjaan ULTG & GI',
-            'Riwayat & Arsip Semua Laporan',
+            'Deklarasi & Laporan Gangguan ULTG Terstruktur',
+            'Jurnal Manuver, Gangguan & Beban Gardu Induk',
+            'Laporan Progress, Temuan Anomali & Briefing PDKB',
+            'Generate Flyer Progress, Laporan PDF & Aliran Daya SLD',
+            'Trending Aktivitas, Beban GI & Integrasi WA Gateway',
+            'Riwayat Laporan Terpadu & Keamanan 2FA Authenticator',
           ].map(f => (
-            <div key={f} className="flex items-center gap-3 text-white/60 text-sm">
+            <div key={f} className="flex items-center gap-3 text-white/65 text-sm">
               <div className="h-1.5 w-1.5 rounded-full bg-pln-yellow flex-shrink-0" />
               {f}
             </div>
           ))}
-          <p className="text-white/20 text-[11px] pt-4 uppercase tracking-widest">
-            Akses Terbatas — Personil PLN Authorized
-          </p>
+          <div className="pt-4 space-y-1">
+            <p className="text-white/40 text-[11px] font-semibold tracking-wider uppercase">
+              Role Akses: Superadmin · Admin ULTG · Admin GI · Admin PDKB
+            </p>
+            <p className="text-white/25 text-[11px] uppercase tracking-widest">
+              Akses Terbatas — Personil PLN Authorized
+            </p>
+          </div>
         </div>
       </div>
 
@@ -309,7 +314,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ error, loading, onLogin, o
             </form>
           </div>
 
-          <p className="text-center text-gray-400 text-xs mt-6 uppercase tracking-widest">
+          <div className="mt-4 px-4 py-3 rounded-xl bg-blue-50/70 border border-pln-blue/15 text-[11px] text-gray-600 flex items-start gap-2.5">
+            <ShieldCheck className="h-4 w-4 text-pln-blue flex-shrink-0 mt-0.5" />
+            <p className="leading-relaxed">
+              Menggunakan password awal dari admin? Setelah login, segera ubah password dan aktifkan <strong>2FA Authenticator</strong> di menu <strong>Akun Saya</strong>.
+            </p>
+          </div>
+
+          <p className="text-center text-gray-400 text-xs mt-5 uppercase tracking-widest">
             RESPON &mdash; Akses Terbatas
           </p>
         </div>

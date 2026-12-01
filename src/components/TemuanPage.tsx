@@ -64,6 +64,7 @@ export function TemuanPage({
   }, [defaultUptUltg, editingData])
 
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const [gwError, setGwError] = useState('')
   // id record yg sudah tersimpan → operasi berikutnya jadi update, cegah dobel
   const [savedId, setSavedId] = useState<number | null>(null)
   const currentId = editingId ?? savedId
@@ -182,11 +183,12 @@ export function TemuanPage({
       if (isConflict(result)) {
         setSaveStatus('idle')
         const resolved = await resolveConflict(result, params)
-        if (resolved) { setSavedId(resolved.existingId); setSaveStatus('saved'); clearDraft(); if (editingId) onEditComplete?.(); return true }
+        if (resolved) { setGwError(''); setSavedId(resolved.existingId); setSaveStatus('saved'); clearDraft(); if (editingId) onEditComplete?.(); return true }
         return false
       }
       setSaveStatus(result ? 'saved' : 'error')
-      if (result) { clearDraft(); if (!currentId) setSavedId(result.id); if (editingId) onEditComplete?.() }
+      if (result) { setGwError(''); clearDraft(); if (!currentId) setSavedId(result.id); if (editingId) onEditComplete?.() }
+      else { setGwError('Gagal menyimpan catatan ke riwayat. Periksa koneksi atau hak akses unit Anda.') }
       return !!result
     } finally {
       saveInProgress.current = false
@@ -194,11 +196,13 @@ export function TemuanPage({
   }, [form, currentId, editingId, onEditComplete])
 
   const handleSave = useCallback(async () => {
+    setGwError('')
     setSaveStatus('saving')
     await doSave()
   }, [doSave])
 
   const handleSendViaGateway = useCallback(async () => {
+    setGwError('')
     if (saveStatus !== 'saved') {
       setSaveStatus('saving')
       const ok = await doSave()
@@ -614,6 +618,8 @@ export function TemuanPage({
             title="Preview Temuan Anomali"
             gatewayOnline={gatewayOnline}
             gatewayConfigured={gatewayConfigured}
+            errorMsg={gwError}
+            busy={saveStatus === 'saving'}
             onSendViaGateway={() => handleSendViaGateway()}
           />
         </div>

@@ -102,6 +102,7 @@ export function LaporanPekerjaanPage({
     }
   }, [isPdkb, defaultUpt, editingData])
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const [gwError, setGwError] = useState('')
   // id record yg sudah tersimpan → operasi berikutnya jadi update, cegah dobel
   const [savedId, setSavedId] = useState<number | null>(null)
   const currentId = editingId ?? savedId
@@ -230,7 +231,13 @@ export function LaporanPekerjaanPage({
   // doSave → kembalikan id record efektif (number) bila berhasil, null bila gagal.
   const doSave = useCallback(async (): Promise<number | null> => {
     const canSave = showBidang ? (!!form.uptUltg && !!form.bidangLaporan) : (!!form.uptUltg && !!form.lokasi)
-    if (!canSave) return null
+    if (!canSave) {
+      setSaveStatus('idle')
+      setGwError(showBidang
+        ? 'Pilih UPT / Unit dan Bidang Laporan terlebih dahulu.'
+        : 'Pilih UPT / ULTG dan Lokasi GI terlebih dahulu.')
+      return null
+    }
     if (saveInProgress.current) return null
     saveInProgress.current = true
     try {
@@ -239,11 +246,12 @@ export function LaporanPekerjaanPage({
       if (isConflict(result)) {
         setSaveStatus('idle')
         const resolved = await resolveConflict(result, params)
-        if (resolved) { setSavedId(resolved.existingId); setSaveStatus('saved'); clearDraft(); if (editingId) onEditComplete?.(); return resolved.existingId }
+        if (resolved) { setGwError(''); setSavedId(resolved.existingId); setSaveStatus('saved'); clearDraft(); if (editingId) onEditComplete?.(); return resolved.existingId }
         return null
       }
       setSaveStatus(result ? 'saved' : 'error')
-      if (result) { clearDraft(); if (!currentId) setSavedId(result.id); if (editingId) onEditComplete?.() }
+      if (result) { setGwError(''); clearDraft(); if (!currentId) setSavedId(result.id); if (editingId) onEditComplete?.() }
+      else { setGwError('Gagal menyimpan ke riwayat. Periksa koneksi atau hak akses unit Anda.') }
       return result ? (currentId ?? result.id) : null
     } finally {
       saveInProgress.current = false
@@ -251,11 +259,13 @@ export function LaporanPekerjaanPage({
   }, [form, showBidang, currentId, editingId, onEditComplete])
 
   const handleSave = useCallback(async () => {
+    setGwError('')
     setSaveStatus('saving')
     await doSave()
   }, [doSave])
 
   const handleSendViaGateway = useCallback(async (message: string, imageUrl?: string, videoUrl?: string) => {
+    setGwError('')
     if (saveStatus !== 'saved') {
       setSaveStatus('saving')
       const id = await doSave()
@@ -888,6 +898,8 @@ export function LaporanPekerjaanPage({
             title="Preview Laporan Pekerjaan"
             gatewayOnline={gatewayOnline}
             gatewayConfigured={gatewayConfigured}
+            errorMsg={gwError}
+            busy={saveStatus === 'saving'}
             onSendViaGateway={() => handleSendViaGateway(preview, gridUrl, form.videoUrl || undefined)}
           />
         </div>

@@ -162,6 +162,7 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
   editingId, editingData, onEditComplete,
 }) => {
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const [gwError, setGwError] = useState('')
   // id record yg sudah tersimpan → operasi berikutnya jadi update, cegah dobel
   const [savedId, setSavedId] = useState<number | null>(null)
   const currentId = editingId ?? savedId
@@ -456,10 +457,12 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
       if (isConflict(result)) {
         setSaveStatus('idle')
         const resolved = await resolveConflict(result, params)
-        if (resolved) { setSavedId(resolved.existingId); setSaveStatus('saved'); if (editingId) onEditComplete?.(); return true }
+        if (resolved) { setGwError(''); setSavedId(resolved.existingId); setSaveStatus('saved'); if (editingId) onEditComplete?.(); return true }
         return false
       }
       setSaveStatus(result ? 'saved' : 'error')
+      if (result) setGwError('')
+      else setGwError('Gagal menyimpan laporan ke riwayat. Periksa koneksi atau hak akses unit Anda.')
       if (result && !currentId) setSavedId(result.id)
       if (result && editingId) onEditComplete?.()
       return !!result
@@ -469,11 +472,13 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
   }, [currentId, editingId, onEditComplete])
 
   const onSave = useCallback(async (data: LaporanFormData) => {
+    setGwError('')
     setSaveStatus('saving')
     await doSave(data)
   }, [doSave])
 
   const handleSendViaGateway = useCallback(async (msg: string) => {
+    setGwError('')
     if (saveStatus !== 'saved') {
       setSaveStatus('saving')
       const data = watch() as LaporanFormData
@@ -1034,6 +1039,8 @@ export const LaporanForm: React.FC<LaporanFormProps> = ({
               title="Preview Laporan Gangguan"
               gatewayOnline={gatewayOnline}
               gatewayConfigured={gatewayConfigured}
+              errorMsg={gwError}
+              busy={saveStatus === 'saving'}
               onSendViaGateway={() => handleSendViaGateway(preview)}
             />
           </div>

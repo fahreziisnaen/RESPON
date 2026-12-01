@@ -146,7 +146,7 @@ export default function App() {
   const [recipientOpen, setRecipientOpen] = useState(false)
 
   const {
-    config, gatewayOnline, checking, isConfigured,
+    config, gatewayOnline, checking, isConfigured, recheckGateway,
     updateConfig, updateRecipients: updateGwRecipients, sendBulk,
   } = useWaGateway(gatewayConfig, recipients, updateGatewayConfig, updateRecipients)
 
@@ -266,15 +266,22 @@ export default function App() {
     setEditingId(null); setEditingData(null); setEditingRecord(null)
   }, [])
 
-  const openRecipientSelector = useCallback((message: string, imageUrl?: string, videoUrl?: string, documentUrl?: string, fileName?: string) => {
+  const openRecipientSelector = useCallback(async (message: string, imageUrl?: string, videoUrl?: string, documentUrl?: string, fileName?: string) => {
     setPendingMessage(message)
     setPendingImageUrl(imageUrl)
     setPendingVideoUrl(videoUrl)
     setPendingDocumentUrl(documentUrl)
     setPendingFileName(fileName)
-    if (!isConfigured || gatewayOnline !== true) setGwSettingsOpen(true)
-    else setRecipientOpen(true)
-  }, [isConfigured, gatewayOnline])
+    if (!isConfigured) {
+      if (isAdmin) setGwSettingsOpen(true)
+      else setRecipientOpen(true)
+      return
+    }
+    if (gatewayOnline !== true) {
+      await recheckGateway()
+    }
+    setRecipientOpen(true)
+  }, [isConfigured, gatewayOnline, isAdmin, recheckGateway])
 
   const handleSendBulk = useCallback(
     (selected: GatewayRecipient[], message: string, onUpdate: (o: SendOutcome[]) => void, imageUrl?: string, videoUrl?: string, captionOn?: 'image' | 'video', documentUrl?: string, fileName?: string) =>
@@ -988,6 +995,8 @@ export default function App() {
         documentUrl={pendingDocumentUrl} fileName={pendingFileName}
         recipients={recipients} gatewayOnline={gatewayOnline}
         userGi={giList} userUltg={isAdminPdkb ? pdkbUltgsForRecipient : ultgList} userSubordinateGis={subordinateGiList} isAdmin={isAdmin}
+        retryingConnection={checking}
+        onRetryConnection={recheckGateway}
         onSendBulk={handleSendBulk}
         onOpenSettings={() => { setRecipientOpen(false); setGwSettingsOpen(true) }} />
     </div>

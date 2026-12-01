@@ -339,11 +339,12 @@ export function LaporanBebanPage({
       if (isConflict(rec)) {
         setSaveStatus('idle')
         const resolved = await resolveConflict(rec, params)
-        if (resolved) { setSavedId(resolved.existingId); setSaveStatus('saved'); clearDraft(); if (editingId) onEditComplete?.(); return true }
+        if (resolved) { setWaError(''); setSavedId(resolved.existingId); setSaveStatus('saved'); clearDraft(); if (editingId) onEditComplete?.(); return true }
         return false
       }
       setSaveStatus(rec ? 'saved' : 'error')
-      if (rec) { clearDraft(); if (!currentId) setSavedId(rec.id); if (editingId) onEditComplete?.() }
+      if (rec) { setWaError(''); clearDraft(); if (!currentId) setSavedId(rec.id); if (editingId) onEditComplete?.() }
+      else { setWaError('Gagal menyimpan jurnal beban ke riwayat. Periksa koneksi atau hak akses unit Anda.') }
       return !!rec
     } finally {
       saveInProgress.current = false
@@ -966,9 +967,10 @@ export function LaporanBebanPage({
             title="Preview Jurnal Beban"
             gatewayOnline={gatewayOnline}
             gatewayConfigured={gatewayConfigured}
+            errorMsg={waError}
+            busy={saveStatus === 'saving' || waPreparing}
             onSendViaGateway={handleSendWa}
           />
-          {waError && <p className="px-4 pb-4 text-xs text-red-500">{waError}</p>}
         </div>
       </div>
 
