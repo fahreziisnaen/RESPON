@@ -51,6 +51,25 @@ const labelCls = 'block text-xs font-medium text-gray-600 mb-1.5'
 
 const DRAFT_KEY = 'draft:briefing_pdkb'
 
+function buildAutoJudulSesi(upt?: string, subUnit?: string): string {
+  const cleanUpt = upt?.trim() ?? ''
+  const cleanSub = subUnit?.trim() ?? ''
+  if (!cleanUpt) return 'Tailgate Session PDKB'
+  if (!cleanSub) return `Tailgate Session PDKB ${cleanUpt}`
+  // Cegah awalan "PDKB" dobel (termasuk variasi ketik "PKDB")
+  const hasPdkbWord = /\bp(?:dk|kd)b\b/i.test(cleanSub)
+  const subPart = hasPdkbWord ? cleanSub : `PDKB ${cleanSub}`
+  return `Tailgate Session ${subPart} ${cleanUpt}`.replace(/\s+/g, ' ').trim()
+}
+
+function normalizeAutoJudulSesi(judulSesi: string | undefined, upt?: string, subUnit?: string): string {
+  const raw = judulSesi?.trim() ?? ''
+  if (!raw || /\bp(?:dk|kd)b\s+p(?:dk|kd)b\b/i.test(raw)) {
+    return buildAutoJudulSesi(upt, subUnit)
+  }
+  return raw
+}
+
 function buildDefaultForm(defaultUpt?: string, defaultSubUnit?: string): BriefingPdkbFormData {
   const upt = defaultUpt?.trim() ?? ''
   const subUnit = defaultSubUnit?.trim() || 'PDKB JARINGAN'
@@ -59,7 +78,7 @@ function buildDefaultForm(defaultUpt?: string, defaultSubUnit?: string): Briefin
     subUnit,
     lokasi: '',
     tanggal: nowDate(),
-    judulSesi: upt ? `Tailgate Session ${subUnit.toLowerCase().includes('pdkb') ? subUnit : `PDKB ${subUnit}`} ${upt}` : 'Tailgate Session PDKB',
+    judulSesi: buildAutoJudulSesi(upt, subUnit),
     namaPekerjaan: '',
     nomorProcedure: '',
     nomorIk: '',
@@ -95,11 +114,14 @@ export const BriefingPdkbPage: React.FC<BriefingPdkbPageProps> = ({
     }
     const draft = readDraft<BriefingPdkbFormData>(DRAFT_KEY)
     if (draft) {
+      const upt = defaultUpt?.trim() || draft.upt || ''
+      const subUnit = defaultSubUnit?.trim() || draft.subUnit || 'PDKB JARINGAN'
       return {
         ...buildDefaultForm(defaultUpt, defaultSubUnit),
         ...draft,
-        upt: defaultUpt?.trim() || draft.upt || '',
-        subUnit: defaultSubUnit?.trim() || draft.subUnit || 'PDKB JARINGAN',
+        upt,
+        subUnit,
+        judulSesi: normalizeAutoJudulSesi(draft.judulSesi, upt, subUnit),
       }
     }
     return buildDefaultForm(defaultUpt, defaultSubUnit)
@@ -134,14 +156,15 @@ export const BriefingPdkbPage: React.FC<BriefingPdkbPageProps> = ({
       setForm(prev => {
         const effUpt = nextUpt || prev.upt
         const effSub = nextSub || prev.subUnit || 'PDKB JARINGAN'
-        const wasGenericTitle = !prev.judulSesi || prev.judulSesi === 'Tailgate Session PDKB'
+        const wasGenericTitle =
+          !prev.judulSesi ||
+          prev.judulSesi === 'Tailgate Session PDKB' ||
+          /\bp(?:dk|kd)b\s+p(?:dk|kd)b\b/i.test(prev.judulSesi)
         return {
           ...prev,
           upt: effUpt,
           subUnit: effSub,
-          judulSesi: wasGenericTitle && effUpt
-            ? `Tailgate Session ${effSub.toLowerCase().includes('pdkb') ? effSub : `PDKB ${effSub}`} ${effUpt}`
-            : prev.judulSesi,
+          judulSesi: wasGenericTitle ? buildAutoJudulSesi(effUpt, effSub) : prev.judulSesi,
         }
       })
     }
@@ -172,13 +195,15 @@ export const BriefingPdkbPage: React.FC<BriefingPdkbPageProps> = ({
   const message = useMemo(() => generateBriefingPdkb(form), [form])
 
   const handleUptChange = (nextUpt: string) => {
-    const prevAuto = form.upt ? `Tailgate Session PDKB ${form.upt}` : 'Tailgate Session PDKB'
-    const shouldUpdateTitle = !form.judulSesi.trim() || form.judulSesi === prevAuto || form.judulSesi === 'Tailgate Session PDKB'
+    const prevAuto = buildAutoJudulSesi(form.upt, form.subUnit)
+    const shouldUpdateTitle =
+      !form.judulSesi.trim() ||
+      form.judulSesi === prevAuto ||
+      form.judulSesi === 'Tailgate Session PDKB' ||
+      form.judulSesi === (form.upt ? `Tailgate Session PDKB ${form.upt}` : 'Tailgate Session PDKB')
     set({
       upt: nextUpt,
-      judulSesi: shouldUpdateTitle
-        ? (nextUpt ? `Tailgate Session PDKB ${nextUpt}` : 'Tailgate Session PDKB')
-        : form.judulSesi,
+      judulSesi: shouldUpdateTitle ? buildAutoJudulSesi(nextUpt, form.subUnit) : form.judulSesi,
     })
   }
 
